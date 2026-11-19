@@ -39,6 +39,14 @@ class StaleRevision(SyncRemoteError):
         self.revision = revision
 
 
+def json_bytes(value: Any) -> bytes:
+    """Compact UTF-8 JSON. Text with a lone surrogate (valid JSON, but not UTF-8) stays escaped."""
+    try:
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(value, separators=(",", ":"), allow_nan=False).encode("ascii")
+
+
 def urllib_transport(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, dict[str, str], bytes]:
     request = Request(url, data=body, headers=headers, method=method)
     try:
@@ -147,9 +155,11 @@ class SyncClient:
         """The latest revision for a device that last received ``known_revision``.
 
         ``{notModified: True, revision, share}`` when ``known_revision`` is still the latest
-        (``share`` asks this device to upload its copy again for a waiting device); otherwise
-        ``{revision, document, updatedBy, forked, waitingFor, canUpload, …}`` where ``document``
-        is ``None`` when the website holds no copy.
+        (``share`` asks this device to upload a full copy for a waiting device); otherwise
+        ``{revision, document, documentRevision, changes, updatedBy, forked, waitingFor, canUpload, …}``.
+        ``changes`` lists ``{revision, changes, digest}`` to apply in order, to ``document``
+        (a full copy of ``documentRevision``) when it is not ``None`` or else to this device's
+        copy of ``known_revision``. Both are empty when the website holds nothing usable.
         """
         headers = {"If-None-Match": f'"{known_revision}"'} if known_revision is not None else {}
         status, response_headers, content = self._call("GET", "/logbook", headers=headers, ok=(200, 304))
@@ -165,8 +175,16 @@ class SyncClient:
         except (ValueError, KeyError, TypeError) as error:
             raise SyncRemoteError(502, "The sync service sent an unreadable logbook.") from error
         document = payload.get("document")
-        if document is not None and not isinstance(document, dict):
+        changes = payload.get("changes") or []
+        if (
+            (document is not None and not isinstance(document, dict))
+            or not isinstance(changes, list)
+            or not all(isinstance(item, dict) and isinstance(item.get("changes"), list) for item in changes)
+        ):
             raise SyncRemoteError(502, "The sync service sent an unreadable logbook.")
+        payload["changes"] = changes
+        document_revision = payload.get("documentRevision")
+        payload["documentRevision"] = document_revision if isinstance(document_revision, int) and document is not None else None
         waiting_for = payload.get("waitingFor")
         payload["waitingFor"] = [str(name) for name in waiting_for] if isinstance(waiting_for, list) else []
         payload["notModified"] = False
@@ -174,7 +192,7 @@ class SyncClient:
         return payload
 
     def put_logbook(self, document: dict, expected_revision: int, *, base_revision: int | None = None, replace: bool = False) -> int:
-        encoded = json.dumps(document, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        encoded = json_bytes(document)
         headers = {
             "Content-Type": "application/json",
             "Content-Encoding": "gzip",
@@ -185,6 +203,19 @@ class SyncClient:
             headers["X-Sync-Replace"] = "1"
         payload = self._json("PUT", "/logbook", body=gzip.compress(encoded, 6), headers=headers)
         return int(payload["revision"])
+
+    def patch_logbook(self, changes: list[dict], digest: str, expected_revision: int) -> int:
+        """Upload only ``changes`` made to ``expected_revision``; ``digest`` identifies the result."""
+        encoded = json_bytes({"changes": changes, "digest": digest})
+        headers = {"Content-Type": "application/json", "Content-Encoding": "gzip", "If-Match": f'"{expected_revision}"'}
+        payload = self._json("PATCH", "/logbook", body=gzip.compress(encoded, 6), headers=headers)
+        return int(payload["revision"])
+
+    def put_snapshot(self, document: dict, revision: int) -> dict:
+        """Share a full copy of ``revision`` for a device that cannot use the stored changes."""
+        encoded = json_bytes(document)
+        headers = {"Content-Type": "application/json", "Content-Encoding": "gzip", "If-Match": f'"{revision}"'}
+        return self._json("PUT", "/logbook/snapshot", body=gzip.compress(encoded, 6), headers=headers)
 
     def ack(
         self,

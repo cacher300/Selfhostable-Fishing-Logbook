@@ -14,6 +14,7 @@ from werkzeug.wrappers import Request
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.shared_trip_archive import ArchiveMedia
 from backend.sync_client import SyncRemoteError
+from backend.sync_patch import apply_changes, diff, digest
 from backend.sync_service import LogbookSyncService, SyncError
 from conftest import FishTestApp, make_app
 
@@ -28,15 +29,20 @@ def _json(status: int, payload: dict) -> tuple[int, dict[str, str], bytes]:
 class FakeSyncServer:
     """In-memory stand-in for the website's ``/api/v1/sync`` relay (one vault).
 
-    Like the website, it holds the latest logbook copy and uploaded media only
-    until every device has them; ``expire()`` simulates the retention period passing.
+    Like the website, it holds each revision's changes, full copies only while a
+    device needs one, and uploaded media until every device has them; ``expire()``
+    simulates the retention period passing.
     """
 
     def __init__(self) -> None:
         self.revision = 0
-        # The last uploaded logbook, kept for assertions; ``stored`` is what the relay still holds.
+        # The latest logbook, rebuilt from every upload for assertions; ``rows`` is what the relay still holds.
         self.document: dict | None = None
-        self.stored: dict | None = None
+        self.rows: dict[tuple[int, str], dict] = {}
+        # What devices uploaded ("full", "changes" or "snapshot") and downloaded ("full" or "changes"), in order.
+        self.uploads: list[str] = []
+        self.downloads: list[str] = []
+        self.corrupt_next_changes = False
         self.updated_by: str | None = None
         self.devices: dict[str, dict] = {}
         self.pairings: set[str] = set()
@@ -48,25 +54,64 @@ class FakeSyncServer:
         self.before_put_logbook = None
         self.fail_acks = 0
 
-    def publish(self, document: dict, device_name: str = "Phone", *, from_revision: int | None = None) -> None:
-        """Another device uploads ``document`` (continuing from ``from_revision`` when given)."""
-        if from_revision is not None and from_revision < self.revision:
-            self.forks[self.revision + 1] = from_revision
+    @property
+    def stored(self) -> dict | None:
+        return self.rows or None
+
+    def publish(
+        self, document: dict, device_name: str = "Phone", *, from_revision: int | None = None, changes: bool = False
+    ) -> None:
+        """Another device uploads ``document``: only its changes from the latest revision when
+        ``changes``, otherwise a full copy (continuing from ``from_revision`` when given)."""
+        if changes:
+            self._store(self.revision + 1, "patch", {"changes": diff(self.document, document), "digest": digest(document)})
+        else:
+            if from_revision is not None and from_revision < self.revision:
+                self.forks[self.revision + 1] = from_revision
+            self._store(self.revision + 1, "full", document)
         self.revision += 1
         self.document = deepcopy(document)
-        self.stored = deepcopy(document)
         self.updated_by = device_name
 
+    def _store(self, revision: int, kind: str, body: dict) -> None:
+        self.rows[(revision, kind)] = {"body": deepcopy(body), "size": len(json.dumps(body))}
+
     def expire(self) -> None:
-        self.stored = None
+        self.rows.clear()
         self.media.clear()
 
     def _purge(self) -> None:
-        if self.stored is not None and not self.pairings and all(
-            item["synced"] >= self.revision for item in self.devices.values()
-        ):
-            self.stored = None
+        oldest = min((item["synced"] for item in self.devices.values()), default=0)
+        fulls = {revision for revision, kind in self.rows if kind == "full"}
+        patches = {revision for revision, kind in self.rows if kind == "patch"}
+        kept_full = max(fulls) if fulls and (max(fulls) > oldest or self.pairings) else None
+        for revision in fulls:
+            if kept_full is None or revision < kept_full:
+                del self.rows[(revision, "full")]
+        applied = oldest if kept_full is None else min(oldest, kept_full)
+        restart = max((revision for revision in fulls if revision not in patches), default=0)
+        for revision in patches:
+            if revision <= applied or revision < restart:
+                del self.rows[(revision, "patch")]
         self.media = {key: item for key, item in self.media.items() if item["recipients"]}
+
+    def _plan(self, own: int) -> tuple[int | None, int] | None:
+        """``(full copy revision or None, revision the patches start after)`` for a device at ``own``."""
+        patches = {revision: row["size"] for (revision, kind), row in self.rows.items() if kind == "patch"}
+        full = max(((revision, row["size"]) for (revision, kind), row in self.rows.items() if kind == "full"), default=None)
+
+        def chain(start: int) -> int | None:
+            needed = range(start + 1, self.revision + 1)
+            return sum(patches[revision] for revision in needed) if all(revision in patches for revision in needed) else None
+
+        own_cost = chain(own) if own >= 1 else None
+        tail = chain(full[0]) if full is not None else None
+        full_cost = full[1] + tail if full is not None and tail is not None else None
+        if own_cost is not None and (full_cost is None or own_cost <= full_cost):
+            return None, own
+        if full is not None and full_cost is not None:
+            return full[0], full[0]
+        return None
 
     def _sources(self, device: dict, own: int) -> list[dict]:
         if own >= self.revision:
@@ -142,35 +187,76 @@ class FakeSyncServer:
             device["synced"] = own
             self._purge()
             if known == self.revision:
-                share = self.stored is None and self.revision > 0 and (bool(self.pairings) or any(
-                    item["synced"] < self.revision for item in self.devices.values() if item is not device
+                share = self.revision > 0 and ((bool(self.pairings) and self._plan(0) is None) or any(
+                    item["synced"] < self.revision and self._plan(item["synced"]) is None
+                    for item in self.devices.values() if item is not device
                 ))
                 return 304, {"x-sync-share": "1" if share else "0"}, b""
-            result = {"revision": self.revision, "updatedBy": self.updated_by, "stored": self.stored is not None,
-                      "document": deepcopy(self.stored)}
-            if self.stored is not None:
-                result["forked"] = bool(own) and any(start < own < end for end, start in self.forks.items())
+            result = {"revision": self.revision, "updatedBy": self.updated_by, "stored": bool(self.rows),
+                      "document": None, "documentRevision": None, "changes": []}
+            plan = self._plan(own)
+            if plan is not None:
+                full_revision, start = plan
+                if full_revision is not None:
+                    result["document"] = deepcopy(self.rows[(full_revision, "full")]["body"])
+                    result["documentRevision"] = full_revision
+                    result["forked"] = bool(own) and any(begin < own < end for end, begin in self.forks.items())
+                result["changes"] = [
+                    {"revision": revision, **deepcopy(self.rows[(revision, "patch")]["body"])}
+                    for revision in range(start + 1, self.revision + 1)
+                ]
+                if self.corrupt_next_changes and result["changes"]:
+                    self.corrupt_next_changes = False
+                    result["changes"][-1]["digest"] = "crc32:00000000:0"
+                self.downloads.append("full" if full_revision is not None else "changes")
             elif self.revision:
                 sources = self._sources(device, own)
                 result["waitingFor"] = [item["name"] for item in sources]
                 result["canUpload"] = not sources
             return _json(200, result)
-        if method == "PUT" and path == "/logbook":
+        if method in {"PUT", "PATCH"} and path == "/logbook":
             if self.before_put_logbook:
                 hook, self.before_put_logbook = self.before_put_logbook, None
                 hook()
             if headers.get("If-Match") != f'"{self.revision}"':
                 return _json(412, {"error": "Stale revision", "revision": self.revision})
+            uploaded = json.loads(gzip.decompress(body))
+            if method == "PATCH":
+                if not self.revision:
+                    return _json(409, {"error": "Upload the whole logbook before uploading changes to it."})
+                updated = apply_changes(self.document, uploaded["changes"])
+                assert digest(updated) == uploaded["digest"]
+                self._store(self.revision + 1, "patch", uploaded)
+                self.revision += 1
+                self.document = updated
+                self.updated_by = device["name"]
+                self.uploads.append("changes")
+                return _json(200, {"revision": self.revision})
             from_revision = None
-            if self.stored is None and self.revision and headers.get("X-Sync-Replace") != "1":
+            if self.revision and headers.get("X-Sync-Replace") != "1":
                 own = min(self._revision_header(headers, "X-Sync-Base") or 0, self.revision)
-                sources = self._sources(device, own)
-                if sources:
-                    names = [item["name"] for item in sources]
-                    return _json(409, {"error": f"Waiting for {' and '.join(names)} to share the latest changes.", "waitingFor": names})
-                from_revision = own
-            self.publish(json.loads(gzip.decompress(body)), device["name"], from_revision=from_revision)
+                if own < self.revision and self._plan(own) is None:
+                    sources = self._sources(device, own)
+                    if sources:
+                        names = [item["name"] for item in sources]
+                        return _json(409, {"error": f"Waiting for {' and '.join(names)} to share the latest changes.", "waitingFor": names})
+                    from_revision = own
+            self.publish(uploaded, device["name"], from_revision=from_revision)
+            self.uploads.append("full")
+            self._purge()
             return _json(200, {"revision": self.revision})
+        if method == "PUT" and path == "/logbook/snapshot":
+            revision = self._revision_header(headers, "If-Match")
+            if revision is None or not 1 <= revision <= self.revision:
+                return _json(412, {"error": "Stale revision", "revision": self.revision})
+            shared = json.loads(gzip.decompress(body))
+            if revision == self.revision:
+                assert digest(shared) == digest(self.document)
+            if max((number for number, kind in self.rows if kind == "full"), default=0) < revision:
+                self._store(revision, "full", shared)
+                self._purge()
+            self.uploads.append("snapshot")
+            return _json(200, {"revision": revision, "stored": (revision, "full") in self.rows})
         if method == "POST" and path == "/ack":
             if self.fail_acks > 0:
                 self.fail_acks -= 1
@@ -327,6 +413,66 @@ def test_two_computers_share_records_and_media(tmp_path: Path, server: FakeSyncS
     assert first_sync.status()["baseRevision"] == second_sync.status()["baseRevision"] == server.revision
     unchanged = first_sync.run()
     assert unchanged["changed"] is False and unchanged["pendingTransfers"] is False
+
+
+def test_a_new_trip_travels_as_a_change_not_the_whole_logbook(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared", notes="x" * 5000)]))
+    uploaded = len(server.uploads)
+    save(first, {**document(first), "trips": [*document(first)["trips"], trip("new-trip")]})
+
+    sent = first_sync.run()
+    assert sent["pushed"] is True and sent["upload"] == "changes" and server.uploads[uploaded:] == ["changes"]
+    assert list(server.rows) == [(server.revision, "patch")]
+    assert server.rows[(server.revision, "patch")]["body"]["changes"] == [
+        {"op": "set", "path": ["trips", {"id": "new-trip"}], "value": trip("new-trip")}]
+
+    received = second_sync.run()
+    assert received["pulled"] is True and received["pushed"] is False and received["download"] == "changes"
+    assert trip_ids(second) == ["shared", "new-trip"] and document(second) == server.document
+    assert server.stored is None
+    assert first_sync.run()["download"] is None
+
+
+def test_changes_that_do_not_fit_this_computer_fall_back_to_a_full_copy(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
+    save(first, {**document(first), "trips": [*document(first)["trips"], trip("new-trip")]})
+    first_sync.run()
+    # An open pairing code keeps a full copy on the website, next to the change.
+    invite(first_sync)
+    assert sorted(server.rows) == [(server.revision, "full"), (server.revision, "patch")]
+
+    server.corrupt_next_changes = True
+    received = second_sync.run()
+    assert received["download"] == "full" and server.downloads[-2:] == ["changes", "full"]
+    assert trip_ids(second) == ["shared", "new-trip"]
+
+
+def test_changes_from_another_device_are_applied_and_merged(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
+    phone = deepcopy(server.document)
+    phone["trips"][0]["notes"] = "from the phone"
+    server.publish(phone, changes=True)
+    save(first, {**document(first), "trips": [*document(first)["trips"], trip("typed-here")]})
+
+    merged = first_sync.run()
+    assert merged["download"] == "changes" and merged["upload"] == "changes"
+    assert trip_ids(first) == ["shared", "typed-here"] and document(first)["trips"][0]["notes"] == "from the phone"
+    assert second_sync.run()["download"] == "changes"
+    assert document(second) == document(first) == server.document
+
+
+def test_text_with_a_lone_surrogate_syncs(tmp_path: Path, server: FakeSyncServer) -> None:
+    # A phone can send half an emoji: JSON keeps it escaped, UTF-8 cannot hold it.
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
+    phone = deepcopy(server.document)
+    phone["trips"][0]["title"] = "Kings \ud83c"
+    server.publish(phone, changes=True)
+    save(first, {**document(first), "trips": [*document(first)["trips"], trip("typed-here", notes="\udc1f")]})
+
+    merged = first_sync.run()
+    assert merged["upload"] == "changes" and document(first)["trips"][0]["title"] == "Kings \ud83c"
+    assert second_sync.run()["download"] == "changes"
+    assert document(second) == document(first) == server.document
 
 
 def test_conflicting_edits_are_listed_and_can_be_switched(tmp_path: Path, server: FakeSyncServer) -> None:
@@ -508,11 +654,13 @@ def test_device_that_missed_the_copy_waits_for_one_that_has_it(tmp_path: Path, s
     assert status["waitingFor"] == ["First"] and status["baseRevision"] == base_revision
     assert sorted(trip_ids(second)) == ["from-second", "shared"]
 
-    # The website asks the first computer to share its copy again.
+    # The website asks the first computer to share a full copy for the device that missed the changes.
     shared = first_sync.run()
-    assert shared["pushed"] is True and shared["pendingTransfers"] is True
+    assert shared["pushed"] is False and shared["upload"] == "snapshot" and shared["pendingTransfers"] is True
+    assert server.uploads[-1] == "snapshot"
     received = second_sync.run()
     assert received["pulled"] is True and received["pushed"] is True
+    assert received["download"] == "full" and received["upload"] == "changes"
     assert sorted(trip_ids(second)) == ["from-first", "from-second", "shared"]
     assert second_sync.status().get("waitingFor") is None
     first_sync.run()
@@ -597,8 +745,8 @@ def test_sync_routes_require_csrf_hide_the_token_and_sync_in_the_background(tmp_
     assert code.status_code == 201 and code.get_json()["code"]
     if service._worker is not None:
         service._worker.join(10)
-    # Showing a code shares this computer's copy for the joining device.
-    assert server.revision == 2 and server.stored is not None
+    # Showing a code shares a full copy of the latest revision for the joining device.
+    assert server.revision == 1 and server.stored is not None and server.uploads == ["full", "snapshot"]
     devices = fish.client.get("/api/sync/devices").get_json()["devices"]
     assert [item["name"] for item in devices] == ["Office"]
     again = fish.client.post("/api/sync/create", json={}, headers={"X-CSRF-Token": token})

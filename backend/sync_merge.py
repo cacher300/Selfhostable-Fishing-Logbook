@@ -125,7 +125,7 @@ def _capped(value: Any) -> tuple[bool, Any]:
     if value is MISSING:
         return True, MISSING
     encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    if len(encoded.encode("utf-8")) > MAX_CONFLICT_VALUE_BYTES:
+    if len(encoded.encode("utf-8", "surrogatepass")) > MAX_CONFLICT_VALUE_BYTES:
         return False, None
     return True, value
 

@@ -1,20 +1,26 @@
 """Logbook sync between this desktop app and the Great Lakes Trolling website.
 
-The website only relays: it holds the latest logbook copy and new photos and
-videos until every connected device has them (at most a day), then deletes
-them. This module keeps the device credentials and the last agreed document
-(the merge *base*) under ``<data_dir>/sync`` and runs a sync:
+The website only relays: it holds logbook changes and new photos and videos
+until every connected device has them (at most a day), then deletes them. Only
+changes travel: a device uploads what it changed since the latest revision (see
+:mod:`backend.sync_patch`), and the others apply those changes to their copy.
+A full copy is only sent for the first upload, for a device that joins or missed
+changes that expired, and when a copy continues from an older revision. This
+module keeps the device credentials and the last agreed document (the merge
+*base*) under ``<data_dir>/sync`` and runs a sync:
 
-1. Fetch the latest revision, sending the revision of the base. When it is
-   already the latest, nothing is downloaded (the website may still ask this
-   computer to share its copy again for a device that missed it). When the
-   website no longer holds the latest copy, wait for a device that has it,
-   unless no device does and this computer may upload its own.
+1. Fetch what changed since the revision of the base and apply it to the base.
+   When the base is already the latest, nothing is downloaded (the website may
+   still ask this computer to share a full copy for a device that missed the
+   changes). When the changes do not fit the base, download a full copy instead.
+   When the website no longer holds what this computer needs, wait for a device
+   that has the latest revision, unless no device does and this computer may
+   upload its own.
 2. Three-way merge with :mod:`backend.sync_merge` (without a base when the
    copy continues from an older revision than this computer's), then validate.
 3. Upload media this computer's changes added, and media other devices asked
-   for, then upload the merged document with ``If-Match`` (a newer upload from
-   another device restarts the loop).
+   for, then upload the changes from the latest revision to the merged document
+   with ``If-Match`` (a newer upload from another device restarts the loop).
 4. Download media this computer lacks and write the merged document locally
    with the usual revision check (a local edit in between restarts the loop).
 5. Record the merged document as the new base, then tell the website what was
@@ -45,7 +51,8 @@ from .logbook_store import LogbookStorageError, validate_logbook
 from .media_service import referenced_uploads, scrub_private_photo_metadata
 from .shared_trip_archive import ArchiveMedia
 from .storage import RevisionConflict, Storage
-from .sync_client import StaleRevision, SyncClient, SyncRemoteError, Transport, urllib_transport
+from .sync_client import StaleRevision, SyncClient, SyncRemoteError, Transport, json_bytes, urllib_transport
+from .sync_patch import PatchError, apply_changes, diff, digest
 from .sync_merge import (
     MAX_CONFLICTS,
     SyncMergeError,
@@ -96,6 +103,36 @@ class SyncError(RuntimeError):
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _remote_document(fetched: dict, base: tuple[int, dict] | None) -> tuple[dict | None, str | None]:
+    """The website's latest revision rebuilt from what it sent, and whether it came as ``"full"`` or ``"changes"``.
+
+    ``(None, None)`` when the website sent nothing usable. Raises :class:`PatchError`
+    when the changes do not lead to exactly the latest revision from this computer's copy.
+    """
+    changes = fetched.get("changes") or []
+    document = fetched.get("document")
+    if document is not None:
+        start, start_revision, download = document, fetched.get("documentRevision"), "full"
+    elif changes:
+        if base is None:
+            raise PatchError("This computer has no copy to apply the changes to.")
+        start, start_revision, download = base[1], base[0], "changes"
+    else:
+        return None, None
+    if not isinstance(start_revision, int):
+        raise PatchError("The synced logbook copy has no revision.")
+    for expected, item in enumerate(changes, start_revision + 1):
+        if item.get("revision") != expected:
+            raise PatchError("The synced logbook changes are incomplete.")
+        start = apply_changes(start, item["changes"])
+    if start_revision + len(changes) != fetched["revision"]:
+        raise PatchError("The synced logbook changes are incomplete.")
+    expected_digest = changes[-1].get("digest") if changes else None
+    if expected_digest is not None and digest(start) != expected_digest:
+        raise PatchError("The synced logbook changes led to a different logbook than on the other device.")
+    return start, download
 
 
 def default_device_name() -> str:
@@ -267,8 +304,7 @@ class LogbookSyncService:
             return None
 
     def _write_base(self, revision: int, document: dict) -> None:
-        content = json.dumps({"revision": revision, "document": document}, ensure_ascii=False, separators=(",", ":"))
-        _atomic_write(self._base_path, gzip.compress(content.encode("utf-8"), 6))
+        _atomic_write(self._base_path, gzip.compress(json_bytes({"revision": revision, "document": document}), 6))
 
     def _clear(self) -> None:
         self._base_path.unlink(missing_ok=True)
@@ -526,27 +562,38 @@ class LogbookSyncService:
         others = any(isinstance(item, dict) and not item.get("current") for item in vault.get("devices") or [])
         uploads = _Uploads(int(limits.get("maxMediaBytes") or 0))
         downloaded = 0
+        # Set when the changes from the website did not fit this computer's copy: download a full copy instead.
+        full_copy = False
         for _attempt in range(MAX_ATTEMPTS):
             base = self._read_base()
             base_revision = base[0] if base else None
             merge_base = base[1] if base else None
             snapshot = self.storage.logbook.read()
             local = deepcopy(snapshot.document)
-            fetched = client.get_logbook(base_revision)
+            fetched = client.get_logbook(None if full_copy else base_revision)
             server_media = _ServerMedia(client)
             conflicts: list[dict] = []
             notes: list[str] = []
             forked = False
-            # Upload even an unchanged copy: another device is waiting for it, or this copy continues the logbook.
+            download = None
+            # Another device is waiting for a full copy of the latest revision.
+            share = bool(fetched["notModified"] and fetched.get("share"))
+            # Upload this computer's whole copy: it continues the logbook from an older revision.
             force_upload = False
             if fetched["notModified"]:
                 assert base is not None
                 remote_revision, remote, remote_device = base[0], base[1], None
                 remote_holds = base[0]
-                force_upload = bool(fetched.get("share"))
             else:
-                remote_revision, remote, remote_device = fetched["revision"], fetched.get("document"), fetched.get("updatedBy")
+                remote_revision, remote_device = fetched["revision"], fetched.get("updatedBy")
                 remote_holds = remote_revision
+                try:
+                    remote, download = _remote_document(fetched, base)
+                except PatchError:
+                    if full_copy:
+                        raise SyncError("The synced logbook could not be read. Try again in a moment.", 502) from None
+                    full_copy = True
+                    continue
                 if remote is None and remote_revision > 0 and strategy != "use-local":
                     if not fetched.get("canUpload"):
                         return self._waiting(client, server_media, snapshot.revision, base_revision, strategy, fetched["waitingFor"], uploads, pending_media, warnings)
@@ -583,12 +630,28 @@ class LogbookSyncService:
             added = referenced_uploads(merged) - (referenced_uploads(remote) if remote is not None else set())
             self._upload_media(client, server_media, sorted(added) if others else [], uploads, warnings)
             self._upload_media(client, server_media, sorted(server_media.wanted()), uploads, warnings)
-            if remote is None or force_upload or not json_equal(merged, remote):
+            upload = None
+            if remote is None or force_upload or share or not json_equal(merged, remote):
                 self._activity("uploading")
                 try:
-                    revision = client.put_logbook(
-                        merged, remote_revision, base_revision=remote_holds, replace=strategy == "use-local"
-                    )
+                    if remote is None or force_upload:
+                        revision = client.put_logbook(
+                            merged, remote_revision, base_revision=remote_holds, replace=strategy == "use-local"
+                        )
+                        upload = "full"
+                    else:
+                        # ``remote`` is exactly the website's latest revision, so the other devices
+                        # can apply the changes made to it.
+                        if share:
+                            try:
+                                client.put_snapshot(remote, remote_revision)
+                                upload = "snapshot"
+                            except StaleRevision:
+                                pass
+                        changes = diff(remote, merged)
+                        if changes:
+                            revision = client.patch_logbook(changes, digest(merged), remote_revision)
+                            upload = "changes"
                 except StaleRevision:
                     continue
                 except SyncRemoteError as error:
@@ -648,9 +711,11 @@ class LogbookSyncService:
                 "waiting": False,
                 "waitingFor": [],
                 # Sync again soon: media are still on their way, or a device is waiting for this computer.
-                "pendingTransfers": bool(missing) or uploads.blocked or (force_upload and fetched["notModified"]),
+                "pendingTransfers": bool(missing) or uploads.blocked or share,
                 "missingMedia": sorted([list(key) for key in missing]),
                 "acked": acked,
+                "upload": upload,
+                "download": download,
             }
             return result, conflicts, notes, warnings
         raise SyncError("The logbook kept changing during the sync. Try again in a moment.", 409)
