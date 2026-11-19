@@ -1252,3 +1252,165 @@
     transition: none;
   }
 }
+
+.logbook-sync {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.logbook-sync-setup,
+.logbook-sync-connected {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.logbook-sync-setup[hidden],
+.logbook-sync-connected[hidden],
+.logbook-sync-pairing[hidden] {
+  display: none;
+}
+
+.logbook-sync-choice {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-soft);
+}
+
+.logbook-sync-choice > div:first-child,
+.logbook-sync-summary > div,
+.logbook-sync-conflict > div:first-child,
+.logbook-sync-conflicts-header,
+.logbook-sync-devices li > div {
+  display: grid;
+  gap: 4px;
+}
+
+.logbook-sync-choice strong,
+.logbook-sync-summary strong,
+.logbook-sync-conflict strong,
+.logbook-sync-conflicts-header strong,
+.logbook-sync-devices strong {
+  font-size: 14px;
+}
+
+.logbook-sync-choice span,
+.logbook-sync-summary span,
+.logbook-sync-conflict span,
+.logbook-sync-conflicts-header span,
+.logbook-sync-devices span,
+.logbook-sync-pairing span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.logbook-sync-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.logbook-sync p,
+.logbook-sync-messages {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.logbook-sync-messages {
+  padding-left: 18px;
+}
+
+.logbook-sync .logbook-sync-error,
+.logbook-sync-status[data-type="error"],
+#logbookSyncStatus[data-type="error"] {
+  color: var(--danger);
+}
+
+.logbook-sync-pairing {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-soft);
+}
+
+.logbook-sync-code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+.logbook-sync-conflicts {
+  display: grid;
+  gap: 12px;
+}
+
+.logbook-sync-conflicts:empty {
+  display: none;
+}
+
+.logbook-sync-conflict {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.logbook-sync-conflict dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.logbook-sync-conflict dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.logbook-sync-conflict dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.logbook-sync-details summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.logbook-sync-details[open] > summary {
+  margin-bottom: 10px;
+}
+
+.logbook-sync-details > p {
+  margin-bottom: 10px;
+}
+
+.logbook-sync-devices ul {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.logbook-sync-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}

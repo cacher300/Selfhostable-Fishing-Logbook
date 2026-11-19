@@ -169,7 +169,7 @@ Application (read once by `AppConfig.from_env()`): `HOST` (default `127.0.0.1`),
 `FISH_DATA_DIR` overrides the local runtime data directory. Browser tests set it
 to a disposable temporary directory so they cannot touch personal logbook data.
 
-Great Lakes conditions: the desktop browser calls the same public `/api/v1` API as mobile. `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`) selects the compatible API host and must allow cross-origin requests when it differs from the desktop origin. `GREAT_LAKES_CACHE_DIR` controls the local cache for depth contour indexes; it is disposable and is never part of a backup.
+Great Lakes conditions: the desktop browser calls the same public `/api/v1` API as mobile. `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`) selects the compatible API host and must allow cross-origin requests when it differs from the desktop origin. Logbook Sync calls the same host's `/api/v1/sync` from the Flask server. To try it against a local website, run the great-lakes app and set `GREAT_LAKES_API_URL=http://127.0.0.1:<port>`. `GREAT_LAKES_CACHE_DIR` controls the local cache for depth contour indexes; it is disposable and is never part of a backup.
 Launcher: `APP_URL`, `CONTAINER_NAME`, and `LEGACY_CONTAINER_NAME`.
 
 Browser tests use Node.js 22+ and Playwright for Chromium. Run `npm ci`,

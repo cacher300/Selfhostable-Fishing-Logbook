@@ -85,6 +85,44 @@ Accepts multipart field `archive` containing a `.trip` file (ZIP) and returns it
 
 Accepts multipart `archive` containing a `.trip` file (ZIP), JSON `personMappings` (`sourcePersonId` to existing local person ID), `duplicateAction` (`add`, `replace`, or `keep-local`), and `replacementTripId` for `replace`. It merges the one imported trip without replacing unrelated logbook data. Imported media is copied under collision-free filenames. `replace` is allowed only for a candidate returned by preview.
 
+## Logbook Sync
+
+These routes connect this logbook to the Great Lakes Trolling website (`GREAT_LAKES_API_URL`, default `https://greatlakestrolling.com`) so desktop and mobile keep one shared logbook. Flask calls the website's `/api/v1/sync` API server-side with a per-device token stored in `<data_dir>/sync/state.json`; the token is never returned to the browser. Syncs run in a background thread, and routes that start one reply `202` with the current status. Poll `GET /api/sync` until `running` is false. Mutating routes need the usual `X-CSRF-Token` header.
+
+Errors are `{"error": "..."}`. `503` with `offline: true` means the website could not be reached. A `409` with `needsReconnect: true` means this computer's access was removed. Other website refusals, such as an invalid pairing code, are `400`, and unexpected website failures are `502`.
+
+### `GET /api/sync`
+
+Returns `connected`, `running`, `activity` (`phase`, `done`, `total`), `serverUrl`, `defaultDeviceName`, `vaultId`, `deviceId`, `deviceName`, `baseRevision`, `lastSyncAt`, `lastAttemptAt`, `lastError`, `needsReconnect`, `lastResult` (`pushed`, `pulled`, `changed`, `uploadedMedia`, `downloadedMedia`, `conflicts`, `strategy`), `localRevision`, `conflicts`, `notes`, and `warnings`.
+
+### `POST /api/sync/create`
+
+Body `{deviceName}`. Creates a new shared logbook on the website containing this computer's logbook and media, then starts the first sync (`202`). Returns `409` when this computer is already connected.
+
+### `POST /api/sync/pair`
+
+Body `{code, deviceName, strategy}`. Joins an existing shared logbook with a pairing code from another device, then starts the first sync. With `strategy` `merge` (default), records from both sides are kept. With `use-remote`, this computer's logbook is replaced by the shared one.
+
+### `POST /api/sync/run`
+
+Body `{strategy?}`. Starts a sync (`202`), or returns `409` while one is running. With `merge` (default), a three-way merge runs against the last synced copy. `use-remote` replaces this computer's logbook with the shared copy, and `use-local` replaces the shared copy with this computer's logbook. The merged document is validated before it is saved on either side. Records changed on only one side are taken from that side. When both sides changed the same field, this computer's value is kept and a conflict is listed. A record deleted on one side and unchanged on the other is deleted. A record deleted on one side but edited on the other is kept and listed as a conflict. Records still referenced by merged data are restored.
+
+### `POST /api/sync/pairing-code`
+
+Returns `201 {code, expiresAt, expiresInSeconds}`. The single-use code expires after 10 minutes.
+
+### `GET /api/sync/devices` and `DELETE /api/sync/devices/<device_id>`
+
+Lists the connected devices, or removes one. Removing this computer disconnects it.
+
+### `POST /api/sync/disconnect`
+
+Revokes this computer's access when the website is reachable and forgets the local sync state. The logbook and media on this computer are not changed.
+
+### `POST /api/sync/conflicts/dismiss` and `POST /api/sync/conflicts/resolve`
+
+Body `{id}`, or `{all: true}` to dismiss every listed conflict. Dismiss keeps the merged value. Resolve switches the field to the other device's value, saves the logbook (the response includes the new `localRevision`), and starts a sync.
+
 ## Environmental Proxies
 
 These routes accept only allowlisted query keys and use a 20-second upstream timeout.

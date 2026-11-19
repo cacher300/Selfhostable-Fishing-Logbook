@@ -4,7 +4,7 @@ import { installBrowserEnv, okJson, setFetch } from "./helpers/browser-env.mjs";
 installBrowserEnv();
 const { defaults } = await import("../static/js/app-defaults.js");
 const appState = await import("../static/js/app-state.js");
-const { commit, replaceState } = await import("../static/js/store.js");
+const { commit, exclusive, onCommitted, replaceState } = await import("../static/js/store.js");
 
 function validDocument(overrides = {}) {
   return {
@@ -104,4 +104,28 @@ function validDocument(overrides = {}) {
   });
   await commit((draft) => { draft.settings.theme = "dark"; });
   assert.equal(savedRevision, '"100"', "a successful reload restores revision-checked saves");
+}
+
+{
+  replaceState(validDocument(), { revision: '"200"' });
+  const order = [];
+  let notified = 0;
+  const unsubscribe = onCommitted(() => { notified += 1; });
+  setFetch(async (url) => {
+    if (url === "/api/csrf-token") return okJson({ csrfToken: "test-token" });
+    order.push("save");
+    return okJson({}, { headers: { ETag: '"201"' } });
+  });
+
+  const saving = commit((draft) => { draft.trips.push({ id: "synced", title: "Synced" }); });
+  const reload = exclusive(async () => { order.push("exclusive"); });
+  await Promise.all([saving, reload]);
+  assert.deepEqual(order, ["save", "exclusive"], "exclusive tasks wait for queued saves");
+  assert.equal(notified, 1, "listeners hear about saved commits");
+
+  await commit(() => {});
+  assert.equal(notified, 1, "a commit that saves nothing is not announced");
+  unsubscribe();
+  await commit((draft) => { draft.settings.theme = "light"; });
+  assert.equal(notified, 1, "unsubscribed listeners are not called");
 }
