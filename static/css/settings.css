@@ -1331,6 +1331,13 @@
   color: var(--danger);
 }
 
+.logbook-sync .logbook-sync-waiting {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
 .logbook-sync-pairing {
   display: grid;
   gap: 8px;

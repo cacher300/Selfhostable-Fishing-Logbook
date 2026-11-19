@@ -2,9 +2,10 @@
 //
 // The server runs each sync in the background (backend/sync_service.py). This
 // module shows the Settings controls, starts syncs (on load, shortly after
-// each saved change, and periodically while the page is visible), polls their
-// progress, and reloads the logbook when a sync brought in changes from
-// another device.
+// each saved change, periodically while the page is visible, and every 30
+// seconds while photos are on their way, another device is waiting or a
+// pairing code is shown), polls their progress, and reloads the logbook when
+// a sync brought in changes from another device.
 import { html, joinHtml, setHtml } from "./html.js";
 import { protectedFetch } from "./app-config.js";
 import { logbookRevision } from "./app-state.js";
@@ -16,6 +17,11 @@ const STARTUP_DELAY_MS = 1500;
 const PERIODIC_SYNC_MS = 5 * 60 * 1000;
 const RESUME_SYNC_AFTER_MS = 60 * 1000;
 const POLL_MS = 1500;
+// While photos are on their way or another device is waiting, sync again soon,
+// but stop after this many follow-ups in a row without a transfer.
+const FOLLOW_UP_MS = 30 * 1000;
+const MAX_FOLLOW_UPS = 20;
+const PAIRING_SYNC_MS = 30 * 1000;
 
 const PHASES = {
   starting: "Starting sync",
@@ -35,11 +41,15 @@ const CONFLICT_KINDS = {
 const syncEls = {};
 let syncStatus = null;
 let seenSyncAt = null;
+let seenAttemptAt;
 let pollTimer = 0;
 let autoTimer = 0;
+let followUpTimer = 0;
+let followUps = 0;
 let actionInProgress = false;
 let pairing = null;
 let pairingTimer = 0;
+let pairingSyncAt = 0;
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -90,6 +100,16 @@ export function syncResultText(result) {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
+function joinNames(names) {
+  if (names.length <= 1) return names[0] || "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export function syncWaitingText(names) {
+  const who = names?.length ? joinNames(names) : "your other device";
+  return `Waiting for ${who} to share the latest changes. The website keeps changes for about a day, so open the Fishing Logbook on ${who} to send them again. Changes made here are kept and will sync then.`;
+}
+
 export function conflictValueText(conflict, side) {
   if (conflict[`${side}Deleted`]) return "Deleted";
   if (conflict[`${side}TooLarge`]) return "Too large to show";
@@ -115,6 +135,9 @@ function summaryHtml(current) {
     if (current.needsReconnect) {
       rows.push(html`<p class="logbook-sync-error">This computer was removed from the synced logbook. Disconnect, then join again with a new pairing code.</p>`);
     }
+  } else if (current.waitingFor?.length) {
+    rows.push(html`<p class="logbook-sync-waiting">${syncWaitingText(current.waitingFor)}</p>`);
+    rows.push(html`<p>If that device is lost, remove it under Devices, or choose Replace the synced logbook under Fix a sync problem to share this computer's copy instead.${current.lastSyncAt ? ` Last synced ${formatWhen(current.lastSyncAt)}.` : ""}</p>`);
   } else if (current.lastSyncAt) {
     rows.push(html`<p>Last synced ${formatWhen(current.lastSyncAt)}. ${syncResultText(current.lastResult)}</p>`);
   } else {
@@ -165,22 +188,24 @@ function devicesHtml(payload) {
   const devices = payload?.devices || [];
   if (!devices.length) return html`<p>No devices.</p>`;
   const usage = payload.usage || {};
-  const usageText = usage.limitBytes
-    ? `${(Number(usage.bytes || 0) / 1048576).toFixed(1)} MB of ${(Number(usage.limitBytes) / 1048576).toFixed(0)} MB used.`
-    : "";
+  const held = Number(usage.bytes || 0);
+  const retention = Number(payload.retentionHours || 24);
+  const usageText = `The website only passes changes between your devices. ${held
+    ? `${(held / 1048576).toFixed(1)} MB is waiting there for devices that have not synced yet; it is deleted once they do, or after ${retention} hours.`
+    : "Nothing is waiting there right now."}`;
   return html`
     <ul>
       ${joinHtml(devices.map((device) => html`
         <li>
           <div>
             <strong>${device.name}${device.current ? " (this computer)" : ""}</strong>
-            <span>${device.platform}${device.lastSeenAt ? ` · last seen ${formatWhen(device.lastSeenAt)}` : ""}</span>
+            <span>${device.platform}${device.lastSeenAt ? ` · last seen ${formatWhen(device.lastSeenAt)}` : ""}${device.upToDate === false ? " · has not received the latest changes" : ""}</span>
           </div>
           ${device.current ? "" : html`<button class="button secondary" type="button" data-sync-remove-device="${device.id}" data-sync-device-name="${device.name}">Remove</button>`}
         </li>
       `))}
     </ul>
-    ${usageText ? html`<p>${usageText}</p>` : ""}
+    <p>${usageText}</p>
   `;
 }
 
@@ -197,6 +222,12 @@ function renderPairing() {
     clearInterval(pairingTimer);
     renderPairing();
     return;
+  }
+  // Sync while the code is open so the joining device gets this computer's
+  // copy and the photos it asks for without waiting for the periodic sync.
+  if (Date.now() - pairingSyncAt >= PAIRING_SYNC_MS) {
+    pairingSyncAt = Date.now();
+    startSync(undefined, { automatic: true });
   }
   syncEls.pairing.hidden = false;
   setHtml(syncEls.pairing, html`
@@ -238,10 +269,29 @@ async function refreshLogbook() {
   });
 }
 
+function scheduleFollowUp(current) {
+  clearTimeout(followUpTimer);
+  const result = current.lastResult || {};
+  if (current.lastError || !result.pendingTransfers) {
+    followUps = 0;
+    return;
+  }
+  if (result.changed || result.uploadedMedia || result.downloadedMedia) followUps = 0;
+  if (followUps >= MAX_FOLLOW_UPS) return;
+  followUps += 1;
+  followUpTimer = setTimeout(() => startSync(undefined, { automatic: true }), FOLLOW_UP_MS);
+}
+
 async function applyStatus(next) {
   syncStatus = next;
   clearTimeout(pollTimer);
   if (next.running) pollTimer = setTimeout(loadStatus, POLL_MS);
+  const attemptAt = next.lastAttemptAt || null;
+  if (!next.running && attemptAt !== seenAttemptAt) {
+    // The first status after page load is an old sync; the startup sync covers it.
+    if (seenAttemptAt !== undefined) scheduleFollowUp(next);
+    seenAttemptAt = attemptAt;
+  }
   const lastSyncAt = next.lastSyncAt || null;
   if (!next.running && lastSyncAt !== seenSyncAt) {
     seenSyncAt = lastSyncAt;
@@ -311,7 +361,7 @@ async function createVault() {
   await runAction(async () => {
     setSyncMessage("Creating your synced logbook…");
     await applyStatus(await syncRequest("/api/sync/create", { method: "POST", body: { deviceName: deviceName() } }));
-    setSyncMessage("Your logbook is uploading. Choose Add a device to connect your phone.", "success");
+    setSyncMessage("Your synced logbook is ready. Choose Add a device and keep this page open while your phone joins.", "success");
   }, syncEls.createButton);
 }
 
@@ -335,10 +385,13 @@ async function joinVault() {
 async function showPairingCode() {
   await runAction(async () => {
     pairing = await syncRequest("/api/sync/pairing-code", { method: "POST", body: {} });
+    // Creating the code started a sync on the server.
+    pairingSyncAt = Date.now();
     clearInterval(pairingTimer);
     pairingTimer = setInterval(renderPairing, 1000);
     renderPairing();
     setSyncMessage("");
+    loadStatus();
   }, syncEls.pairButton);
 }
 

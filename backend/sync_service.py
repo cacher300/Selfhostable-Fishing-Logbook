@@ -1,16 +1,25 @@
 """Logbook sync between this desktop app and the Great Lakes Trolling website.
 
-The website stores one shared copy of the logbook (a *vault*) plus its media.
-This module keeps the device credentials and the last agreed document (the
-merge *base*) under ``<data_dir>/sync`` and runs a sync:
+The website only relays: it holds the latest logbook copy and new photos and
+videos until every connected device has them (at most a day), then deletes
+them. This module keeps the device credentials and the last agreed document
+(the merge *base*) under ``<data_dir>/sync`` and runs a sync:
 
-1. Read the local document and the vault's current revision.
-2. Three-way merge them with :mod:`backend.sync_merge`, then validate.
-3. Upload media the vault lacks, then upload the merged document with
-   ``If-Match`` (a newer upload from another device restarts the loop).
+1. Fetch the latest revision, sending the revision of the base. When it is
+   already the latest, nothing is downloaded (the website may still ask this
+   computer to share its copy again for a device that missed it). When the
+   website no longer holds the latest copy, wait for a device that has it,
+   unless no device does and this computer may upload its own.
+2. Three-way merge with :mod:`backend.sync_merge` (without a base when the
+   copy continues from an older revision than this computer's), then validate.
+3. Upload media this computer's changes added, and media other devices asked
+   for, then upload the merged document with ``If-Match`` (a newer upload from
+   another device restarts the loop).
 4. Download media this computer lacks and write the merged document locally
    with the usual revision check (a local edit in between restarts the loop).
-5. Only then record the merged document as the new base.
+5. Record the merged document as the new base, then tell the website what was
+   saved and which media are still missing so it can delete what every device
+   has and other devices can send the rest.
 
 Syncs run in a background thread guarded by a lock file, so a long first
 upload cannot hit the Gunicorn request timeout and only one sync runs across
@@ -73,6 +82,7 @@ PUBLIC_STATE_KEYS = (
     "conflicts",
     "notes",
     "warnings",
+    "waitingFor",
 )
 
 
@@ -136,17 +146,24 @@ class _FileLock:
 
 
 class _ServerMedia:
-    """The website's media list, fetched at most once per sync attempt."""
+    """The website's media list, fetched at most once per sync attempt.
+
+    ``held`` media wait on the website for devices to download them;
+    ``wanted`` media are needed by other devices but not held.
+    """
 
     def __init__(self, client: SyncClient):
         self._client = client
         self._items: dict[tuple[str, str], dict] | None = None
+        self._wanted: set[tuple[str, str]] = set()
 
     def _load(self) -> dict[tuple[str, str], dict]:
         if self._items is None:
+            listing = self._client.list_media()
             self._items = {
-                (str(item.get("category")), str(item.get("filename"))): item for item in self._client.list_media()
+                (str(item.get("category")), str(item.get("filename"))): item for item in listing["media"]
             }
+            self._wanted = set(listing["wanted"])
         return self._items
 
     def has(self, key: tuple[str, str]) -> bool:
@@ -155,8 +172,27 @@ class _ServerMedia:
     def get(self, key: tuple[str, str]) -> dict | None:
         return self._load().get(key)
 
+    def held(self) -> set[tuple[str, str]]:
+        return set(self._load())
+
+    def wanted(self) -> set[tuple[str, str]]:
+        self._load()
+        return set(self._wanted)
+
     def add(self, key: tuple[str, str], metadata: dict, has_preview: bool) -> None:
         self._load()[key] = {"category": key[0], "filename": key[1], "metadata": metadata, "hasPreview": has_preview}
+
+
+class _Uploads:
+    """Media uploads across the attempts of one sync."""
+
+    def __init__(self, max_media_bytes: int):
+        self.max_media_bytes = max_media_bytes
+        self.count = 0
+        self.tried: set[tuple[str, str]] = set()
+        self.sent: set[tuple[str, str]] = set()
+        # The website is holding as much as it may until other devices download it.
+        self.blocked = False
 
 
 def _atomic_write(path: Path, content: bytes) -> None:
@@ -435,29 +471,45 @@ class LogbookSyncService:
             ) if state.get("token") else None)
             raise
 
+        missing_media = result.pop("missingMedia", [])
+        acked = result.pop("acked", False)
+
         def finish(state: dict) -> None:
             if not state.get("token"):
+                return
+            state.update(
+                lastAttemptAt=attempted_at,
+                lastError=None,
+                needsReconnect=False,
+                lastResult=result,
+                warnings=warnings[-MAX_WARNINGS:],
+                activity=None,
+            )
+            if result.get("waiting"):
+                # Nothing was saved: keep the chosen option for when the latest copy arrives.
+                state["waitingFor"] = result["waitingFor"]
+                if result.get("strategy") in {"use-remote", "use-local"}:
+                    state["pendingStrategy"] = result["strategy"]
                 return
             if notes:
                 kept_notes = notes[-MAX_WARNINGS:]
             else:
                 kept_notes = [] if result["changed"] else state.get("notes", [])
             state.update(
-                lastAttemptAt=attempted_at,
                 lastSyncAt=_now_iso(),
-                lastError=None,
-                needsReconnect=False,
-                lastResult=result,
                 localRevision=result.get("localRevision"),
                 conflicts=[*(state.get("conflicts") or []), *conflicts][-MAX_CONFLICTS:],
                 notes=kept_notes,
-                warnings=warnings[-MAX_WARNINGS:],
                 missingMedia=missing_media,
-                activity=None,
             )
+            # Without an acknowledgement, the next sync checks the media again and repeats it.
+            if acked:
+                state["ackedRevision"] = result["revision"]
+            else:
+                state.pop("ackedRevision", None)
             state.pop("pendingStrategy", None)
+            state.pop("waitingFor", None)
 
-        missing_media = result.pop("missingMedia", [])
         self._update_state(finish)
         return result
 
@@ -468,21 +520,46 @@ class LogbookSyncService:
         pending_media = {tuple(key) for key in state.get("missingMedia") or [] if isinstance(key, list) and len(key) == 2}
         warnings: list[str] = []
         self._activity("checking")
-        limits = (client.status().get("limits") or {})
-        max_media_bytes = int(limits.get("maxMediaBytes") or 0)
-        uploaded = downloaded = 0
+        vault = client.status()
+        limits = vault.get("limits") or {}
+        # Media sent while no other device is connected would not be kept; devices that join later ask for them.
+        others = any(isinstance(item, dict) and not item.get("current") for item in vault.get("devices") or [])
+        uploads = _Uploads(int(limits.get("maxMediaBytes") or 0))
+        downloaded = 0
         for _attempt in range(MAX_ATTEMPTS):
             base = self._read_base()
+            base_revision = base[0] if base else None
+            merge_base = base[1] if base else None
             snapshot = self.storage.logbook.read()
             local = deepcopy(snapshot.document)
-            fetched = client.get_logbook(base[0] if base else None)
-            if fetched is None:
-                assert base is not None
-                remote_revision, remote, remote_device = base[0], base[1], None
-            else:
-                remote_revision, remote, remote_device = fetched["revision"], fetched.get("document"), fetched.get("updatedBy")
+            fetched = client.get_logbook(base_revision)
+            server_media = _ServerMedia(client)
             conflicts: list[dict] = []
             notes: list[str] = []
+            forked = False
+            # Upload even an unchanged copy: another device is waiting for it, or this copy continues the logbook.
+            force_upload = False
+            if fetched["notModified"]:
+                assert base is not None
+                remote_revision, remote, remote_device = base[0], base[1], None
+                remote_holds = base[0]
+                force_upload = bool(fetched.get("share"))
+            else:
+                remote_revision, remote, remote_device = fetched["revision"], fetched.get("document"), fetched.get("updatedBy")
+                remote_holds = remote_revision
+                if remote is None and remote_revision > 0 and strategy != "use-local":
+                    if not fetched.get("canUpload"):
+                        return self._waiting(client, server_media, snapshot.revision, base_revision, strategy, fetched["waitingFor"], uploads, pending_media, warnings)
+                    # No connected device has a newer copy than this computer: continue from this computer's.
+                    remote, remote_holds, force_upload = merge_base, base_revision or 0, True
+                    if merge_base is None:
+                        notes.append("No other device had the synced logbook, so this computer's logbook is shared.")
+                elif remote is not None and fetched.get("forked"):
+                    forked = True
+                    notes.append(
+                        "The synced logbook continued from an older copy than this computer's, so both were combined. "
+                        "Records deleted on another device in the meantime may have come back."
+                    )
             if remote is None or strategy == "use-local":
                 merged = local
             elif strategy == "use-remote":
@@ -491,33 +568,50 @@ class LogbookSyncService:
                 if not valid:
                     raise SyncMergeError(f"The synced logbook is not valid on this computer ({message}). Nothing was changed.")
             else:
-                merged, conflicts, notes = merge_documents(
-                    base[1] if base else None,
+                merged, conflicts, merge_notes = merge_documents(
+                    None if forked else merge_base,
                     local,
                     remote,
                     self.validate,
-                    prefer="local" if base else "remote",
+                    prefer="local" if base or forked else "remote",
                 )
+                notes.extend(merge_notes)
                 for conflict in conflicts:
                     conflict["remoteDevice"] = remote_device
             revision = remote_revision
-            server_media = _ServerMedia(client)
             self._activity("uploading-media")
-            uploaded += self._upload_media(client, server_media, merged, max_media_bytes, warnings)
-            if remote is None or not json_equal(merged, remote):
+            added = referenced_uploads(merged) - (referenced_uploads(remote) if remote is not None else set())
+            self._upload_media(client, server_media, sorted(added) if others else [], uploads, warnings)
+            self._upload_media(client, server_media, sorted(server_media.wanted()), uploads, warnings)
+            if remote is None or force_upload or not json_equal(merged, remote):
                 self._activity("uploading")
                 try:
-                    revision = client.put_logbook(merged, remote_revision)
+                    revision = client.put_logbook(
+                        merged, remote_revision, base_revision=remote_holds, replace=strategy == "use-local"
+                    )
                 except StaleRevision:
                     continue
+                except SyncRemoteError as error:
+                    if error.status == 409 and isinstance(error.payload.get("waitingFor"), list):
+                        names = [str(name) for name in error.payload["waitingFor"]]
+                        return self._waiting(client, server_media, snapshot.revision, base_revision, strategy, names, uploads, pending_media, warnings)
+                    raise
             local_revision = snapshot.revision
             local_changed = not json_equal(merged, local)
-            referenced = referenced_uploads(merged)
-            wanted = (referenced - referenced_uploads(local)) | (pending_media & referenced)
+            held = server_media.held()
+            # A new revision, or one whose check was never acknowledged (a failed ack, a rejoin or an
+            # interrupted sync), checks every referenced file so the website learns which ones to request.
+            unchecked = state.get("ackedRevision") != revision
+            media: list[ArchiveMedia] = []
+            present: set[tuple[str, str]] = set()
             missing: set[tuple[str, str]] = set()
-            if local_changed or wanted:
-                self._activity("downloading-media")
-                media, missing = self._download_media(client, server_media, merged, wanted, warnings)
+            if local_changed or pending_media or held or unchecked:
+                present = self._present_media()
+                needed = referenced_uploads(merged) - present
+                if needed:
+                    self._activity("downloading-media")
+                    media, missing = self._download_media(client, server_media, merged, needed, warnings)
+            if local_changed or media:
                 self._activity("saving")
 
                 def commit() -> str:
@@ -533,84 +627,141 @@ class LogbookSyncService:
                     continue
                 downloaded += len(media)
             self._write_base(revision, merged)
+            saved = present | {(item.category, item.filename) for item in media}
+            received = sorted((held - uploads.sent) & saved)
+            acked = True
+            if revision != base_revision or received or missing != pending_media or unchecked:
+                try:
+                    client.ack(revision, received, sorted(missing))
+                except SyncRemoteError:
+                    acked = False
             result = {
                 "revision": revision,
                 "localRevision": local_revision,
                 "pushed": revision != remote_revision,
                 "pulled": local_changed,
                 "changed": local_changed or revision != remote_revision,
-                "uploadedMedia": uploaded,
+                "uploadedMedia": uploads.count,
                 "downloadedMedia": downloaded,
                 "conflicts": len(conflicts),
                 "strategy": strategy,
+                "waiting": False,
+                "waitingFor": [],
+                # Sync again soon: media are still on their way, or a device is waiting for this computer.
+                "pendingTransfers": bool(missing) or uploads.blocked or (force_upload and fetched["notModified"]),
                 "missingMedia": sorted([list(key) for key in missing]),
+                "acked": acked,
             }
             return result, conflicts, notes, warnings
         raise SyncError("The logbook kept changing during the sync. Try again in a moment.", 409)
 
+    def _waiting(
+        self,
+        client: SyncClient,
+        server_media: "_ServerMedia",
+        local_revision: str,
+        base_revision: int | None,
+        strategy: str,
+        waiting_for: list[str],
+        uploads: "_Uploads",
+        pending_media: set[tuple[str, str]],
+        warnings: list[str],
+    ) -> tuple[dict, list[dict], list[str], list[str]]:
+        """The latest changes are only on other devices: keep everything here until one shares them."""
+        self._activity("uploading-media")
+        self._upload_media(client, server_media, sorted(server_media.wanted()), uploads, warnings)
+        result = {
+            "revision": base_revision,
+            "localRevision": local_revision,
+            "pushed": False,
+            "pulled": False,
+            "changed": False,
+            "uploadedMedia": uploads.count,
+            "downloadedMedia": 0,
+            "conflicts": 0,
+            "strategy": strategy,
+            "waiting": True,
+            "waitingFor": waiting_for,
+            "pendingTransfers": True,
+            "missingMedia": sorted([list(key) for key in pending_media]),
+        }
+        return result, [], [], warnings
+
+    def _present_media(self) -> set[tuple[str, str]]:
+        return {
+            (str(item.get("category")), str(item.get("filename")))
+            for item in self.storage.media.list_gallery(sorted(UPLOAD_CATEGORIES), None)
+        }
+
     def _upload_media(
-        self, client: SyncClient, server_media: "_ServerMedia", document: dict, max_media_bytes: int, warnings: list[str]
-    ) -> int:
-        """Upload referenced media the website lacks (including files skipped by earlier syncs)."""
-        wanted = referenced_uploads(document)
-        if not wanted:
-            return 0
-        missing = sorted(key for key in wanted if not server_media.has(key))
-        uploaded = 0
-        for index, (category, filename) in enumerate(missing, start=1):
-            self._activity("uploading-media", done=index - 1, total=len(missing))
+        self,
+        client: SyncClient,
+        server_media: "_ServerMedia",
+        keys: list[tuple[str, str]],
+        uploads: "_Uploads",
+        warnings: list[str],
+    ) -> None:
+        """Upload ``keys`` this computer has and the website does not hold."""
+        pending = [key for key in keys if key not in uploads.tried and not server_media.has(key)]
+        for index, (category, filename) in enumerate(pending, start=1):
+            if uploads.blocked:
+                return
+            self._activity("uploading-media", done=index - 1, total=len(pending))
+            uploads.tried.add((category, filename))
             item = self.storage.media.shared_archive_item(category, filename)
             if item is None:
                 continue
-            if max_media_bytes and len(item.content) > max_media_bytes:
-                warnings.append(f"{filename} is larger than {max_media_bytes // (1024 * 1024)} MB and was not synced.")
+            if uploads.max_media_bytes and len(item.content) > uploads.max_media_bytes:
+                warnings.append(f"{filename} is larger than {uploads.max_media_bytes // (1024 * 1024)} MB and was not synced.")
                 continue
             metadata = {key: value for key, value in (item.metadata or {}).items() if not str(key).startswith("_")}
             if len(json.dumps(metadata).encode("utf-8")) > MAX_METADATA_BYTES:
                 metadata = {key: metadata[key] for key in ("name", "mimeType", "mediaType", "previewFilename") if key in metadata}
             preview = item.preview if item.preview and len(item.preview) <= MAX_PREVIEW_BYTES else None
             try:
-                client.put_media(category, filename, item.content, metadata or None, preview)
+                response = client.put_media(category, filename, item.content, metadata or None, preview)
             except SyncRemoteError as error:
+                if error.status == 507:
+                    uploads.blocked = True
+                    warnings.append(f"{error} Photos and videos still to send: {len(pending) - index + 1}.")
+                    return
                 if error.status not in {400, 413}:
                     raise
                 warnings.append(f"{filename} was not synced: {error}")
                 continue
+            if response.get("stored") is False:
+                continue
             server_media.add((category, filename), metadata, preview is not None)
-            uploaded += 1
-        return uploaded
+            uploads.sent.add((category, filename))
+            uploads.count += 1
 
     def _download_media(
         self,
         client: SyncClient,
         server_media: "_ServerMedia",
         merged: dict,
-        wanted: set[tuple[str, str]],
+        needed: set[tuple[str, str]],
         warnings: list[str],
     ) -> tuple[list[ArchiveMedia], set[tuple[str, str]]]:
-        """Fetch ``wanted`` media this computer lacks; returns ``(media, still_missing)``."""
-        if not wanted:
-            return [], set()
-        present = {
-            (item.get("category"), item.get("filename"))
-            for item in self.storage.media.list_gallery(sorted(UPLOAD_CATEGORIES), None)
-        }
-        needed = sorted(key for key in wanted if key not in present)
-        if not needed:
-            return [], set()
+        """Fetch the ``needed`` media the website holds; returns ``(media, still_missing)``."""
         media: list[ArchiveMedia] = []
         missing: set[tuple[str, str]] = set()
-        for index, (category, filename) in enumerate(needed, start=1):
-            self._activity("downloading-media", done=index - 1, total=len(needed))
-            entry = server_media.get((category, filename))
-            if entry is None:
+        available = sorted(key for key in needed if server_media.has(key))
+        missing.update(key for key in needed if not server_media.has(key))
+        for index, (category, filename) in enumerate(available, start=1):
+            self._activity("downloading-media", done=index - 1, total=len(available))
+            entry = server_media.get((category, filename)) or {}
+            try:
+                content = client.get_media(category, filename)
+                preview = client.get_media(category, filename, preview=True) if entry.get("hasPreview") else None
+            except SyncRemoteError as error:
+                if error.status != 404:
+                    raise
+                # Delivered to every other device or expired since the list was fetched.
                 missing.add((category, filename))
                 continue
-            content = client.get_media(category, filename)
             metadata = dict(entry.get("metadata") or {})
-            preview = None
-            if entry.get("hasPreview"):
-                preview = client.get_media(category, filename, preview=True)
+            if preview is not None:
                 preview_name = str(metadata.get("previewFilename") or f"{Path(filename).stem}.jpg")
                 if Path(preview_name).name != preview_name or preview_name in {"", ".", "..", PREVIEW_DIRNAME}:
                     preview_name = f"{Path(filename).stem}.jpg"
@@ -621,7 +772,8 @@ class LogbookSyncService:
             media.append(ArchiveMedia(category, filename, content, scrub_private_photo_metadata(metadata, merged), preview))
         if missing:
             warnings.append(
-                f"{len(missing)} photo or video file(s) are not on the website yet. "
-                "They will download after the device that added them syncs."
+                f"{len(missing)} photo or video file(s) are not on the website right now. "
+                "They will download after a device that has them syncs."
             )
         return media, missing
+

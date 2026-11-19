@@ -87,17 +87,17 @@ Accepts multipart `archive` containing a `.trip` file (ZIP), JSON `personMapping
 
 ## Logbook Sync
 
-These routes connect this logbook to the Great Lakes Trolling website (`GREAT_LAKES_API_URL`, default `https://greatlakestrolling.com`) so desktop and mobile keep one shared logbook. Flask calls the website's `/api/v1/sync` API server-side with a per-device token stored in `<data_dir>/sync/state.json`; the token is never returned to the browser. Syncs run in a background thread, and routes that start one reply `202` with the current status. Poll `GET /api/sync` until `running` is false. Mutating routes need the usual `X-CSRF-Token` header.
+These routes connect this logbook to the Great Lakes Trolling website (`GREAT_LAKES_API_URL`, default `https://greatlakestrolling.com`) so desktop and mobile keep one shared logbook. The website only relays the logbook: it holds a copy and uploaded media until every connected device has them, and never longer than 24 hours. Flask calls the website's `/api/v1/sync` API server-side with a per-device token stored in `<data_dir>/sync/state.json`; the token is never returned to the browser. Syncs run in a background thread, and routes that start one reply `202` with the current status. Poll `GET /api/sync` until `running` is false. Mutating routes need the usual `X-CSRF-Token` header.
 
 Errors are `{"error": "..."}`. `503` with `offline: true` means the website could not be reached. A `409` with `needsReconnect: true` means this computer's access was removed. Other website refusals, such as an invalid pairing code, are `400`, and unexpected website failures are `502`.
 
 ### `GET /api/sync`
 
-Returns `connected`, `running`, `activity` (`phase`, `done`, `total`), `serverUrl`, `defaultDeviceName`, `vaultId`, `deviceId`, `deviceName`, `baseRevision`, `lastSyncAt`, `lastAttemptAt`, `lastError`, `needsReconnect`, `lastResult` (`pushed`, `pulled`, `changed`, `uploadedMedia`, `downloadedMedia`, `conflicts`, `strategy`), `localRevision`, `conflicts`, `notes`, and `warnings`.
+Returns `connected`, `running`, `activity` (`phase`, `done`, `total`), `serverUrl`, `defaultDeviceName`, `vaultId`, `deviceId`, `deviceName`, `baseRevision`, `lastSyncAt`, `lastAttemptAt`, `lastError`, `needsReconnect`, `lastResult` (`pushed`, `pulled`, `changed`, `uploadedMedia`, `downloadedMedia`, `conflicts`, `strategy`, `waiting`, `waitingFor`, `pendingTransfers`), `localRevision`, `conflicts`, `notes`, `warnings`, and `waitingFor`. `waitingFor` lists the devices that have newer changes the website no longer holds; this computer's edits are kept and merged once one of them syncs. `pendingTransfers` means another sync should follow soon, for example because photos are still being exchanged.
 
 ### `POST /api/sync/create`
 
-Body `{deviceName}`. Creates a new shared logbook on the website containing this computer's logbook and media, then starts the first sync (`202`). Returns `409` when this computer is already connected.
+Body `{deviceName}`. Creates a new shared logbook on the website, then starts the first sync (`202`). Because no other device is connected yet, the website does not keep the copy. Returns `409` when this computer is already connected.
 
 ### `POST /api/sync/pair`
 
@@ -105,11 +105,11 @@ Body `{code, deviceName, strategy}`. Joins an existing shared logbook with a pai
 
 ### `POST /api/sync/run`
 
-Body `{strategy?}`. Starts a sync (`202`), or returns `409` while one is running. With `merge` (default), a three-way merge runs against the last synced copy. `use-remote` replaces this computer's logbook with the shared copy, and `use-local` replaces the shared copy with this computer's logbook. The merged document is validated before it is saved on either side. Records changed on only one side are taken from that side. When both sides changed the same field, this computer's value is kept and a conflict is listed. A record deleted on one side and unchanged on the other is deleted. A record deleted on one side but edited on the other is kept and listed as a conflict. Records still referenced by merged data are restored.
+Body `{strategy?}`. Starts a sync (`202`), or returns `409` while one is running. With `merge` (default), a three-way merge runs against the last synced copy. `use-remote` replaces this computer's logbook with the shared copy, and `use-local` replaces the shared copy with this computer's logbook, even when another device has newer changes the website no longer holds. The merged document is validated before it is saved on either side. Records changed on only one side are taken from that side. When both sides changed the same field, this computer's value is kept and a conflict is listed. A record deleted on one side and unchanged on the other is deleted. A record deleted on one side but edited on the other is kept and listed as a conflict. Records still referenced by merged data are restored.
 
 ### `POST /api/sync/pairing-code`
 
-Returns `201 {code, expiresAt, expiresInSeconds}`. The single-use code expires after 10 minutes.
+Returns `201 {code, expiresAt, expiresInSeconds}`. The single-use code expires after 10 minutes. A sync starts as well, so the website holds a copy of this logbook for the joining device; keep the page open until it joins.
 
 ### `GET /api/sync/devices` and `DELETE /api/sync/devices/<device_id>`
 

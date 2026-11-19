@@ -82,7 +82,11 @@ def run_sync() -> tuple[Response, int]:
 
 @blueprint.post("/api/sync/pairing-code")
 def pairing_code() -> tuple[Response, int]:
-    return jsonify(_service().create_pairing_code()), 201
+    service = _service()
+    pairing = service.create_pairing_code()
+    # While the code is open the website asks this computer to share its copy for the joining device.
+    service.start(app=current_app._get_current_object())
+    return jsonify(pairing), 201
 
 
 @blueprint.get("/api/sync/devices")

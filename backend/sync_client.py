@@ -143,12 +143,22 @@ class SyncClient:
 
     # Logbook ----------------------------------------------------------------------
 
-    def get_logbook(self, known_revision: int | None = None) -> dict | None:
-        """``{revision, document, updatedAt, updatedBy}``; ``None`` when ``known_revision`` is still current."""
+    def get_logbook(self, known_revision: int | None = None) -> dict:
+        """The latest revision for a device that last received ``known_revision``.
+
+        ``{notModified: True, revision, share}`` when ``known_revision`` is still the latest
+        (``share`` asks this device to upload its copy again for a waiting device); otherwise
+        ``{revision, document, updatedBy, forked, waitingFor, canUpload, …}`` where ``document``
+        is ``None`` when the website holds no copy.
+        """
         headers = {"If-None-Match": f'"{known_revision}"'} if known_revision is not None else {}
-        status, _, content = self._call("GET", "/logbook", headers=headers, ok=(200, 304))
+        status, response_headers, content = self._call("GET", "/logbook", headers=headers, ok=(200, 304))
         if status == 304:
-            return None
+            return {
+                "notModified": True,
+                "revision": known_revision,
+                "share": response_headers.get("x-sync-share", "").strip() == "1",
+            }
         try:
             payload = json.loads(content)
             payload["revision"] = int(payload["revision"])
@@ -157,27 +167,57 @@ class SyncClient:
         document = payload.get("document")
         if document is not None and not isinstance(document, dict):
             raise SyncRemoteError(502, "The sync service sent an unreadable logbook.")
+        waiting_for = payload.get("waitingFor")
+        payload["waitingFor"] = [str(name) for name in waiting_for] if isinstance(waiting_for, list) else []
+        payload["notModified"] = False
+        payload["share"] = False
         return payload
 
-    def put_logbook(self, document: dict, expected_revision: int) -> int:
+    def put_logbook(self, document: dict, expected_revision: int, *, base_revision: int | None = None, replace: bool = False) -> int:
         encoded = json.dumps(document, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-        payload = self._json(
-            "PUT",
-            "/logbook",
-            body=gzip.compress(encoded, 6),
-            headers={
-                "Content-Type": "application/json",
-                "Content-Encoding": "gzip",
-                "If-Match": f'"{expected_revision}"',
-            },
-        )
+        headers = {
+            "Content-Type": "application/json",
+            "Content-Encoding": "gzip",
+            "If-Match": f'"{expected_revision}"',
+            "X-Sync-Base": f'"{base_revision or 0}"',
+        }
+        if replace:
+            headers["X-Sync-Replace"] = "1"
+        payload = self._json("PUT", "/logbook", body=gzip.compress(encoded, 6), headers=headers)
         return int(payload["revision"])
+
+    def ack(
+        self,
+        revision: int | None,
+        received: list[tuple[str, str]] | None = None,
+        wants: list[tuple[str, str]] | None = None,
+    ) -> dict:
+        """Tell the website what this device saved, so it can delete what every device has."""
+        body: dict[str, Any] = {}
+        if revision is not None:
+            body["revision"] = revision
+        if received is not None:
+            body["received"] = [f"{category}/{filename}" for category, filename in received]
+        if wants is not None:
+            body["wants"] = [f"{category}/{filename}" for category, filename in wants]
+        return self._json("POST", "/ack", json_body=body)
 
     # Media ------------------------------------------------------------------------
 
-    def list_media(self) -> list[dict]:
-        media = self._json("GET", "/media").get("media")
-        return [item for item in media if isinstance(item, dict)] if isinstance(media, list) else []
+    def list_media(self) -> dict:
+        """``{media: [...], wanted: [(category, filename), ...]}``: held media, and media other devices need."""
+        payload = self._json("GET", "/media")
+        media = payload.get("media")
+        wanted = payload.get("wanted")
+        keys = []
+        for item in wanted if isinstance(wanted, list) else []:
+            category, separator, filename = str(item).partition("/")
+            if separator and category and filename:
+                keys.append((category, filename))
+        return {
+            "media": [item for item in media if isinstance(item, dict)] if isinstance(media, list) else [],
+            "wanted": keys,
+        }
 
     def put_media(self, category: str, filename: str, content: bytes, metadata: dict | None, preview: bytes | None) -> dict:
         fields = {"metadata": json.dumps(metadata)} if metadata else {}

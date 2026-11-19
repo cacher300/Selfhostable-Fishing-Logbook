@@ -26,22 +26,57 @@ def _json(status: int, payload: dict) -> tuple[int, dict[str, str], bytes]:
 
 
 class FakeSyncServer:
-    """In-memory stand-in for the website's ``/api/v1/sync`` API (one vault)."""
+    """In-memory stand-in for the website's ``/api/v1/sync`` relay (one vault).
+
+    Like the website, it holds the latest logbook copy and uploaded media only
+    until every device has them; ``expire()`` simulates the retention period passing.
+    """
 
     def __init__(self) -> None:
         self.revision = 0
+        # The last uploaded logbook, kept for assertions; ``stored`` is what the relay still holds.
         self.document: dict | None = None
+        self.stored: dict | None = None
         self.updated_by: str | None = None
         self.devices: dict[str, dict] = {}
         self.pairings: set[str] = set()
         self.media: dict[tuple[str, str], dict] = {}
+        self.wants: dict[str, set[tuple[str, str]]] = {}
+        self.forks: dict[int, int] = {}
         self.max_media_bytes = 95 * 1024 * 1024
+        self.max_held_media: int | None = None
         self.before_put_logbook = None
+        self.fail_acks = 0
 
-    def publish(self, document: dict, device_name: str = "Phone") -> None:
+    def publish(self, document: dict, device_name: str = "Phone", *, from_revision: int | None = None) -> None:
+        """Another device uploads ``document`` (continuing from ``from_revision`` when given)."""
+        if from_revision is not None and from_revision < self.revision:
+            self.forks[self.revision + 1] = from_revision
         self.revision += 1
         self.document = deepcopy(document)
+        self.stored = deepcopy(document)
         self.updated_by = device_name
+
+    def expire(self) -> None:
+        self.stored = None
+        self.media.clear()
+
+    def _purge(self) -> None:
+        if self.stored is not None and not self.pairings and all(
+            item["synced"] >= self.revision for item in self.devices.values()
+        ):
+            self.stored = None
+        self.media = {key: item for key, item in self.media.items() if item["recipients"]}
+
+    def _sources(self, device: dict, own: int) -> list[dict]:
+        if own >= self.revision:
+            return []
+        others = [item for item in self.devices.values() if item is not device]
+        holders = [item for item in others if item["synced"] >= self.revision]
+        if holders:
+            return holders
+        newest = max((item["synced"] for item in others), default=0)
+        return [item for item in others if item["synced"] == newest] if newest > own else []
 
     def _new_device(self, payload: dict) -> dict:
         device = {
@@ -49,6 +84,7 @@ class FakeSyncServer:
             "name": payload.get("deviceName") or "Device",
             "platform": payload.get("platform") or "other",
             "token": uuid.uuid4().hex,
+            "synced": 0,
         }
         self.devices[device["token"]] = device
         return {
@@ -58,6 +94,11 @@ class FakeSyncServer:
             "token": device["token"],
             "revision": self.revision,
         }
+
+    @staticmethod
+    def _revision_header(headers: dict[str, str], name: str) -> int | None:
+        value = headers.get(name, "").strip('"')
+        return int(value) if value.isdigit() else None
 
     def __call__(self, method: str, url: str, headers: dict[str, str], body: bytes | None):
         assert url.startswith(f"{SERVER_URL}/api/v1/sync/")
@@ -77,7 +118,8 @@ class FakeSyncServer:
             return _json(200, {
                 "revision": self.revision,
                 "devices": [
-                    {"id": item["id"], "name": item["name"], "platform": item["platform"], "current": item is device}
+                    {"id": item["id"], "name": item["name"], "platform": item["platform"], "current": item is device,
+                     "syncedRevision": item["synced"], "upToDate": item["synced"] >= self.revision}
                     for item in self.devices.values()
                 ],
                 "limits": {"maxMediaBytes": self.max_media_bytes},
@@ -89,24 +131,71 @@ class FakeSyncServer:
         if method == "DELETE" and path.startswith("/devices/"):
             device_id = unquote(path.removeprefix("/devices/"))
             self.devices = {token: item for token, item in self.devices.items() if item["id"] != device_id}
+            for item in self.media.values():
+                item["recipients"].discard(device_id)
+            self.wants.pop(device_id, None)
+            self._purge()
             return _json(200, {"revoked": True, "vaultDeleted": not self.devices})
         if method == "GET" and path == "/logbook":
-            if headers.get("If-None-Match") == f'"{self.revision}"':
-                return 304, {}, b""
-            return _json(200, {"revision": self.revision, "document": deepcopy(self.document), "updatedBy": self.updated_by})
+            known = self._revision_header(headers, "If-None-Match")
+            own = known if known is not None and known <= self.revision else 0
+            device["synced"] = own
+            self._purge()
+            if known == self.revision:
+                share = self.stored is None and self.revision > 0 and (bool(self.pairings) or any(
+                    item["synced"] < self.revision for item in self.devices.values() if item is not device
+                ))
+                return 304, {"x-sync-share": "1" if share else "0"}, b""
+            result = {"revision": self.revision, "updatedBy": self.updated_by, "stored": self.stored is not None,
+                      "document": deepcopy(self.stored)}
+            if self.stored is not None:
+                result["forked"] = bool(own) and any(start < own < end for end, start in self.forks.items())
+            elif self.revision:
+                sources = self._sources(device, own)
+                result["waitingFor"] = [item["name"] for item in sources]
+                result["canUpload"] = not sources
+            return _json(200, result)
         if method == "PUT" and path == "/logbook":
             if self.before_put_logbook:
                 hook, self.before_put_logbook = self.before_put_logbook, None
                 hook()
             if headers.get("If-Match") != f'"{self.revision}"':
                 return _json(412, {"error": "Stale revision", "revision": self.revision})
-            self.publish(json.loads(gzip.decompress(body)), device["name"])
+            from_revision = None
+            if self.stored is None and self.revision and headers.get("X-Sync-Replace") != "1":
+                own = min(self._revision_header(headers, "X-Sync-Base") or 0, self.revision)
+                sources = self._sources(device, own)
+                if sources:
+                    names = [item["name"] for item in sources]
+                    return _json(409, {"error": f"Waiting for {' and '.join(names)} to share the latest changes.", "waitingFor": names})
+                from_revision = own
+            self.publish(json.loads(gzip.decompress(body)), device["name"], from_revision=from_revision)
             return _json(200, {"revision": self.revision})
+        if method == "POST" and path == "/ack":
+            if self.fail_acks > 0:
+                self.fail_acks -= 1
+                return _json(503, {"error": "The sync service is busy. Try again in a moment."})
+            if isinstance(payload.get("revision"), int):
+                device["synced"] = max(device["synced"], min(payload["revision"], self.revision))
+            for key in payload.get("received") or []:
+                category, _, filename = key.partition("/")
+                if (category, filename) in self.media:
+                    self.media[(category, filename)]["recipients"].discard(device["id"])
+                self.wants.get(device["id"], set()).discard((category, filename))
+            if payload.get("wants") is not None:
+                self.wants[device["id"]] = {tuple(key.split("/", 1)) for key in payload["wants"]}
+            self._purge()
+            return _json(200, {"revision": self.revision, "stored": self.stored is not None})
         if method == "GET" and path == "/media":
-            return _json(200, {"media": [
-                {"category": key[0], "filename": key[1], "metadata": item["metadata"], "hasPreview": item["preview"] is not None}
-                for key, item in self.media.items()
-            ]})
+            self._purge()
+            wanted = set().union(*[keys for device_id, keys in self.wants.items() if device_id != device["id"]]) - set(self.media)
+            return _json(200, {
+                "media": [
+                    {"category": key[0], "filename": key[1], "metadata": item["metadata"], "hasPreview": item["preview"] is not None}
+                    for key, item in self.media.items()
+                ],
+                "wanted": sorted(f"{category}/{filename}" for category, filename in wanted),
+            })
         if path.startswith("/media/"):
             category, filename, *rest = [unquote(part) for part in path.removeprefix("/media/").split("/")]
             if method == "PUT":
@@ -116,13 +205,19 @@ class FakeSyncServer:
                 content = request.files["file"].read()
                 if len(content) > self.max_media_bytes:
                     return _json(413, {"error": "File is too large."})
+                recipients = {item["id"] for item in self.devices.values() if item is not device}
+                if not recipients:
+                    return _json(201, {"category": category, "filename": filename, "stored": False})
+                if self.max_held_media is not None and len(self.media) >= self.max_held_media and (category, filename) not in self.media:
+                    return _json(507, {"error": "The website is holding as many photos as it can."})
                 preview = request.files.get("preview")
                 self.media[(category, filename)] = {
                     "content": content,
                     "metadata": json.loads(request.form.get("metadata") or "{}"),
                     "preview": preview.read() if preview else None,
+                    "recipients": recipients,
                 }
-                return _json(201, {"category": category, "filename": filename})
+                return _json(201, {"category": category, "filename": filename, "stored": True})
             item = self.media.get((category, filename))
             if item is None or (rest and item["preview"] is None):
                 return _json(404, {"error": "Not found"})
@@ -163,15 +258,36 @@ def trip_ids(fish: FishTestApp) -> list[str]:
     return [item["id"] for item in document(fish)["trips"]]
 
 
+def invite(first_sync: LogbookSyncService) -> str:
+    """Show a pairing code; like the app, sync right away so the website holds a copy for the joining device."""
+    code = first_sync.create_pairing_code()["code"]
+    first_sync.run()
+    return code
+
+
 def paired(tmp_path: Path, server: FakeSyncServer, shared: dict) -> tuple[FishTestApp, LogbookSyncService, FishTestApp, LogbookSyncService]:
     first, first_sync = device(tmp_path / "first", server)
     second, second_sync = device(tmp_path / "second", server)
     save(first, shared)
     first_sync.create_vault("First")
     first_sync.run()
-    second_sync.join_vault(first_sync.create_pairing_code()["code"], "Second", "use-remote")
+    second_sync.join_vault(invite(first_sync), "Second", "use-remote")
     second_sync.run()
     return first, first_sync, second, second_sync
+
+
+def add_photo(fish: FishTestApp, filename: str, content: bytes = b"png-bytes", **metadata) -> None:
+    photo = {"id": filename, "category": "trip-photos", "filename": filename, "mediaType": "image"}
+    current = document(fish)
+    current["trips"][0].setdefault("notePhotos", []).append(photo)
+    fish.app.extensions["fish.storage"].media.import_shared_media(
+        [ArchiveMedia("trip-photos", filename, content, {"name": filename, **metadata})],
+        lambda: fish.logbook.write(current, fish.logbook.read().revision or None),
+    )
+
+
+def has_media(fish: FishTestApp, filename: str) -> bool:
+    return fish.app.extensions["fish.storage"].media.shared_archive_item("trip-photos", filename) is not None
 
 
 def test_two_computers_share_records_and_media(tmp_path: Path, server: FakeSyncServer) -> None:
@@ -186,24 +302,31 @@ def test_two_computers_share_records_and_media(tmp_path: Path, server: FakeSyncS
 
     first_sync.create_vault("First computer")
     created = first_sync.run()
-    assert created["pushed"] is True and created["uploadedMedia"] == 1
-    assert server.media[("trip-photos", "photo.png")]["preview"] == b"preview"
+    # Nobody else is connected yet, so the website keeps nothing.
+    assert created["pushed"] is True and created["uploadedMedia"] == 0
+    assert server.stored is None and server.media == {}
 
-    second_sync.join_vault(first_sync.create_pairing_code()["code"], "Second computer", "merge")
+    second_sync.join_vault(invite(first_sync), "Second computer", "merge")
     joined = second_sync.run()
-    assert joined["pulled"] is True and joined["pushed"] is True and joined["downloadedMedia"] == 1
+    assert joined["pulled"] is True and joined["pushed"] is True and joined["pendingTransfers"] is True
     assert sorted(trip_ids(second)) == ["first-trip", "second-trip"]
+    assert not has_media(second, "photo.png")
+
+    # The first computer sends the photo the second one asked for.
+    sent = first_sync.run()
+    assert sent["uploadedMedia"] == 1 and sorted(trip_ids(first)) == ["first-trip", "second-trip"]
+    assert server.media[("trip-photos", "photo.png")]["preview"] == b"preview"
+    assert second_sync.run()["downloadedMedia"] == 1
     copied = second.app.extensions["fish.storage"].media.shared_archive_item("trip-photos", "photo.png")
     assert copied.content == b"png-bytes"
     assert copied.preview == b"preview"
     assert copied.metadata["name"] == "Dock.png"
 
-    first_sync.run()
-    assert sorted(trip_ids(first)) == ["first-trip", "second-trip"]
+    # Everything was delivered, so the website holds nothing.
+    assert server.stored is None and server.media == {}
     assert first_sync.status()["baseRevision"] == second_sync.status()["baseRevision"] == server.revision
-
     unchanged = first_sync.run()
-    assert unchanged["changed"] is False
+    assert unchanged["changed"] is False and unchanged["pendingTransfers"] is False
 
 
 def test_conflicting_edits_are_listed_and_can_be_switched(tmp_path: Path, server: FakeSyncServer) -> None:
@@ -288,19 +411,145 @@ def test_media_too_large_or_not_uploaded_yet_is_retried(tmp_path: Path, server: 
     server.max_media_bytes = 5
     first_sync.create_vault("First")
     first_sync.run()
-    assert "big.jpg is larger than" in first_sync.status()["warnings"][0]
 
-    second_sync.join_vault(first_sync.create_pairing_code()["code"], "Second", "use-remote")
+    second_sync.join_vault(invite(first_sync), "Second", "use-remote")
     second_sync.run()
     assert trip_ids(second) == ["t"]
     assert second_sync.status()["warnings"]
-    assert second.app.extensions["fish.storage"].media.shared_archive_item("trip-photos", "big.jpg") is None
+    assert not has_media(second, "big.jpg")
+
+    first_sync.run()
+    assert "big.jpg is larger than" in first_sync.status()["warnings"][0]
 
     server.max_media_bytes = 1024
     assert first_sync.run()["uploadedMedia"] == 1
     assert second_sync.run()["downloadedMedia"] == 1
     assert second.app.extensions["fish.storage"].media.shared_archive_item("trip-photos", "big.jpg").content == b"0123456789"
     assert second_sync.status()["warnings"] == []
+
+
+def test_media_waits_on_the_website_until_delivered_and_is_sent_again_on_request(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("t")]))
+    add_photo(first, "a.png")
+    assert first_sync.run()["uploadedMedia"] == 1
+    assert list(server.media) == [("trip-photos", "a.png")]
+    assert second_sync.run()["downloadedMedia"] == 1
+    assert server.media == {}
+
+    # A photo the website stopped holding before this computer downloaded it is asked for and sent again.
+    add_photo(first, "b.png")
+    first_sync.run()
+    server.media.clear()
+    missed = second_sync.run()
+    assert missed["pulled"] is True and missed["downloadedMedia"] == 0 and missed["pendingTransfers"] is True
+    assert first_sync.run()["uploadedMedia"] == 1
+    received = second_sync.run()
+    assert received["downloadedMedia"] == 1 and received["pendingTransfers"] is False
+    assert has_media(second, "b.png") and server.media == {}
+
+
+def test_media_request_that_did_not_reach_the_website_is_sent_again(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync = device(tmp_path / "first", server)
+    second, second_sync = device(tmp_path / "second", server)
+    save(first, v2(trips=[trip("t")]))
+    add_photo(first, "a.png")
+    first_sync.create_vault("First")
+    first_sync.run()
+
+    def wants() -> set[tuple[str, str]]:
+        return server.wants.get(second_sync.status()["deviceId"], set())
+
+    second_sync.join_vault(invite(first_sync), "Second", "merge")
+    server.fail_acks = 1
+    assert second_sync.run()["pendingTransfers"] is True
+    assert wants() == set()
+    assert first_sync.run()["uploadedMedia"] == 0
+    second_sync.run()
+    assert wants() == {("trip-photos", "a.png")}
+
+    # A computer that reconnects asks for photos its logbook already references.
+    second_sync.disconnect()
+    second_sync.join_vault(invite(first_sync), "Second", "merge")
+    second_sync.run()
+    assert wants() == {("trip-photos", "a.png")}
+
+    assert first_sync.run()["uploadedMedia"] == 1
+    received = second_sync.run()
+    assert received["downloadedMedia"] == 1 and received["pendingTransfers"] is False
+    assert has_media(second, "a.png") and server.media == {}
+
+
+def test_full_website_sends_remaining_media_after_other_devices_download(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("t")]))
+    add_photo(first, "a.png")
+    add_photo(first, "b.png")
+    server.max_held_media = 1
+
+    result = first_sync.run()
+    assert result["pushed"] is True and result["uploadedMedia"] == 1 and result["pendingTransfers"] is True
+    assert "holding as many photos" in first_sync.status()["warnings"][0]
+    assert second_sync.run()["downloadedMedia"] == 1
+    assert first_sync.run()["uploadedMedia"] == 1
+    assert second_sync.run()["downloadedMedia"] == 1
+    assert has_media(second, "a.png") and has_media(second, "b.png")
+
+
+def test_device_that_missed_the_copy_waits_for_one_that_has_it(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
+    save(first, {**document(first), "trips": [*document(first)["trips"], trip("from-first")]})
+    first_sync.run()
+    server.expire()
+    save(second, {**document(second), "trips": [*document(second)["trips"], trip("from-second")]})
+    base_revision = second_sync.status()["baseRevision"]
+
+    waiting = second_sync.run()
+    assert waiting["waiting"] is True and waiting["waitingFor"] == ["First"] and waiting["pendingTransfers"] is True
+    status = second_sync.status()
+    assert status["waitingFor"] == ["First"] and status["baseRevision"] == base_revision
+    assert sorted(trip_ids(second)) == ["from-second", "shared"]
+
+    # The website asks the first computer to share its copy again.
+    shared = first_sync.run()
+    assert shared["pushed"] is True and shared["pendingTransfers"] is True
+    received = second_sync.run()
+    assert received["pulled"] is True and received["pushed"] is True
+    assert sorted(trip_ids(second)) == ["from-first", "from-second", "shared"]
+    assert second_sync.status().get("waitingFor") is None
+    first_sync.run()
+    assert sorted(trip_ids(first)) == ["from-first", "from-second", "shared"]
+    assert server.stored is None
+
+
+def test_without_a_device_that_has_the_latest_copy_this_computer_continues_from_its_own(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
+    save(first, {**document(first), "trips": [*document(first)["trips"], trip("lost-with-first")]})
+    first_sync.run()
+    server.expire()
+    assert second_sync.run()["waitingFor"] == ["First"]
+
+    first_sync.disconnect()
+    base_revision = second_sync.status()["baseRevision"]
+    result = second_sync.run()
+    # Uploaded even though nothing changed, so the website records where this copy continues from.
+    assert result["pushed"] is True and result.get("waiting") is False
+    assert server.forks == {server.revision: base_revision}
+    assert trip_ids(second) == ["shared"]
+
+
+def test_copy_continued_from_an_older_revision_is_merged_without_losing_newer_records(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
+    older = deepcopy(server.document)
+    older_revision = server.revision
+    save(first, {**document(first), "trips": [*document(first)["trips"], trip("from-first")]})
+    first_sync.run()
+    second_sync.run()
+    assert sorted(trip_ids(second)) == ["from-first", "shared"]
+
+    # A phone that never received that change shares its own copy, continuing from the older revision.
+    server.publish({**older, "trips": [*older["trips"], trip("from-phone")]}, "Phone", from_revision=older_revision)
+    second_sync.run()
+    assert sorted(trip_ids(second)) == ["from-first", "from-phone", "shared"]
+    assert any("older copy" in note for note in second_sync.status()["notes"])
 
 
 def test_removed_device_must_reconnect_and_disconnect_forgets_credentials(tmp_path: Path, server: FakeSyncServer) -> None:
@@ -346,6 +595,10 @@ def test_sync_routes_require_csrf_hide_the_token_and_sync_in_the_background(tmp_
 
     code = fish.client.post("/api/sync/pairing-code", headers={"X-CSRF-Token": token})
     assert code.status_code == 201 and code.get_json()["code"]
+    if service._worker is not None:
+        service._worker.join(10)
+    # Showing a code shares this computer's copy for the joining device.
+    assert server.revision == 2 and server.stored is not None
     devices = fish.client.get("/api/sync/devices").get_json()["devices"]
     assert [item["name"] for item in devices] == ["Office"]
     again = fish.client.post("/api/sync/create", json={}, headers={"X-CSRF-Token": token})
