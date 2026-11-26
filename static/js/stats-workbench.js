@@ -2,16 +2,17 @@ import { activeStatsFilters, defaultStatsFilters, state, ui } from "./app-state.
 import { els } from "./app-elements.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { StatsActivityHeatmap } from "./stats-heatmap.js";
-import { basicOverviewStats, basicSizeStats, basicStatsTables, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, trendPlot } from "./stats-workbench-model.js";
+import { basicOverviewStats, basicSizeStats, basicStatsTables, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, trendPlot } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
 import { syncStatsUrl } from "./app-control-events.js";
 import { renderStatsLeaderboard } from "./leaderboard.js";
 import { scopedTrips, recordMatchesStatsFilters } from "./stats-scope.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
+import { describeStatsAnswer, parseStatsQuery, reportLabel, statsQueryExamples } from "./stats-query.js";
 
 const byId = id => document.getElementById(id);
 let a = "", b = "", matched = false, view = "", sourceKey = "", limit = 12, lastScope = "", threshold = 0;
-let heatMode = "days", heatContext;
+let heatMode = "days", heatContext, ask = null;
 let basicContext;
 let currentReport, currentPie, currentTable, tableSort = null;
 const menu = (id, entries, selected, first) => {
@@ -73,7 +74,59 @@ function resetScope() {
   ui.statsDateFrom = ""; ui.statsDateTo = ""; heatContext = undefined;
   ui.activeStatsSort = "fishPerHour"; ui.activeStatsIncludeLost = false; ui.activeStatsHideEmpty = false; threshold = 0; byId("workSize").value = "";
   ui.activeStatsCompareBy = ""; ui.activeStatsCompareSplit = ""; ui.activeStatsCompareMetric = "";
+  byId("statsAskInput").value = ""; ask = null;
   clearPair(); syncStatsUrl();
+}
+const understood = q => q.report || q.a || q.metric || q.date || q.method || q.limit || Object.keys(q.filters).length;
+function runQuery(query) {
+  const q = parseStatsQuery(query, state, new Date());
+  if (!query.trim() || !understood(q)) {
+    ask = query.trim() ? { q, failed:true } : null;
+    renderAsk();
+    return;
+  }
+  Object.assign(activeStatsFilters, defaultStatsFilters, q.filters);
+  ui.activeStatsMethod = q.method || "All methods";
+  ui.activeStatsDateRange = q.date || "all"; ui.statsDateFrom = q.from; ui.statsDateTo = q.to;
+  ui.activeStatsMinTrips = 0; ui.activeStatsMinHours = 0; threshold = 0; byId("workSize").value = "";
+  ui.activeStatsCompareBy = q.report; ui.activeStatsCompareSplit = q.split; ui.activeStatsCompareMetric = q.metric;
+  ask = { q, pending:true, key:"", warnings:[] };
+  syncStatsUrl(); renderAdvancedStats();
+}
+// Read back the settings that were actually applied so the answer never claims more than the workbench shows.
+function renderAsk(m, hideEmpty) {
+  const result = byId("statsAskResult");
+  if (!ask) { setHtml(result, ""); return; }
+  const { q } = ask;
+  if (ask.failed) {
+    setHtml(result, html`<p class="work-ask-warning">Couldn’t match “${q.query}” to anything in your logbook. Try a lure, color, species, waterbody, or one of the examples.</p>`);
+    return;
+  }
+  if (m.dateWindow.error) { setHtml(result, html`<p class="work-ask-warning">${m.dateWindow.error}</p>`); return; }
+  const filters = Object.entries(activeStatsFilters).filter(([, v]) => v && !/^All /.test(v));
+  const chips = [
+    `Compare: ${m.active.label}${m.split ? ` by ${reportLabel(m.split)}` : ""}`, ...(a && b ? [`${a} vs ${b}`] : []),
+    ...(lineMetric(m, m.metric) ? [`Measure: ${lineMetric(m, m.metric)}`] : []), `Dates: ${m.dateWindow.label}`,
+    ...(ui.activeStatsMethod && ui.activeStatsMethod !== "All methods" ? [`Method: ${ui.activeStatsMethod}`] : []),
+    ...filters.map(([k, v]) => `${filterLabels[k] || k}: ${v}`), ...(q.ascending ? ["Lowest first"] : []), ...(q.limit ? [`Top ${q.limit}`] : [])
+  ];
+  const warnings = [...ask.warnings];
+  if (q.report && m.active.id !== q.report) warnings.push(`${reportLabel(q.report)} isn’t available in this scope, so this shows ${m.active.label}.`);
+  else if (!(a && b) && m.rows.length === 1 && !m.split) warnings.push(`Only ${m.rows[0].name} matches, so there’s nothing to rank it against.`);
+  if (q.metric && m.metric !== q.metric) warnings.push(`“${q.metricWords}” isn’t measured for ${m.active.label}; showing ${lineMetric(m, m.metric) || "the default measure"}.`);
+  if (q.missing.length) warnings.push(`Couldn’t find ${q.missing.map(x => `“${x}”`).join(" or ")} to compare in this scope.`);
+  warnings.push(...q.notes);
+  if (q.unknown.length) warnings.push(`Ignored: ${q.unknown.join(", ")}.`);
+  const ranked = comparisonRows(m, hideEmpty).filter(r => Number.isFinite(r.values[m.metric]))
+    .sort((x, y) => q.ascending ? x.values[m.metric] - y.values[m.metric] : y.values[m.metric] - x.values[m.metric]);
+  const shown = a && b && !m.split ? [a, b].map(name => m.rows.find(r => r.name === name)).filter(Boolean) : ranked.slice(0, Math.min(q.limit || 5, 10));
+  setHtml(result, html`<div class="work-ask-answer">
+    <ul class="work-ask-chips" aria-label="How your question was read">${chips.map(c => html`<li>${c}</li>`)}</ul>
+    <p class="work-ask-sentence">${describeStatsAnswer(m, { a: m.split ? "" : a, b: m.split ? "" : b, ascending:q.ascending, rows:comparisonRows(m, hideEmpty) })}</p>
+    ${shown.length && m.compareOptions.length ? bars(m, shown) : ""}
+    ${warnings.map(w => html`<p class="work-ask-warning">${w}</p>`)}
+    <button type="button" class="work-link" data-work-action="ask-details">See the full comparison</button>
+  </div>`);
 }
 
 function renderLeaderboardFilters() {
@@ -128,6 +181,17 @@ function bind(root) {
       setHtml(el.tBodies[0],tableBody(currentTable));
       return;
     }
+    if (btn.dataset.workAsk !== undefined) {
+      byId("statsAskInput").value = btn.dataset.workAsk;
+      runQuery(btn.dataset.workAsk);
+      byId("statsAskInput").focus({ preventScroll:true });
+      return;
+    }
+    if (btn.dataset.workAction === "ask-details") {
+      ui.statsAdvancedOpen = true; syncStatsUrl(); renderAdvancedStats();
+      advanced.scrollIntoView({ block:"start" });
+      return;
+    }
     if (btn.id === "workReset") resetScope();
     else if (btn.dataset.workAction === "show-empty") {
       setHideEmpty(false);
@@ -155,6 +219,11 @@ function bind(root) {
     renderAdvancedStats();
     const replacement = [...root.querySelectorAll("button")].find(node => node.id ? node.id === btn.id : node.dataset.workAction === btn.dataset.workAction && node.dataset.value === btn.dataset.value && node.dataset.workSource === btn.dataset.workSource);
     if (replacement && !btn.isConnected) replacement.focus({ preventScroll:true });
+  });
+  root.addEventListener("submit", e => {
+    if (e.target.id !== "statsAskForm") return;
+    e.preventDefault();
+    runQuery(byId("statsAskInput").value);
   });
   root.addEventListener("change", e => {
     const el = e.target;
@@ -254,9 +323,14 @@ export function renderAdvancedStats() {
   for (const [key, id, empty] of [
     ["method","statsMethodFilter","All methods"],["location","statsLocationFilter","All locations"],["launch","statsLaunchFilter","All launches"],
     ["person","statsPersonFilter","All people"],["species","statsSpeciesFilter","All species"],["lure","statsLureFilter","All lures"],
+    ["lureColor","statsLureColorFilter","All lure colors"],["lureType","statsLureTypeFilter","All lure types"],
     ["flasher","statsFlasherFilter","All flashers"],["weather","statsWeatherFilter","All weather"],["waterClarity","statsWaterClarityFilter","All clarity"],
     ["rating","statsRatingFilter","All ratings"],["month","statsMonthFilter","All months"]
-  ]) menu(id,[empty,...filterOptions[key]],scope[key] || empty);
+  ]) {
+    const value = scope[key] || empty, entries = filterOptions[key];
+    menu(id,[empty,...entries,...(value === empty || entries.includes(value) ? [] : [value])],value);
+  }
+  setHtml(byId("statsAskExamples"),joinHtml(statsQueryExamples(state).map(q => html`<button type="button" class="work-ask-example" data-work-ask="${q}">${q}</button>`)));
   menu("workTarget",filterOptions.targetSpecies,scope.targetSpecies,"Any target");
   byId("workHideEmpty").checked = hideEmpty;
   menu("statsDateFilter",statsDateOptions(state.trips),scope.date);
@@ -266,20 +340,41 @@ export function renderAdvancedStats() {
   byId("workDateHint").textContent = basic.dateWindow.error || "Includes both dates.";
   byId("statsActiveScope").textContent = [basic.dateWindow.label,scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v))].join(" · ");
   for (const section of [els.statsMetricGrid, heatCard, basicPanel, advancedPanel]) section.hidden = !!basic.dateWindow.error;
-  if (basic.dateWindow.error) return;
+  if (basic.dateWindow.error) { finishAsk(basic,scopeKey,hideEmpty); return; }
   syncHeatmap(basic,scopeKey,scope.month);
   if (basicChanged) {
     setHtml(els.statsMetricGrid,metricCards(basicOverviewStats(basic,hideEmpty)));
     renderBasic(basic, hideEmpty);
   }
-  if (!advancedPanel.open) return;
+  // A typed answer reads the comparison, so it is built while an answer is showing even if Advanced Stats is closed.
+  if (!advancedPanel.open && (!ask || ask.failed)) { finishAsk(basic,scopeKey,hideEmpty); return; }
   const signature = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit]);
   if (signature !== lastScope) { clearPair(true); lastScope = signature; }
-  const comparison = buildStats(state,scope,{
-    report:ui.activeStatsCompareBy, split:ui.activeStatsCompareSplit, metric:ui.activeStatsCompareMetric,
-    a,b,matched,threshold,minTrips:ui.activeStatsMinTrips,minHours:ui.activeStatsMinHours
-  },today);
+  if (ask?.pending) {
+    a = ask.q.a; b = ask.q.b; limit = ask.q.limit || 12;
+    if (ask.q.ascending && !(a && b)) view = "table";
+  }
+  const options = () => ({ report:ui.activeStatsCompareBy, split:ui.activeStatsCompareSplit, metric:ui.activeStatsCompareMetric,
+    a,b,matched,threshold,minTrips:ui.activeStatsMinTrips,minHours:ui.activeStatsMinHours });
+  let comparison = buildStats(state,scope,options(),today);
+  if (ask?.pending && [a, b].some(name => name && !comparison.names.includes(name))) {
+    ask.warnings.push(`No records for ${[a, b].filter(name => name && !comparison.names.includes(name)).map(n => `“${n}”`).join(" or ")} in ${comparison.active.label} for this scope.`);
+    a = ""; b = "";
+    comparison = buildStats(state,scope,options(),today);
+  }
   renderComparison(comparison, hideEmpty);
+  finishAsk(comparison,scopeKey,hideEmpty);
+}
+
+// A typed answer stays only while the workbench still shows the settings it chose.
+function finishAsk(m, scopeKey, hideEmpty) {
+  if (ask?.failed) ask = null;
+  else if (ask) {
+    const key = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit,ui.activeStatsCompareMetric,a,b]);
+    if (ask.pending) Object.assign(ask,{ pending:false, key });
+    else if (ask.key !== key) ask = null;
+  }
+  renderAsk(m,hideEmpty);
 }
 
 function renderComparison(m, hideEmpty) {
@@ -287,6 +382,7 @@ function renderComparison(m, hideEmpty) {
     if (document.activeElement !== byId(id)) byId(id).value = value;
   }
   if (currentReport?.metric !== m.metric) tableSort = null;
+  if (ask?.pending && ask.q.ascending) tableSort = { key:m.metric, direction:"ascending" };
   currentReport = m;
   const groups = [...new Set(m.compareOptions.map(d => d.group))];
   setHtml(byId("workTopics"),groups.length ? joinHtml(groups.map(g => tab(g,m.compareOptions.find(d => d.group === g).id,g === m.active.group,"topic")))

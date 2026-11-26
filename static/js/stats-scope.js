@@ -1,10 +1,11 @@
 import { activeStatsFilters, state, ui } from "./app-state.js";
 import { fishCount, tripHours } from "./dashboard.js";
 import { tripRatingLabel, tripRatingValue } from "./trip-editor.js";
-import { flasherName, lureName } from "./gear-core.js";
+import { flasherName } from "./gear-core.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { personName } from "./stats.js";
 import { inDateRange, statsDateWindow } from "./stats-calendar.js";
+import { colorFamilies } from "./stats-dimensions.js";
 
 const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat(undefined, { month: "long" });
 
@@ -33,13 +34,24 @@ export function tripHasPerson(trip, person) {
   ].some((record) => personName(trip, record.personId) === person || personIds.has(record.personId));
 }
 
-export function tripHasLure(trip, lure) {
-  if (lure === "All lures") return true;
+function lureMatchesStatsFilters(lureId) {
+  const lure = lureId ? state.lures.find((item) => item.id === lureId) : null;
+  return (activeStatsFilters.lure === "All lures" || lure?.name === activeStatsFilters.lure)
+    && (!activeStatsFilters.lureColor || activeStatsFilters.lureColor.startsWith("All ") || (!!lure && colorFamilies(lure.color, lure).includes(activeStatsFilters.lureColor)))
+    && (!activeStatsFilters.lureType || activeStatsFilters.lureType.startsWith("All ") || lure?.type === activeStatsFilters.lureType);
+}
+
+function lureFiltersActive() {
+  return ["lure", "lureColor", "lureType"].some((key) => activeStatsFilters[key] && !activeStatsFilters[key].startsWith("All "));
+}
+
+export function tripHasLure(trip) {
+  if (!lureFiltersActive()) return true;
   return [
     ...(trip.catches || []).map((record) => resolveTripLineRecord({ ...record, trip })),
     ...(trip.lostFish || []).map((record) => resolveTripLineRecord({ ...record, trip })),
     ...(trip.gearUsed || [])
-  ].some((record) => lureName(record.lureId) === lure);
+  ].some((record) => lureMatchesStatsFilters(record.lureId));
 }
 
 export function tripHasFlasher(trip, flasher) {
@@ -64,7 +76,7 @@ export function scopedTrips() {
     && (activeStatsFilters.rating === "All ratings" || tripRatingLabel(tripRatingValue(trip)) === activeStatsFilters.rating)
     && tripHasSpecies(trip, activeStatsFilters.species)
     && tripHasPerson(trip, activeStatsFilters.person)
-    && tripHasLure(trip, activeStatsFilters.lure)
+    && tripHasLure(trip)
     && tripHasFlasher(trip, activeStatsFilters.flasher)
   ));
 }
@@ -92,7 +104,7 @@ export function recordMatchesStatsFilters(record) {
   return (
     (activeStatsFilters.species === "All species" || (record.species || record.possibleSpecies) === activeStatsFilters.species)
     && (activeStatsFilters.person === "All people" || personName(record.trip, record.personId) === activeStatsFilters.person)
-    && (activeStatsFilters.lure === "All lures" || lureName(record.lureId) === activeStatsFilters.lure)
+    && (!lureFiltersActive() || lureMatchesStatsFilters(record.lureId))
     && (activeStatsFilters.flasher === "All flashers" || flasherName(record.flasherId) === activeStatsFilters.flasher)
   );
 }

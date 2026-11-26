@@ -1,4 +1,4 @@
-import { catalog, clock, contextFor, launch, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, windowEdges } from "./stats-dimensions.js";
+import { catalog, clock, colorFamilies, contextFor, launch, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, windowEdges } from "./stats-dimensions.js";
 import { convertUnitValue } from "./measurement-conversion.js";
 import { calendarDate, dateKey, datePresets, inDateRange, monthName, statsDateWindow, statsMonthNames } from "./stats-calendar.js";
 
@@ -6,6 +6,7 @@ const options = values => [...new Set(values.map(text).filter(Boolean))].sort((a
 const valueOf = v => !v || /^All /.test(v) ? "" : v;
 const matches = (filter, value) => !valueOf(filter) || filter === value;
 const choice = v => typeof v === "string" ? v : v?.label || v?.value;
+const gearFilters = ["lure", "lureColor", "lureType", "flasher"];
 export const catchQuantity = r => r.quantity === undefined || r.quantity === "" ? 1 : Math.max(0, numeric(r.quantity) ?? 0);
 const completed = t => !t.isDraft && t.liveStatus !== "active" && t.liveStatus !== "paused" &&
   (t.liveStatus === "completed" || t.linesPulledTime || !t.liveEvents?.some(e => e.kind === "trip-started") || t.liveEvents.some(e => e.kind === "trip-ended"));
@@ -43,7 +44,7 @@ function lastYear(key) {
   const [y, m, d] = key.split("-").map(Number);
   return dateKey(new Date(y - 1, m - 1, Math.min(d, new Date(y - 1, m, 0).getDate())));
 }
-export const filterLabels = { method: "Fishing method", targetSpecies: "Trip target", species: "Catch species", location: "Waterbody", launch: "Launch", person: "Angler", lure: "Lure", flasher: "Flasher", waterClarity: "Water clarity", weather: "Weather tag", month: "Month", rating: "Trip rating" };
+export const filterLabels = { method: "Fishing method", targetSpecies: "Trip target", species: "Catch species", location: "Waterbody", launch: "Launch", person: "Angler", lure: "Lure", lureColor: "Lure color", lureType: "Lure type", flasher: "Flasher", waterClarity: "Water clarity", weather: "Weather tag", month: "Month", rating: "Trip rating" };
 export function reportForMethod(method) {
   return ({ Trolling:"presentation", Casting:"retrieve", Drifting:"drift", Jigging:"waterColumn", "Fly Fishing":"flyPresentation", "Ice Fishing":"depthDown", "Bait Fishing":"rigging", "Shore Fishing":"structure" })[method] || "lureColor";
 }
@@ -56,6 +57,8 @@ export function statsFilterOptions(book) {
     location: options([...(book.locations || []).map(l => l.name), ...ts.map(t => waterbody(t, c))]),
     launch: options(ts.map(t => launch(t, c))), person: options([...(book.people || []), ...ts.flatMap(t => t.people || [])].map(p => p.name)),
     lure: options((book.lures || []).map(l => l.name)), flasher: options((book.flashers || []).map(l => l.name)),
+    lureColor: options((book.lures || []).flatMap(l => colorFamilies(l.color, l))).filter(x => x !== "Other"),
+    lureType: options((book.lures || []).map(l => l.type)),
     waterClarity: options([...(book.waterClarities || []).map(choice), ...ts.map(t => t.waterClarity)]),
     weather: options([...(book.weatherTypes || []).map(choice), ...ts.map(t => t.weather)]),
     month: [...statsMonthNames], rating: ["Bad", "Mediocre", "Good", "Outstanding"]
@@ -65,7 +68,12 @@ export function statsFilterOptions(book) {
 function tripFacts(t, scope, c) {
   const time = tripTime(t), rawLines = t.gearUsed || [], byId = new Map(rawLines.map(l => [l.id, l]));
   const trolling = t.method === "Trolling";
-  const recordMatch = r => matches(scope.lure, c.label("lures", r.lureId)) && matches(scope.flasher, c.label("flashers", r.flasherId)) && matches(scope.person, person(t, r.personId, c));
+  const lureMatch = r => {
+    const lure = c.maps.lures.get(r.lureId);
+    return matches(scope.lure, c.label("lures", r.lureId)) && matches(scope.lureType, text(lure?.type))
+      && (!valueOf(scope.lureColor) || (!!lure && colorFamilies(lure.color, lure).includes(scope.lureColor)));
+  };
+  const recordMatch = r => lureMatch(r) && matches(scope.flasher, c.label("flashers", r.flasherId)) && matches(scope.person, person(t, r.personId, c));
   const lines = [];
   for (const l of rawLines) {
     const span = interval(l.startTime, l.endTime, time.origin);
@@ -98,7 +106,7 @@ function tripFacts(t, scope, c) {
   }
   const participants = new Set([...(t.people || []).map(p => p.name), ...events.map(r => person(t, r.personId, c)), ...lines.map(l => person(t, l.personId, c))].filter(Boolean));
   if (valueOf(scope.person) && !participants.has(scope.person)) return null;
-  if ((valueOf(scope.lure) || valueOf(scope.flasher)) && ![...lines, ...events].some(recordMatch)) return null;
+  if (gearFilters.some(key => valueOf(scope[key])) && ![...lines, ...events].some(recordMatch)) return null;
   return { t, ...time, participants, lines: lines.filter(recordMatch), events: events.filter(e => recordMatch(e) && matches(scope.species, e.lost ? e.possibleSpecies : e.species)) };
 }
 
@@ -365,6 +373,17 @@ function scopedStats(book, scope, today, includeSeason = false) {
   return { c, facts, seasonFacts, seasonLabels, overview };
 }
 
+/** Lookup of the group names each report would list for this scope; scoped trip facts are computed once and shared. */
+export function statsGroupNameLookup(book, scope = {}, today = new Date()) {
+  let scoped = null;
+  return reportId => {
+    const d = catalog.find(x => x.id === reportId);
+    if (!d || d.id === "season") return [];
+    scoped ||= scopedStats(book, scope, today);
+    return reportRows(scoped.facts, d, null, scoped.c, {}).names;
+  };
+}
+
 export function buildBasicStats(book, scope = {}, today = new Date()) {
   const { c, facts, overview } = scopedStats(book, scope, today);
   const groups = [
@@ -509,7 +528,7 @@ export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
   if (d.id === "season") report.note = "Same calendar dates, one year apart. " + report.note;
   if (d.id === "lureColorFamily" || split?.id === "lureColorFamily") report.note += " Multicolor lures contribute to each family; shares are of category credits, not distinct fish.";
   if (valueOf(scope.species)) report.note += " Catch species filters outcomes, not trips or fishing hours; use Trip target to restrict effort.";
-  const personal = valueOf(scope.person) || valueOf(scope.lure) || valueOf(scope.flasher);
+  const personal = valueOf(scope.person) || gearFilters.some(key => valueOf(scope[key]));
   if (personal) report.note += " Summary hours are whole-trip hours, not individual angler or gear time.";
   return { ...overview, evidence: reportFacts.map(f => f.t), reports, compareOptions, splits, active: d,
     split: split?.id || "", chart: split || report.rows.length <= 1 ? "table" : d.chart, ...report };

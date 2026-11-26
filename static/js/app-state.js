@@ -38,6 +38,8 @@ export const defaultStatsFilters = {
   location: "All locations",
   launch: "All launches",
   lure: "All lures",
+  lureColor: "All lure colors",
+  lureType: "All lure types",
   flasher: "All flashers",
   waterClarity: "All clarity",
   weather: "All weather",

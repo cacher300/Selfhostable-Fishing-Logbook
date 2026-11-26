@@ -699,6 +699,8 @@ export function setup() {
     ["location", els.statsLocationFilter],
     ["launch", els.statsLaunchFilter],
     ["lure", els.statsLureFilter],
+    ["lureColor", els.statsLureColorFilter],
+    ["lureType", els.statsLureTypeFilter],
     ["flasher", els.statsFlasherFilter],
     ["waterClarity", els.statsWaterClarityFilter],
     ["weather", els.statsWeatherFilter],

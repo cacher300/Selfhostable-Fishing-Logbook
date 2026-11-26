@@ -133,6 +133,7 @@ const COLORS = [
   ["Black", /black/i], ["Silver", /silver|chrome|nickel|mirror/i], ["Gold", /gold|brass/i], ["Copper", /copper/i],
   ["Brown", /brown|\btan\b|bronze|pumpkin|rootbeer|root beer/i], ["Gray", /gr[ae]y|smoke/i], ["Glow", /glow|lumi/i], ["UV", /\buv\b/i]
 ];
+export const colorFamilyNames = COLORS.map(([name]) => name);
 export function colorFamilies(color, { glow = false } = {}) {
   const names = COLORS.filter(([, re]) => re.test(color || "")).map(([name]) => name);
   if (glow && !names.includes("Glow")) names.push("Glow");

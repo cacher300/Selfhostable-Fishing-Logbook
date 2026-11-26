@@ -1,5 +1,5 @@
 import type { StatsDateWindow } from "./stats-calendar.js";
-export interface StatsScope { date?: string; from?:string; to?:string; method?: string; targetSpecies?: string; species?: string; location?: string; launch?: string; person?: string; lure?: string; flasher?: string; waterClarity?: string; weather?: string; month?: string; rating?: string; }
+export interface StatsScope { date?: string; from?:string; to?:string; method?: string; targetSpecies?: string; species?: string; location?: string; launch?: string; person?: string; lure?: string; lureColor?: string; lureType?: string; flasher?: string; waterClarity?: string; weather?: string; month?: string; rating?: string; }
 export type FilterKey = Exclude<keyof StatsScope, "date" | "from" | "to">;
 export interface ReportOptions { report?: string; split?: string; metric?: string; a?: string; b?: string; matched?: boolean; minTrips?: number; minHours?: number; threshold?: number; }
 export interface ReportChoice { id: string; label: string; group: string; kind: string; chart: "table" | "bar" | "line"; }
@@ -35,6 +35,7 @@ export function buildStats<T extends SourceTrip>(book: {trips: T[]}, scope?: Sta
 export function buildBasicStats<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, today?: Date): BasicStatsModel<T>;
 export function basicSizeStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail?: string }[];
 export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean): BasicStatsTable[];
+export function statsGroupNameLookup(book: {trips: SourceTrip[]}, scope?: StatsScope, today?: Date): (reportId: string) => string[];
 export function statsFilterOptions(book: {trips: SourceTrip[]}): Record<FilterKey,string[]>;
 export function usedStatsMethods(trips:SourceTrip[]):string[];
 export function statsDateOptions(trips:SourceTrip[]):{id:string;label:string}[];

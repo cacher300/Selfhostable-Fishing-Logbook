@@ -104,7 +104,7 @@ Every comparison table, including splits and head-to-heads, can be sorted by sel
 | A02 | Top species and lures | Bar summaries for most-caught species and top producing lures. | Implemented | Sidebar | Catch/setup resolution | `dashboard.js` | Catches, lures, setup rows | None | Sidebar |
 | A03 | Fishing streak metrics | Compute fishing days, longest day run, and productive-day runs for spotlight text. | Hidden | Brand/sidebar spotlight; not a dedicated report | Trip dates | `dashboard.js` | Trips/catches | None | Sidebar branding |
 | A04 | Advanced KPI summary | Trip count, net fishing hours, landed/lost, kept/released, rate, landing %, skunk %, best trip. | Implemented | Overview | Filters and time calculations | `stats-workbench-model.js`, `stats-dimensions.js` | Trips and nested records | None | Stats |
-| A05 | Analytics scoping and filters | Date, method, waterbody, target vs. catch species, angler, gear, launch, clarity, weather, month, rating; minimum effort/trips and selectable measure. | Implemented | Scope and comparison controls | Global state only; not persisted | `stats-workbench-model.js`, `stats-dimensions.js` | All analytics inputs | None | Stats |
+| A05 | Analytics scoping and filters | Date, method, waterbody, target vs. catch species, angler, lure, lure color family, lure type, flasher, launch, clarity, weather, month, rating; minimum effort/trips and selectable measure. | Implemented | Scope and comparison controls | Global state only; not persisted | `stats-workbench-model.js`, `stats-dimensions.js` | All analytics inputs | None | Stats |
 | A06 | Outcome analytics | Landed, released, kept, lost, percentages, species mix, and release patterns. | Implemented | Relevant comparison topic | Landed/lost separation | `stats-workbench-model.js`, `stats-dimensions.js` | Catches/lost fish | None | Stats |
 | A07 | Time-of-day and bite windows | Bucket interactions by time and relative sunrise/sunset windows. | Implemented | Relevant comparison topic | Catch times and sun/moon data | `stats-workbench-model.js`, `stats-dimensions.js` | Catch times, sunMoon | None | Stats |
 | A08 | Best pattern combinations | Rank observed lure/flasher, presentation, FOW, depth, speed, direction, and related combinations. | Implemented | Relevant comparison topic | Resolved catch context | `stats-workbench-model.js`, `stats-dimensions.js` | Catches/setup/gear | None | Stats |
@@ -124,6 +124,7 @@ Every comparison table, including splits and head-to-heads, can be sorted by sel
 | A22 | Historical/year-over-year comparisons | Compare annual stats across recorded calendar years and compare the same dates in the current and previous year using the same non-date filters. | Implemented | Year over year; Timing > Season vs. last season | — | `stats-workbench-model.js`, `stats-dimensions.js` | — | — | — |
 | A23 | Performance leaderboards | Rank rods, reels, combos, lures, flashers, and people by landed/lost fish, landing rate, catch share, catches per trip, and last use; filter results by person; gear rows can open details/photos and people rows can show portraits. | Implemented | Stats > Leaderboard · Person filter | Attributed catches/lost fish and setup resolution | `leaderboard.js`, `templates/partials/views/leaderboard.html` | Gear, people, nested records | GET `/api/logbook` | Leaderboard |
 | A24 | Fish size analytics | Show scoped length and weight sample counts, averages, medians, and ranges, with per-species comparisons and optional length-threshold percentages. A grouped catch record contributes one measurement. | Implemented | Stats overview; Fish & size > Size by species | Existing landed-catch measurements and unit preferences | `stats-workbench-model.js`, `stats-dimensions.js` | `trips[].catches[].length`, `trips[].catches[].weight` | None | Stats |
+| A25 | Ask your logbook (experimental) | Type a question such as "top green lures" or "green vs red lures"; an offline word matcher (no LLM or network) maps it to the existing scope, report, split, measure, head-to-head, order, and limit controls, then shows chips for how it was read, a one-sentence answer with top bars, and warnings for ignored or unavailable terms. | Implemented | Stats > Ask your logbook | Logbook names (lures, colors, species, waterbodies, launches, people, months) and fixed synonym tables | `stats-query.js`, `stats-workbench.js` | Derived only | None | Stats |
 
 ## User Features and Preferences
 
@@ -178,15 +179,15 @@ Every comparison table, including splits and head-to-heads, can be sorted by sel
 
 ## Inventory Totals
 
-- Verified implemented, partial, hidden, deprecated, or externally dependent capabilities: **100**.
+- Verified implemented, partial, hidden, deprecated, or externally dependent capabilities: **101**.
 - Core fishing workflow capabilities: **36**.
 - Media, map, and environmental capabilities: **17**.
-- Analytics capabilities counted: **22** (excluding the standalone diagnostics report).
+- Analytics capabilities counted: **23** (excluding the standalone diagnostics report).
 - User/preferences capabilities counted: **10**.
 - Administrative/data-management capabilities counted: **4**.
 - Technical capabilities counted: **14**.
 
-These six mutually exclusive sections contain **113 rows**. “Not implemented” rows are retained for audit completeness but excluded from the verified capability count.
+These six mutually exclusive sections contain **114 rows**. “Not implemented” rows are retained for audit completeness but excluded from the verified capability count.
 
 ## Bead rig extension
 

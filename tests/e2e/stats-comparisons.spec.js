@@ -347,4 +347,35 @@ test.describe("stats comparisons", () => {
       }),`all ranking measures at ${width}px`).toBe(true);
     }
   });
+
+  test("typed questions open the matching comparison and say how they were read", async ({ page }) => {
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    await seedComparisons(page);
+    await page.goto("/stats", { waitUntil: "domcontentloaded" });
+    const ask = page.getByRole("searchbox", { name: "Ask your logbook" });
+    const answer = page.locator("#statsAskResult");
+
+    await ask.fill("chartreuse vs blue lures");
+    await ask.press("Enter");
+    await expect(answer).toContainText("Fish / line-hour: Chartreuse 0.5 (8 line-hours, 2 trips) vs Blue 0.25 (4 line-hours, 1 trip). Chartreuse is higher.");
+    await expect(page.locator("#statsCompareBySelect")).toHaveValue("lureColorFamily");
+    await expect(page.locator("#workA")).toHaveValue("Chartreuse");
+    await expect(page.locator("#workB")).toHaveValue("Blue");
+    await expect(page.locator("#advancedStatsPanel")).not.toHaveAttribute("open", "");
+    await answer.getByRole("button", { name: "See the full comparison" }).click();
+    await expect(page.locator("#advancedStatsPanel")).toHaveAttribute("open", "");
+    await expect(page.locator("#workReportTitle")).toHaveText("Color family");
+
+    await ask.fill("top spoon lures");
+    await page.getByRole("button", { name: "Show stats" }).click();
+    await expect(page.locator("#statsLureTypeFilter")).toHaveValue("Spoon");
+    await expect(answer.getByRole("listitem").filter({ hasText: "Lure type: Spoon" })).toBeVisible();
+    await expect(answer).toContainText("1. Chart Spoon 0.5 (8 line-hours, 2 trips); 2. Blue Spoon 0.25 (4 line-hours, 1 trip)");
+
+    await page.getByText("More filters", { exact: true }).click();
+    await page.locator("#statsLureTypeFilter").selectOption("All lure types");
+    await expect(answer).toBeEmpty();
+    expect(pageErrors).toEqual([]);
+  });
 });

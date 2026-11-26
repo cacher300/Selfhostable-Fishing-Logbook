@@ -71,6 +71,8 @@ export const els = {
   statsLocationFilter: document.querySelector("#statsLocationFilter"),
   statsLaunchFilter: document.querySelector("#statsLaunchFilter"),
   statsLureFilter: document.querySelector("#statsLureFilter"),
+  statsLureColorFilter: document.querySelector("#statsLureColorFilter"),
+  statsLureTypeFilter: document.querySelector("#statsLureTypeFilter"),
   statsFlasherFilter: document.querySelector("#statsFlasherFilter"),
   statsWaterClarityFilter: document.querySelector("#statsWaterClarityFilter"),
   statsWeatherFilter: document.querySelector("#statsWeatherFilter"),
