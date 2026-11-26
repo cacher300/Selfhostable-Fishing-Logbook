@@ -100,3 +100,19 @@ test("values, totals, dates and numbers reach every category", () => {
   assert.equal(ask("what percentage of fish were lost").metric, "landingPercentage");
   assert.match(describeStatsTotals(buildStats(sized, { date:"season" }, {}, today), "fish"), /^5 fish landed and 0 lost across 2 trips \(8 fishing hours\)\. Longest fish: 31 in\./);
 });
+
+test("tackle sizes, rig weights and dipsey settings work by name, superlative and head-to-head", () => {
+  const tackle = { lures:[{ id:"j", name:"Grub", type:"Jig", weight:"1/2 oz" }, { id:"s", name:"Small Bead", type:"Bead", beadSize:"8mm" }, { id:"b", name:"Big Bead", type:"Bead", beadSize:"12mm" }, ...lures],
+    trips:[trip("drift", { method:"Drifting", gearUsed:[line("s1","s"), line("b1","b"), { ...line("j1","j"), rigging:"Jighead", riggingDetails:"1/8 oz" }, { ...line("j2","j"), rigging:"Texas", riggingDetails:"1/4oz bullet" }],
+      catches:[fish("s1"), fish("b1"), fish("b1"), fish("j1"), fish("j2")] }),
+    trip("troll", { gearUsed:[line("g1","g")], catches:[{ ...fish("g1"), dipseySetting:"3" }, { ...fish("g1"), dipseySetting:"2.5" }] })] };
+  const q = text => parseStatsQuery(text, tackle, today);
+  assert.deepEqual(pick(q("jig weight"), ["report", "filters"]), ["lureTypeWeight", { lureType:"Jig" }]);
+  assert.deepEqual(pick(q("biggest bead"), ["report", "extreme"]), ["lureBeadSize", 1]);
+  assert.deepEqual(pick(q("8mm vs 12mm beads"), ["report", "a", "b", "threshold"]), ["lureBeadSize", "8mm", "12mm", 0]);
+  assert.deepEqual(pick(q("1/8 oz vs 1/4 oz"), ["report", "a", "b"]), ["riggingWeight", "1/8 oz Jighead", "1/4 oz Texas"]);
+  assert.deepEqual(pick(q("jighead vs texas"), ["report", "a", "b"]), ["rigging", "Jighead", "Texas"]);
+  assert.deepEqual(pick(q("3 vs 2.5 dipsey dial"), ["report", "a", "b"]), ["dipseySetting", "3", "2.5"]);
+  const rigs = buildStats(tackle, {}, { report:"riggingWeight", metric:"fish" }, today);
+  assert.deepEqual([1, -1].map(dir => statsExtremeRow(rigs, dir)), ["1/4 oz Texas", "1/8 oz Jighead"]);
+});

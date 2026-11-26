@@ -79,6 +79,29 @@ test("new reports retain sparse observations and keep bite facts apart from time
   assert.deepEqual(empty.rows,[]);
 });
 
+test("lure details, rig weights, tackle and per-fish trolling settings each get a comparison", () => {
+  const b = book(trip("cast",{method:"Casting",gearUsed:[
+      line("jig","jig","06:00","10:00",{rodId:"rod",reelId:"reel",rigging:"Jighead",riggingDetails:"1/0 hook, 1/8 oz weight"}),line("bead","bead","06:00","10:00")],
+    catches:[{setupLineId:"jig",time:"07:00"},{setupLineId:"jig",time:"08:00",riggingDetails:"3/0 hook 14g"},{setupLineId:"bead",time:"09:00"}]}),
+  trip("troll",{gearUsed:[line("diver","a","06:00","10:00",{presentation:"High Diver"})],
+    catches:[{setupLineId:"diver",time:"07:00",dipseySetting:"3.0"},{setupLineId:"diver",time:"08:00",dipseySetting:"2.5"}]}));
+  b.lures.push({id:"jig",name:"Grub",type:"Jig",weight:"1/2oz"},{id:"bead",name:"Pink Bead",type:"Bead",beadSize:"8mm"});
+  b.rods = [{id:"rod",length:"8 ft 6 in"}];
+  b.reels = [{id:"reel",gearRatio:"6.2",lineHistory:[{spooledDate:"2026-01-01",type:"Braid",weight:"30 lb"},{spooledDate:"2026-08-01",type:"Mono",weight:"10 lb"}]}];
+  const rows = report => run(b,report,{metric:"fish"}).rows.map(r => [r.name,r.values.fish]).sort();
+  assert.deepEqual(rows("riggingWeight"),[["1/8 oz Jighead",1],["14 g Jighead",1]]);
+  assert.deepEqual(rows("riggingHook"),[["1/0 hook",1],["3/0 hook",1]]);
+  assert.deepEqual(rows("lureTypeWeight"),[["1/2 oz Jig",2]]);
+  assert.deepEqual(rows("lureBeadSize"),[["8mm",1]]);
+  assert.deepEqual(rows("rodLength"),[["8'6\"",2]]);
+  assert.deepEqual(rows("reelGearRatio"),[["6.2:1",2]]);
+  assert.deepEqual(rows("reelLineTest"),[["30 lb Braid",2]]);
+  const dipsey = run(b,"dipseySetting",{metric:"fish"});
+  assert.deepEqual(dipsey.rows.map(r => r.name).sort(),["2.5","3"]);
+  assert.equal(dipsey.compareOptions.find(d => d.id === "dipseySetting").group,"Trolling spread");
+  assert.ok(!run(b,"riggingWeight",{},{method:"Casting"}).compareOptions.some(d => d.id === "dipseySetting"));
+});
+
 test("hiding zero results filters groups and statistics before pagination without removing catchless effort from rates", () => {
   const m = run(book(trip("active",{location:"A",hours:2,catches:[{quantity:4}]}),trip("active2",{location:"B",hours:2,catches:[{}],lostFish:[{}]}),
     trip("quiet",{location:"C",hours:4}),trip("untimed",{location:"D",catches:[{quantity:3}]})),"location",{metric:"fishPerHour"});

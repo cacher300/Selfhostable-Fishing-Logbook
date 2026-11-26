@@ -57,6 +57,16 @@ const paddle = (r, c) => c.maps.flashers.get(r.flasherId) || {};
 const tackleId = (r, c, key) => r[key] || c.maps.rodReelCombos.get(r.comboId)?.[key];
 const rod = (r, c) => c.maps.rods.get(tackleId(r, c, "rodId"));
 const reel = (r, c) => c.maps.reels.get(tackleId(r, c, "reelId"));
+// The line on the reel that day: the latest spool on or before the trip, else an undated spool.
+const spooled = (t, r, c) => {
+  const date = text(t.date);
+  return (reel(r, c)?.lineHistory || []).filter(l => !date || !text(l.spooledDate) || text(l.spooledDate) <= date)
+    .sort((a, b) => text(b.spooledDate).localeCompare(text(a.spooledDate)))[0] || {};
+};
+const lineTest = (line, c) => {
+  const pounds = measurement(line.weight, "fishWeight", c.units), fly = numeric(line.flyWeight);
+  return pounds > 0 ? `${rounded(pounds)} ${c.units.fishWeight}` : fly > 0 ? `${rounded(fly)} wt` : text(line.weight);
+};
 const wc = (t, k) => numeric(t.weatherData?.tripWindow?.[k]);
 const weatherBand = (t, c, key, pref, from, step) => {
   const v = wc(t, key);
@@ -77,6 +87,32 @@ const percentBand = (raw, step) => {
   return value === null || value > 100 ? "" : band(Math.min(value, 99.99), step, "%");
 };
 const ounces = value => nonnegative(value) === null ? "" : `${rounded(numeric(value))} oz`;
+const AMOUNT = String.raw`(\d+\s+\d+\/\d+|\d+\/\d+|\d*\.\d+|\d+)`;
+// Tackle is sold by the ounce, so a bare amount such as "1/8" is read as ounces.
+const tackleWeight = raw => {
+  const value = text(raw).replace(/\s+/g, " "), m = value.match(new RegExp(`^${AMOUNT}\\s*(oz|ounces?|g|grams?)?\\.?$`, "i"));
+  return m ? `${m[1]} ${/^g/i.test(m[2] || "") ? "g" : "oz"}` : value;
+};
+// Rigging details are free text ("1/0 hook, 1/8 oz weight"), so only an amount with a weight unit, or a lone amount that isn't a hook size, is a weight.
+const rigWeight = raw => {
+  const value = text(raw), m = value.match(new RegExp(`${AMOUNT}\\s*(oz|ounces?|g|grams?)\\b`, "i"));
+  if (m) return tackleWeight(`${m[1]} ${m[2]}`);
+  return new RegExp(`^${AMOUNT}$`).test(value) && !/\/0$/.test(value) ? tackleWeight(value) : "";
+};
+const rigHook = raw => {
+  const m = text(raw).match(/(?:#\s*(\d+)|\b(\d+\/0)|\b(\d+))\s*(?:[a-z-]+\s+){0,2}hook|hook(?:\s+size)?\s*[:#]?\s*(\d+\/0|\d+)/i);
+  const size = m && (m[1] || m[2] || m[3] || m[4]);
+  return size ? `${size.includes("/") ? size : `#${size}`} hook` : "";
+};
+const depthRange = raw => text(raw).replace(/(\d)\s*(?:-|–|—|to)\s*(?=\d)/gi, "$1–").replace(/(\d)\s*(?:ft|feet|foot|')\.?$/i, "$1 ft").replace(/\s+/g, " ");
+const rodLength = raw => {
+  const value = text(raw), m = value.match(/^(\d+(?:\.\d+)?)\s*(?:ft|feet|foot|'|’)\s*(?:(\d+(?:\.\d+)?)\s*(?:in|inch|inches|"|”|'')?)?\.?$/i);
+  if (!m) return value;
+  const inches = Math.round((+m[1] * 12 + +(m[2] || 0)) * 2) / 2, feet = Math.floor(inches / 12), rest = rounded(inches - feet * 12);
+  return rest === "0" ? `${feet}'` : `${feet}'${rest}"`;
+};
+const gearRatio = raw => { const value = text(raw), m = value.match(/^(\d+(?:\.\d+)?)\s*(?::\s*1)?$/); return m ? `${rounded(+m[1])}:1` : value; };
+const setting = raw => { const value = numeric(raw); return value === null ? text(raw) : rounded(value); };
 const beads = (r, c) => Number(r.beadCount) || (gear(r, c).type === "Bead" ? 1 : 0);
 const beadDistance = (value, c) => {
   if (!/[a-z]/i.test(text(value))) return "";
@@ -152,14 +188,28 @@ add("Gear & rigs", "line", [
   ["lureType", "Lure type", (t, r, c) => gear(r, c).type],
   ["lureSubtype", "Lure subtype", (t, r, c) => lureSubtype(gear(r, c))],
   ["lureSize", "Lure size", (t, r, c) => { const l = gear(r, c); return both(l.spoonSize || l.beadSize || l.weight, l.type || "lure", " "); }],
-  ["lureWeight", "Lure weight", (t, r, c) => gear(r, c).weight],
+  ["lureWeight", "Lure weight", (t, r, c) => tackleWeight(gear(r, c).weight)],
   ["lureGlow", "Glow vs. non-glow", (t, r, c) => { const l = gear(r, c); return !l.id ? "" : l.glow || /glow|lumi/i.test(l.color) ? "Glow" : "Non-glow"; }],
   ["lureBrand", "Brand", (t, r, c) => gear(r, c).brand], ["bladeType", "Blade type", (t, r, c) => gear(r, c).bladeType],
   ["rigging", "Rigging", (t, r) => r.rigging], ["rod", "Rod / combo", (t, r, c) => c.label("rodReelCombos", r.comboId) || c.label("rods", r.rodId)],
   ["rodType", "Rod type", (t, r, c) => rod(r, c)?.type], ["rodPower", "Rod power", (t, r, c) => rod(r, c)?.power],
-  ["rodAction", "Rod action", (t, r, c) => rod(r, c)?.action],
+  ["rodAction", "Rod action", (t, r, c) => rod(r, c)?.action], ["rodLength", "Rod length", (t, r, c) => rodLength(rod(r, c)?.length)],
+  ["rodFlyWeight", "Fly rod weight", (t, r, c) => { const v = numeric(rod(r, c)?.flyWeight); return v > 0 ? `${rounded(v)} wt` : ""; }],
   ["reel", "Reel", (t, r, c) => c.label("reels", tackleId(r, c, "reelId"))],
-  ["reelStyle", "Reel style", (t, r, c) => reel(r, c)?.style]
+  ["reelStyle", "Reel style", (t, r, c) => reel(r, c)?.style], ["reelSize", "Reel size", (t, r, c) => reel(r, c)?.size],
+  ["reelGearRatio", "Reel gear ratio", (t, r, c) => gearRatio(reel(r, c)?.gearRatio)],
+  ["reelLineType", "Main line type", (t, r, c) => spooled(t, r, c).type],
+  ["reelLineTest", "Main line test", (t, r, c) => { const l = spooled(t, r, c), test = lineTest(l, c); return both(test, text(l.type), " ") || test; }]
+]);
+add("Lure details", "line", [
+  ["lureTypeWeight", "Weight by lure type", (t, r, c) => { const l = gear(r, c); return both(tackleWeight(l.weight), l.type || "lure", " "); }],
+  ["lureBeadSize", "Bead size", (t, r, c) => gear(r, c).beadSize],
+  ["lureSpoonSize", "Spoon size", (t, r, c) => gear(r, c).spoonSize],
+  ["lureDivingDepth", "Rated diving depth", (t, r, c) => depthRange(gear(r, c).divingDepth)],
+  ["riggingWeight", "Jighead & sinker weight", (t, r) => { const w = rigWeight(r.riggingDetails); return both(w, text(r.rigging), " ") || w; }],
+  ["riggingHook", "Rig hook size", (t, r) => rigHook(r.riggingDetails)],
+  ["lureFlyPattern", "Fly pattern", (t, r, c) => gear(r, c).flyPattern],
+  ["lureHookSize", "Fly hook size", (t, r, c) => { const v = text(gear(r, c).flyHookSize); return /^\d+$/.test(v) ? `#${v}` : v; }]
 ]);
 add("Fish & size", "fish", [
   ["species", "Confirmed species", (t, r) => r.lost ? "" : r.species || "Unidentified"],
@@ -232,12 +282,22 @@ add("Trolling spread", "line", [
   ["lineSide", "Port, center & starboard", (t, r) => r.side], ["lineTarget", "Main vs. cheater", (t, r) => ({main:"Main",cheater:"Cheater"})[r.setupLineTarget]],
   ["flasher", "Flasher", (t, r, c) => paddle(r, c).name], ["flasherColor", "Flasher color", (t, r, c) => paddle(r, c).color],
   ["flasherType", "Flasher type", (t, r, c) => paddle(r, c).type],
+  ["flasherBrand", "Flasher brand", (t, r, c) => paddle(r, c).brand],
+  ["flasherGlow", "Flasher glow vs. non-glow", (t, r, c) => { const f = paddle(r, c); return !f.id ? "" : f.glow || /glow|lumi/i.test(f.color) ? "Glow" : "Non-glow"; }],
   ["lureFlasher", "Lure + flasher", (t, r, c) => both(gear(r, c).name, paddle(r, c).name)],
   ["lureFlasherColor", "Lure + flasher color", (t, r, c) => both(gear(r, c).color, paddle(r, c).color)],
   ["dipseyColor", "Dipsey diver color", (t, r) => r.dipseyDiverColor],
   ["distanceBehind", "Distance behind", (t, r, c) => depthBand(measurement(r.distanceBehind, "depth", c.units), c)],
   ["attachedWeight", "Attached weight", (t, r) => ounces(r.attachedWeightOz)],
   ["leadcoreUse", "Leadcore use", (t, r) => typeof r.hasLeadcore === "boolean" && leadcorePresentations.has(text(r.presentation).toLowerCase()) ? r.hasLeadcore ? "Leadcore" : "No leadcore" : ""]
+], trolling);
+// Rig settings are logged per fish, so they compare catches rather than line-hours.
+add("Trolling spread", "fish", [
+  ["dipseySetting", "Dipsey setting", (t, r) => setting(r.dipseySetting)],
+  ["lineBehindBoard", "Line behind the board", (t, r, c) => fieldDepth(r.lineBehindBoard, c)],
+  ["lineOut", "Line out", (t, r, c) => fieldDepth(r.lineOut, c)],
+  ["leadcoreColors", "Leadcore colors", (t, r) => r.leadcoreColors],
+  ["flatlineWeight", "Flatline weight", (t, r) => ounces(r.flatlineWeightOz)]
 ], trolling);
 add("Trolling production", "fish", [
   ["gpsSpeed", "Production by GPS speed", (t, r, c) => speedBand(r, c, "gpsSpeed")],
@@ -255,11 +315,6 @@ add("At the bite", "fish", [
 add("At the bite", "fish", [
   ["ballTemp", "Temperature at the ball", (t, r, c) => tempBand(r.ballTemp, c)],
   ["direction", "Trolling direction", (t, r) => r.direction],
-  ["dipseySetting", "Dipsey setting", (t, r) => r.dipseySetting],
-  ["lineBehindBoard", "Line behind the board", (t, r, c) => fieldDepth(r.lineBehindBoard, c)],
-  ["lineOut", "Line out", (t, r, c) => fieldDepth(r.lineOut, c)],
-  ["leadcoreColors", "Leadcore colors", (t, r) => r.leadcoreColors],
-  ["flatlineWeight", "Flatline weight", (t, r) => ounces(r.flatlineWeightOz)],
   ["ballDepth", "Ball depth", (t, r, c) => fieldDepth(r.ballDepth, c)],
   ["cheaterDepth", "Cheater depth", (t, r, c) => fieldDepth(r.cheaterDepth, c)],
   ["estimatedLureDepth", "Estimated lure depth", (t, r, c) => fieldDepth(r.estimatedLureDepth || r.estimatedDepth, c)],

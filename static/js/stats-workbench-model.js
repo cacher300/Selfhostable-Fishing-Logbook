@@ -97,6 +97,7 @@ function tripFacts(t, scope, c) {
     }
     if (l && typeof l.hasLeadcore === "boolean") e.hasLeadcore = l.hasLeadcore;
     if (!text(e.rigging) && text(l?.rigging)) e.rigging = l.rigging;
+    if (!text(e.riggingDetails) && text(l?.riggingDetails) && e.rigging === l.rigging) e.riggingDetails = l.riggingDetails;
     if (!numeric(r.beadCount) && l) {
       for (const key of ["beadCount","secondBeadLureId","thirdBeadLureId","beadAttachment","beadSpacing","thirdBeadSpacing","beadToHookDistance"]) {
         if (!text(e[key]) && text(l[key])) e[key] = l[key];

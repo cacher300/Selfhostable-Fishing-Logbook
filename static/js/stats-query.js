@@ -82,7 +82,13 @@ const EXTREMES = [
   ["earliest|earliest bite|earliest fish|earliest catch|earliest strike|earliest hour", "hour", -1], ["latest bite|latest fish|latest catch|latest strike|latest hour", "hour", 1],
   ["longest setback|farthest back|furthest back|longest lead", "distanceBehind", 1], ["shortest setback|shortest lead|closest to the ball", "distanceBehind", -1],
   ["most line out|longest line out", "lineOut", 1], ["least line out|shortest line out", "lineOut", -1],
-  ["most humid|highest humidity", "humidity", 1], ["lowest humidity|least humid", "humidity", -1]
+  ["most humid|highest humidity", "humidity", 1], ["lowest humidity|least humid", "humidity", -1],
+  ["heaviest jighead|heaviest jig head|heaviest sinker|heaviest rig weight|heaviest bullet weight", "riggingWeight", 1],
+  ["lightest jighead|lightest jig head|lightest sinker|lightest rig weight|lightest bullet weight", "riggingWeight", -1],
+  ["biggest bead|largest bead|biggest beads|largest beads", "lureBeadSize", 1], ["smallest bead|smallest beads|tiniest bead", "lureBeadSize", -1],
+  ["deepest diving|deepest diving crankbait|deepest running crankbait", "lureDivingDepth", 1], ["shallowest diving|shallowest diving crankbait", "lureDivingDepth", -1],
+  ["longest rod|longer rod", "rodLength", 1], ["shortest rod|shorter rod", "rodLength", -1],
+  ["heaviest line|strongest line|heaviest pound test", "reelLineTest", 1], ["lightest line|lightest pound test|thinnest line", "reelLineTest", -1]
 ];
 const EXTREME_ORDER = new Set(["highest", "lowest", "maximum", "minimum"].map(stem));
 const CUE_REPORTS = { weight: "weight|weights|how heavy|fish weight", length: "length|lengths|fish length|how long|how big|how large" };
@@ -93,8 +99,16 @@ const REPORTS = {
   lureColorFamily: "color family|lure color family|family|color group",
   lureType: "type of lure|kind of lure|lure style|lure type|type|style|kind",
   lureSubtype: "subtype|lure subtype|sub type",
-  lureSize: "size of lure|lure size|spoon size|bead size|jig size|bait size",
-  lureWeight: "lure weight|weight of lure|jig weight|spoon weight|bait weight|weight of jig",
+  lureSize: "size of lure|lure size|jig size|bait size",
+  lureWeight: "lure weight|weight of lure|spoon weight|bait weight",
+  lureTypeWeight: "weight by lure type|lure type weight|jig weight|weight of jig|jig weights",
+  lureBeadSize: "bead size|bead sizes|size of bead|size of beads|bead diameter",
+  lureSpoonSize: "spoon size|spoon sizes|size of spoon|size of spoons",
+  lureDivingDepth: "diving depth|dive depth|rated depth|crankbait depth|diving range|dive range",
+  riggingWeight: "jighead weight|jig head weight|sinker weight|bullet weight|nail weight|drop shot weight|dropshot weight|carolina weight|rig weight|rigging weight|weight of jighead|jighead size|jig head size",
+  riggingHook: "hook size|hook sizes|size of hook|rig hook|rig hook size|hook",
+  lureFlyPattern: "fly pattern|fly patterns|pattern of fly",
+  lureHookSize: "fly hook|fly hook size|fly hook sizes|fly size",
   lureGlow: "glow or not",
   lureBrand: "brand|lure brand|maker|manufacturer|company",
   bladeType: "blade|blade type|blade style",
@@ -103,8 +117,14 @@ const REPORTS = {
   rodType: "rod type|type of rod|kind of rod",
   rodPower: "rod power|power",
   rodAction: "rod action",
+  rodLength: "rod length|length of rod|rod size|rod lengths",
+  rodFlyWeight: "fly rod weight|rod weight|fly rod wt|rod wt",
   reel: "reel|which reel",
   reelStyle: "reel style|reel type|type of reel|kind of reel",
+  reelSize: "reel size|size of reel|reel sizes",
+  reelGearRatio: "gear ratio|reel ratio|reel gear ratio|retrieve ratio|reel speed",
+  reelLineType: "line type|type of line|kind of line|line material|fishing line|spooled line",
+  reelLineTest: "line test|pound test|lb test|line strength|line class|line weight|line rating",
   species: "species|what fish|which fish|fish species|kind of fish|type of fish|what species|which species|what did i catch|what i caught|what was caught|what kind",
   lostSpecies: "lost species|what got away|lost fish species|got away|what did i lose|what i lost|species lost",
   outcome: "outcome|kept vs released|kept or released|kept released lost|keep or release|kept and released|kept versus released",
@@ -159,6 +179,8 @@ const REPORTS = {
   flasher: "flasher|dodger|paddle|attractor",
   flasherColor: "flasher color|dodger color|paddle color",
   flasherType: "flasher type|dodger type|type of flasher",
+  flasherBrand: "flasher brand|dodger brand|paddle brand",
+  flasherGlow: "flasher glow|glow flasher|glow flashers|glow paddle|glow dodger",
   lureFlasher: "lure and flasher|lure flasher|lure flasher combo|lure and flasher combo",
   lureFlasherColor: "lure and flasher color|lure flasher color",
   dipseyColor: "diver color|dipsey color|dipsy color",
@@ -175,14 +197,14 @@ const REPORTS = {
   exactFow: "exact depth|exact water depth",
   ballTemp: "ball temp|temp at the ball|down temp|ball temperature|temp down|temperature at depth|down temperature",
   direction: "direction|heading|trolling direction|which direction|troll direction",
-  dipseySetting: "diver setting|dipsey|dipsey setting|dipsy|dipsy setting",
+  dipseySetting: "diver setting|dipsey|dipsey setting|dipsy|dipsy setting|dial setting|diver dial|dipsey dial|dipsy dial",
   lineBehindBoard: "line behind board|line behind the board|behind the board|board setback",
   lineOut: "line out|how much line|line counter|counter|line let out",
   leadcoreColors: "leadcore colors|colors of leadcore|colors of lead",
   flatlineWeight: "flatline weight",
   ballDepth: "ball depth|ball|cannonball depth|rigger depth|downrigger depth|ball down",
   cheaterDepth: "cheater depth|stacker depth|slider depth",
-  estimatedLureDepth: "lure depth|running depth|estimated depth|estimated lure depth|diving depth",
+  estimatedLureDepth: "lure depth|running depth|estimated depth|estimated lure depth",
   shaker: "shaker share|undersize|undersized|short fish",
   thermocline: "thermocline|thermo|thermocline position",
   probe: "probe|temperature profile|temp profile|probe profile",
@@ -194,7 +216,7 @@ const REPORTS = {
   beadAttachment: "bead attachment",
   beadSpacing: "bead spacing|spacing",
   beadToHookDistance: "bead to hook|hook distance",
-  flyCategory: "fly|flies|fly pattern|fly category|fly type",
+  flyCategory: "fly|flies|fly category|fly type",
   retrieve: "retrieve|retrieval|retrieve speed|how to retrieve",
   flyPresentation: "fly presentation",
   flyHatch: "hatch|food activity|bug activity|insect",
@@ -299,7 +321,11 @@ const BAND_REPORTS = {
 const BAND_IDS = new Set(Object.values(BAND_REPORTS).flat());
 // Reports whose group names begin with a number, so "deepest" or "highest pressure" can pick the far end.
 const EXTREME_IDS = new Set([...BAND_IDS, ...EXTREMES.map(([, id]) => id), "exactFow", "tripFow", "wavePeriod", "humidity", "moonIllumination", "daylightDuration",
-  "precipitation", "lureWeight", "lureSize", "flatlineWeight", "dipseySetting", "leadcoreColors"]);
+  "precipitation", "lureWeight", "lureSize", "flatlineWeight", "dipseySetting", "leadcoreColors", "lureTypeWeight", "lureBeadSize", "lureDivingDepth", "riggingWeight",
+  "rodLength", "rodFlyWeight", "reelGearRatio", "reelLineTest"]);
+// Tackle sizes named by number ("8mm", "1/8 oz Jighead"); in comparisons these are names, not size cutoffs.
+const TACKLE_SIZE_IDS = ["lureWeight", "lureSize", "lureTypeWeight", "lureBeadSize", "lureDivingDepth", "riggingWeight", "riggingHook", "lureHookSize",
+  "rodLength", "rodFlyWeight", "reelLineTest", "flatlineWeight"];
 // Nearby words that decide which measurement a bare number belongs to; earlier rows win ties.
 const CONTEXT = {
   depth: [[["board","planer"],"lineBehindBoard"], [["back","behind","setback","lead"],"distanceBehind"], [["out","counter"],"lineOut"], [["cheater","stacker","slider"],"cheaterDepth"],
@@ -361,6 +387,8 @@ function buildContext(book, today) {
   for (const [phrases, report, dir] of EXTREMES) for (const p of list(phrases)) put(p, { type:"extreme", report, dir, rank:24 });
   // Labels such as "Glow vs. non-glow" name a head-to-head, so they are left to the pair reader.
   for (const d of catalog) if (!queryWords(d.label).some(w => STRONG.has(w))) put(d.label, { type:"report", id:d.id, rank:25 });
+  // "Jig weight" compares weights among jigs only.
+  for (const v of filters.lureType) for (const form of ["weight", "weights"]) put(`${v} ${form}`, { type:"report", id:"lureTypeWeight", filter:{ key:"lureType", value:v }, rank:25 });
   for (const [cue, phrases] of Object.entries(CUE_REPORTS)) for (const p of list(phrases)) put(p, { type:"report", id:"sizes", cue, rank:25 });
   for (const [id, phrases] of Object.entries(REPORTS)) for (const p of list(phrases)) put(p, { type:"report", id, rank:25 });
 
@@ -439,9 +467,11 @@ function parse(query, raw, ctx) {
     valueStarts.add(start); valueEnds.add(end); take(start, end);
   };
   // Numbers inside saved names ("J-13", "Summer Spoon") and report names ("beads 1 and 2") belong to the name.
-  for (let i = 0; i < n; i++) for (let len = Math.min(longest, n - i); len >= 2; len--) {
+  const pairing = words.some(w => STRONG.has(w) || COMPARE_CUES.has(w) || w === "or");
+  const tackleSize = key => pairing && /^\d/.test(key) && TACKLE_SIZE_IDS.some(id => [...names(id).keys()].some(name => name === key || name.startsWith(`${key} `)));
+  for (let i = 0; i < n; i++) for (let len = Math.min(Math.max(longest, 4), n - i); len >= 2; len--) {
     const m = entries.get(phrase(i, i + len));
-    if (m && (m.type === "filter" || m.type === "value" || m.type === "report")) { covered.fill(true, i, i + len); break; }
+    if (m && (m.type === "filter" || m.type === "value" || m.type === "report") || tackleSize(phrase(i, i + len))) { covered.fill(true, i, i + len); break; }
   }
 
   const comparingOnly = words.some(w => COMPARE_CUES.has(w) && w !== "between");
@@ -786,6 +816,7 @@ function parse(query, raw, ctx) {
     else if (m.type === "report") {
       reports.push({ id:m.id, split:SPLIT_CUES.has(words[start - 1]) });
       if (m.cue) cue ||= m.cue;
+      if (m.filter) out.filters[m.filter.key] ||= m.filter.value;
     } else if (m.type === "value") values.push(m);
   }
   if (!out.metric && weak) Object.assign(out, { metric:weak.id, metricWords:weak.words });
@@ -926,10 +957,17 @@ const sample = (m, r) => {
   return [Number.isFinite(r.values.hours) && hours ? `${formatStat(r.values.hours)} ${hours}` : "", trips].filter(Boolean).join(", ");
 };
 
+// Leading amount of a group name: "1/8 oz Jighead", "8'6\"", "8mm", "12–15 m". Grams become ounces so mixed tackle weights still order.
+const leadingAmount = name => {
+  const s = String(name), feet = s.match(/^(\d+(?:\.\d+)?)'(?:(\d+(?:\.\d+)?)")?/), part = s.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)/);
+  if (feet) return +feet[1] + (+feet[2] || 0) / 12;
+  const value = part && +part[3] ? (+part[1] || 0) + part[2] / part[3] : parseFloat(s);
+  return /^[\d\s./]+g\b/.test(s) ? value / 28.3495 : value;
+};
 /** The far end ("deepest", "coldest") of a report whose group names start with a number, among groups with a value. */
 export function statsExtremeRow(m, dir, rows = m.rows) {
-  const measured = rows.filter(r => Number.isFinite(parseFloat(r.name)) && r.values[m.metric] > 0);
-  return measured.sort((x, y) => dir * (parseFloat(y.name) - parseFloat(x.name)))[0]?.name || "";
+  const measured = rows.filter(r => Number.isFinite(leadingAmount(r.name)) && r.values[m.metric] > 0);
+  return measured.sort((x, y) => dir * (leadingAmount(y.name) - leadingAmount(x.name)))[0]?.name || "";
 }
 
 /** One plain-language sentence summarizing the visible comparison. */
