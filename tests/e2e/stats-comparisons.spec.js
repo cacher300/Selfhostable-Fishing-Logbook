@@ -477,6 +477,54 @@ test.describe("stats comparisons", () => {
     await page.getByText("More filters", { exact: true }).click();
     await page.locator("#statsLureTypeFilter").selectOption("All lure types");
     await expect(answer).toBeEmpty();
+
+    const guide = page.locator("#statsAskGuide");
+    await guide.getByText("How to ask: examples, limits & glossary").click();
+    await expect(guide.getByRole("heading", { name: "What isn’t supported" })).toBeVisible();
+    await expect(guide.getByRole("heading", { name: "Glossary" })).toBeVisible();
+    await guide.getByRole("button", { name: "top lures", exact: true }).click();
+    await expect(ask).toHaveValue("top lures");
+    await expect(answer).toContainText("1. Chart Spoon 0.5 (8 hr, 2 trips); 2. Blue Spoon 0.25 (4 hr, 1 trip)");
+    await expect(page.locator("#statsAskForm")).toBeInViewport();
+
+    await ask.fill("lures except blue");
+    await ask.press("Enter");
+    await expect(answer).toContainText("not Blue");
+    await expect(answer.locator(".work-ask-sentence")).toContainText("Chart Spoon");
+    await expect(answer.locator(".work-ask-sentence")).not.toContainText("Blue Spoon");
+    await ask.fill("now by month");
+    await ask.press("Enter");
+    await expect(answer.getByRole("listitem").filter({ hasText: "Building on: “lures except blue”" })).toBeVisible();
+    await expect(answer).toContainText("not Blue");
+    await expect(page.locator("#statsCompareSplitSelect")).toHaveValue("month");
+
+    await ask.fill("pie chart of lures");
+    await ask.press("Enter");
+    await expect(answer.getByRole("listitem").filter({ hasText: "Chart: Pie chart" })).toBeVisible();
+    await expect(answer.getByRole("img", { name: "Pie chart. Landed: 5 total in these groups" })).toBeVisible();
+    await expect(answer.getByRole("button", { name: /Chart Spoon.*4 · 80%/ })).toBeVisible();
+    await expect(page.locator("#statsCompareMetricSelect")).toHaveValue("fish");
+    await ask.fill("as a table");
+    await ask.press("Enter");
+    await expect(answer.getByRole("listitem").filter({ hasText: "Chart: Table" })).toBeVisible();
+    await expect(answer.getByRole("listitem").filter({ hasText: "Building on: “pie chart of lures”" })).toBeVisible();
+    await expect(answer.locator(".work-table").getByRole("row").filter({ hasText: "Chart Spoon" })).toBeVisible();
+    await ask.fill("line graph of lures");
+    await ask.press("Enter");
+    await expect(answer.locator(".work-ask-warning")).toContainText("A line chart needs groups in order");
+    await expect(answer.locator(".work-bars")).toBeVisible();
+    await ask.fill("line graph of fish by hour");
+    await ask.press("Enter");
+    await expect(answer.getByRole("listitem").filter({ hasText: "Chart: Trend line" })).toBeVisible();
+    await expect(answer.locator(".work-line svg circle")).not.toHaveCount(0);
+    await expect(answer.locator(".work-ask-warning")).toHaveCount(0);
+
+    await ask.fill("list every fish");
+    await ask.press("Enter");
+    await expect(answer.locator(".work-ask-sentence")).toContainText("5 catches, newest first: 1. Walleye on 2026-07-08;");
+    await expect(answer.locator(".work-ask-list li")).toHaveCount(5);
+    await answer.locator(".work-ask-list [data-view-trip]").first().click();
+    await expect(page.locator("#tripSummaryTitle")).toHaveText("Trip-b");
     expect(pageErrors).toEqual([]);
   });
 });

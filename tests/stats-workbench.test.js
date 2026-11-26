@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, overviewStats, piePlot, reportForMethod, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendPlot } from "../static/js/stats-workbench-model.js";
+import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, overviewStats, piePlot, reportForMethod, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendLines, trendPlot } from "../static/js/stats-workbench-model.js";
 import { hourLabel, monthName, shortDate, weekdayName } from "../static/js/stats-calendar.js";
 import { catalog } from "../static/js/stats-dimensions.js";
 
@@ -364,6 +364,25 @@ test("hiding zero trend points leaves gaps and keeps negative and tiny measureme
   assert.deepEqual(plot.yTicks.map(tick => formatStat(tick.value)),["<0.01","-0.5","-1","-1.5","-2"]);
   assert.deepEqual([formatStat(.001),formatStat(-.001,"%"),formatStat(0),formatStat(null)],["<0.01",">-0.01%","0","—"]);
   assert.equal(trendPlot(rows,"temperature","probe").points.length,4);
+});
+
+test("trend lines draw one ordered line per group, and length ranges stay in size order", () => {
+  const measured = (setupLineId, lengths) => lengths.map(length => ({species:"Walleye",setupLineId,length:`${length} in`}));
+  const rod = (id,lure) => line(id,lure,"06:00","10:00");
+  const b = book(trip("may",{date:"2026-05-04",hours:4,gearUsed:[rod("a1","a"),rod("b1","b")],catches:[...measured("a1",[17,25]),...measured("b1",[21])]}),
+    trip("jun",{date:"2026-06-04",hours:4,gearUsed:[rod("a2","a")],catches:measured("a2",[19,20,26])}),
+    trip("jul",{date:"2026-07-04",hours:4,gearUsed:[rod("b3","b")],catches:measured("b3",[22])}));
+  const plot = trendLines(run(b,"lure",{split:"month",metric:"fish"}));
+  assert.deepEqual(plot.lines.map(l => [l.name,l.points.map(p => `${p.name}:${p.value}`)]),[["Spoon A",["2026-05:2","2026-06:3"]],["Spoon B",["2026-05:1","2026-07:1"]]]);
+  // A month with no Spoon B record breaks its line rather than bridging it.
+  assert.deepEqual(plot.lines.map(l => l.segments.length),[1,2]);
+  assert.deepEqual([plot.first,plot.last,plot.hidden,plot.steps],["2026-05","2026-07",0,3]);
+  assert.equal(trendLines(run(b,"lure",{split:"month",metric:"fish"}),false,1).hidden,1);
+  assert.equal(trendLines(run(b,"lure",{metric:"fish"})),null);
+  const sizes = run(b,"fishLengthBand",{metric:"fish"});
+  assert.deepEqual(sizes.rows.map(r => [r.name,r.values.fish]),[["16–18 in",1],["18–20 in",1],["20–22 in",2],["22–24 in",1],["24–26 in",1],["26–28 in",1]]);
+  assert.equal(sizes.chart,"bar");
+  assert.equal(trendLines(sizes).steps,6);
 });
 
 test("table headers sort the whole comparison numerically in both directions, keeping missing rates last", () => {

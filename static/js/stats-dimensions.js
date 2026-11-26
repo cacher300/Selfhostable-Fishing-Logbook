@@ -89,6 +89,11 @@ const depth = (r, c) => {
   return values.map(v => measurement(v, "depth", c.units)).find(v => v !== null) ?? null;
 };
 const fow = (r, c) => measurement(r.fowCaught, "depth", c.units) ?? measurement(r.waterDepth, "depth", c.units);
+// Landed fish grouped into even length or weight ranges, for a histogram.
+const sizeBand = (r, c, field, key, steps) => {
+  const v = r.lost ? null : measurement(r[field], key, c.units);
+  return v > 0 ? band(v, steps[c.units[key]] || Object.values(steps)[0], c.units[key]) : "";
+};
 const depthBand = (v, c) => band(v, {m:3,fm:2}[c.units.depth] || 10, c.units.depth);
 const fieldDepth = (raw, c) => depthBand(measurement(raw, "depth", c.units), c);
 const directionLabel = value => value === null ? "" : ["N","NE","E","SE","S","SW","W","NW"][Math.round(((value % 360 + 360) % 360) / 45) % 8];
@@ -130,11 +135,15 @@ const beadDistance = (value, c) => {
   const length = measurement(value, "fishLength", c.units);
   return length === null ? "" : `${rounded(length)} ${c.units.fishLength}`;
 };
-const waveHeight = (t, c) => {
+const waveValue = (t, c) => {
   const saved = measurement(t.waveHeight, "waveHeight", c.units);
   const marine = nonnegative(t.weatherData?.marine?.waveHeightM);
-  return band(saved ?? (marine === null ? null : convertUnitValue(marine, "m", c.units.waveHeight)), c.units.waveHeight === "m" ? 0.5 : 1, c.units.waveHeight);
+  return saved ?? (marine === null ? null : convertUnitValue(marine, "m", c.units.waveHeight));
 };
+const waveHeight = (t, c) => band(waveValue(t, c), c.units.waveHeight === "m" ? 0.5 : 1, c.units.waveHeight);
+const weatherValue = (t, c, key, pref, from) => { const v = wc(t, key); return v === null ? null : convertUnitValue(v, from, c.units[pref]); };
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const weekday = t => { const m = text(t.date).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], m[2] - 1, +m[3]).getDay() : null; };
 const speedBand = (r, c, k) => band(measurement(r[k], "speed", c.units), 0.5, c.units.speed);
 export function sunWindow(t, minutes, lunar = false) {
   if (minutes === null) return "";
@@ -227,6 +236,8 @@ add("Fish & size", "fish", [
   ["lostSpecies", "Possible species of lost fish", (t, r) => r.lost ? r.possibleSpecies || "Unidentified" : ""],
   ["outcome", "Kept, released and lost", (t, r) => r.lost ? "Lost" : r.released ? "Released" : "Kept"],
   ["sizes", "Size by species", (t, r) => !r.lost && r.species, "table"],
+  ["fishLengthBand", "Length distribution", (t, r, c) => sizeBand(r, c, "length", "fishLength", { in:2, cm:5, mm:50, m:0.05, ft:0.25 }), "histogram"],
+  ["fishWeightBand", "Weight distribution", (t, r, c) => sizeBand(r, c, "weight", "fishWeight", { lb:1, kg:0.5 }), "histogram"],
   ["catchTarget", "Target vs. incidental catch", (t, r) => !r.lost && t.targetSpecies && t.targetSpecies !== "Anything" && r.species ? r.species === t.targetSpecies ? "Target" : "Incidental" : ""]
 ]);
 add("Fish & size", "trip", [["target", "Target success", t => t.targetSpecies && t.targetSpecies !== "Anything" ? t.targetSpecies : "", "table"]]);
@@ -245,7 +256,9 @@ add("Timing", "window", [
 ]);
 add("Timing", "trip", [
   ["month", "Month by month", t => /^\d{4}-\d{2}/.test(t.date) ? t.date.slice(0, 7) : "", "line"],
-  ["season", "Season vs. last season", t => text(t.date).slice(0, 4), "table"]
+  ["season", "Season vs. last season", t => text(t.date).slice(0, 4), "table"],
+  ["weekday", "Day of week", t => WEEKDAYS[weekday(t)] || ""],
+  ["weekPart", "Weekend vs. weekday", t => { const d = weekday(t); return d === null ? "" : d === 0 || d === 6 ? "Weekend" : "Weekday"; }]
 ]);
 add("Year over year", "trip", [["year", "Year over year", t => /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date.slice(0, 4) : "", "line"]]);
 add("Conditions", "trip", [
@@ -348,5 +361,20 @@ add("Technique", "line", [["flyCategory", "Fly category", (t, r, c) => gear(r, c
 add("Technique", "fish", [["retrieve", "Retrieve at the bite", (t, r) => r.retrieve]], ["Casting"]);
 add("Technique", "fish", [["flyPresentation", "Fly presentation", (t, r) => r.flyPresentation]], ["Fly Fishing"]);
 add("Technique", "trip", [["flyHatch", "Hatch / food activity", t => t.flyHatch], ["waterLevel", "Water level", t => t.waterLevel]], ["Fly Fishing"]);
+// Raw readings behind banded reports, in the logbook unit named by `unit`, so typed ranges ("deeper than 40 ft") can filter exact values.
+const field = (key, unit) => [unit, (t, r, c) => measurement(r[key], unit, c.units)];
+const AMOUNTS = {
+  depthDown: ["depth", (t, r, c) => depth(r, c)], fow: ["depth", (t, r, c) => fow(r, c)],
+  ballDepth: field("ballDepth", "depth"), cheaterDepth: field("cheaterDepth", "depth"), lineOut: field("lineOut", "depth"),
+  lineBehindBoard: field("lineBehindBoard", "depth"), distanceBehind: field("distanceBehind", "depth"),
+  estimatedLureDepth: ["depth", (t, r, c) => measurement(r.estimatedLureDepth || r.estimatedDepth, "depth", c.units)],
+  thermoclineDepth: ["depth", (t, r, c) => measurement(t.thermoclineDepth, "depth", c.units)], waveHeight: ["waveHeight", (t, r, c) => waveValue(t, c)],
+  gpsSpeed: field("gpsSpeed", "speed"), ballSpeed: field("ballSpeed", "speed"),
+  windSpeed: ["windSpeed", (t, r, c) => weatherValue(t, c, "windSpeedMph", "windSpeed", "mph")], windGust: ["windSpeed", (t, r, c) => weatherValue(t, c, "windGustMph", "windSpeed", "mph")],
+  waterTemp: ["waterTemperature", (t, r, c) => measurement(t.waterTemp, "waterTemperature", c.units)], ballTemp: field("ballTemp", "waterTemperature"),
+  airTemp: ["airTemperature", (t, r, c) => weatherValue(t, c, "temperatureC", "airTemperature", "C")],
+  pressure: ["pressure", (t, r, c) => weatherValue(t, c, "pressureHpa", "pressure", "hPa")]
+};
+for (const d of catalog) if (AMOUNTS[d.id]) [d.unit, d.amount] = AMOUNTS[d.id];
 
 export { catalog };
