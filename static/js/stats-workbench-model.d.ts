@@ -2,7 +2,7 @@ import type { StatsDateWindow } from "./stats-calendar.js";
 export interface StatsScope { date?: string; from?:string; to?:string; method?: string; targetSpecies?: string; species?: string; location?: string; launch?: string; person?: string; lure?: string; lureColor?: string; lureType?: string; flasher?: string; waterClarity?: string; weather?: string; month?: string; rating?: string; }
 export type FilterKey = Exclude<keyof StatsScope, "date" | "from" | "to">;
 export interface ReportOptions { report?: string; split?: string; metric?: string; a?: string; b?: string; matched?: boolean; minTrips?: number; minHours?: number; threshold?: number; }
-export interface ReportChoice { id: string; label: string; group: string; kind: string; chart: "table" | "bar" | "line"; }
+export interface ReportChoice { id: string; label: string; group: string; kind: string; chart: "table" | "bar" | "line" | "histogram"; }
 export interface StatsRow { key: string; name: string; secondary: string; values: Record<string, number | null>; tripIds: string[]; }
 interface SourceTrip { id: string; date: string; title?: string; }
 interface StatsOverview<T extends SourceTrip> {
@@ -56,5 +56,8 @@ export function comparisonTable(model:StatsModel, a?:string, b?:string, requeste
 export function comparisonCount(model:StatsModel, visible:StatsRow[], table:ComparisonTable|null):string;
 interface Point { name: string; key: string; x: number; y: number; value: number; }
 export function trendPlot(rows: StatsRow[], metric: string, reportId: string, hideEmpty?:boolean): {points: Point[]; segments: Point[][]; lo: number; hi: number; first: string; last: string} | null;
+export function trendIndex(name: string, reportId: string): number;
+export interface TrendLine { name: string; color: string; points: Point[]; segments: Point[][]; }
+export function trendLines(model: StatsModel, hideEmpty?: boolean, max?: number): {lines: TrendLine[]; lo: number; hi: number; first: string; last: string; hidden: number; partial: boolean; steps: number; axis: string} | null;
 export function overviewStats(model: StatsModel, hideEmpty?:boolean): {label: string; value: string; detail: string}[];
 export function basicOverviewStats(model: BasicStatsModel, hideEmpty?:boolean): {label: string; value: string; detail: string}[];

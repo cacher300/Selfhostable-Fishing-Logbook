@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStats, statsFilterOptions, statsGroupNameLookup } from "../static/js/stats-workbench-model.js";
-import { describeStatsAnswer, describeStatsTotals, parseStatsQuery, statsExtremeRow } from "../static/js/stats-query.js";
+import { readFileSync } from "node:fs";
+import { buildCatchList, buildStats, statsFilterOptions, statsGroupNameLookup } from "../static/js/stats-workbench-model.js";
+import { describeStatsAnswer, describeStatsCatchList, describeStatsTotals, parseStatsQuery, statsExtremeRow } from "../static/js/stats-query.js";
 
 const today = new Date(2026, 6, 15);
 const lures = [
@@ -99,6 +100,102 @@ test("values, totals, dates and numbers reach every category", () => {
   assert.deepEqual(pick(ask("water temp 50"), ["report", "focus"]), ["waterTemp", "50–55 °F"]);
   assert.equal(ask("what percentage of fish were lost").metric, "landingPercentage");
   assert.match(describeStatsTotals(buildStats(sized, { date:"season" }, {}, today), "fish"), /^5 fish landed and 0 lost across 2 trips \(8 fishing hours\)\. Longest fish: 31 in\./);
+});
+
+test("exclusions, several values, three-way comparisons and maximums narrow the answer", () => {
+  const rows = (q, opts = {}) => buildStats(sized, { where:q.where }, { report:"lure", metric:"fish", ...opts }, today).rows.map(r => [r.name, r.values.fish]).sort();
+  const except = ask("lures except red");
+  assert.deepEqual(except.where, [{ report:"lureColorFamily", op:"out", values:["Red"], text:"Lure color: not Red" }]);
+  assert.deepEqual(rows(except), [["Firetiger Stick", 1], ["Green Spoon", 4], ["White Fly", 1]]);
+  assert.deepEqual(pick(ask("best lure not on lake erie").where[0], ["report", "op", "values"]), ["location", "out", ["Lake Erie"]]);
+  // A longer name that starts with a negation is still a name, and windows that can't be left out are skipped with a warning.
+  assert.deepEqual(pick(ask("best lure not in the morning"), ["split", "where", "notes"]), ["", [], ["“not in the morning” can’t be left out, so it was skipped."]]);
+  assert.deepEqual(pick(ask("chinook and coho"), ["total", "filters"]), [true, {}]);
+  assert.deepEqual(ask("chinook and coho").where[0].values, ["Chinook Salmon", "Coho Salmon"]);
+  assert.deepEqual(pick(ask("red vs green vs white lures"), ["report", "a", "only"]), ["lureColorFamily", "", ["Red", "Green", "White"]]);
+  assert.deepEqual(pick(ask("lures with fewer than 2 trips"), ["report", "maxTrips"]), ["lure", 1]);
+  assert.deepEqual(pick(ask("lures with 2 to 5 trips"), ["minTrips", "maxTrips"]), [2, 5]);
+  assert.deepEqual(rows(ask(""), { maxTrips:1 }), [["Red Devil", 1], ["White Fly", 1]]);
+});
+
+test("size cutoffs, reading ranges, exact dates and weekdays become settings", () => {
+  assert.deepEqual(pick(ask("fish under 22 inches"), ["metric", "under"]), ["under", 22]);
+  assert.deepEqual(pick(ask("fish not over 22 inches"), ["metric", "under"]), ["under", 22]);
+  assert.deepEqual(pick(ask("fish over 4 lb"), ["metric", "overWeight"]), ["overWeight", 4]);
+  assert.deepEqual(pick(ask("fish over 8 oz"), ["overWeight"]), [0.5]);
+  assert.deepEqual(pick(ask("1/2 oz lures"), ["overWeight", "notes"]), [0, ["“1/2 oz” reads like a tackle weight; add “over” or “under” to set a fish weight cutoff."]]);
+  const sizes = (metric, opts) => buildStats(sized, {}, { report:"sizes", metric, ...opts }, today).rows.map(r => [r.name, r.values[metric]]);
+  assert.deepEqual(sizes("under", { under:22 }), [["Coho Salmon", 50], ["Chinook Salmon", 20]]);
+  assert.deepEqual(sizes("overWeight", { overWeight:4 }), [["Coho Salmon", 100], ["Chinook Salmon", 40]]);
+  const range = ask("how many fish between 21 and 26 inches");
+  assert.deepEqual(range.where.map(w => [w.op, w.value]), [[">=", 21], ["<=", 26]]);
+  assert.equal(buildStats(sized, { where:range.where }, {}, today).totals.fish, 4);
+  assert.deepEqual(ask("best lure deeper than 40 ft").where.map(w => [w.report, w.op, w.value]), [["depthDown", ">", 40]]);
+  assert.deepEqual(ask("best lure in water warmer than 50").where.map(w => [w.report, w.op, w.value]), [["waterTemp", ">", 50]]);
+  assert.equal(ask("best lure windier than 10 mph").where[0].report, "windSpeed");
+  assert.deepEqual(pick(ask("fish on June 12 2025"), ["date", "from", "to"]), ["custom", "2025-06-12", "2025-06-12"]);
+  assert.deepEqual(pick(ask("fish June 1-15"), ["from", "to"]), ["2026-06-01", "2026-06-15"]);
+  assert.deepEqual(pick(ask("fish last saturday"), ["from", "to"]), ["2026-07-11", "2026-07-11"]);
+  assert.deepEqual(pick(ask("best lure on saturdays"), ["split", "splitValue"]), ["weekday", "Saturday"]);
+  assert.deepEqual(pick(ask("best day of the week"), ["report"]), ["weekday"]);
+  assert.deepEqual(pick(ask("weekend vs weekday"), ["report", "a", "b"]), ["weekPart", "Weekend", "Weekday"]);
+});
+
+test("single-fish lists and follow-up questions", () => {
+  assert.deepEqual(pick(ask("my 5 biggest fish"), ["list", "metric", "limit", "report"]), [true, "maxLength", 5, ""]);
+  const every = ask("list every fish over 25 inches");
+  assert.deepEqual(pick(every, ["list", "threshold"]), [true, 0]);
+  const list = buildCatchList(sized, { where:every.where }, { metric:"maxLength" }, today);
+  assert.deepEqual(list.fish.map(f => [f.length, f.tripId, f.lure]), [[31, "3", "Green Spoon"], [30, "3", "Green Spoon"], [26, "2", "White Fly"]]);
+  assert.equal(describeStatsCatchList(list, { limit:2, metric:"maxLength" }),
+    "3 catches, showing 2, longest first: 1. Chinook Salmon 31 in, 4 lb on 2026-06-01; 2. Chinook Salmon 30 in, 3 lb on 2026-06-01.");
+
+  const prev = ask("best lure for chinook this year");
+  const follow = text => parseStatsQuery(text, sized, today, prev);
+  assert.deepEqual(pick(follow("what about coho"), ["report", "filters", "date", "followUp"]), ["lure", { species:"Coho Salmon" }, "season", true]);
+  assert.deepEqual(pick(follow("now by month"), ["report", "split", "filters"]), ["lure", "month", { species:"Chinook Salmon" }]);
+  assert.deepEqual(pick(follow("same for last year"), ["report", "filters", "date"]), ["lure", { species:"Chinook Salmon" }, "2025"]);
+  // A question that doesn't lead with a follow-up word starts over.
+  assert.deepEqual(pick(follow("best waterbody"), ["report", "filters", "date", "followUp"]), ["location", {}, "", false]);
+});
+
+test("chart words choose how the answer is drawn and can redraw the answer that is showing", () => {
+  assert.deepEqual(pick(ask("pie chart of species"), ["report", "chart"]), ["species", "pie"]);
+  assert.deepEqual(pick(ask("pie chart of chinook"), ["report", "chart", "filters"]), ["lure", "pie", { species:"Chinook Salmon" }]);
+  assert.deepEqual(pick(ask("graph fish per hour"), ["report", "metric", "chart", "total"]), ["month", "fishPerHour", "auto", false]);
+  assert.deepEqual(pick(ask("line graph of fish by year"), ["report", "chart"]), ["year", "line"]);
+  assert.deepEqual(pick(ask("bar chart of top lures"), ["report", "chart"]), ["lure", "bar"]);
+  assert.deepEqual(pick(ask("histogram of weight"), ["report", "metric", "chart"]), ["fishWeightBand", "fish", "histogram"]);
+  assert.deepEqual(pick(ask("size distribution"), ["report", "chart"]), ["fishLengthBand", "histogram"]);
+  assert.match(describeStatsAnswer(buildStats(book, {}, { report:"fishLengthBand", metric:"fish" }, today)), /^No landed fish here have a length logged/);
+  assert.deepEqual(pick(ask("size by species chart"), ["report", "chart"]), ["sizes", "auto"]);
+  // A logbook name that starts with a chart word is still that name.
+  const chartSpoon = { ...book, lures:[...lures, { id:"c", name:"Chart Spoon", color:"Chartreuse", type:"Spoon" }],
+    trips:[...book.trips, trip("4", { gearUsed:[line("c4","c")], catches:[fish("c4")] })] };
+  assert.deepEqual(pick(parseStatsQuery("chart spoon vs green spoon", chartSpoon, today), ["a", "b", "chart"]), ["Chart Spoon", "Green Spoon", ""]);
+
+  const prev = ask("top lures");
+  const follow = text => parseStatsQuery(text, sized, today, prev);
+  assert.deepEqual(pick(follow("as a pie chart"), ["report", "chart", "followUp"]), ["lure", "pie", true]);
+  assert.deepEqual(pick(follow("graph it by month"), ["report", "split", "chart"]), ["lure", "month", "auto"]);
+  assert.deepEqual(pick(parseStatsQuery("now by month", sized, today, follow("as a line chart")), ["report", "split", "chart"]), ["lure", "month", "line"]);
+  assert.deepEqual(pick(follow("pie chart of species"), ["report", "followUp"]), ["species", false]);
+  // A total or a list can't be drawn, so charting it breaks the same fish down.
+  const total = ask("how many fish this year");
+  assert.deepEqual(pick(parseStatsQuery("graph that by month", sized, today, total), ["report", "split", "total", "date"]), ["month", "", false, "season"]);
+  assert.deepEqual(pick(parseStatsQuery("show it as a pie chart", sized, today, total), ["report", "chart", "total"]), ["species", "pie", false]);
+});
+
+test("every sample question in the in-app guide is read without skipped or corrected words", () => {
+  const guide = readFileSync(new URL("../templates/partials/views/stats-ask-guide.html", import.meta.url), "utf8");
+  const samples = [...guide.matchAll(/data-work-ask="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(samples.length >= 30);
+  const mixed = { ...sized, trips:sized.trips.map((t, i) => i === 1 ? { ...t, method:"Casting" } : t) };
+  for (const sample of samples) {
+    const q = parseStatsQuery(sample, mixed, today);
+    assert.deepEqual(pick(q, ["unknown", "missing", "notes", "corrections"]), [[], [], [], []], sample);
+    assert.ok(q.report || q.total || q.list, sample);
+  }
 });
 
 test("tackle sizes, rig weights and dipsey settings work by name, superlative and head-to-head", () => {

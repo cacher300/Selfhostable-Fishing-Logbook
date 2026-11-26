@@ -2,17 +2,17 @@ import { activeStatsFilters, defaultStatsFilters, state, ui } from "./app-state.
 import { els } from "./app-elements.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { StatsActivityHeatmap } from "./stats-heatmap.js";
-import { basicOverviewStats, basicSizeStats, basicStatsTables, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, trendPlot } from "./stats-workbench-model.js";
+import { basicOverviewStats, basicSizeStats, basicStatsTables, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, trendIndex, trendLines } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
 import { syncStatsUrl } from "./app-control-events.js";
 import { renderStatsLeaderboard } from "./leaderboard.js";
 import { scopedTrips, recordMatchesStatsFilters } from "./stats-scope.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
-import { describeStatsAnswer, describeStatsTotals, parseStatsQuery, reportLabel, statsExtremeRow, statsQueryExamples } from "./stats-query.js";
+import { describeStatsAnswer, describeStatsCatchList, describeStatsTotals, parseStatsQuery, reportLabel, statsExtremeRow, statsQueryExamples, statsQueryUnderstood } from "./stats-query.js";
 
 const byId = id => document.getElementById(id);
 let a = "", b = "", matched = false, view = "", sourceKey = "", limit = 12, lastScope = "", threshold = 0;
-let heatMode = "days", heatContext, ask = null;
+let heatMode = "days", heatContext, ask = null, askScope = {};
 let basicContext;
 let currentReport, currentPie, currentTable, tableSort = null;
 const menu = (id, entries, selected, first) => {
@@ -30,9 +30,11 @@ function tableBody(t) {
   return joinHtml(t.rows.map(r => html`<tr><th scope="row">${t.matrix ? r.label : html`<button type="button" class="work-link" data-work-source="${r.key}">${r.label}</button>`}</th>
     ${r.cells.map(c => html`<td>${c?.key ? html`<button type="button" class="work-link" data-work-source="${c.key}">${c.text}</button>${c.detail ? html`<small>${c.detail}</small>` : ""}` : c?.text ?? "—"}</td>`)}</tr>`));
 }
-function table(t) {
+// A typed answer shows a read-only header; sorting belongs to the full comparison table.
+function table(t, sortable = true) {
   return html`<div class="work-table" tabindex="0" role="region" aria-label="${t.matrix ? "Side-by-side comparison" : "Comparison data, horizontally scrollable"}"><table><thead><tr>
-    ${t.columns.map(c => html`<th scope="col" ${t.sort?.key === c.id ? html`aria-sort="${t.sort.direction}"` : ""}><button type="button" class="work-sort" data-work-sort="${c.id}" title="Sort by ${c.label}">${c.label}<span aria-hidden="true"></span></button></th>`)}
+    ${t.columns.map(c => sortable ? html`<th scope="col" ${t.sort?.key === c.id ? html`aria-sort="${t.sort.direction}"` : ""}><button type="button" class="work-sort" data-work-sort="${c.id}" title="Sort by ${c.label}">${c.label}<span aria-hidden="true"></span></button></th>`
+      : html`<th scope="col" class="work-plain-head">${c.label}</th>`)}
     </tr></thead><tbody>${tableBody(t)}</tbody></table></div>`;
 }
 function bars(m, rows, focus = "") {
@@ -43,16 +45,22 @@ function bars(m, rows, focus = "") {
       <span class="work-track" aria-hidden="true"><i style="width:${max ? (r.values[m.metric] || 0) / max * 100 : 0}%"></i></span><strong>${formatStat(r.values[m.metric],label)}</strong>
     </button>`)}</div>`;
 }
-function line(m, hideEmpty) {
-  const plot = trendPlot(m.rows,m.metric,m.active.id,hideEmpty), label = lineMetric(m,m.metric);
+// A trend line needs every group on an ordered axis and at least two steps along it.
+const trendOk = plot => !!plot && !plot.partial && plot.steps > 1;
+function line(m, hideEmpty, plot = trendLines(m,hideEmpty)) {
+  const label = lineMetric(m,m.metric);
   if (!plot) return html`<p>No measured points in this scope. Use the table for logged counts.</p>`;
-  const x = p => 6 + 488*p.x, y = p => 6 + 118*p.y;
+  const x = p => 6 + 488*p.x, y = p => 6 + 118*p.y, named = plot.lines.some(l => l.name);
   return html`<figure class="work-line"><figcaption>${label} · ${formatStat(plot.lo,label)} to ${formatStat(plot.hi,label)}</figcaption>
-    <svg viewBox="0 0 500 130" preserveAspectRatio="none" role="img" aria-label="${label} from ${plot.first} to ${plot.last}">
+    <svg viewBox="0 0 500 130" preserveAspectRatio="none" role="img" aria-label="${label} from ${plot.first} to ${plot.last}${named ? `: ${plot.lines.map(l => l.name).join(", ")}` : ""}">
       ${[6,65,124].map(v => html`<line x1="6" x2="494" y1="${v}" y2="${v}" class="work-gridline"></line>`)}
-      ${plot.segments.map(s => html`<polyline points="${s.map(p => `${x(p)},${y(p)}`).join(" ")}"></polyline>`)}
-      ${plot.points.map(p => html`<circle cx="${x(p)}" cy="${y(p)}" r="2.5"><title>${p.name}: ${formatStat(p.value,label)}</title></circle>`)}
-    </svg><div><span>${plot.first}</span><span>${plot.last}</span></div></figure>`;
+      ${plot.lines.map(l => html`<g style="${l.color ? `--series:${l.color}` : ""}">
+        ${l.segments.map(s => html`<polyline points="${s.map(p => `${x(p)},${y(p)}`).join(" ")}"></polyline>`)}
+        ${l.points.map(p => html`<circle cx="${x(p)}" cy="${y(p)}" r="2.5"><title>${l.name ? `${l.name} · ` : ""}${p.name}: ${formatStat(p.value,label)}</title></circle>`)}
+      </g>`)}
+    </svg><div><span>${plot.first}</span><span>${plot.last}</span></div>
+    ${named ? html`<ul class="work-line-legend">${plot.lines.map(l => html`<li><i aria-hidden="true" style="background:${l.color}"></i>${l.name}</li>`)}</ul>` : ""}
+    ${plot.hidden ? html`<p class="work-note">${plot.hidden} more ${plot.hidden === 1 ? "line is" : "lines are"} in the table.</p>` : ""}</figure>`;
 }
 function pie(plot) {
   if (!plot.slices.length) return html`<div class="work-pie-notice"><p>${plot.message}</p>
@@ -63,6 +71,23 @@ function pie(plot) {
     <div class="work-pie-legend">${plot.slices.map(s => html`<button type="button" data-work-source="${s.key}">
       <i aria-hidden="true" style="background:${s.color}"></i><span>${s.name}</span><strong>${formatStat(s.value)} · ${s.share}</strong></button>`)}</div>
   </figure>`;
+}
+const chartNames = { table:"Table", bar:"Bar chart", line:"Trend line", pie:"Pie chart" };
+// The chart a typed question asked for, or the closest one these groups can show, with the reason when it differs.
+function askedChart(m, chart, hideEmpty) {
+  const trend = trendLines(m,hideEmpty), trendable = trendOk(trend);
+  const ordered = trendable && (m.active.chart === "line" || ["month","year","hour","weekday"].includes(m.split));
+  if (chart === "table") return { view:"table" };
+  if (chart === "pie") {
+    const plot = piePlot(m);
+    if (plot.slices.length) return { view:"pie", plot };
+    const view = ordered ? "line" : "bar";
+    return { view, plot:view === "line" ? trend : null, warning:`${plot.message} This shows a ${view === "line" ? "trend line" : "bar chart"} instead.` };
+  }
+  if (chart === "line") return trendable ? { view:"line", plot:trend }
+    : { view:"bar", warning:"A line chart needs groups in order, such as months, years, hours or measured ranges, so this shows a bar chart." };
+  if (chart === "auto" && ordered) return { view:"line", plot:trend };
+  return { view:"bar" };
 }
 function clearPair(keepPie = false) { a = ""; b = ""; matched = false; sourceKey = ""; view = keepPie && view === "pie" ? "pie" : ""; limit = 12; tableSort = null; }
 function setHideEmpty(value) {
@@ -77,11 +102,13 @@ function resetScope() {
   byId("statsAskInput").value = ""; ask = null;
   clearPair(); syncStatsUrl();
 }
-const understood = q => q.report || q.a || q.metric || q.date || q.method || q.limit || q.total || q.focus || q.splitValue || q.extreme
-  || q.threshold || q.minTrips || q.minHours || Object.keys(q.filters).length;
+// The question's own settings (exclusions, maximums, extra size cuts) apply only while its answer is showing.
+const asked = () => ask && !ask.failed ? ask.q : null;
+const askKey = scopeKey => JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit,ui.activeStatsCompareMetric,a,b,threshold,ui.activeStatsMinTrips,ui.activeStatsMinHours]);
 function runQuery(query) {
-  const q = parseStatsQuery(query, state, new Date());
-  if (!query.trim() || !understood(q)) {
+  // "What about coho" or "now by month" builds on the answer that is showing.
+  const q = parseStatsQuery(query, state, new Date(), asked());
+  if (!query.trim() || !statsQueryUnderstood(q)) {
     ask = query.trim() ? { q, failed:true } : null;
     renderAsk();
     return;
@@ -91,7 +118,8 @@ function runQuery(query) {
   ui.activeStatsDateRange = q.date || "all"; ui.statsDateFrom = q.from; ui.statsDateTo = q.to;
   ui.activeStatsMinTrips = q.minTrips || 0; ui.activeStatsMinHours = q.minHours || 0;
   threshold = q.threshold || 0; byId("workSize").value = q.threshold || "";
-  ui.activeStatsCompareBy = q.total ? "" : q.report; ui.activeStatsCompareSplit = q.total ? "" : q.split; ui.activeStatsCompareMetric = q.total ? "" : q.metric;
+  const whole = q.total || q.list;
+  ui.activeStatsCompareBy = whole ? "" : q.report; ui.activeStatsCompareSplit = whole ? "" : q.split; ui.activeStatsCompareMetric = whole ? "" : q.metric;
   ask = { q, pending:true, key:"", warnings:[] };
   syncStatsUrl(); renderAdvancedStats();
 }
@@ -113,8 +141,11 @@ function renderAsk(full, hideEmpty) {
   if (full.dateWindow.error) { setHtml(result, html`<p class="work-ask-warning">${full.dateWindow.error}</p>`); return; }
   const filters = Object.entries(activeStatsFilters).filter(([, v]) => v && !/^All /.test(v));
   const method = ui.activeStatsMethod && ui.activeStatsMethod !== "All methods" ? ui.activeStatsMethod : "";
-  const scopeChips = [`Dates: ${full.dateWindow.label}`, ...(method ? [`Method: ${method}`] : []), ...filters.map(([k, v]) => `${filterLabels[k] || k}: ${v}`),
-    ...q.corrections.map(c => `Read “${c.from}” as “${c.to}”`)];
+  const units = full.units;
+  const scopeChips = [...(q.followUp && q.previous ? [`Building on: “${q.previous}”`] : []), `Dates: ${full.dateWindow.label}`, ...(method ? [`Method: ${method}`] : []),
+    ...filters.map(([k, v]) => `${filterLabels[k] || k}: ${v}`), ...q.where.map(w => w.text),
+    ...(q.under ? [`Size < ${formatStat(q.under)} ${units.fishLength}`] : []), ...(q.overWeight ? [`Weight ≥ ${formatStat(q.overWeight)} ${units.fishWeight}`] : []),
+    ...(q.underWeight ? [`Weight < ${formatStat(q.underWeight)} ${units.fishWeight}`] : []), ...q.corrections.map(c => `Read “${c.from}” as “${c.to}”`)];
   const notes = [...q.notes, ...(q.unknown.length ? [`Ignored: ${q.unknown.join(", ")}.`] : [])];
   const chipList = chips => html`<ul class="work-ask-chips" aria-label="How your question was read">${chips.map(c => html`<li>${c}</li>`)}</ul>`;
   if (q.total) {
@@ -122,21 +153,35 @@ function renderAsk(full, hideEmpty) {
       <p class="work-ask-sentence">${describeStatsTotals(full, q.metric, { tripLength:q.tripLength })}</p>${notes.map(w => html`<p class="work-ask-warning">${w}</p>`)}</div>`);
     return;
   }
+  if (q.list) {
+    const list = buildCatchList(state, askScope, { metric:q.metric, threshold, under:q.under, overWeight:q.overWeight, underWeight:q.underWeight }, new Date());
+    const count = q.limit || 10, size = f => [f.length !== null ? `${formatStat(f.length)} ${units.fishLength}` : "", f.weight !== null ? `${formatStat(f.weight)} ${units.fishWeight}` : ""].filter(Boolean).join(" · ");
+    setHtml(result, html`<div class="work-ask-answer">${chipList([`Fish list${q.limit ? `: ${q.limit}` : ""}`, ...(threshold ? [`Size ≥ ${formatStat(threshold)} ${units.fishLength}`] : []), ...scopeChips])}
+      <p class="work-ask-sentence">${describeStatsCatchList(list, { limit:count, metric:q.metric })}</p>
+      ${list.fish.length ? html`<ol class="work-ask-list">${list.fish.slice(0, count).map(f => html`<li><button type="button" class="work-link" data-view-trip="${f.tripId}">${f.date}${f.time ? ` ${f.time}` : ""} · ${f.count > 1 ? `${f.count} × ` : ""}${f.species}</button>
+        <small>${[size(f), f.lure, f.location, f.released ? "Released" : ""].filter(Boolean).join(" · ")}</small></li>`)}</ol>` : ""}
+      ${notes.map(w => html`<p class="work-ask-warning">${w}</p>`)}</div>`);
+    return;
+  }
   const m = askView(full, q), narrowed = m !== full, own = m.active.id === q.report;
-  const rows = comparisonRows(m, hideEmpty);
+  const only = own && q.only.length ? q.only : [];
+  const rows = comparisonRows(m, hideEmpty).filter(r => !only.length || only.includes(r.name));
   const extreme = own && q.extreme && !q.focus ? statsExtremeRow(m, q.extreme, rows) : "";
   const focus = own ? q.focus || extreme : "";
   const chips = [
-    `Compare: ${m.active.label}${m.split ? ` by ${reportLabel(m.split)}` : ""}`, ...(a && b ? [`${a} vs ${b}`] : []),
+    `Compare: ${m.active.label}${m.split ? ` by ${reportLabel(m.split)}` : ""}`, ...(a && b ? [`${a} vs ${b}`] : []), ...(only.length ? [`Comparing: ${only.join(", ")}`] : []),
     ...(narrowed ? [`${reportLabel(q.split)}: ${q.splitValue}`] : []), ...(focus ? [`Showing: ${focus}`] : []),
     ...(lineMetric(m, m.metric) ? [`Measure: ${lineMetric(m, m.metric)}`] : []), ...scopeChips,
-    ...(ui.activeStatsMinTrips ? [`At least ${ui.activeStatsMinTrips} trips`] : []), ...(ui.activeStatsMinHours ? [`At least ${formatStat(ui.activeStatsMinHours)} hours`] : []),
+    ...(ui.activeStatsMinTrips ? [`At least ${ui.activeStatsMinTrips} trips`] : []), ...(q.maxTrips ? [`At most ${q.maxTrips} ${q.maxTrips === 1 ? "trip" : "trips"}`] : []),
+    ...(ui.activeStatsMinHours ? [`At least ${formatStat(ui.activeStatsMinHours)} hours`] : []), ...(q.maxHours ? [`At most ${formatStat(q.maxHours)} hours`] : []),
     ...(threshold ? [`Size ≥ ${formatStat(threshold)} ${m.units.fishLength}`] : []), ...(q.ascending ? ["Lowest first"] : []), ...(q.limit ? [`Top ${q.limit}`] : [])
   ];
   const warnings = [...ask.warnings];
   const scoped = name => name === method || filters.some(([, v]) => v === name);
   if (q.report && m.active.id !== q.report) warnings.push(`${reportLabel(q.report)} isn’t available in this scope, so this shows ${m.active.label}.`);
-  else if (!(a && b) && !focus && m.rows.length === 1 && !m.split && !scoped(m.rows[0].name)) warnings.push(`Only ${m.rows[0].name} matches, so there’s nothing to rank it against.`);
+  else if (!(a && b) && !focus && !only.length && m.rows.length === 1 && !m.split && !scoped(m.rows[0].name)) warnings.push(`Only ${m.rows[0].name} matches, so there’s nothing to rank it against.`);
+  const absent = only.filter(name => !m.rows.some(r => r.name === name));
+  if (absent.length) warnings.push(`No records for ${absent.map(n => `“${n}”`).join(" or ")} in ${m.active.label} for this scope.`);
   // With no records at all, "No matching records" already explains why nothing was measured.
   const measured = m.rows.length > 0;
   if (measured && q.metricWords && q.metric && m.metric !== q.metric) warnings.push(`“${q.metricWords}” isn’t measured for ${m.active.label}; showing ${lineMetric(m, m.metric) || "the default measure"}.`);
@@ -146,13 +191,34 @@ function renderAsk(full, hideEmpty) {
   warnings.push(...notes);
   const ranked = rows.filter(r => Number.isFinite(r.values[m.metric]))
     .sort((x, y) => q.ascending ? x.values[m.metric] - y.values[m.metric] : y.values[m.metric] - x.values[m.metric]);
-  const shown = a && b && !m.split ? [a, b].map(name => m.rows.find(r => r.name === name)).filter(Boolean) : ranked.slice(0, Math.min(q.limit || 5, 10));
+  const shown = a && b && !m.split ? [a, b].map(name => m.rows.find(r => r.name === name)).filter(Boolean) : ranked.slice(0, Math.min(q.limit || Math.max(5, only.length), 10));
   const focusRow = focus && ranked.find(r => r.name === focus);
   if (focusRow && !shown.includes(focusRow)) shown.push(focusRow);
+  let visual = shown.length && m.compareOptions.length ? bars(m, shown, focus) : "";
+  // "Pie chart of species" or "plot it by month" draws the answer; a size distribution is a histogram even when no chart was named.
+  const chart = q.chart || (m.active.chart === "histogram" ? "histogram" : "");
+  if (chart && m.compareOptions.length && rows.length) {
+    const mm = only.length ? { ...m, rows:m.rows.filter(r => only.includes(r.name)) } : m;
+    const picked = askedChart(mm, chart, hideEmpty);
+    chips.splice(1, 0, `Chart: ${chart === "histogram" && picked.view === "bar" ? "Histogram" : chartNames[picked.view]}`);
+    if (picked.warning) warnings.push(picked.warning);
+    if (picked.view === "pie") visual = pie(picked.plot);
+    else if (picked.view === "line") visual = line(mm, hideEmpty, picked.plot);
+    else if (picked.view === "table") visual = table(comparisonTable(mm, a, b, q.ascending ? { key:m.metric, direction:"ascending" } : null, q.limit || 12, hideEmpty), false);
+    else if (!(a && b && !m.split) && ranked.length) {
+      // Months, hours and size ranges keep their order; other groups are ranked.
+      const at = r => trendIndex(r.name, m.active.id), steps = !q.limit && !q.ascending && ranked.every(r => Number.isFinite(at(r)));
+      const cap = q.limit || (steps ? 24 : 12), latest = steps && ["month","year"].includes(m.active.id);
+      const ordered = steps ? [...ranked].sort((x, y) => at(x) - at(y) || x.secondary.localeCompare(y.secondary)) : ranked;
+      const list = latest ? ordered.slice(-cap) : ordered.slice(0, cap);
+      if (focusRow && !list.includes(focusRow)) list.push(focusRow);
+      visual = html`${bars(m, list, focus)}${!q.limit && ordered.length > cap ? html`<p class="work-note">Showing the ${latest ? "latest" : steps ? "first" : q.ascending ? "lowest" : "top"} ${cap} of ${ordered.length}. The full comparison has the rest.</p>` : ""}`;
+    }
+  }
   setHtml(result, html`<div class="work-ask-answer">
     ${chipList(chips)}
-    <p class="work-ask-sentence">${describeStatsAnswer(m, { a: m.split ? "" : a, b: m.split ? "" : b, ascending:q.ascending, rows, focus, lead:extreme ? q.extremeWords : "" })}</p>
-    ${shown.length && m.compareOptions.length ? bars(m, shown, focus) : ""}
+    <p class="work-ask-sentence">${describeStatsAnswer(m, { a: m.split ? "" : a, b: m.split ? "" : b, ascending:q.ascending, count:Math.max(3, only.length), rows, focus, lead:extreme ? q.extremeWords : "" })}</p>
+    ${visual}
     ${warnings.map(w => html`<p class="work-ask-warning">${w}</p>`)}
     <button type="button" class="work-link" data-work-action="ask-details">See the full comparison</button>
   </div>`);
@@ -213,6 +279,8 @@ function bind(root) {
     if (btn.dataset.workAsk !== undefined) {
       byId("statsAskInput").value = btn.dataset.workAsk;
       runQuery(btn.dataset.workAsk);
+      // Guide samples sit below the answer, so bring the answer into view.
+      if (btn.closest("#statsAskGuide")) byId("statsAskForm").scrollIntoView({ block:"start" });
       byId("statsAskInput").focus({ preventScroll:true });
       return;
     }
@@ -337,14 +405,19 @@ export function renderAdvancedStats() {
   }
   if (!root || activeView !== "stats") return;
   bind(root);
-  const scope = { ...activeStatsFilters, method:ui.activeStatsMethod, date:ui.activeStatsDateRange, from:ui.statsDateFrom, to:ui.statsDateTo };
-  const scopeKey = JSON.stringify(scope);
+  const base = { ...activeStatsFilters, method:ui.activeStatsMethod, date:ui.activeStatsDateRange, from:ui.statsDateFrom, to:ui.statsDateTo };
+  const scopeKey = JSON.stringify(base);
+  // Changing a control replaces the typed question, along with the settings only the question could set.
+  if (ask && !ask.pending && !ask.failed && ask.key !== askKey(scopeKey)) ask = null;
+  const extra = asked();
+  const scope = askScope = extra?.where.length ? { ...base, where:extra.where } : base;
+  const fullKey = JSON.stringify(scope);
   const basicPanel = byId("basicStatsPanel"), advancedPanel = byId("advancedStatsPanel");
   advancedPanel.open = ui.statsAdvancedOpen;
   const heatCard = els.statsActivityHeatmap.closest("section");
   const hideEmpty = ui.activeStatsHideEmpty;
   const today = new Date();
-  const basicKey = JSON.stringify([scopeKey, hideEmpty, dateKey(today)]);
+  const basicKey = JSON.stringify([fullKey, hideEmpty, dateKey(today)]);
   const basicChanged = basicContext?.book !== state || basicContext?.key !== basicKey;
   if (basicChanged) basicContext = { book:state, key:basicKey, model:buildBasicStats(state,scope,today) };
   const basic = basicContext.model;
@@ -367,29 +440,39 @@ export function renderAdvancedStats() {
   byId("workDateFrom").value = scope.from;
   byId("workDateTo").value = scope.to;
   byId("workDateHint").textContent = basic.dateWindow.error || "Includes both dates.";
-  byId("statsActiveScope").textContent = [basic.dateWindow.label,scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v))].join(" · ");
+  byId("statsActiveScope").textContent = [basic.dateWindow.label,scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v)),...(scope.where || []).map(w => w.text)].join(" · ");
   for (const section of [els.statsMetricGrid, heatCard, basicPanel, advancedPanel]) section.hidden = !!basic.dateWindow.error;
   if (basic.dateWindow.error) { finishAsk(basic,scopeKey,hideEmpty); return; }
-  syncHeatmap(basic,scopeKey,scope.month);
+  syncHeatmap(basic,fullKey,scope.month);
   if (basicChanged) {
     setHtml(els.statsMetricGrid,metricCards(basicOverviewStats(basic,hideEmpty)));
     renderBasic(basic, hideEmpty);
   }
   // A typed answer reads the comparison, so it is built while an answer is showing even if Advanced Stats is closed.
-  if (!advancedPanel.open && (!ask || ask.failed || ask.q.total)) { finishAsk(basic,scopeKey,hideEmpty); return; }
-  const signature = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit]);
+  if (!advancedPanel.open && (!extra || extra.total || extra.list)) { finishAsk(basic,scopeKey,hideEmpty); return; }
+  const signature = JSON.stringify([fullKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit]);
   if (signature !== lastScope) { clearPair(true); lastScope = signature; }
   if (ask?.pending) {
     a = ask.q.a; b = ask.q.b; limit = ask.q.limit || 12;
     if (ask.q.ascending && !(a && b)) view = "table";
   }
   const options = () => ({ report:ui.activeStatsCompareBy, split:ui.activeStatsCompareSplit, metric:ui.activeStatsCompareMetric,
-    a,b,matched,threshold,minTrips:ui.activeStatsMinTrips,minHours:ui.activeStatsMinHours });
+    a,b,matched,threshold,minTrips:ui.activeStatsMinTrips,minHours:ui.activeStatsMinHours,
+    maxTrips:extra?.maxTrips || 0, maxHours:extra?.maxHours || 0, under:extra?.under || 0, overWeight:extra?.overWeight || 0, underWeight:extra?.underWeight || 0 });
   let comparison = buildStats(state,scope,options(),today);
   if (ask?.pending && [a, b].some(name => name && !comparison.names.includes(name))) {
     ask.warnings.push(`No records for ${[a, b].filter(name => name && !comparison.names.includes(name)).map(n => `“${n}”`).join(" or ")} in ${comparison.active.label} for this scope.`);
     a = ""; b = "";
     comparison = buildStats(state,scope,options(),today);
+  }
+  if (ask?.pending && ask.q.chart) {
+    // A pie needs counts that add up, so "pie chart of lures" shows landed fish rather than fish per hour.
+    const plot = ask.q.chart === "pie" && !ask.q.metric ? piePlot(comparison) : null;
+    if (plot && !plot.slices.length && plot.suggestion && plot.suggestion.id !== comparison.metric) {
+      ui.activeStatsCompareMetric = plot.suggestion.id; syncStatsUrl();
+      comparison = buildStats(state,scope,options(),today);
+    }
+    view = askedChart(comparison,ask.q.chart,hideEmpty).view;
   }
   renderComparison(comparison, hideEmpty);
   finishAsk(comparison,scopeKey,hideEmpty);
@@ -399,7 +482,7 @@ export function renderAdvancedStats() {
 function finishAsk(m, scopeKey, hideEmpty) {
   if (ask?.failed) ask = null;
   else if (ask) {
-    const key = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit,ui.activeStatsCompareMetric,a,b,threshold,ui.activeStatsMinTrips,ui.activeStatsMinHours]);
+    const key = askKey(scopeKey);
     if (ask.pending) Object.assign(ask,{ pending:false, key });
     else if (ask.key !== key) ask = null;
   }
@@ -428,12 +511,13 @@ function renderComparison(m, hideEmpty) {
   byId("workMatched").checked = matched; byId("workMatched").disabled = !(a && b);
   byId("workMatchField").hidden = !m.pairEnabled || m.names.length < 2; byId("workSizeField").hidden = (m.active.id !== "sizes" && !threshold) || !m.compareOptions.length; byId("workSizeUnit").textContent = `(${m.units.fishLength})`;
   byId("workMinHoursField").hidden = !ui.activeStatsMinHours && !m.columns.some(c => c.id === "hours");
-  const chart = m.active.chart === "line" && !m.split ? "line" : "bar", pieData = piePlot(m);
-  if ((!m.compareOptions.length || !pieData.suitable) && view === "pie") view = "";
+  const pieData = piePlot(m), trend = trendLines(m,hideEmpty);
+  const charts = m.active.chart === "line" && !m.split ? ["line"] : ["bar",...(trendOk(trend) ? ["line"] : [])];
+  const views = m.rows.length > 1 ? ["table",...charts,...(pieData.suitable ? ["pie"] : [])] : [];
+  if (view && (!views.includes(view) || (view === "pie" && !m.compareOptions.length))) view = "";
   const selectedView = m.rows.length <= 1 ? "table" : view || (a && b ? "table" : m.chart);
   currentPie = selectedView === "pie" && m.compareOptions.length ? pieData : null;
-  const formats = {table:"Table",bar:"Bar chart",line:"Trend line",pie:"Pie chart"};
-  const views = m.rows.length > 1 ? ["table",chart,...(pieData.suitable ? ["pie"] : [])] : [];
+  const formats = chartNames;
   setHtml(byId("workViews"),joinHtml(views.map(v => tab(formats[v],v,selectedView === v,"view"))));
   byId("workReportTitle").textContent = m.active.label;
   byId("statsCompareNote").textContent = m.note;
@@ -444,7 +528,7 @@ function renderComparison(m, hideEmpty) {
   const total = currentTable?.total ?? rows.length;
   const output = !m.rows.length ? html`<p class="work-empty"><strong>No recorded results</strong><br>Try another report or widen your filters.</p>`
     : currentPie ? pie(currentPie) : hideEmpty && !total ? html`<p class="work-empty"><strong>All results are hidden</strong><br>No recorded nonzero values in this comparison.</p><button class="button secondary" type="button" data-work-action="show-empty">Show all results</button>`
-    : currentTable ? table(currentTable) : selectedView === "line" ? line(m,hideEmpty) : bars(m,rows.slice(0,limit));
+    : currentTable ? table(currentTable) : selectedView === "line" ? line(m,hideEmpty,trend) : bars(m,rows.slice(0,limit));
   setHtml(byId("comparisonBuilderTable"),html`${output}${m.rows.length > 0 && total > limit && (selectedView === "table" || selectedView === "bar") ? html`<button class="button secondary" type="button" data-work-action="more">Show more (${total - limit} remaining)</button>` : ""}`);
   renderSources(m);
 }
