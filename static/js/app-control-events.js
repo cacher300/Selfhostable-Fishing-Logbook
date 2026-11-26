@@ -19,7 +19,7 @@ import { deleteActiveTrip, saveTrip, saveTripAsDraft } from "./trip-save.js";
 import { autofillCatchesFromPhotoQueue } from "./photo-queue-autofill.js";
 import { renderLurePreview, restoreTripDialogAfterInlineGear } from "./gear-pickers.js";
 import { deleteCombo, deleteFlasher, deleteLure, deleteReel, deleteRod, openComboDialog, openFlasherDialog, openLureDialog, openReelDialog, openRodDialog, saveCombo, saveFlasher, saveLure, saveReel, saveRod, updateFlyGearVisibility, updateLureDivingDepthField, updateMonoBackingVisibility } from "./gear-dialogs.js";
-import { clearGearFilter, closeGearFilterSuggestions, openGearFilterSuggestions, updateGearFilter, updateGearLureTypeFilter, updateGearSoftPlasticStyleFilter } from "./gear-inventory.js";
+import { clearGearFilter, closeGearFilterSuggestions, openGearFilterSuggestions, updateGearFilter, updateGearLureTypeFilter, updateGearLureSubtypeFilter } from "./gear-inventory.js";
 import { renderFishMap, renderTripSummaryMap, saveMapBathymetryPreference, syncMapPageBathymetryOverlay, syncMapPageChartOverlay } from "./maps.js";
 import { openTripShareStudio } from "./trip-sharing.js";
 import { renderAdvancedStats } from "./stats.js";
@@ -166,6 +166,7 @@ export function syncStatsUrl() {
   if (ui.activeStatsHideEmpty) params.set("nonzero", "1");
   if (ui.activeStatsIncludeLost) params.set("outcome", "strikes");
   if (ui.activeStatsCompareBy) params.set("compare", ui.activeStatsCompareBy);
+  if (ui.activeStatsCompareBy === "lureType" && ui.activeStatsLureSubtypeType) params.set("subtypeType", ui.activeStatsLureSubtypeType);
   if (ui.activeStatsCompareSplit) params.set("split", ui.activeStatsCompareSplit);
   if (ui.activeStatsCompareMetric) params.set("show", ui.activeStatsCompareMetric);
   Object.entries(activeStatsFilters).forEach(([key, value]) => {
@@ -481,7 +482,7 @@ export function setup() {
 
   els.gearFilterField?.addEventListener("change", updateGearFilter);
   els.gearLureTypeFilter?.addEventListener("change", updateGearLureTypeFilter);
-  els.gearSoftPlasticStyleFilter?.addEventListener("change", updateGearSoftPlasticStyleFilter);
+  els.gearLureSubtypeFilter?.addEventListener("change", updateGearLureSubtypeFilter);
 
   els.gearFilterQuery?.addEventListener("input", updateGearFilter);
 
@@ -687,6 +688,7 @@ export function setup() {
       if (key === "activeStatsCompareBy") {
         ui.activeStatsCompareSplit = "";
         ui.activeStatsCompareMetric = "";
+        ui.activeStatsLureSubtypeType = "";
       }
       syncStatsUrl();
       renderAdvancedStats();

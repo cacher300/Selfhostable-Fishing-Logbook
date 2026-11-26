@@ -23,7 +23,7 @@ test.describe("gear and settings characterization", () => {
     { width: 1440, height: 900, theme: "light" },
     { width: 390, height: 844, theme: "dark" }
   ]) {
-    test(`combines soft plastic styles with color filters at ${width}px`, async ({ page }) => {
+    test(`selecting a lure type reveals its subtype filter and combines with color at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       const seed = await freshLogbook(page, {
         lures: [
@@ -31,7 +31,9 @@ test.describe("gear and settings characterization", () => {
           { id: "blue-tail", name: "Blue tail", type: "Soft Plastic", softPlasticType: "Paddle Tail", color: "Blue" },
           { id: "tube", name: "Green tube", type: "Soft Plastic", softPlasticType: "Custom tube", color: "Green" },
           { id: "unstyled", name: "Unstyled plastic", type: "Soft Plastic", color: "Green" },
-          { id: "spoon", name: "Green spoon", type: "Spoon", color: "Green" }
+          { id: "spoon", name: "Green spoon", type: "Spoon", color: "Green" },
+          { id: "meat-rig", name: "Herring rig", type: "Meat Rig", meatRigType: "Diver", color: "Silver" },
+          { id: "harness", name: "Willow harness", type: "Worm Harness", bladeType: "Willow", color: "Gold" }
         ]
       });
       seed.settings.theme = theme;
@@ -39,42 +41,53 @@ test.describe("gear and settings characterization", () => {
       await stubExternalApis(page);
       await page.goto("/gear", { waitUntil: "domcontentloaded" });
       const type = page.locator("#gearLureTypeFilter");
-      const style = page.getByRole("combobox", { name: "Soft plastic style", exact: true });
+      const subtype = page.getByRole("combobox", { name: "Subtype", exact: true });
       const rows = page.locator("#baitInventoryTable tbody tr:visible");
-      await expect(style).toBeHidden();
+      await expect(subtype).toBeHidden();
       await type.selectOption("Soft Plastic");
-      await expect(style).toBeVisible();
-      await expect(style.locator("option")).toHaveText(["All styles", "Custom tube", "Paddle Tail"]);
+      await expect(subtype).toBeVisible();
+      await expect(subtype.locator("option")).toHaveText(["All subtypes", "Custom tube", "Paddle Tail"]);
       await expect(rows).toHaveCount(4);
-      await style.selectOption("Paddle Tail");
+      await subtype.selectOption("Paddle Tail");
       await expect(rows).toHaveCount(2);
       await page.locator("#gearFilterField").selectOption("Color");
       await page.locator("#gearFilterQuery").fill("green");
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText("Green tail");
-      await style.selectOption("Custom tube");
+      await subtype.selectOption("Custom tube");
       await expect(rows).toContainText("Green tube");
       await page.locator('#baitInventoryTable [data-inventory-sort-index="1"]').click();
-      await expect(style).toHaveValue("Custom tube");
+      await expect(subtype).toHaveValue("Custom tube");
       await expect(rows).toHaveCount(1);
       await page.screenshot({ path: test.info().outputPath("soft-plastic-style-filter.png") });
       await page.getByRole("button", { name: "Flashers", exact: true }).click();
-      await expect(style).toBeHidden();
+      await expect(subtype).toBeHidden();
       await page.getByRole("button", { name: "Baits", exact: true }).click();
-      await expect(style).toHaveValue("Custom tube");
+      await expect(subtype).toHaveValue("Custom tube");
       await type.selectOption("Spoon");
-      await expect(style).toBeHidden();
+      await expect(subtype).toBeHidden();
       await expect(rows).toContainText("Green spoon");
+      await page.locator("#gearFilterField").selectOption("all");
+      await page.locator("#gearFilterQuery").fill("");
+      await type.selectOption("Meat Rig");
+      await expect(subtype).toBeVisible();
+      await expect(subtype.locator("option")).toHaveText(["All subtypes", "Diver"]);
+      await expect(subtype).toHaveValue("");
+      await expect(rows).toHaveCount(1);
+      await type.selectOption("Worm Harness");
+      await expect(subtype.locator("option")).toHaveText(["All subtypes", "Willow"]);
+      await subtype.selectOption("Willow");
+      await expect(rows).toContainText("Willow harness");
       await type.selectOption("Soft Plastic");
-      await expect(style).toHaveValue("");
-      await expect(rows).toHaveCount(3);
-      await style.selectOption("Custom tube");
+      await expect(subtype).toHaveValue("");
+      await expect(rows).toHaveCount(4);
+      await subtype.selectOption("Custom tube");
       await page.locator("#clearGearFilterButton").click();
-      await expect(style).toBeHidden();
+      await expect(subtype).toBeHidden();
       await expect(type).toHaveValue("");
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveCount(7);
       await type.selectOption("Soft Plastic");
-      await expect(style).toHaveValue("");
+      await expect(subtype).toHaveValue("");
       await expect(rows).toHaveCount(4);
       expect((await readLogbook(page)).lures).toEqual(seed.lures);
     });

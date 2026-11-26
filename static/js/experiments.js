@@ -17,42 +17,76 @@ const button = (action, label, id) => html`<button type="button" class="button s
 function deployment(row) {
   return html`<li class="experiment-deployment">
     ${button("trip", row.tripTitle, row.tripId)}
-    <p>${[row.date, row.label, [row.startTime, row.endTime].filter(Boolean).join("–"), row.hours === null ? "Timing incomplete" : `${metric(row.hours)} rod-hours`].filter(Boolean).join(" · ")}</p>
-    ${row.events.length ? html`<ul>${row.events.map(fish => html`<li>${fish.missed ? "Missed" : "Landed"} · ${fish.quantity} × ${fish.species || "Unknown species"}${fish.time ? ` · ${fish.time}` : ""}</li>`)}</ul>` : html`<p>No fish logged</p>`}
+    <p class="experiment-deployment-meta">${[row.date, row.label, [row.startTime, row.endTime].filter(Boolean).join("–"), row.hours === null ? "Timing incomplete" : `${metric(row.hours)} rod-hours`].filter(Boolean).join(" · ")}</p>
+    ${row.events.length ? html`<ul class="experiment-events">${row.events.map(fish => html`<li class="${fish.missed ? "is-missed" : "is-landed"}">${fish.missed ? "Missed" : "Landed"} · ${fish.quantity} × ${fish.species || "Unknown species"}${fish.time ? ` · ${fish.time}` : ""}</li>`)}</ul>` : html`<p>No fish logged</p>`}
   </li>`;
+}
+
+function variantComparison(experiment, result, maximumRate) {
+  const key = `${experiment.id}/${result.variant.id}`;
+  const barWidth = maximumRate ? (result.landedRate || 0) / maximumRate * 100 : 0;
+  return html`<section class="experiment-variant" aria-label="${result.variant.name}">
+    <h4>${result.variant.name}</h4>
+    ${result.rows.length ? html`<dl class="experiment-metrics">${[
+      ["Rod-hours", metric(result.hours), ""], ["Landed", result.landed, ""], ["Missed", result.missed, ""],
+      ["Landed / rod-hour", metric(result.landedRate), "experiment-metric-rate"],
+      ["Strikes / rod-hour", metric(result.strikeRate), "experiment-metric-secondary"],
+      ["Percent landed", metric(result.percentLanded, "%"), "experiment-metric-secondary"]
+    ].map(([label, value, className]) => html`<div class="${className}">
+      <dt>${label}</dt>
+      <dd>${value}${className === "experiment-metric-rate" ? html`<span class="experiment-rate-track" aria-hidden="true"><span style="width: ${barWidth}%"></span></span>` : ""}</dd>
+    </div>`)}</dl>` : ""}
+    ${result.untimed ? html`<p class="experiment-timing-warning"><strong>${result.untimed} ${result.untimed === 1 ? "deployment has" : "deployments have"} incomplete timing.</strong><span>Included in fish totals, excluded from hourly rates.</span></p>` : ""}
+    ${result.rows.length ? html`<details data-experiment-variant="${key}" ${expanded.has(key) ? "open" : ""}>
+      <summary>Deployments <small>${result.rows.length}</small></summary>
+      <ul class="experiment-deployments">${result.rows.map(deployment)}</ul>
+    </details>` : html`<p class="experiment-variant-empty">No setups assigned to this variant.<span>Choose it on a trip's setup line to start collecting results.</span></p>`}
+  </section>`;
 }
 
 export function renderExperiments() {
   const target = document.querySelector("#experimentResults");
   if (!target) return;
   const experiments = state.experiments || [];
-  setHtml(target, experiments.length ? html`${experiments.map(experiment => html`<article class="experiment-card">
-    <header class="experiment-heading">
-      <div><h3>${experiment.name}${experiment.archived ? html` <small>Archived</small>` : ""}</h3>${experiment.notes ? html`<p>${experiment.notes}</p>` : ""}</div>
-      <div class="experiment-actions">${button("edit", "Edit", experiment.id)} ${button("archive", experiment.archived ? "Restore" : "Archive", experiment.id)}</div>
-    </header>
-    ${experimentResults(state, experiment).map(result => {
-      const key = `${experiment.id}/${result.variant.id}`;
-      return html`<section class="experiment-variant" aria-label="${result.variant.name}">
-        <h4>${result.variant.name}</h4>
-        <dl class="experiment-metrics">${[
-          ["Rod-hours", metric(result.hours)], ["Landed", result.landed], ["Missed", result.missed],
-          ["Landed / rod-hour", metric(result.landedRate)], ["Strikes / rod-hour", metric(result.strikeRate)],
-          ["Percent landed", metric(result.percentLanded, "%")]
-        ].map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
-        ${result.untimed ? html`<p>${result.untimed} ${result.untimed === 1 ? "deployment has" : "deployments have"} incomplete timing.</p>` : ""}
-        ${result.rows.length ? html`<details data-experiment-variant="${key}" ${expanded.has(key) ? "open" : ""}>
-          <summary>Deployments <small>${result.rows.length}</small></summary>
-          <ul class="experiment-deployments">${result.rows.map(deployment)}</ul>
-        </details>` : html`<p>No setups assigned to this variant.</p>`}
-      </section>`;
-    })}
-  </article>`)}` : html`<p class="experiment-card">Create an experiment to compare timed rod setups and their catches.</p>`);
+  setHtml(target, experiments.length ? html`${experiments.map(experiment => {
+    const results = experimentResults(state, experiment);
+    const rows = results.flatMap(result => result.rows);
+    const tripCount = new Set(rows.map(row => row.tripId)).size;
+    const maximumRate = Math.max(0, ...results.map(result => result.landedRate || 0));
+    return html`<article class="experiment-card" aria-label="${experiment.name}">
+      <header class="experiment-heading">
+        <div class="experiment-title-line">
+          <h3>${experiment.name}</h3>
+          <span class="experiment-status ${experiment.archived ? "is-archived" : ""}">${experiment.archived ? "Archived" : "Active"}</span>
+        </div>
+        <div class="experiment-actions">${button("edit", "Edit", experiment.id)} ${button("archive", experiment.archived ? "Restore" : "Archive", experiment.id)}</div>
+      </header>
+      ${experiment.notes ? html`<p class="experiment-notes">${experiment.notes}</p>` : ""}
+      <ul class="experiment-context">
+        <li><strong>${results.length}</strong> variants</li>
+        <li><strong>${rows.length}</strong> ${rows.length === 1 ? "deployment" : "deployments"}</li>
+        <li><strong>${tripCount}</strong> source ${tripCount === 1 ? "trip" : "trips"}</li>
+      </ul>
+      <div class="experiment-comparison">${results.map(result => variantComparison(experiment, result, maximumRate))}</div>
+    </article>`;
+  })}` : html`<div class="experiment-card experiment-empty">
+    <svg class="experiment-empty-mark" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+      <rect x="6" y="6" width="60" height="60" rx="16" fill="currentColor" opacity=".08"/>
+      <path d="M20 20v32h34" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M29 43V33m10 10V24m10 19V29" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h3>A better setup starts with a simple test.</h3>
+      <p>Create an experiment, name your variants, and let your time on the water do the talking.</p>
+      <button class="button primary" type="button" data-experiment-action="new">Create your first experiment</button>
+    </div>
+  </div>`);
 }
 
-function feedback(message = "") {
+function feedback(message = "", error = false) {
   const node = document.querySelector("#experimentFeedback");
   node.textContent = message;
+  node.dataset.tone = error ? "error" : "success";
   node.hidden = !message;
 }
 
@@ -64,17 +98,31 @@ function renderEditor() {
   const form = editor();
   form.hidden = !draft;
   if (!draft) return;
-  setHtml(form, html`<h3>${(state.experiments || []).some(item => item.id === draft.id) ? "Edit experiment" : "New experiment"}</h3>
-    ${namedInput("Experiment name", "name", draft.name)}
-    <label>Notes<textarea data-experiment-field="notes" rows="2">${draft.notes || ""}</textarea></label>
-    <fieldset><legend>Variants</legend>
-      ${draft.variants.map((variant, i) => html`<div class="experiment-variant-editor">
-        ${namedInput(`Variant ${i + 1}`, `variants.${i}.name`, variant.name)}
-        ${draft.variants.length > 2 && !(state.experiments || []).find(item => item.id === draft.id)?.variants.some(item => item.id === variant.id)
-          ? button("remove-variant", "Remove variant", i) : ""}
-      </div>`)}
-      ${button("variant", "Add variant")}
-    </fieldset>
+  setHtml(form, html`<header class="experiment-editor-heading">
+      <h3 id="experimentEditorTitle">${(state.experiments || []).some(item => item.id === draft.id) ? "Edit experiment" : "New experiment"}</h3>
+      <p>Change one thing at a time for a more useful comparison.</p>
+    </header>
+    <div class="experiment-editor-grid">
+      <div class="experiment-editor-fields">
+        ${namedInput("Experiment name", "name", draft.name)}
+        <div class="experiment-editor-notes">
+          <label for="experimentNotes">Notes</label>
+          <p id="experimentNotesHint" class="experiment-field-hint">Optional - what are you testing?</p>
+          <textarea id="experimentNotes" data-experiment-field="notes" aria-describedby="experimentNotesHint" rows="3">${draft.notes || ""}</textarea>
+        </div>
+      </div>
+      <fieldset><legend>Variants</legend>
+        <p class="experiment-field-hint">Give each option a short, distinct name.</p>
+        <div class="experiment-variant-fields">
+          ${draft.variants.map((variant, i) => html`<div class="experiment-variant-editor">
+            ${namedInput(`Variant ${i + 1}`, `variants.${i}.name`, variant.name)}
+            ${draft.variants.length > 2 && !(state.experiments || []).find(item => item.id === draft.id)?.variants.some(item => item.id === variant.id)
+              ? button("remove-variant", "Remove variant", i) : ""}
+          </div>`)}
+        </div>
+        ${button("variant", "Add variant")}
+      </fieldset>
+    </div>
     <div class="experiment-actions"><button type="submit" class="button primary">Save experiment</button>${button("cancel", "Cancel")}</div>`);
 }
 
@@ -92,7 +140,7 @@ async function persistExperiment(record, close = false) {
     renderExperiments();
     feedback("Experiment saved.");
   } catch (error) {
-    feedback(error.message);
+    feedback(error.message, true);
   } finally {
     saving = false;
   }

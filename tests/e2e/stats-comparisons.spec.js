@@ -54,6 +54,96 @@ test.describe("stats comparisons", () => {
     await resetLogbook(page, await freshLogbook(page));
   });
 
+  test("time trends appear above Basic Stats and fit wide and narrow screens", async ({ page }) => {
+    const document = await freshLogbook(page,{
+      trips:[
+        trollingTrip("last-year","2025-07-01","Clear",[],[{quantity:1,weight:"1 lb"}]),
+        trollingTrip("one","2026-07-01","Clear",[],[{quantity:2,weight:"2 lb"}]),
+        trollingTrip("two","2026-07-08","Clear",[],[{quantity:4,weight:"4 lb"}])
+      ]
+    });
+    await resetLogbook(page,document);
+    await stubExternalApis(page);
+    await page.goto("/stats");
+    const trends = page.locator("#statsTimeTrends");
+    await expect(trends.locator("h3")).toHaveText(["Fish / hr over time","Average weight over time","Fishing hours over time","Landed fish over time"]);
+    await expect(trends.locator("svg")).toHaveCount(4);
+    await expect(trends.locator("svg").first().locator("circle")).toHaveCount(3);
+    expect(await page.locator("#basicStatsPanel").evaluate(el => el.open)).toBe(false);
+    for (const width of [1440,390]) {
+      await page.setViewportSize({width,height:900});
+      expect(await trends.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector("#basicStatsPanel").getBoundingClientRect().top)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const cards = await trends.locator(".stats-time-chart").evaluateAll(elements => elements.slice(0,2).map(el => ({top:el.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom})));
+      if (width === 1440) expect(cards[0].top).toBe(cards[1].top);
+      else expect(cards[1].top).toBeGreaterThanOrEqual(cards[0].bottom);
+    }
+    await page.locator("#statsDateFilter").selectOption("2026");
+    await expect(trends.locator("svg")).toHaveCount(4);
+    await expect(trends.locator("svg").first().locator("circle")).toHaveCount(2);
+  });
+
+  test("lure type comparison optionally shows subtypes for one selected type", async ({ page }) => {
+    const document = await freshLogbook(page, {
+      lures:[
+        {id:"a",name:"Tail",type:"Soft Plastic",softPlasticType:"Paddle Tail"},
+        {id:"b",name:"Tube",type:"Soft Plastic",softPlasticType:"Tube"},
+        {id:"c",name:"Rig",type:"Meat Rig",meatRigType:"Herring"}
+      ],
+      trips:[trollingTrip("trip-a","2026-07-01","Clear",[
+        {id:"a",lureId:"a",startTime:"08:00",endTime:"12:00"},
+        {id:"b",lureId:"b",startTime:"08:00",endTime:"12:00"},
+        {id:"c",lureId:"c",startTime:"08:00",endTime:"12:00"}
+      ],[{setupLineId:"a"},{setupLineId:"b"},{setupLineId:"c"}])]
+    });
+    await resetLogbook(page,document);
+    await stubExternalApis(page);
+    await page.goto("/stats?tab=advanced&compare=lureType");
+    const select = page.getByLabel("Show subtypes for");
+    const results = page.locator("#comparisonBuilderTable");
+    await expect(select).toHaveValue("");
+    await expect(select.locator("option")).toHaveText(["All lure types","Meat Rig","Soft Plastic"]);
+    await select.selectOption("Soft Plastic");
+    await expect(page.locator("#statsCompareBySelect")).toHaveValue("lureType");
+    await expect(results).toContainText("Paddle Tail");
+    await expect(results).toContainText("Tube");
+    await expect(results).not.toContainText("Herring");
+    await page.reload();
+    await expect(select).toHaveValue("Soft Plastic");
+    await expect(results).toContainText("Paddle Tail");
+    await select.selectOption("Meat Rig");
+    await expect(results).toContainText("Herring");
+    await select.selectOption("");
+    await expect(results).toContainText("Soft Plastic");
+    await expect(results).toContainText("Meat Rig");
+  });
+
+  test("comparison controls align when help text wraps", async ({ page }) => {
+    await seedComparisons(page);
+    await page.goto("/stats?tab=advanced", { waitUntil: "domcontentloaded" });
+    let checkedWrappedRow = false;
+    for (const width of [1000, 620, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const positions = await page.locator(".work-tools > .work-fields > .work-parameter-field").evaluateAll(fields =>
+        fields.filter(field => field.getClientRects().length).map(field => ({
+          left: field.getBoundingClientRect().left,
+          field: field.getBoundingClientRect().top,
+          select: field.querySelector("select").getBoundingClientRect().top,
+          helpHeight: field.querySelector("small").getBoundingClientRect().height,
+          helpLineHeight: parseFloat(getComputedStyle(field.querySelector("small")).lineHeight)
+        })));
+      expect(positions.length).toBeGreaterThan(1);
+      for (let index = 1; index < positions.length; index++) {
+        if (positions[index].left > positions[index - 1].left) {
+          if (positions[index - 1].helpHeight > positions[index - 1].helpLineHeight * 1.5) checkedWrappedRow = true;
+          expect(Math.abs(positions[index].field - positions[index - 1].field)).toBeLessThan(1);
+          expect(Math.abs(positions[index].select - positions[index - 1].select)).toBeLessThan(1);
+        }
+      }
+    }
+    expect(checkedWrappedRow).toBe(true);
+  });
+
   test("compares lure color, size, and dipsey color catch rates and builds split comparisons", async ({ page }) => {
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -166,7 +256,7 @@ test.describe("stats comparisons", () => {
     const result = page.locator("#comparisonBuilderTable"), rail = result.locator(".work-table");
     const head = name => rail.getByRole("columnheader",{name,exact:true});
     const labels = rail.getByRole("rowheader");
-    await expect(head("Fish / line-hour")).toHaveAttribute("aria-sort","descending");
+    await expect(head("Fish / hr")).toHaveAttribute("aria-sort","descending");
     expect(await rail.locator("thead button").count()).toBe(await rail.locator("thead th").count());
     const sample = head("Sample").getByRole("button");
     await sample.click();
@@ -317,6 +407,17 @@ test.describe("stats comparisons", () => {
     await top.focus(); await page.keyboard.press("Enter");
     await expect(page.locator("#workSources [data-view-trip]")).toHaveCount(2);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await result.locator(".work-pie svg").evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(180);
+    await page.setViewportSize({width:1440,height:900});
+    const pieWidth = await result.locator(".work-pie svg").evaluate(el => el.getBoundingClientRect().width);
+    expect(pieWidth).toBeGreaterThanOrEqual(270);
+    const legend = await result.locator(".work-pie-legend button").evaluateAll(buttons => buttons.map(button => {
+      const box = button.getBoundingClientRect();
+      return {left:box.left,top:box.top,width:box.width};
+    }));
+    expect(legend[1].left).toBeGreaterThan(legend[0].left);
+    expect(Math.abs(legend[1].top - legend[0].top)).toBeLessThan(1);
+    expect(legend[0].width).toBeLessThan(400);
     await page.getByRole("button",{name:"Fish & size",exact:true}).click();
     await expect(pie).toHaveCount(0);
     const species = result.getByRole("row").filter({hasText:"Walleye"});
@@ -358,7 +459,7 @@ test.describe("stats comparisons", () => {
 
     await ask.fill("chartreuse vs blue lures");
     await ask.press("Enter");
-    await expect(answer).toContainText("Fish / line-hour: Chartreuse 0.5 (8 line-hours, 2 trips) vs Blue 0.25 (4 line-hours, 1 trip). Chartreuse is higher.");
+    await expect(answer).toContainText("Fish / hr: Chartreuse 0.5 (8 hr, 2 trips) vs Blue 0.25 (4 hr, 1 trip). Chartreuse is higher.");
     await expect(page.locator("#statsCompareBySelect")).toHaveValue("lureColorFamily");
     await expect(page.locator("#workA")).toHaveValue("Chartreuse");
     await expect(page.locator("#workB")).toHaveValue("Blue");
@@ -371,7 +472,7 @@ test.describe("stats comparisons", () => {
     await page.getByRole("button", { name: "Show stats" }).click();
     await expect(page.locator("#statsLureTypeFilter")).toHaveValue("Spoon");
     await expect(answer.getByRole("listitem").filter({ hasText: "Lure type: Spoon" })).toBeVisible();
-    await expect(answer).toContainText("1. Chart Spoon 0.5 (8 line-hours, 2 trips); 2. Blue Spoon 0.25 (4 line-hours, 1 trip)");
+    await expect(answer).toContainText("1. Chart Spoon 0.5 (8 hr, 2 trips); 2. Blue Spoon 0.25 (4 hr, 1 trip)");
 
     await page.getByText("More filters", { exact: true }).click();
     await page.locator("#statsLureTypeFilter").selectOption("All lure types");

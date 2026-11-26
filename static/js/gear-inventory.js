@@ -37,7 +37,7 @@ export function renderInventoryTable(container, headers, rows, emptyText) {
 
 export let activeGearFilter = { field: "all", query: "" };
 export let activeGearLureType = "";
-export let activeGearSoftPlasticStyle = "";
+export let activeGearLureSubtype = "";
 export const inventorySortState = {};
 export let gearFilterSuggestionsOpen = false;
 
@@ -69,38 +69,49 @@ function syncGearLureTypeFilter() {
   setHtml(select, html`<option value="">All types</option>${joinHtml(types.map((type) => html`<option value="${type}">${type}</option>`), "")}`);
   select.value = activeGearLureType;
   select.closest("label")?.classList.toggle("hidden", ui.activeGearTab !== "baits");
-  syncGearSoftPlasticStyleFilter();
+  syncGearLureSubtypeFilter();
 }
 
-function syncGearSoftPlasticStyleFilter() {
-  const select = els.gearSoftPlasticStyleFilter;
+function lureSubtypeField(type) {
+  switch (String(type || "").trim().toLowerCase()) {
+    case "soft plastic": return "softPlasticType";
+    case "meat rig": return "meatRigType";
+    case "worm harness":
+    case "spinnerbait": return "bladeType";
+    default: return "";
+  }
+}
+
+function syncGearLureSubtypeFilter() {
+  const select = els.gearLureSubtypeFilter;
   if (!select) return;
-  const isSoftPlastic = activeGearLureType.toLowerCase() === "soft plastic";
+  const field = lureSubtypeField(activeGearLureType);
   const styles = [...new Set(state.lures
     .filter((lure) => String(lure.type || "").trim() === activeGearLureType)
-    .map((lure) => String(lure.softPlasticType || "").trim()).filter(Boolean))]
+    .map((lure) => String(lure[field] || "").trim()).filter(Boolean))]
     .sort((left, right) => left.localeCompare(right));
-  if (!isSoftPlastic || !styles.includes(activeGearSoftPlasticStyle)) activeGearSoftPlasticStyle = "";
-  setHtml(select, html`<option value="">All styles</option>${joinHtml(styles.map((style) => html`<option value="${style}">${style}</option>`), "")}`);
-  select.value = activeGearSoftPlasticStyle;
-  select.closest("label")?.classList.toggle("hidden", ui.activeGearTab !== "baits" || !isSoftPlastic);
+  if (!field || !styles.includes(activeGearLureSubtype)) activeGearLureSubtype = "";
+  setHtml(select, html`<option value="">All subtypes</option>${joinHtml(styles.map((style) => html`<option value="${style}">${style}</option>`), "")}`);
+  select.value = activeGearLureSubtype;
+  select.closest("label")?.classList.toggle("hidden", ui.activeGearTab !== "baits" || !field);
 }
 
 function inventoryRowMatchesLureType(row, container) {
   return container.id !== "baitInventoryTable"
     || ((!activeGearLureType || row.dataset.inventoryLureType === activeGearLureType)
-      && (!activeGearSoftPlasticStyle || row.dataset.inventorySoftPlasticStyle === activeGearSoftPlasticStyle));
+      && (!activeGearLureSubtype || row.dataset.inventoryLureSubtype === activeGearLureSubtype));
 }
 
 export function updateGearLureTypeFilter() {
   activeGearLureType = els.gearLureTypeFilter?.value || "";
-  syncGearSoftPlasticStyleFilter();
+  activeGearLureSubtype = "";
+  syncGearLureSubtypeFilter();
   closeGearFilterSuggestions();
   applyInventoryTableControls();
 }
 
-export function updateGearSoftPlasticStyleFilter() {
-  activeGearSoftPlasticStyle = els.gearSoftPlasticStyleFilter?.value || "";
+export function updateGearLureSubtypeFilter() {
+  activeGearLureSubtype = els.gearLureSubtypeFilter?.value || "";
   closeGearFilterSuggestions();
   applyInventoryTableControls();
 }
@@ -181,7 +192,7 @@ export function clearGearFilter() {
   activeGearFilter = { field: "all", query: "" };
   if (ui.activeGearTab === "baits") {
     activeGearLureType = "";
-    activeGearSoftPlasticStyle = "";
+    activeGearLureSubtype = "";
   }
   gearFilterSuggestionsOpen = false;
   syncGearFilterFields();
@@ -212,7 +223,7 @@ export function inventoryRow(type, item, cells) {
       "data-inventory-id": item.id,
       ...(type === "lure" ? {
         "data-inventory-lure-type": String(item.type || "").trim(),
-        "data-inventory-soft-plastic-style": String(item.softPlasticType || "").trim()
+        "data-inventory-lure-subtype": String(item[lureSubtypeField(item.type)] || "").trim()
       } : {})
     },
     cells

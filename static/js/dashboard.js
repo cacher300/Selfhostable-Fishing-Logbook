@@ -341,7 +341,7 @@ export function renderFilters() {
 export function restoreStatsFilters(methods = ["All methods", ...usedStatsMethods(state.trips)]) {
   if (window.location.pathname.replace(/\/$/, "").toLowerCase() !== "/stats") return;
   const params = new URLSearchParams(window.location.search);
-  const legacyKeys = ["range","from","to","method","sort","minTrips","minHours","nonzero","outcome","compare","split","show",...Object.keys(defaultStatsFilters)];
+  const legacyKeys = ["range","from","to","method","sort","minTrips","minHours","nonzero","outcome","compare","subtypeType","split","show",...Object.keys(defaultStatsFilters)];
   const tab = params.get("tab");
   ui.statsAdvancedOpen = params.has("advanced") ? params.get("advanced") === "1"
     : tab === "advanced" || (!tab && legacyKeys.some(key => params.has(key)));
@@ -356,6 +356,7 @@ export function restoreStatsFilters(methods = ["All methods", ...usedStatsMethod
   ui.activeStatsHideEmpty = params.get("nonzero") === "1";
   ui.activeStatsIncludeLost = params.get("outcome") === "strikes";
   ui.activeStatsCompareBy = params.get("compare") || "";
+  ui.activeStatsLureSubtypeType = params.get("subtypeType") || "";
   ui.activeStatsCompareSplit = params.get("split") || "";
   ui.activeStatsCompareMetric = params.get("show") || (params.get("outcome") === "strikes" ? "strikesPerHour" : params.get("sort") || "");
   Object.keys(activeStatsFilters).forEach((key) => {

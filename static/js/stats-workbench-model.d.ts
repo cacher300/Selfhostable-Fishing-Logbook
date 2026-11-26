@@ -1,7 +1,7 @@
 import type { StatsDateWindow } from "./stats-calendar.js";
 export interface StatsScope { date?: string; from?:string; to?:string; method?: string; targetSpecies?: string; species?: string; location?: string; launch?: string; person?: string; lure?: string; lureColor?: string; lureType?: string; flasher?: string; waterClarity?: string; weather?: string; month?: string; rating?: string; }
 export type FilterKey = Exclude<keyof StatsScope, "date" | "from" | "to">;
-export interface ReportOptions { report?: string; split?: string; metric?: string; a?: string; b?: string; matched?: boolean; minTrips?: number; minHours?: number; threshold?: number; }
+export interface ReportOptions { report?: string; split?: string; metric?: string; a?: string; b?: string; matched?: boolean; minTrips?: number; minHours?: number; threshold?: number; lureSubtypeType?: string; }
 export interface ReportChoice { id: string; label: string; group: string; kind: string; chart: "table" | "bar" | "line"; }
 export interface StatsRow { key: string; name: string; secondary: string; values: Record<string, number | null>; tripIds: string[]; }
 interface SourceTrip { id: string; date: string; title?: string; }
@@ -10,19 +10,25 @@ interface StatsOverview<T extends SourceTrip> {
   trips: T[]; fishByTrip: Map<string, number>; totals: Record<string, number | null>; bestTripId: string; bestFish: number | null;
   units: Record<string,string>;
 }
-interface FishMeasurement { value: number; species: string; }
+interface FishMeasurement { value: number; species: string; date: string; }
 interface BasicRateRow { name: string; fish: number; hours: number | null; rate: number | null; }
+interface BasicPeriod { name: string; fish: number; trips: number; }
 export interface BasicStatsModel<T extends SourceTrip = SourceTrip> extends StatsOverview<T> {
-  daysFished: number;
+  timeline: StatsRow[];
+  daysFished: number; speciesCount: number;
+  topMonth: BasicPeriod | null; topWeekday: BasicPeriod | null;
+  peakHour: { hour: number; bites: number; total: number } | null;
   longest: FishMeasurement | null; shortest: FishMeasurement | null;
   heaviest: FishMeasurement | null; lightest: FishMeasurement | null;
+  speciesWeights: { name: string; totalWeight: number; weighed: number; averageWeight: number }[];
   mostProductiveTrips: (BasicRateRow & { date: string; location: string })[];
   lureStats: (BasicRateRow & { timedFish: number })[];
-  breakdowns: { id: string; label: string; byFish: boolean; rows: (BasicRateRow & { trips: number })[] }[];
+  breakdowns: { id: string; label: string; byFish: boolean; rows: (BasicRateRow & { lost: number; trips: number })[] }[];
 }
 export interface BasicStatsTable {
-  id: string; label: string; columns: string[]; note: string;
-  rows: { name: string; detail?: string; values: string[] }[];
+  id: string; section: string; label: string; columns: string[]; total: number;
+  sort: TableSort | null;
+  rows: { name: string; detail?: string; values: string[]; share: number }[];
 }
 export interface StatsModel<T extends SourceTrip = SourceTrip> extends StatsOverview<T> {
   evidence: T[]; reports: ReportChoice[]; compareOptions: ReportChoice[]; splits: ReportChoice[]; active: ReportChoice; split: string; chart: ReportChoice["chart"];
@@ -34,9 +40,12 @@ export function reportForMethod(method?: string): string;
 export function buildStats<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, options?: ReportOptions, today?: Date): StatsModel<T>;
 export function buildBasicStats<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, today?: Date): BasicStatsModel<T>;
 export function basicSizeStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail?: string }[];
-export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean): BasicStatsTable[];
+export function basicPatternStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail: string }[];
+export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean, limit?: number, sorts?: Record<string, TableSort>): BasicStatsTable[];
+export function basicTrendCharts(model: BasicStatsModel): {id:string; label:string; unit:string; rows:StatsRow[]}[];
 export function statsGroupNameLookup(book: {trips: SourceTrip[]}, scope?: StatsScope, today?: Date): (reportId: string) => string[];
 export function statsFilterOptions(book: {trips: SourceTrip[]}): Record<FilterKey,string[]>;
+export function statsLureSubtypeTypes(book: {lures?: {type?:string; softPlasticType?:string; meatRigType?:string; bladeType?:string}[]}): string[];
 export function usedStatsMethods(trips:SourceTrip[]):string[];
 export function statsDateOptions(trips:SourceTrip[]):{id:string;label:string}[];
 export function formatStat(value: number | null | undefined, label?: string): string;
@@ -55,6 +64,6 @@ export function nextTableSort(current:TableSort|null, key:string):TableSort;
 export function comparisonTable(model:StatsModel, a?:string, b?:string, requested?:TableSort|null, limit?:number, hideEmpty?:boolean):ComparisonTable;
 export function comparisonCount(model:StatsModel, visible:StatsRow[], table:ComparisonTable|null):string;
 interface Point { name: string; key: string; x: number; y: number; value: number; }
-export function trendPlot(rows: StatsRow[], metric: string, reportId: string, hideEmpty?:boolean): {points: Point[]; segments: Point[][]; lo: number; hi: number; first: string; last: string} | null;
+export function trendPlot(rows: StatsRow[], metric: string, reportId: string, hideEmpty?:boolean): {points: Point[]; segments: Point[][]; lo: number; hi: number; first: string; last: string; xTicks: {x:number;name:string;key:string}[]; yTicks: {position:number;value:number}[]} | null;
 export function overviewStats(model: StatsModel, hideEmpty?:boolean): {label: string; value: string; detail: string}[];
 export function basicOverviewStats(model: BasicStatsModel, hideEmpty?:boolean): {label: string; value: string; detail: string}[];

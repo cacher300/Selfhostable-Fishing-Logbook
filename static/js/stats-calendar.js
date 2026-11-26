@@ -3,6 +3,11 @@ const monthFormat = new Intl.DateTimeFormat(undefined, { month:"short" });
 const longMonthFormat = new Intl.DateTimeFormat(undefined, { month:"long" });
 export const statsMonthNames = Array.from({length:12}, (_,i) => longMonthFormat.format(new Date(2020,i,1)));
 export const monthName = date => statsMonthNames[Number(String(date).slice(5,7))-1] || "";
+const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday:"long" });
+const hourFormat = new Intl.DateTimeFormat(undefined, { hour:"numeric" });
+export const weekdayName = date => { const d = calendarDate(date); return d ? weekdayFormat.format(d) : ""; };
+export const shortDate = date => { const d = calendarDate(date); return d ? dateFormat.format(d) : ""; };
+export const hourLabel = hour => hourFormat.format(new Date(2020,0,1,hour));
 const fullFormat = new Intl.DateTimeFormat(undefined, { weekday:"long", month:"long", day:"numeric", year:"numeric" });
 const monthDayFormat = new Intl.DateTimeFormat(undefined, { month:"long", day:"numeric" });
 export const datePresets = [

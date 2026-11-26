@@ -2,7 +2,7 @@ import { activeStatsFilters, defaultStatsFilters, state, ui } from "./app-state.
 import { els } from "./app-elements.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { StatsActivityHeatmap } from "./stats-heatmap.js";
-import { basicOverviewStats, basicSizeStats, basicStatsTables, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, trendPlot } from "./stats-workbench-model.js";
+import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendPlot } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
 import { syncStatsUrl } from "./app-control-events.js";
 import { renderStatsLeaderboard } from "./leaderboard.js";
@@ -14,6 +14,7 @@ const byId = id => document.getElementById(id);
 let a = "", b = "", matched = false, view = "", sourceKey = "", limit = 12, lastScope = "", threshold = 0;
 let heatMode = "days", heatContext, ask = null;
 let basicContext;
+const basicSorts = {};
 let currentReport, currentPie, currentTable, tableSort = null;
 const menu = (id, entries, selected, first) => {
   const el = byId(id);
@@ -43,16 +44,28 @@ function bars(m, rows, focus = "") {
       <span class="work-track" aria-hidden="true"><i style="width:${max ? (r.values[m.metric] || 0) / max * 100 : 0}%"></i></span><strong>${formatStat(r.values[m.metric],label)}</strong>
     </button>`)}</div>`;
 }
-function line(m, hideEmpty) {
+function line(m, hideEmpty, emptyText = "No measured points in this scope. Use the table for logged counts.") {
   const plot = trendPlot(m.rows,m.metric,m.active.id,hideEmpty), label = lineMetric(m,m.metric);
-  if (!plot) return html`<p>No measured points in this scope. Use the table for logged counts.</p>`;
-  const x = p => 6 + 488*p.x, y = p => 6 + 118*p.y;
+  if (!plot) return html`<p>${emptyText}</p>`;
+  const x = p => 58 + 492*p.x, y = p => 10 + 120*p.y;
   return html`<figure class="work-line"><figcaption>${label} · ${formatStat(plot.lo,label)} to ${formatStat(plot.hi,label)}</figcaption>
-    <svg viewBox="0 0 500 130" preserveAspectRatio="none" role="img" aria-label="${label} from ${plot.first} to ${plot.last}">
-      ${[6,65,124].map(v => html`<line x1="6" x2="494" y1="${v}" y2="${v}" class="work-gridline"></line>`)}
+    <div class="work-line-chart">
+    <svg viewBox="0 0 560 170" preserveAspectRatio="none" role="img" aria-label="${label} from ${plot.first} to ${plot.last}">
+      <line x1="58" x2="58" y1="10" y2="130" class="work-axis"></line>
+      <line x1="58" x2="550" y1="130" y2="130" class="work-axis"></line>
+      ${plot.yTicks.map(tick => html`<line x1="58" x2="550" y1="${10 + 120*tick.position}" y2="${10 + 120*tick.position}" class="work-gridline"></line>`)}
+      ${plot.xTicks.map(tick => html`
+        <line x1="${58 + 492*tick.x}" x2="${58 + 492*tick.x}" y1="130" y2="134" class="work-axis"></line>
+      `)}
       ${plot.segments.map(s => html`<polyline points="${s.map(p => `${x(p)},${y(p)}`).join(" ")}"></polyline>`)}
       ${plot.points.map(p => html`<circle cx="${x(p)}" cy="${y(p)}" r="2.5"><title>${p.name}: ${formatStat(p.value,label)}</title></circle>`)}
-    </svg><div><span>${plot.first}</span><span>${plot.last}</span></div></figure>`;
+    </svg>
+    <div class="work-line-y-labels" aria-hidden="true">${plot.yTicks.map(tick => html`
+      <span style="top:${(10 + 120*tick.position) / 170 * 100}%">${formatStat(tick.value,label)}</span>`)}</div>
+    <div class="work-line-x-labels" aria-hidden="true">${plot.xTicks.map((tick,index) => html`
+      <span class="${plot.xTicks.length === 1 ? "center" : index === 0 ? "start" : index === plot.xTicks.length - 1 ? "end" : "center"}"
+        style="left:${(58 + 492*tick.x) / 560 * 100}%">${tick.name}</span>`)}</div>
+    </div></figure>`;
 }
 function pie(plot) {
   if (!plot.slices.length) return html`<div class="work-pie-notice"><p>${plot.message}</p>
@@ -73,7 +86,7 @@ function resetScope() {
   ui.activeStatsDateRange = "all"; ui.activeStatsMethod = "All methods"; ui.activeStatsMinTrips = 0; ui.activeStatsMinHours = 0;
   ui.statsDateFrom = ""; ui.statsDateTo = ""; heatContext = undefined;
   ui.activeStatsSort = "fishPerHour"; ui.activeStatsIncludeLost = false; ui.activeStatsHideEmpty = false; threshold = 0; byId("workSize").value = "";
-  ui.activeStatsCompareBy = ""; ui.activeStatsCompareSplit = ""; ui.activeStatsCompareMetric = "";
+  ui.activeStatsCompareBy = ""; ui.activeStatsCompareSplit = ""; ui.activeStatsCompareMetric = ""; ui.activeStatsLureSubtypeType = "";
   byId("statsAskInput").value = ""; ask = null;
   clearPair(); syncStatsUrl();
 }
@@ -91,7 +104,7 @@ function runQuery(query) {
   ui.activeStatsDateRange = q.date || "all"; ui.statsDateFrom = q.from; ui.statsDateTo = q.to;
   ui.activeStatsMinTrips = q.minTrips || 0; ui.activeStatsMinHours = q.minHours || 0;
   threshold = q.threshold || 0; byId("workSize").value = q.threshold || "";
-  ui.activeStatsCompareBy = q.total ? "" : q.report; ui.activeStatsCompareSplit = q.total ? "" : q.split; ui.activeStatsCompareMetric = q.total ? "" : q.metric;
+  ui.activeStatsCompareBy = q.total ? "" : q.report; ui.activeStatsCompareSplit = q.total ? "" : q.split; ui.activeStatsCompareMetric = q.total ? "" : q.metric; ui.activeStatsLureSubtypeType = "";
   ask = { q, pending:true, key:"", warnings:[] };
   syncStatsUrl(); renderAdvancedStats();
 }
@@ -184,6 +197,16 @@ function renderLeaderboardFilters() {
 function bind(root) {
   if (root.dataset.workBound) return;
   root.dataset.workBound = "true";
+  const basicDialog = document.createElement("dialog");
+  basicDialog.className = "dialog basic-ranking-dialog";
+  basicDialog.setAttribute("aria-labelledby", "basicDialogTitle");
+  setHtml(basicDialog, html`<div class="dialog-content">
+    <div class="dialog-header"><div><h2 id="basicDialogTitle"></h2><p id="basicDialogCount"></p></div>
+      <button class="icon-button" type="button" data-work-action="basic-close" aria-label="Close expanded table"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button>
+    </div>
+    <div id="basicDialogTable"></div>
+  </div>`);
+  root.append(basicDialog);
   const advanced = byId("advancedStatsPanel");
   advanced.addEventListener("toggle", () => {
     if (advanced.open === ui.statsAdvancedOpen || document.body.dataset.activeView !== "stats") return;
@@ -201,6 +224,36 @@ function bind(root) {
     }
     const btn = e.target.closest("button");
     if (!btn) return;
+    if (btn.dataset.basicExpand !== undefined) {
+      const selected = basicStatsTables(basicContext.model, ui.activeStatsHideEmpty, Infinity, basicSorts)
+        .find(table => table.id === btn.dataset.basicExpand);
+      if (!selected) return;
+      basicDialog.dataset.basicTableId = selected.id;
+      byId("basicDialogTitle").textContent = selected.label;
+      byId("basicDialogCount").textContent = `${selected.total} ${selected.total === 1 ? "result" : "results"}`;
+      setHtml(byId("basicDialogTable"), basicRankingContents(selected, "basicDialogTitle"));
+      basicDialog.showModal();
+      return;
+    }
+    if (btn.dataset.basicSort !== undefined) {
+      const id = btn.dataset.basicSort;
+      basicSorts[id] = nextTableSort(basicSorts[id], btn.dataset.basicColumn);
+      const preview = basicStatsTables(basicContext.model, ui.activeStatsHideEmpty, 5, basicSorts).find(table => table.id === id);
+      const expanded = basicDialog.open && basicDialog.dataset.basicTableId === id
+        ? basicStatsTables(basicContext.model, ui.activeStatsHideEmpty, Infinity, basicSorts).find(table => table.id === id) : null;
+      const inDialog = basicDialog.contains(btn);
+      const container = byId("basicStatsBreakdowns").querySelector(`[data-basic-table="${id}"]`);
+      if (preview && container) {
+        setHtml(container, basicRankingContents(preview, `basic-${id}`));
+        const count = container.closest(".basic-ranking").querySelector("[data-basic-count]");
+        if (count) count.textContent = `${preview.rows.length} of ${preview.total}`;
+      }
+      if (expanded) setHtml(byId("basicDialogTable"), basicRankingContents(expanded, "basicDialogTitle"));
+      const updated = inDialog ? byId("basicDialogTable") : container;
+      updated?.querySelector(`[data-basic-column="${btn.dataset.basicColumn}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    if (btn.dataset.workAction === "basic-close") { basicDialog.close(); return; }
     if (btn.dataset.workSort !== undefined) {
       tableSort = nextTableSort(currentTable.sort,btn.dataset.workSort);
       currentTable = comparisonTable(currentReport,a,b,tableSort,limit,ui.activeStatsHideEmpty);
@@ -236,7 +289,7 @@ function bind(root) {
       return;
     }
     else if (btn.dataset.workAction === "topic") {
-      ui.activeStatsCompareBy = btn.dataset.value; ui.activeStatsCompareSplit = ""; ui.activeStatsCompareMetric = ""; clearPair(true); syncStatsUrl();
+      ui.activeStatsCompareBy = btn.dataset.value; ui.activeStatsCompareSplit = ""; ui.activeStatsCompareMetric = ""; ui.activeStatsLureSubtypeType = ""; clearPair(true); syncStatsUrl();
     } else if (btn.dataset.workAction === "view") { view = btn.dataset.value; sourceKey = ""; }
     else if (btn.dataset.workAction === "more") limit += 30;
     else if (btn.dataset.workAction === "pie-measure") {
@@ -257,6 +310,11 @@ function bind(root) {
   root.addEventListener("change", e => {
     const el = e.target;
     if (el.id === "workHideEmpty") { setHideEmpty(el.checked); return; }
+    if (el.id === "statsCompareSubtypeType") {
+      ui.activeStatsCompareBy = "lureType";
+      ui.activeStatsLureSubtypeType = el.value;
+      clearPair(true); syncStatsUrl(); renderAdvancedStats(); return;
+    }
     if (el.id === "workA") { a = el.value; view = ""; limit = 12; tableSort = null; }
     else if (el.id === "workB") { b = el.value; view = ""; limit = 12; tableSort = null; }
     else if (el.id === "workMatched") matched = el.checked;
@@ -299,28 +357,57 @@ function syncHeatmap(m, scopeKey, month) {
 const metricCards = metrics => joinHtml(metrics.map(s => html`<article class="metric-card"><span>${s.label}</span><strong>${s.value}</strong>${s.detail ? html`<small>${s.detail}</small>` : ""}</article>`));
 const sourceTrip = t => html`<button class="work-link" type="button" data-view-trip="${t.id}">${t.date} · ${t.title || t.location || "View trip"}</button>`;
 
+const basicRankingContents = (table, headingId) => table.rows.length ? html`
+  <div class="basic-table-scroll" tabindex="0" role="region" aria-label="${table.label} table, horizontally scrollable">
+    <table class="basic-table" aria-labelledby="${headingId}">
+      <thead><tr>${table.columns.map((column, index) => {
+        const key = index === 0 ? "group" : String(index);
+        return html`<th scope="col" ${table.sort?.key === key ? html`aria-sort="${table.sort.direction}"` : ""}><button type="button" class="work-sort" data-basic-sort="${table.id}" data-basic-column="${key}" title="Sort by ${column}">${column}<span aria-hidden="true"></span></button></th>`;
+      })}</tr></thead>
+      <tbody>${table.rows.map(row => html`
+        <tr><th scope="row"><div class="basic-row">
+          <span class="basic-rank" aria-hidden="true"></span>
+          <div><span class="basic-row-name">${row.name}</span>${row.detail ? html`<small>${row.detail}</small>` : ""}
+            <span class="basic-share" aria-hidden="true"><i style="width:${Math.round(row.share * 100)}%"></i></span></div>
+        </div></th>${row.values.map(value => html`<td>${value}</td>`)}</tr>`)}</tbody>
+    </table>
+  </div>
+` : html`<p class="basic-ranking-empty">No recorded results.</p>`;
+
+const basicRanking = table => html`
+  <section class="basic-ranking" aria-labelledby="basic-${table.id}">
+    <header class="basic-ranking-header">
+      <h5 id="basic-${table.id}">${table.label}</h5>
+      <div class="basic-ranking-actions">
+        ${table.total > table.rows.length ? html`<span data-basic-count>${table.sort ? "" : "Top "}${table.rows.length} of ${table.total}</span>` : ""}
+        <button type="button" class="basic-expand" data-basic-expand="${table.id}" aria-label="Expand ${table.label}">Expand</button>
+      </div>
+    </header>
+    <div data-basic-table="${table.id}">${basicRankingContents(table, `basic-${table.id}`)}</div>
+  </section>`;
+
 function renderBasic(model, hideEmpty) {
-  if (!model.trips.length) {
-    setHtml(byId("basicStatsHighlights"), "");
+  const dialog = document.querySelector(".basic-ranking-dialog");
+  if (dialog.open) dialog.close();
+  const empty = !model.trips.length;
+  for (const [id, metrics] of [["basicStatsHighlights", empty ? [] : basicSizeStats(model, hideEmpty)], ["basicStatsPatterns", empty ? [] : basicPatternStats(model, hideEmpty)]]) {
+    const grid = byId(id), shown = metrics.some(stat => stat.value !== "—");
+    setHtml(grid, shown ? metricCards(metrics) : "");
+    grid.closest(".basic-section").hidden = !shown;
+  }
+  if (empty) {
     setHtml(byId("basicStatsBreakdowns"), html`<p class="work-empty" role="status">No completed trips match these filters.</p>`);
     return;
   }
-  setHtml(byId("basicStatsHighlights"), metricCards(basicSizeStats(model, hideEmpty)));
-  setHtml(byId("basicStatsBreakdowns"), joinHtml(basicStatsTables(model, hideEmpty).map(table => html`
-    <section class="basic-breakdown" aria-labelledby="basic-${table.id}">
-      <h3 id="basic-${table.id}">${table.label}</h3>
-      ${table.rows.length ? html`
-        <div class="basic-table-scroll">
-          <table class="basic-table" aria-labelledby="basic-${table.id}">
-            <thead><tr>${table.columns.map(column => html`<th scope="col">${column}</th>`)}</tr></thead>
-            <tbody>${table.rows.map(row => html`
-              <tr><th scope="row">${row.name}${row.detail ? html`<small>${row.detail}</small>` : ""}</th>
-                ${row.values.map(value => html`<td>${value}</td>`)}
-              </tr>`)}</tbody>
-          </table>
-        </div>
-        ${table.note ? html`<p class="basic-table-note">${table.note}</p>` : ""}
-      ` : html`<p class="work-note">No recorded results.</p>`}
+  const sections = [];
+  for (const table of basicStatsTables(model, hideEmpty, 5, basicSorts)) {
+    if (sections.at(-1)?.title === table.section) sections.at(-1).tables.push(table);
+    else sections.push({ title:table.section, tables:[table] });
+  }
+  setHtml(byId("basicStatsBreakdowns"), joinHtml(sections.map((section, index) => html`
+    <section class="basic-section" aria-labelledby="basic-section-${index}">
+      <h4 class="basic-section-title" id="basic-section-${index}">${section.title}</h4>
+      <div class="basic-rankings">${section.tables.map(basicRanking)}</div>
     </section>`)));
 }
 
@@ -368,22 +455,27 @@ export function renderAdvancedStats() {
   byId("workDateTo").value = scope.to;
   byId("workDateHint").textContent = basic.dateWindow.error || "Includes both dates.";
   byId("statsActiveScope").textContent = [basic.dateWindow.label,scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v))].join(" · ");
-  for (const section of [els.statsMetricGrid, heatCard, basicPanel, advancedPanel]) section.hidden = !!basic.dateWindow.error;
+  for (const section of [els.statsMetricGrid, heatCard, byId("statsTimeTrends"), basicPanel, advancedPanel]) section.hidden = !!basic.dateWindow.error;
   if (basic.dateWindow.error) { finishAsk(basic,scopeKey,hideEmpty); return; }
   syncHeatmap(basic,scopeKey,scope.month);
   if (basicChanged) {
     setHtml(els.statsMetricGrid,metricCards(basicOverviewStats(basic,hideEmpty)));
+    setHtml(byId("statsTimeTrends"),joinHtml(basicTrendCharts(basic).map(chart => html`
+      <section class="stats-time-chart" aria-labelledby="trend-${chart.id}">
+        <h3 id="trend-${chart.id}">${chart.label}</h3>
+        ${line({rows:chart.rows,metric:chart.id,active:{id:"date"},columns:[{id:chart.id,label:chart.unit}]},hideEmpty,"No recorded values in this scope.")}
+      </section>`)));
     renderBasic(basic, hideEmpty);
   }
   // A typed answer reads the comparison, so it is built while an answer is showing even if Advanced Stats is closed.
   if (!advancedPanel.open && (!ask || ask.failed || ask.q.total)) { finishAsk(basic,scopeKey,hideEmpty); return; }
-  const signature = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit]);
+  const signature = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit,ui.activeStatsLureSubtypeType]);
   if (signature !== lastScope) { clearPair(true); lastScope = signature; }
   if (ask?.pending) {
     a = ask.q.a; b = ask.q.b; limit = ask.q.limit || 12;
     if (ask.q.ascending && !(a && b)) view = "table";
   }
-  const options = () => ({ report:ui.activeStatsCompareBy, split:ui.activeStatsCompareSplit, metric:ui.activeStatsCompareMetric,
+  const options = () => ({ report:ui.activeStatsCompareBy, split:ui.activeStatsCompareSplit, metric:ui.activeStatsCompareMetric, lureSubtypeType:ui.activeStatsCompareBy === "lureType" ? ui.activeStatsLureSubtypeType : "",
     a,b,matched,threshold,minTrips:ui.activeStatsMinTrips,minHours:ui.activeStatsMinHours });
   let comparison = buildStats(state,scope,options(),today);
   if (ask?.pending && [a, b].some(name => name && !comparison.names.includes(name))) {
@@ -419,6 +511,9 @@ function renderComparison(m, hideEmpty) {
   const compareOptions = m.compareOptions.filter(report => report.group === m.active.group);
   menu("statsCompareBySelect",compareOptions,m.active.id,compareOptions.length ? undefined : "No comparable categories");
   byId("statsCompareBySelect").disabled = !compareOptions.length;
+  const subtypeTypes = statsLureSubtypeTypes(state);
+  byId("statsCompareSubtypeField").hidden = m.active.id !== "lureType" || !subtypeTypes.length;
+  menu("statsCompareSubtypeType",[...subtypeTypes,...(ui.activeStatsLureSubtypeType && !subtypeTypes.includes(ui.activeStatsLureSubtypeType) ? [ui.activeStatsLureSubtypeType] : [])],ui.activeStatsLureSubtypeType,"All lure types");
   menu("statsCompareSplitSelect",m.splits,m.split,m.splits.length ? "No split" : "No useful split");
   byId("workSplitField").hidden = !m.splits.length;
   menu("statsCompareMetricSelect",m.columns,m.metric,m.columns.length ? undefined : "No compatible measures");
@@ -435,7 +530,7 @@ function renderComparison(m, hideEmpty) {
   const formats = {table:"Table",bar:"Bar chart",line:"Trend line",pie:"Pie chart"};
   const views = m.rows.length > 1 ? ["table",chart,...(pieData.suitable ? ["pie"] : [])] : [];
   setHtml(byId("workViews"),joinHtml(views.map(v => tab(formats[v],v,selectedView === v,"view"))));
-  byId("workReportTitle").textContent = m.active.label;
+  byId("workReportTitle").textContent = m.active.id === "lureType" && ui.activeStatsLureSubtypeType ? `${ui.activeStatsLureSubtypeType} subtypes` : m.active.label;
   byId("statsCompareNote").textContent = m.note;
   byId("statsCompareNote").hidden = !m.note;
   const rows = comparisonRows(m,hideEmpty);

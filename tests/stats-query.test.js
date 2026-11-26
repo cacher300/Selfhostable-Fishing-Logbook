@@ -58,8 +58,8 @@ test("unmatched words are reported instead of silently changing the question", (
 
 test("answers rank only measured groups and name the leader of a head-to-head", () => {
   const ranked = buildStats(book, {}, { report:"lure", metric:"fish" }, today);
-  assert.match(describeStatsAnswer(ranked), /^Highest Landed of 4 groups: 1\. Green Spoon 4 \(8 line-hours, 2 trips\)/);
-  assert.match(describeStatsAnswer(ranked, { ascending:true, count:1 }), /^Lowest Landed of 4 groups: 1\. Firetiger Stick 1 \(8 line-hours, 2 trips\)\.$/);
+  assert.match(describeStatsAnswer(ranked), /^Highest Landed of 4 groups: 1\. Green Spoon 4 \(8 hr, 2 trips\)/);
+  assert.match(describeStatsAnswer(ranked, { ascending:true, count:1 }), /^Lowest Landed of 4 groups: 1\. Firetiger Stick 1 \(8 hr, 2 trips\)\.$/);
   const pair = buildStats(book, {}, { report:"lureColorFamily", metric:"fish", a:"Green", b:"Red" }, today);
   assert.match(describeStatsAnswer(pair, { a:"Green", b:"Red" }), /^Landed: Green 5 .* vs Red 1 .*\. Green is higher\.$/);
 });

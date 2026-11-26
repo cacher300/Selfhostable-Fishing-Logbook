@@ -27,6 +27,7 @@ ui.activeStatsMinHours = 0;
 ui.activeStatsHideEmpty = false;
 ui.activeStatsIncludeLost = false;
 ui.activeStatsCompareBy = "";
+ui.activeStatsLureSubtypeType = "";
 ui.activeStatsCompareSplit = "";
 ui.activeStatsCompareMetric = "";
 export const activeStatsTableSort = {};

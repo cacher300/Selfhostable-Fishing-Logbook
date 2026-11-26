@@ -32,7 +32,7 @@
       <label>Angler<select id="statsPersonFilter"></select></label><label>Launch<select id="statsLaunchFilter"></select></label>
       <label>Lure<select id="statsLureFilter"></select></label><label>Lure color<select id="statsLureColorFilter"></select></label>
       <label>Lure type<select id="statsLureTypeFilter"></select></label><label>Flasher<select id="statsFlasherFilter"></select></label>
-      <label>Water clarity<select id="statsWaterClarityFilter"></select></label><label>Weather tag<select id="statsWeatherFilter"></select></label>
+      <label>Water clarity<select id="statsWaterClarityFilter"></select></label><label>Weather<select id="statsWeatherFilter"></select></label>
       <label>Month<select id="statsMonthFilter"></select></label><label>Trip rating<select id="statsRatingFilter"></select></label>
     </div></details>
   </section>
@@ -43,10 +43,18 @@
     </div>
     <div id="statsActivityHeatmap"></div>
   </section>
+  <section id="statsTimeTrends" class="stats-time-trends" aria-label="Fishing trends over time"></section>
   <details id="basicStatsPanel" class="stats-disclosure">
     <summary><h3>Basic Stats</h3></summary>
     <div class="stats-disclosure-content">
-      <div id="basicStatsHighlights" class="metric-grid"></div>
+      <section class="basic-section" aria-labelledby="basicStatsRecordsTitle">
+        <h4 class="basic-section-title" id="basicStatsRecordsTitle">Catch records</h4>
+        <div id="basicStatsHighlights" class="metric-grid"></div>
+      </section>
+      <section class="basic-section" aria-labelledby="basicStatsPatternsTitle">
+        <h4 class="basic-section-title" id="basicStatsPatternsTitle">Patterns &amp; rates</h4>
+        <div id="basicStatsPatterns" class="metric-grid"></div>
+      </section>
       <div id="basicStatsBreakdowns" class="basic-breakdowns"></div>
     </div>
   </details>
@@ -60,7 +68,12 @@
         <div class="work-parameter-field">
           <label for="statsCompareBySelect">Compare</label>
           <select id="statsCompareBySelect" aria-describedby="statsCompareByHelp"></select>
-          <small class="work-parameter-help" id="statsCompareByHelp">Choose the item or category to compare.</small>
+          <small class="work-parameter-help" id="statsCompareByHelp">Choose any supported field. Fields without recorded values may show no results.</small>
+        </div>
+        <div class="work-parameter-field" id="statsCompareSubtypeField" hidden>
+          <label for="statsCompareSubtypeType">Show subtypes for</label>
+          <select id="statsCompareSubtypeType" aria-describedby="statsCompareSubtypeHelp"></select>
+          <small class="work-parameter-help" id="statsCompareSubtypeHelp">Optional: select a lure type to compare its subtypes.</small>
         </div>
         <div class="work-parameter-field" id="workSplitField">
           <label for="statsCompareSplitSelect">Split by</label>

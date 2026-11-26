@@ -172,7 +172,7 @@ test.describe("navigation, stats, and summary characterization", () => {
   });
 
   test("one Stats page keeps the overview above independently collapsible sections", async ({ page }) => {
-    await statsSeed(page);
+    await statsSeed(page, { waveChop: "light chop" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/stats");
     const basic = page.locator("#basicStatsPanel");
@@ -191,19 +191,32 @@ test.describe("navigation, stats, and summary characterization", () => {
     await expect(basic).toHaveAttribute("open", "");
     const species = basic.getByRole("table", { name: "Top species" });
     await expect(species.getByRole("rowheader")).toHaveText(["Perch", "Walleye"]);
+    await expect(species.getByRole("rowheader", { name: "Perch", exact: true })).toBeVisible();
+    await expect(basic.getByRole("heading", { name: "Patterns & rates" })).toBeVisible();
+    await expect(basic.getByRole("heading", { name: "Weather", exact: true })).toBeVisible();
+    await expect(basic.getByRole("table", { name: "Wave chop" }).getByRole("rowheader")).toHaveText(["Light Chop"]);
+    const bites = basic.getByRole("table", { name: "Bites by species" });
+    await expect(bites.getByRole("row", { name: /^Walleye/ }).getByRole("cell")).toHaveText(["2", "1", "50%"]);
+    const totalWeight = basic.getByRole("table", { name: "Total weight by species" });
+    await expect(totalWeight.getByRole("row", { name: /^Walleye/ }).getByRole("cell")).toHaveText(["7", "1", "7"]);
+    const averageWeight = basic.getByRole("table", { name: "Average weight by species" });
+    await expect(averageWeight.getByRole("rowheader")).toHaveText(["Walleye", "Perch"]);
+    await expect(averageWeight.getByRole("row", { name: /^Perch/ }).getByRole("cell")).toHaveText(["1", "1", "1"]);
     const productive = basic.getByRole("table", { name: "Most productive trips" });
     await expect(productive.getByRole("rowheader")).toContainText("Summary Charter");
-    const luresByRate = basic.getByRole("table", { name: "Top 5 lures by rate" });
+    const luresByRate = basic.getByRole("table", { name: "Top lures by rate" });
     await expect(luresByRate.getByRole("cell")).toHaveText(["0.5", "2", "4"]);
     const size = label => basic.locator(".metric-card").filter({has:page.getByText(label,{exact:true})}).locator("strong");
     await expect(size("Longest fish")).toHaveText("27 in");
     await expect(size("Shortest fish")).toHaveText("10 in");
+    await expect(size("Species landed")).toHaveText("2");
     await expect(basic.locator("[data-view-trip], a[href]")).toHaveCount(0);
     await advancedHeading.click();
     await expect(advanced).toHaveAttribute("open", "");
     await expect(basic).toHaveAttribute("open", "");
     await expect(page).toHaveURL(/advanced=1/);
     await page.getByText("More filters", { exact: true }).click();
+    await expect(page.getByLabel("Weather", { exact: true })).toBeVisible();
     await page.locator("#statsSpeciesFilter").selectOption("Walleye");
     await expect(landed).toHaveText("1");
     await basicHeading.click();
@@ -220,6 +233,108 @@ test.describe("navigation, stats, and summary characterization", () => {
     await expect(page).toHaveURL(/\/stats$/);
     await expect(landed).toHaveText("3");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test("Basic rankings expand to all filtered results and restore focus", async ({ page }) => {
+    const catches = Array.from({length:7}, (_, index) => ({
+      id:`fish-${index}`, species:`Fish ${index + 1}`, weight:`${index + 1} lb`, photos:[]
+    }));
+    await statsSeed(page, { catches, lostFish:[] });
+    await page.setViewportSize({ width:390, height:844 });
+    await page.goto("/stats");
+    await page.locator("#statsMethodFilter").selectOption("Trolling");
+    const basic = page.locator("#basicStatsPanel");
+    await basic.locator(":scope > summary").click();
+    await expect(basic.locator(".basic-expand")).toHaveCount(await basic.locator(".basic-ranking").count());
+    const species = basic.getByRole("table", { name:"Top species" });
+    await expect(species.getByRole("rowheader")).toHaveCount(5);
+    const expand = basic.getByRole("button", { name:"Expand Top species" });
+    await expand.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name:"Top species" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("rowheader")).toHaveCount(7);
+    await expect(dialog.getByRole("rowheader", { name:"Fish 7", exact:true })).toBeVisible();
+    await expect(dialog).toContainText("7 results");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(expand).toBeFocused();
+    await basic.getByRole("button", { name:"Expand Total weight by species" }).click();
+    const weights = page.getByRole("dialog", { name:"Total weight by species" });
+    await expect(weights.getByRole("rowheader")).toHaveCount(7);
+    await expect(weights.getByRole("rowheader").first()).toHaveText("Fish 7");
+    await expect(weights).toContainText("Recorded landed weights only");
+    await weights.getByRole("button", { name:"Close expanded table" }).click();
+    await basic.getByRole("button", { name:"Expand Lost fish by possible species" }).click();
+    const empty = page.getByRole("dialog", { name:"Lost fish by possible species" });
+    await expect(empty).toContainText("No recorded results.");
+    await empty.getByRole("button", { name:"Close expanded table" }).click();
+    await page.getByText("More filters", { exact:true }).click();
+    await page.locator("#statsSpeciesFilter").selectOption("Fish 7");
+    await basic.getByRole("button", { name:"Expand Top species" }).click();
+    await expect(dialog.getByRole("rowheader")).toHaveText(["Fish 7"]);
+    await expect(dialog).toContainText("1 result");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test("Basic table columns sort all matching results in preview and expanded views", async ({ page }) => {
+    const catches = Array.from({length:7}, (_, index) => ({
+      id:`sorted-${index}`,species:`Fish ${index + 1}`,quantity:index + 1,photos:[]
+    }));
+    await statsSeed(page,{catches,lostFish:[]});
+    await page.goto("/stats");
+    await page.locator("#statsMethodFilter").selectOption("Trolling");
+    const basic = page.locator("#basicStatsPanel");
+    await basic.locator(":scope > summary").click();
+    const preview = basic.getByRole("table",{name:"Top species"});
+    const species = preview.getByRole("button",{name:"Species"});
+    await species.click();
+    await expect(preview.getByRole("rowheader")).toHaveText(["Fish 1","Fish 2","Fish 3","Fish 4","Fish 5"]);
+    await expect(preview.getByRole("columnheader",{name:"Species"})).toHaveAttribute("aria-sort","ascending");
+    await expect(species).toBeFocused();
+    await basic.getByRole("button",{name:"Expand Top species"}).click();
+    const dialog = page.getByRole("dialog",{name:"Top species"});
+    await expect(dialog.getByRole("rowheader")).toHaveCount(7);
+    await expect(dialog.getByRole("rowheader").first()).toHaveText("Fish 1");
+    await dialog.getByRole("button",{name:"Landed"}).click();
+    await expect(dialog.getByRole("rowheader").first()).toHaveText("Fish 7");
+    await dialog.getByRole("button",{name:"Landed"}).click();
+    await expect(dialog.getByRole("rowheader").first()).toHaveText("Fish 1");
+    await dialog.getByRole("button",{name:"Close expanded table"}).click();
+    await expect(preview.getByRole("columnheader",{name:"Landed"})).toHaveAttribute("aria-sort","ascending");
+    await expect(preview.getByRole("rowheader")).toHaveText(["Fish 1","Fish 2","Fish 3","Fish 4","Fish 5"]);
+  });
+
+  test("Basic trips and places ranks assigned spots and drifts", async ({ page }) => {
+    const spots = Array.from({length:6}, (_, index) => ({
+      id:`spot-${index}`, name:`Spot ${index + 1}`,
+      coordinates:{latitude:43 + index * 0.01,longitude:-79}, radiusMeters:50
+    }));
+    const drift = {id:"drift-1",name:"North drift",polygon:[
+      {latitude:43,longitude:-79},{latitude:43.01,longitude:-79},{latitude:43,longitude:-78.99}
+    ]};
+    await resetLogbook(page, await freshLogbook(page, {
+      spots, drifts:[drift],
+      trips:[{
+        id:"trip-areas",date:"2026-08-05",method:"Drifting",hours:2,
+        catches:spots.map((spot,index) => ({id:`fish-${index}`,species:"Walleye",spotId:spot.id,driftId:drift.id,photos:[]})),
+        lostFish:[{id:"lost-area",possibleSpecies:"Walleye",spotId:spots[0].id,driftId:drift.id,photos:[]}]
+      }]
+    }));
+    await page.goto("/stats");
+    const basic = page.locator("#basicStatsPanel");
+    await basic.locator(":scope > summary").click();
+    const section = basic.locator(".basic-section").filter({has:page.getByRole("heading",{name:"Trips & places"})});
+    const spotTable = section.getByRole("table", {name:"Spots"});
+    await expect(spotTable.getByRole("rowheader")).toHaveCount(5);
+    await expect(spotTable.getByRole("row", {name:/^Spot 1/}).getByRole("cell")).toHaveText(["1","1","1"]);
+    const driftTable = section.getByRole("table", {name:"Drifts"});
+    await expect(driftTable.getByRole("row", {name:/^North drift/}).getByRole("cell")).toHaveText(["6","1","1"]);
+    await section.getByRole("button", {name:"Expand Spots"}).click();
+    const dialog = page.getByRole("dialog", {name:"Spots"});
+    await expect(dialog.getByRole("rowheader")).toHaveCount(6);
+    await expect(dialog.getByRole("rowheader",{name:"Spot 6",exact:true})).toBeVisible();
+    await expect(dialog).toContainText("Counts assigned catches and lost fish");
   });
 
   test("personal bests feature the top catch, keep timeline rows compact, and fit narrow screens", async ({ page }) => {

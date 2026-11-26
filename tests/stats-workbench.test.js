@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { basicSizeStats, basicStatsTables, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, formatStat, nextTableSort, overviewStats, piePlot, reportForMethod, statsDateOptions, statsFilterOptions, trendPlot } from "../static/js/stats-workbench-model.js";
+import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, overviewStats, piePlot, reportForMethod, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendPlot } from "../static/js/stats-workbench-model.js";
+import { hourLabel, monthName, shortDate, weekdayName } from "../static/js/stats-calendar.js";
+import { catalog } from "../static/js/stats-dimensions.js";
 
 const today = new Date(2026, 6, 15);
 const trip = (id, patch = {}) => ({id, date:"2026-07-01", location:"Lake", method:"Trolling", targetSpecies:"Walleye", catches:[], lostFish:[], gearUsed:[], ...patch});
@@ -8,6 +10,109 @@ const book = (...trips) => ({trips, lures:[{id:"a",name:"Spoon A",color:"Blue"},
 const line = (id,lureId,startTime,endTime,extra = {}) => ({id,lureId,startTime,endTime,...extra});
 const run = (b, report, opts = {}, scope = {}) => buildStats(b,scope,{report,...opts},today);
 const group = (m,name) => m.rows.find(r => r.name === name).values;
+
+test("daily trends aggregate timed effort and recorded landed weights within the Stats scope", () => {
+  const b = book(
+    trip("later",{date:"2026-01-03",hours:2,catches:[]}),
+    trip("short",{date:"2025-12-31",hours:1,catches:[{species:"Perch",quantity:10,weight:"2 kg"}]}),
+    trip("long",{date:"2025-12-31",hours:3,catches:[{species:"Perch",quantity:2,weight:"4 kg"}],lostFish:[{weight:"99 kg"}]}),
+    trip("untimed",{date:"2025-12-31",catches:[{species:"Walleye",quantity:100}]}),
+    trip("missing",{date:"2026-01-01",catches:[{species:"Perch",weight:"unknown"}]}),
+    trip("active",{liveStatus:"active",date:"2026-01-03",hours:100,catches:[{quantity:999}]}),
+    trip("invalid",{date:"not a date",hours:5,catches:[{quantity:999}]})
+  );
+  b.settings = {units:{fishWeight:"kg"}};
+  const model = buildBasicStats(b,{},today);
+  assert.deepEqual(model.timeline.map(row => [row.name,row.values]),[
+    ["2025-12-31",{fish:112,hours:4,fishPerHour:3,meanWeight:3}],
+    ["2026-01-01",{fish:1,hours:null,fishPerHour:null,meanWeight:null}],
+    ["2026-01-03",{fish:0,hours:2,fishPerHour:0,meanWeight:null}]
+  ]);
+  const plot = trendPlot(model.timeline,"fishPerHour","date");
+  assert.deepEqual(plot.segments.map(segment => segment.map(point => point.value)),[[3],[0]]);
+  const fish = trendPlot(model.timeline,"fish","date");
+  assert.equal(fish.segments.length,1);
+  assert.equal(fish.points[1].x,1 / 3);
+  assert.deepEqual(fish.xTicks.map(tick => tick.key),["2025-12-31","2026-01-02","2026-01-03"]);
+  const scoped = buildBasicStats(b,{date:"custom",from:"2025-12-31",to:"2026-01-01",species:"Perch"},today);
+  assert.equal(scoped.timeline[0].values.fish,12);
+  assert.equal(scoped.timeline.length,2);
+  assert.equal(basicTrendCharts(model).find(chart => chart.id === "meanWeight").unit,"kg");
+  b.settings.units.fishWeight = "lb";
+  assert.ok(Math.abs(buildBasicStats(b,{},today).timeline[0].values.meanWeight - 6.6138678655) < 0.00001);
+});
+
+test("lure type comparisons optionally drill into a selected type's recorded subtypes", () => {
+  const b = book(trip("one",{
+    gearUsed:[line("a","a","07:00","09:00"),line("b","b","07:00","09:00"),line("c","c","07:00","09:00")],
+    catches:[{setupLineId:"a",quantity:2},{setupLineId:"b"},{setupLineId:"c",quantity:4}]
+  }));
+  b.lures = [
+    {id:"a",name:"Tail",type:"Soft Plastic",softPlasticType:"Paddle Tail"},
+    {id:"b",name:"Tube",type:"Soft Plastic",softPlasticType:"Tube"},
+    {id:"c",name:"Rig",type:"Meat Rig",meatRigType:"Herring",softPlasticType:"Stale"}
+  ];
+  assert.deepEqual(statsLureSubtypeTypes(b),["Meat Rig","Soft Plastic"]);
+  const all = run(b,"lureType");
+  assert.deepEqual(all.rows.map(r => r.name).sort(),["Meat Rig","Soft Plastic"]);
+  const drill = run(b,"lureType",{lureSubtypeType:"Soft Plastic"});
+  assert.equal(drill.active.id,"lureType");
+  assert.deepEqual(drill.rows.map(r => [r.name,r.values.fish]).sort(),[["Paddle Tail",2],["Tube",1]]);
+  assert.deepEqual(run(b,"lureType",{lureSubtypeType:"Meat Rig"}).rows.map(r => [r.name,r.values.fish]),[["Herring",4]]);
+  assert.deepEqual(run(b,"lureType",{lureSubtypeType:"Soft Plastic"},{lureType:"Meat Rig"}).rows,[]);
+  assert.ok(!drill.splits.some(split => split.id === "lureSubtype"));
+});
+
+test("Weather labels are consistent across filters and reports", () => {
+  const basic = buildBasicStats(book(trip("weather",{weather:"Rain"})),{},today);
+  assert.equal(filterLabels.weather,"Weather");
+  assert.equal(catalog.find(d => d.id === "weather").label,"Weather");
+  assert.equal(catalog.find(d => d.id === "frontTag").label,"Weather pattern");
+  assert.equal(basicStatsTables(basic).find(table => table.id === "weather").label,"Weather");
+});
+
+test("Wave chop values are capitalized consistently in Basic and Advanced Stats", () => {
+  const b = book(
+    trip("lower",{waveChop:"light chop",catches:[{species:"Walleye"}]}),
+    trip("mixed",{waveChop:"Light chop",catches:[{species:"Perch"}]}),
+    trip("empty")
+  );
+  const rows = basicStatsTables(buildBasicStats(b,{},today)).find(table => table.id === "chop").rows;
+  assert.deepEqual(rows.map(row => [row.name,row.values[0],row.values[1]]),[["Light Chop","2","2"]]);
+  assert.deepEqual(run(b,"waveChop").rows.map(row => row.name),["Light Chop"]);
+  assert.equal(b.trips[0].waveChop,"light chop");
+});
+
+test("Basic tables sort all results by raw column values before limiting, with missing values last", () => {
+  const trips = Array.from({length:7},(_,i) => trip(`trip-${i}`,{
+    title:`Trip ${i + 1}`,hours:i === 0 ? undefined : i === 1 ? 10.001 : i === 2 ? 10.002 : i,
+    catches:[{species:`Fish ${i + 1}`}]
+  }));
+  const model = buildBasicStats(book(...trips),{},today);
+  const sorted = (id,key,direction,limit = Infinity) => basicStatsTables(model,false,limit,{[id]:{key,direction}}).find(table => table.id === id);
+  assert.deepEqual(sorted("species","group","descending",5).rows.map(row => row.name),
+    ["Fish 7","Fish 6","Fish 5","Fish 4","Fish 3"]);
+  const rate = sorted("trips","3","ascending");
+  assert.deepEqual(rate.rows.slice(0,2).map(row => row.name),["Trip 3","Trip 2"]);
+  assert.equal(rate.rows.at(-1).name,"Trip 1");
+  assert.equal(sorted("trips","3","descending").rows.at(-1).name,"Trip 1");
+  for (const table of basicStatsTables(model)) {
+    for (let index = 0; index < table.columns.length; index++) {
+      const key = index ? String(index) : "group";
+      const result = sorted(table.id,key,"ascending");
+      assert.equal(result.sort.key,key);
+      assert.equal(result.rows.length,result.total);
+    }
+  }
+});
+
+test("Stats use concise species and timed line-effort labels", () => {
+  assert.equal(catalog.find(d => d.id === "species").label,"Species");
+  const columns = run(book(trip("timed",{gearUsed:[line("line","a","08:00","10:00")]})),"lure").columns;
+  assert.ok(columns.some(column => column.label === "hr"));
+  assert.ok(columns.some(column => column.label === "Fish / hr"));
+  assert.ok(columns.some(column => column.label === "Strikes / hr"));
+});
 
 test("Basic uses the same scope and effort for trip rankings and measured fish records", () => {
   const setup = line("rod","a","23:30","02:30",{hasCheater:true,cheaterLureId:"b"});
@@ -23,8 +128,8 @@ test("Basic uses the same scope and effort for trip rankings and measured fish r
   assert.deepEqual(basic.totals,run(b,"location").totals);
   const { trips,hours,fish,lost,released,fishPerHour,measured } = basic.totals;
   assert.deepEqual([trips,hours,fish,lost,released,fishPerHour,measured],[3,4,6,2,3,1,2]);
-  assert.deepEqual(basic.longest,{species:"Perch",value:26});
-  assert.deepEqual(basic.heaviest,{species:"Walleye",value:3});
+  assert.deepEqual(basic.longest,{species:"Perch",value:26,date:"2026-07-02"});
+  assert.deepEqual(basic.heaviest,{species:"Walleye",value:3,date:"2026-07-01"});
   const sizeStats = basicSizeStats(basic);
   assert.equal(sizeStats.find(r => r.label === "Shortest fish").value,"19.69 in");
   assert.equal(sizeStats.find(r => r.label === "Lightest fish").value,"2.2 lb");
@@ -32,7 +137,7 @@ test("Basic uses the same scope and effort for trip rankings and measured fish r
   assert.deepEqual(basic.breakdowns.find(g => g.id === "species").rows.map(r => [r.name,r.fish,r.trips]),
     [["Perch",3,2],["Walleye",3,1]]);
   assert.deepEqual(basic.lureStats.find(r => r.name === "Spoon B"),{name:"Spoon B",fish:3,timedFish:3,hours:3,rate:1});
-  assert.deepEqual(basic.breakdowns.find(g => g.id === "clarity").rows,[{name:"Clear",fish:4,trips:2,hours:4,rate:1}]);
+  assert.deepEqual(basic.breakdowns.find(g => g.id === "clarity").rows,[{name:"Clear",fish:4,lost:2,trips:2,hours:4,rate:1}]);
   const scoped = buildBasicStats(b,{date:"custom",from:"2026-07-01",to:"2026-07-01",waterClarity:"Clear",species:"Walleye",lure:"Spoon B"},today);
   assert.deepEqual([scoped.totals.trips,scoped.totals.fish,scoped.totals.lost,scoped.totals.hours],[1,3,0,3]);
 });
@@ -45,16 +150,132 @@ test("Basic caps rankings at five and separates total lure catches from timed ef
     catches:[{species:"Walleye",lureId:lure.id,setupLineId:i ? `line-${i}` : undefined,time:"07:15",quantity:8-i}]
   }));
   trips.push(trip("unused",{gearUsed:[line("unused","lure-1","09:00","11:00")]}));
-  const tables = basicStatsTables(buildBasicStats({ lures, trips },{},today));
+  const model = buildBasicStats({ lures, trips },{},today);
+  const tables = basicStatsTables(model);
   const rows = id => tables.find(table => table.id === id).rows;
   assert.deepEqual(rows("trips").map(row => row.name),["Trip 0","Trip 1","Trip 2","Trip 3","Trip 4"]);
   assert.equal(rows("lures").length,5);
-  assert.deepEqual(rows("lures")[0],{name:"Lure 0",detail:undefined,values:["8","—","—"]});
+  assert.deepEqual(rows("lures")[0],{name:"Lure 0",detail:undefined,values:["8","—","—"],share:1});
   assert.equal(rows("lureRates").length,5);
   assert.equal(rows("lureRates")[0].name,"Lure 2");
+  assert.ok(tables.every(table => !("note" in table)));
   assert.deepEqual(rows("lureRates").find(row => row.name === "Lure 1").values,["2.8","7","2.5"]);
+  const full = basicStatsTables(model,false,Infinity);
+  assert.deepEqual(full.find(table => table.id === "lures").rows.map(row => row.name),
+    ["Lure 0","Lure 1","Lure 2","Lure 3","Lure 4","Lure 5","Lure 6"]);
+  assert.equal(full.find(table => table.id === "trips").rows.length,7);
+  assert.deepEqual(full.find(table => table.id === "lures").rows.slice(0,5),rows("lures"));
+  assert.equal(full.find(table => table.id === "lures").total,rows("lures").length + 2);
 });
 
+test("Basic stats show trolling context only for scoped trolling trips", () => {
+  const trolling = trip("trolling",{
+    gearUsed:[line("main","a","08:00","10:00",{presentation:"Downrigger",side:"Port"})],
+    catches:[{setupLineId:"main",direction:"North",gpsSpeed:"2.4 mph",ballSpeed:"2 mph",deepestRigger:true,quantity:2}],
+    lostFish:[{setupLineId:"main",direction:"North",gpsSpeed:"2.4 mph",ballSpeed:"2 mph"}]
+  });
+  const casting = trip("casting",{method:"Casting",catches:[{direction:"South",gpsSpeed:"3 mph",ballSpeed:"3 mph"}]});
+  const tables = basicStatsTables(buildBasicStats(book(trolling,casting)));
+  const trollingTables = tables.filter(table => table.section === "Trolling");
+  assert.deepEqual(trollingTables.map(table => table.id),[
+    "trollingPresentation","trollingSide","trollingDirection","trollingGpsSpeed","trollingBallSpeed","trollingDeepestRigger"
+  ]);
+  assert.deepEqual(trollingTables.find(table => table.id === "trollingGpsSpeed").rows[0].values,["2","1","1"]);
+  assert.deepEqual(trollingTables.find(table => table.id === "trollingDeepestRigger").rows.map(row => row.name),["Marked deepest","Other main rigger"]);
+  assert.equal(basicStatsTables(buildBasicStats(book(trolling,casting),{method:"Casting"}))
+    .some(table => table.section === "Trolling"),false);
+});
+
+test("Basic species weight rankings use measured landed catches and selected units", () => {
+  const b = book(trip("one",{
+    catches:[{species:"Walleye",weight:"2 kg",quantity:3},{species:"Walleye",weight:"4 lb"},
+      {species:"Perch",weight:"3 kg"},{species:"Perch",weight:"unknown"},{species:"Trout",weight:"0"},
+      {weight:"1 kg"}],
+    lostFish:[{possibleSpecies:"Walleye",weight:"100 kg"}]
+  }),trip("two",{catches:[{species:"Walleye",weight:"1 kg"}]}));
+  b.settings = {units:{fishWeight:"kg"}};
+  const basic = buildBasicStats(b,{},today);
+  const tables = basicStatsTables(basic);
+  const total = tables.find(table => table.id === "totalWeight");
+  const average = tables.find(table => table.id === "averageWeight");
+  assert.equal(total.section,"Fish & bites");
+  assert.deepEqual(total.columns,["Species","Total (kg)","Weighed","Avg (kg)"]);
+  assert.deepEqual(total.rows.map(row => [row.name,row.values]),
+    [["Walleye",["4.81","3","1.6"]],["Perch",["3","1","3"]],["Unidentified",["1","1","1"]]]);
+  assert.deepEqual(average.rows.map(row => [row.name,row.values]),
+    [["Perch",["3","1","3"]],["Walleye",["1.6","3","4.81"]],["Unidentified",["1","1","1"]]]);
+  assert.equal(total.rows[0].share,1);
+  assert.ok(tables.every(table => !("note" in table)));
+  const scoped = basicStatsTables(buildBasicStats(b,{species:"Perch"},today));
+  assert.deepEqual(scoped.find(table => table.id === "totalWeight").rows.map(row => row.name),["Perch"]);
+  const unweighed = buildBasicStats(book(trip("unweighed",{catches:[{species:"Perch"}]})),{},today);
+  assert.deepEqual(basicStatsTables(unweighed).find(table => table.id === "totalWeight").rows,[]);
+  assert.equal(basicStatsTables(unweighed,true).some(table => table.id === "averageWeight"),false);
+});
+
+test("Basic ranks spots and drifts by assigned landed and lost fish without inventing effort", () => {
+  const b = book(
+    trip("first",{method:"Drifting",hours:4,catches:[
+      {species:"Perch",spotId:"reef",driftId:"channel",quantity:3},
+      {species:"Walleye",spotId:"reef",driftId:"channel"},
+      {species:"Perch",spotId:"other",driftId:"other-drift"},
+      {species:"Perch",spotId:"missing",driftId:"missing"}
+    ],lostFish:[{possibleSpecies:"Perch",spotId:"reef",driftId:"channel",quantity:2},
+      {possibleSpecies:"Walleye",spotId:"lost-only",driftId:"lost-drift"}]}),
+    trip("second",{method:"Drifting",hours:3,catches:[{species:"Walleye",spotId:"reef",driftId:"channel"}]}),
+    trip("active",{liveStatus:"active",catches:[{species:"Perch",spotId:"reef",driftId:"channel",quantity:50}]})
+  );
+  b.spots = [{id:"reef",name:"Reef"},{id:"other",name:"Other"},{id:"lost-only",name:"Lost only"}];
+  b.drifts = [{id:"channel",name:"Channel"},{id:"other-drift",name:"Other drift"},{id:"lost-drift",name:"Lost drift"}];
+  const tables = basicStatsTables(buildBasicStats(b,{},today),true);
+  const spot = tables.find(table => table.id === "spot");
+  const drift = tables.find(table => table.id === "drift");
+  assert.equal(spot.section,"Trips & places");
+  assert.deepEqual(spot.columns,["Spot","Landed","Lost","Trips"]);
+  assert.deepEqual(spot.rows.map(row => [row.name,row.values,row.share]),
+    [["Reef",["5","2","2"],1],["Other",["1","0","1"],0.2],["Lost only",["0","1","1"],0]]);
+  assert.deepEqual(drift.rows.map(row => [row.name,row.values]),
+    [["Channel",["5","2","2"]],["Other drift",["1","0","1"]],["Lost drift",["0","1","1"]]]);
+  const scoped = basicStatsTables(buildBasicStats(b,{species:"Perch"},today));
+  assert.deepEqual(scoped.find(table => table.id === "spot").rows.map(row => [row.name,row.values]),
+    [["Reef",["3","2","1"]],["Other",["1","0","1"]]]);
+  assert.deepEqual(scoped.find(table => table.id === "drift").rows.map(row => [row.name,row.values]),
+    [["Channel",["3","2","1"]],["Other drift",["1","0","1"]]]);
+  assert.ok(tables.every(table => !("note" in table)));
+});
+
+test("Basic adds catch patterns, bite timing, launches, and sectioned rankings with shares", () => {
+  const b = book(trip("sat",{date:"2026-07-04",launch:"North ramp",launchTime:"06:00",linesPulledTime:"10:00",
+    catches:[{species:"Walleye",time:"07:10",quantity:2,released:true},{species:"Perch",time:"07:40",length:"12 in"},{time:"15:00"}],
+    lostFish:[{possibleSpecies:"Walleye",time:"07:55"}]}),
+  trip("wed",{date:"2026-06-10",launch:"South ramp",hours:2,targetSpecies:"Perch",catches:[{species:"Walleye",time:"19:00"}]}));
+  const basic = buildBasicStats(b,{},today);
+  assert.equal(basic.speciesCount,2);
+  const overview = basicOverviewStats(basic);
+  assert.deepEqual(overview.slice(-2).map(stat => [stat.label,stat.value]),[["Species","2"],["Skunk rate","0%"]]);
+  assert.ok(overview.every(stat => stat.detail === ""));
+  assert.deepEqual(basic.topMonth,{name:monthName("2026-07-04"),fish:4,trips:1});
+  assert.deepEqual(basic.topWeekday,{name:weekdayName("2026-07-04"),fish:4,trips:1});
+  assert.deepEqual(basic.peakHour,{hour:7,bites:4,total:6});
+  const patterns = Object.fromEntries(basicPatternStats(basic).map(stat => [stat.label,[stat.value,stat.detail]]));
+  assert.deepEqual(patterns["Species landed"],["2","Most landed: Walleye"]);
+  assert.deepEqual(patterns["Peak bite hour"],[hourLabel(7),"4 of 6 timed bites"]);
+  assert.deepEqual(patterns["Average trip"],["3 h","Across 2 timed trips"]);
+  assert.deepEqual([patterns["Target success"][0],patterns["Release rate"][0],patterns["Strikes / hour"][0]],["50%","40%","1"]);
+  assert.equal(basicSizeStats(basic).find(stat => stat.label === "Longest fish").detail,`Perch · ${shortDate("2026-07-04")}`);
+  const tables = basicStatsTables(basic);
+  assert.deepEqual([...new Set(tables.map(table => table.section))],["Fish & bites","Trips & places","Lures","Conditions"]);
+  const byId = id => tables.find(table => table.id === id);
+  assert.deepEqual(byId("timeOfDay").rows.map(row => [row.name,row.values,row.share]),
+    [["Morning",["4","3","66.67%"],1],["Afternoon",["1","1","16.67%"],0.25],["Evening",["1","1","16.67%"],0.25]]);
+  assert.deepEqual(byId("launch").rows.map(row => [row.name,row.values[0],row.share]),[["North ramp","4",1],["South ramp","1",0.25]]);
+  assert.deepEqual([byId("species").total,byId("lostSpecies").rows[0].values],[3,["1","1","100%"]]);
+  assert.deepEqual(byId("speciesBites").rows.map(row => [row.name,row.values]),
+    [["Walleye",["4","3","75%"]],["Perch",["1","1","100%"]],["Unidentified",["1","1","100%"]]]);
+  const quiet = buildBasicStats(book(trip("quiet",{hours:2})),{},today);
+  assert.equal(basicPatternStats(quiet).length,8);
+  assert.deepEqual(basicPatternStats(quiet,true).map(stat => stat.label),["Average trip"]);
+});
 test("new reports retain sparse observations and keep bite facts apart from timed gear", () => {
   const b = book(trip("rod-trip",{ waveHeight:"2 ft",weatherData:{marine:{waveHeightM:3},tripWindow:{precipitationIn:0}},
     gearUsed:[line("rod","a","07:00","09:00",{comboId:"combo",hasCheater:true,cheaterLureId:"b",lineOut:"90 ft"})],
@@ -139,6 +360,8 @@ test("hiding zero trend points leaves gaps and keeps negative and tiny measureme
   const plot = trendPlot(rows,"temperature","probe",true);
   assert.deepEqual(plot.segments.map(points => points.map(p=>p.value)),[[-1],[0.001],[-2]]);
   assert.deepEqual([plot.first,plot.last],["0 ft","40 ft"]);
+  assert.deepEqual(plot.xTicks.map(tick => tick.name),["0 ft","20 ft","40 ft"]);
+  assert.deepEqual(plot.yTicks.map(tick => formatStat(tick.value)),["<0.01","-0.5","-1","-1.5","-2"]);
   assert.deepEqual([formatStat(.001),formatStat(-.001,"%"),formatStat(0),formatStat(null)],["<0.01",">-0.01%","0","—"]);
   assert.equal(trendPlot(rows,"temperature","probe").points.length,4);
 });
@@ -256,6 +479,23 @@ test("method-specific choices, measured samples and same-date season comparisons
   assert.ok(!season.reports.some(x => x.id === "gpsSpeed")); assert.ok(season.reports.some(x => x.id === reportForMethod("Casting")));
   const size = group(run(b,"sizes",{threshold:30}),"Perch");
   assert.equal(size.fish,5); assert.equal(size.measured,2); assert.equal(size.over,50); assert.ok(Math.abs(size.maxLength - 39.37) < .01);
+});
+
+test("Surface temperature is available in Trolling comparisons and reads each trip's water temperature", () => {
+  const b = book(trip("warm",{waterTemp:"70"}),trip("cool",{waterTemp:"62"}));
+  const model = run(b,"waterTemp",{}, {method:"Trolling"});
+  assert.ok(model.compareOptions.some(report => report.id === "waterTemp" && report.label === "Surface temperature"));
+  assert.deepEqual(model.rows.map(row => row.name),["60–65 °F","70–75 °F"]);
+
+  const blank = run(book(trip("unrecorded")),"gpsSpeed",{}, {method:"Trolling"});
+  assert.ok(blank.compareOptions.some(report => report.id === "waterTemp"));
+  assert.ok(blank.compareOptions.some(report => report.id === "airTemp"));
+
+  const split = run(book(
+    trip("first",{catches:[{direction:"North"}],waterTemp:"70"}),
+    trip("second",{catches:[{direction:"North"}]})
+  ),"direction",{}, {method:"Trolling"});
+  assert.ok(split.splits.some(report => report.id === "waterTemp" && report.label === "Surface temperature"));
 });
 
 test("efficiency uses only timed catch share and retired setup fields never become bite observations", () => {

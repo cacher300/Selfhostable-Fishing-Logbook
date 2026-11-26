@@ -1,8 +1,9 @@
-import { catalog, clock, colorFamilies, contextFor, launch, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, windowEdges } from "./stats-dimensions.js";
+import { catalog, clock, colorFamilies, contextFor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, windowEdges } from "./stats-dimensions.js";
 import { convertUnitValue } from "./measurement-conversion.js";
-import { calendarDate, dateKey, datePresets, inDateRange, monthName, statsDateWindow, statsMonthNames } from "./stats-calendar.js";
+import { calendarDate, dateKey, datePresets, hourLabel, inDateRange, monthName, shortDate, statsDateWindow, statsMonthNames, weekdayName } from "./stats-calendar.js";
 
 const options = values => [...new Set(values.map(text).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+export const statsLureSubtypeTypes = book => options((book.lures || []).filter(lure => lureSubtypeValue(lure)).map(lure => lure.type));
 const valueOf = v => !v || /^All /.test(v) ? "" : v;
 const matches = (filter, value) => !valueOf(filter) || filter === value;
 const choice = v => typeof v === "string" ? v : v?.label || v?.value;
@@ -44,7 +45,7 @@ function lastYear(key) {
   const [y, m, d] = key.split("-").map(Number);
   return dateKey(new Date(y - 1, m - 1, Math.min(d, new Date(y - 1, m, 0).getDate())));
 }
-export const filterLabels = { method: "Fishing method", targetSpecies: "Trip target", species: "Catch species", location: "Waterbody", launch: "Launch", person: "Angler", lure: "Lure", lureColor: "Lure color", lureType: "Lure type", flasher: "Flasher", waterClarity: "Water clarity", weather: "Weather tag", month: "Month", rating: "Trip rating" };
+export const filterLabels = { method: "Fishing method", targetSpecies: "Trip target", species: "Catch species", location: "Waterbody", launch: "Launch", person: "Angler", lure: "Lure", lureColor: "Lure color", lureType: "Lure type", flasher: "Flasher", waterClarity: "Water clarity", weather: "Weather", month: "Month", rating: "Trip rating" };
 export function reportForMethod(method) {
   return ({ Trolling:"presentation", Casting:"retrieve", Drifting:"drift", Jigging:"waterColumn", "Fly Fishing":"flyPresentation", "Ice Fishing":"depthDown", "Bait Fishing":"rigging", "Shore Fishing":"structure" })[method] || "lureColor";
 }
@@ -312,7 +313,7 @@ function reportRows(facts, d, split, c, opts) {
   // Every group collects measurements, so a size measure asked for by name is available without widening every table.
   if (sizeMeasures.includes(opts.metric) && d.kind !== "profile" && !columns.includes(opts.metric)) columns.push(opts.metric);
   const columnLabel = id => ({
-    hours: isLine ? "Line-hours" : "Fishing hours", fishPerHour: isLine ? "Fish / line-hour" : "Fish / hour", strikesPerHour: isLine ? "Strikes / line-hour" : "Strikes / hour",
+    hours: isLine ? "hr" : "Fishing hours", fishPerHour: isLine ? "Fish / hr" : "Fish / hour", strikesPerHour: isLine ? "Strikes / hr" : "Strikes / hour",
     medianLength: `Median length (${c.units.fishLength})`, meanLength: `Average length (${c.units.fishLength})`, minLength: `Shortest (${c.units.fishLength})`, maxLength: `Longest (${c.units.fishLength})`,
     medianWeight: `Median weight (${c.units.fishWeight})`, meanWeight: `Average weight (${c.units.fishWeight})`, minWeight: `Lightest (${c.units.fishWeight})`, maxWeight: `Heaviest (${c.units.fishWeight})`,
     strikeShare: "Strike share %", temperature: `Mean (°${c.units.waterTemperature})`, minTemp: `Min (°${c.units.waterTemperature})`, maxTemp: `Max (°${c.units.waterTemperature})`
@@ -335,7 +336,7 @@ function reportRows(facts, d, split, c, opts) {
     : matched ? "Only overlapping, explicitly timed deployments and timed bites count. Trips with unallocated idle time are excluded."
     : productionNotes.length ? productionNotes.join(" ")
     : isFish ? ""
-    : isLine ? "One line-hour is one setup fishing for one hour. Rates use attributable fish on timed setups, including setups that caught nothing."
+    : isLine ? "Each hour of timed setup effort counts separately. Rates use attributable fish on timed setups, including setups that caught nothing."
     : win ? "Rates use only clock windows with fully accounted fishing time. Unknown catch times and unallocated idle time cannot be assigned to a window."
     : "Rates use landed fish on timed trips divided by their net fishing hours. Trips with no landed fish still count.";
   return { rows, columns: availableColumns.map(id => ({ id, label: columnLabel(id) })), metric, names: options([...names]), pairEnabled, overlappingGroups,
@@ -391,113 +392,266 @@ export function statsGroupNameLookup(book, scope = {}, today = new Date()) {
 
 export function buildBasicStats(book, scope = {}, today = new Date()) {
   const { c, facts, overview } = scopedStats(book, scope, today);
+  const days = new Map();
+  for (const { t, hours } of facts) {
+    if (!calendarDate(t.date)) continue;
+    const day = days.get(t.date) || { date:t.date, fish:0, timedFish:0, hours:null, totalWeight:0, weighed:0, tripIds:[] };
+    const fish = overview.fishByTrip.get(t.id);
+    day.fish += fish;
+    if (hours !== null) day.hours = (day.hours ?? 0) + hours;
+    if (hours > 0) day.timedFish += fish;
+    day.tripIds.push(t.id);
+    days.set(t.date,day);
+  }
+  const trollingDimensions = facts.some(({ t }) => t.method === "Trolling") ? [
+    { id:"trollingPresentation", dimension:"presentation", label:"Catch by presentation" },
+    { id:"trollingSide", dimension:"lineSide", label:"Catch by line side" },
+    { id:"trollingDirection", dimension:"direction", label:"Catch by direction" },
+    { id:"trollingGpsSpeed", dimension:"gpsSpeed", label:"Production by GPS speed" },
+    { id:"trollingBallSpeed", dimension:"ballSpeed", label:"Production by ball speed" },
+    { id:"trollingDeepestRigger", dimension:"deepestRigger", label:"Deepest vs. other downriggers" }
+  ].map(({ id, dimension, label }) => ({
+    id, label, events:"bites", sort:"bites",
+    read:(t, event, context) => t.method === "Trolling"
+      ? catalog.find(item => item.id === dimension).read(t, event, context)
+      : ""
+  })) : [];
   const groups = [
-    { id: "species", label: "Top species", byFish: true, read: (t, e) => e.species || "Unidentified" },
-    { id: "lostSpecies", label: "Most missed fish by possible species", byFish: true, read: (t, e) => e.possibleSpecies || "Unidentified" },
+    { id: "species", label: "Top species", events: "landed", read: (t, e) => e.species || "Unidentified" },
+    { id: "lostSpecies", label: "Lost fish by possible species", events: "lost", read: (t, e) => e.possibleSpecies || "Unidentified" },
+    { id: "speciesBites", label: "Bites by species", events: "bites", read: (t, e) => (e.lost ? e.possibleSpecies : e.species) || "Unidentified" },
+    { id: "timeOfDay", label: "Bites by time of day", events: "bites", read: catalog.find(report => report.id === "timeOfDay").read },
     { id: "method", label: "Fishing methods", read: t => t.method },
     { id: "location", label: "Waterbodies", read: t => waterbody(t, c) },
+    { id: "launch", label: "Launches", read: t => launch(t, c) },
+    { id: "spot", label: "Spots", events: "bites", sort: "landed", read: catalog.find(report => report.id === "spot").read },
+    { id: "drift", label: "Drifts", events: "bites", sort: "landed", read: catalog.find(report => report.id === "drift").read },
+    ...trollingDimensions,
     { id: "clarity", label: "Water clarity", read: t => t.waterClarity },
-    { id: "weather", label: "Weather tags", read: t => t.weather },
+    { id: "weather", label: "Weather", read: t => t.weather },
     { id: "weatherFront", label: "Weather fronts", read: catalog.find(report => report.id === "weatherFront").read },
-    { id: "chop", label: "Wave chop", read: t => t.waveChop }
+    { id: "chop", label: "Wave chop", read: catalog.find(report => report.id === "waveChop").read }
   ];
-  const breakdowns = groups.map(({ id, label, byFish = false, read }) => {
+  const lostByTrip = new Map(facts.map(({ t, events }) => [t.id, events.reduce((sum, e) => sum + (e.lost ? e.count : 0), 0)]));
+  const breakdowns = groups.map(({ id, label, events: kind, sort, read }) => {
     const rows = new Map();
-    function credit(name, id, fish, hours = null) {
+    function credit(name, tripId, fish, lost, hours = null) {
       const key = text(name);
       if (!key) return;
-      const row = rows.get(key) || { name: key, fish: 0, hours: null, timedFish: 0, tripIds: new Set() };
+      const row = rows.get(key) || { name: key, fish: 0, lost: 0, hours: null, timedFish: 0, tripIds: new Set() };
       row.fish += fish;
+      row.lost += lost;
       if (hours !== null) row.hours = (row.hours ?? 0) + hours;
       if (hours > 0) row.timedFish += fish;
-      row.tripIds.add(id);
+      row.tripIds.add(tripId);
       rows.set(key, row);
     }
     for (const { t, events, hours } of facts) {
-      if (byFish) {
-        for (const e of events) if (e.lost === (id === "lostSpecies")) credit(read(t, e), t.id, e.count);
-      } else credit(read(t), t.id, overview.fishByTrip.get(t.id), hours);
+      if (kind) {
+        for (const e of events) if (kind === "bites" || e.lost === (kind === "lost")) credit(read(t, e, c), t.id, e.lost ? 0 : e.count, e.lost ? e.count : 0);
+      } else credit(read(t), t.id, overview.fishByTrip.get(t.id), lostByTrip.get(t.id), hours);
     }
-    return { id, label, byFish, rows: [...rows.values()]
-      .map(row => ({ name:row.name, fish:row.fish, hours:row.hours, trips:row.tripIds.size, rate:ratio(row.timedFish, row.hours) }))
-      .sort((a, b) => b.fish - a.fish || b.trips - a.trips || a.name.localeCompare(b.name)) };
+    const primary = basicPrimary[sort || kind] || basicPrimary.landed;
+    return { id, label, byFish: !!kind, rows: [...rows.values()]
+      .map(row => ({ name:row.name, fish:row.fish, lost:row.lost, hours:row.hours, trips:row.tripIds.size, rate:ratio(row.timedFish, row.hours) }))
+      .sort((a, b) => primary(b) - primary(a) || b.trips - a.trips || a.name.localeCompare(b.name)) };
   });
   const sizes = { longest:null, shortest:null, heaviest:null, lightest:null };
-  for (const { events } of facts) for (const e of events) {
+  const bitesByHour = Array(24).fill(0);
+  const speciesWeights = new Map();
+  for (const { t, events } of facts) for (const e of events) {
+    if (Number.isFinite(e.minute)) bitesByHour[Math.floor(e.minute / 60) % 24] += e.count;
     if (e.lost) continue;
     for (const [field, unit, smallest, largest] of [
       ["length","fishLength","shortest","longest"], ["weight","fishWeight","lightest","heaviest"]
     ]) {
       const value = measurement(e[field], unit, c.units);
       if (!(value > 0)) continue;
-      const fish = { value, species:text(e.species) };
+      if (field === "weight") {
+        const day = days.get(t.date);
+        if (day) { day.totalWeight += value; day.weighed += 1; }
+        const species = text(e.species) || "Unidentified";
+        const row = speciesWeights.get(species) || { name:species, totalWeight:0, weighed:0 };
+        row.totalWeight += value;
+        row.weighed += 1;
+        speciesWeights.set(species, row);
+      }
+      const fish = { value, species:text(e.species), date:t.date };
       if (!sizes[smallest] || value < sizes[smallest].value) sizes[smallest] = fish;
       if (!sizes[largest] || value > sizes[largest].value) sizes[largest] = fish;
     }
   }
+  const timedBites = bitesByHour.reduce((sum, bites) => sum + bites, 0);
+  const peak = bitesByHour.reduce((best, bites, hour) => bites > bitesByHour[best] ? hour : best, 0);
+  const peakHour = timedBites ? { hour:peak, bites:bitesByHour[peak], total:timedBites } : null;
+  const busiest = (nameOf, orderOf) => {
+    const periods = new Map();
+    for (const { t } of facts) {
+      const day = calendarDate(t.date);
+      if (!day) continue;
+      const order = orderOf(day), period = periods.get(order) || { name:nameOf(t.date), fish:0, trips:0, order };
+      period.fish += overview.fishByTrip.get(t.id);
+      period.trips += 1;
+      periods.set(order, period);
+    }
+    const top = [...periods.values()].sort((a, b) => b.fish - a.fish || b.trips - a.trips || a.order - b.order)[0];
+    return top?.fish > 0 ? { name:top.name, fish:top.fish, trips:top.trips } : null;
+  };
   const mostProductiveTrips = facts.map(({ t, hours }) => {
     const fish = overview.fishByTrip.get(t.id);
     return { name:t.title || waterbody(t,c) || "Fishing trip", date:t.date, location:waterbody(t,c), fish, hours, rate:ratio(fish,hours) };
-  }).filter(row => row.fish > 0).sort((a,b) => b.fish - a.fish || text(b.date).localeCompare(text(a.date))).slice(0,5);
+  }).filter(row => row.fish > 0).sort((a,b) => b.fish - a.fish || text(b.date).localeCompare(text(a.date)));
   const lureReport = catalog.find(report => report.id === "lure");
   const lureStats = reportRows(facts,lureReport,null,c,{ threshold:0 }).rows.map(({ name, values }) => ({
     name, fish:values.fish, timedFish:values.timedFish, hours:values.hours, rate:values.fishPerHour
   }));
   const daysFished = new Set(facts.map(({ t }) => t.date).filter(calendarDate)).size;
-  return { ...overview, breakdowns, daysFished, ...sizes, mostProductiveTrips, lureStats };
+  const speciesCount = breakdowns[0].rows.filter(row => row.name !== "Unidentified").length;
+  const timeline = [...days.values()].sort((a,b) => a.date.localeCompare(b.date)).map(day => ({
+    key:day.date, name:day.date, secondary:"", tripIds:day.tripIds,
+    values:{fish:day.fish, hours:day.hours, fishPerHour:ratio(day.timedFish,day.hours), meanWeight:ratio(day.totalWeight,day.weighed)}
+  }));
+  return { ...overview, breakdowns, daysFished, ...sizes, mostProductiveTrips, lureStats, speciesCount, timeline,
+    speciesWeights:[...speciesWeights.values()].map(row => ({ ...row, averageWeight:row.totalWeight / row.weighed })),
+    topMonth:busiest(monthName, day => day.getMonth()), topWeekday:busiest(weekdayName, day => (day.getDay() + 6) % 7), peakHour };
 }
+export const basicTrendCharts = model => [
+  {id:"fishPerHour",label:"Fish / hr over time",unit:"Fish / hr"},
+  {id:"meanWeight",label:"Average weight over time",unit:model.units.fishWeight},
+  {id:"hours",label:"Fishing hours over time",unit:"Hours"},
+  {id:"fish",label:"Landed fish over time",unit:"Fish"}
+].map(chart => ({...chart,rows:model.timeline}));
+const basicPrimary = { landed: row => row.fish, lost: row => row.lost, bites: row => row.fish + row.lost };
+const plural = (count, word) => `${formatStat(count)} ${word}${count === 1 ? "" : "s"}`;
 
 export function basicSizeStats(model, hideEmpty = false) {
-  const metric = (label, record, key, detail = record?.species) => ({
-    label, value:record ? `${formatStat(record.value)} ${model.units[key]}` : "—", detail
-  });
-  const mean = value => value == null ? null : { value };
+  const v = model.totals;
+  const stat = (label, value, key, detail) => value == null
+    ? { label, value:"—", detail:"" }
+    : { label, value:`${formatStat(value)} ${model.units[key]}`, detail };
+  const record = (label, fish, key) => stat(label, fish?.value, key, [fish?.species, shortDate(fish?.date)].filter(Boolean).join(" · "));
   return [
-    metric("Longest fish", model.longest, "fishLength"),
-    metric("Shortest fish", model.shortest, "fishLength"),
-    metric("Average length", mean(model.totals.meanLength), "fishLength", `${model.totals.measured} measured`),
-    metric("Heaviest fish", model.heaviest, "fishWeight"),
-    metric("Lightest fish", model.lightest, "fishWeight"),
-    metric("Average weight", mean(model.totals.meanWeight), "fishWeight", `${model.totals.weighed} weighed`)
-  ].filter(stat => !hideEmpty || stat.value !== "—");
+    record("Longest fish", model.longest, "fishLength"),
+    record("Heaviest fish", model.heaviest, "fishWeight"),
+    stat("Average length", v.meanLength, "fishLength", `${v.measured} measured`),
+    stat("Average weight", v.meanWeight, "fishWeight", `${v.weighed} weighed`),
+    record("Shortest fish", model.shortest, "fishLength"),
+    record("Lightest fish", model.lightest, "fishWeight"),
+    stat("Median length", v.medianLength, "fishLength", "Middle recorded length"),
+    stat("Median weight", v.medianWeight, "fishWeight", "Middle recorded weight")
+  ].filter(item => !hideEmpty || item.value !== "—");
 }
 
-export function basicStatsTables(model, hideEmpty = false) {
-  const table = (id, label, columns, rows, summary, note = "") => ({
-    id, label, columns, note, rows:rows.slice(0,5).map(row => ({
-      name:row.name, detail:row.detail, values:summary(row)
-    }))
-  });
+export function basicPatternStats(model, hideEmpty = false) {
+  const v = model.totals, peak = model.peakHour;
+  const topSpecies = model.breakdowns.find(group => group.id === "species")?.rows.find(row => row.name !== "Unidentified");
+  const busiest = period => period ? `${formatStat(period.fish)} landed · ${plural(period.trips,"trip")}` : "";
+  const averageTrip = ratio(v.hours ?? 0, v.timedTrips);
+  return [
+    ["Species landed", model.speciesCount, formatStat(model.speciesCount), topSpecies ? `Most landed: ${topSpecies.name}` : ""],
+    ["Top month", model.topMonth?.fish, model.topMonth?.name, busiest(model.topMonth)],
+    ["Top weekday", model.topWeekday?.fish, model.topWeekday?.name, busiest(model.topWeekday)],
+    ["Peak bite hour", peak?.bites, peak ? hourLabel(peak.hour) : "", peak ? `${formatStat(peak.bites)} of ${plural(peak.total,"timed bite")}` : ""],
+    ["Average trip", averageTrip, averageTrip == null ? "" : `${formatStat(averageTrip)} h`, `Across ${plural(v.timedTrips,"timed trip")}`],
+    ["Target success", v.targetRate, formatStat(v.targetRate,"%"), "Trips that landed their target"],
+    ["Release rate", v.releaseRate, formatStat(v.releaseRate,"%"), `${formatStat(v.released)} of ${formatStat(v.fish)} landed fish`],
+    ["Strikes / hour", v.strikesPerHour, formatStat(v.strikesPerHour), "Landed + lost on timed effort"]
+  ].filter(([, raw]) => !hideEmpty || nonzero(raw))
+    .map(([label, , value, detail]) => !value || value === "—" ? { label, value:"—", detail:"" } : { label, value, detail });
+}
+
+export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}) {
+  const { landed, lost, bites } = basicPrimary;
+  const table = (id, section, label, columns, rows, primary, summary) => {
+    const top = rows.reduce((max, row) => {
+      const value = primary(row);
+      return Number.isFinite(value) ? Math.max(max, value) : max;
+    }, 0);
+    const requested = sorts[id];
+    const index = requested?.key === "group" ? 0 : Number(requested?.key);
+    const sort = requested && Number.isInteger(index) && index >= 0 && index < columns.length &&
+      (requested.direction === "ascending" || requested.direction === "descending") ? requested : null;
+    const prepared = rows.map(row => ({
+      name:row.name, detail:row.detail, raw:summary(row), share:top > 0 && primary(row) > 0 ? primary(row) / top : 0
+    }));
+    const ordered = orderedTableRows(prepared,sort,row => index === 0 ? row.name : row.raw[index - 1]);
+    return { id, section, label, columns, sort, total:rows.length, rows:ordered.slice(0,limit).map(row => ({
+      name:row.name, detail:row.detail,
+      values:row.raw.map((value,i) => formatStat(value, columns[i + 1] === "Share" || columns[i + 1] === "Landing rate" ? "%" : "")),
+      share:row.share
+    })) };
+  };
+  const group = (id, primary) => {
+    const found = model.breakdowns.find(item => item.id === id);
+    return { label:found.label, rows:found.rows.filter(row => !hideEmpty || primary(row) > 0) };
+  };
+  const ranked = (id, section, columns, primary, summary) => {
+    const { label, rows } = group(id, primary);
+    return table(id, section, label, columns, rows, primary, summary);
+  };
+  const tripGroup = (id, section, column) => ranked(id, section, [column,"Landed","Trips","Fish / hr"], landed,
+    row => [row.fish,row.trips,row.rate]);
+  const fishingArea = (id, column) => {
+    const { label, rows } = group(id, bites);
+    return table(id, "Trips & places", label, [column,"Landed","Lost","Trips"], rows, landed,
+      row => [row.fish,row.lost,row.trips]);
+  };
   const byCatch = model.lureStats.filter(row => row.fish > 0)
     .sort((a,b) => b.fish - a.fish || a.name.localeCompare(b.name));
   const byRate = model.lureStats.filter(row => row.rate !== null && (!hideEmpty || row.rate > 0))
     .sort((a,b) => b.rate - a.rate || b.timedFish - a.timedFish || a.name.localeCompare(b.name));
   const tripRows = model.mostProductiveTrips.map(row => ({
-    ...row, detail:[row.date, row.location === row.name ? "" : row.location].filter(Boolean).join(" · ")
+    ...row, detail:[shortDate(row.date), row.location === row.name ? "" : row.location].filter(Boolean).join(" · ")
   }));
+  const weightsBy = key => [...model.speciesWeights]
+    .sort((a,b) => b[key] - a[key] || b.weighed - a.weighed || a.name.localeCompare(b.name));
+  const weightUnit = model.units.fishWeight;
   const tables = [
-    table("trips","Most productive trips",["Trip","Landed","Hours","Fish / hr"],tripRows,
-      row => [formatStat(row.fish),formatStat(row.hours),formatStat(row.rate)]),
-    table("lures","Top 5 lures by catch",["Lure","Landed","Line-hours","Fish / line-hour"],byCatch,
-      row => [formatStat(row.fish),formatStat(row.hours),formatStat(row.rate)]),
-    table("lureRates","Top 5 lures by rate",["Lure","Fish / line-hour","Timed catch","Line-hours"],byRate,
-      row => [formatStat(row.rate),formatStat(row.timedFish),formatStat(row.hours)],
-      "Uses catches attributed to timed setups.")
+    ranked("species","Fish & bites",["Species","Landed","Trips","Share"],landed,
+      row => [row.fish,row.trips,pct(row.fish,model.totals.fish)]),
+    ranked("lostSpecies","Fish & bites",["Possible species","Lost","Trips","Share"],lost,
+      row => [row.lost,row.trips,pct(row.lost,model.totals.lost)]),
+    ranked("speciesBites","Fish & bites",["Species","Bites","Landed","Landing rate"],bites,
+      row => [bites(row),row.fish,pct(row.fish,bites(row))]),
+    ranked("timeOfDay","Fish & bites",["Time of day","Bites","Landed","Share"],bites,
+      row => [bites(row),row.fish,pct(bites(row),model.peakHour?.total ?? 0)]),
+    table("totalWeight","Fish & bites","Total weight by species",["Species",`Total (${weightUnit})`,"Weighed",`Avg (${weightUnit})`],
+      weightsBy("totalWeight"),row => row.totalWeight,
+      row => [row.totalWeight,row.weighed,row.averageWeight]),
+    table("averageWeight","Fish & bites","Average weight by species",["Species",`Avg (${weightUnit})`,"Weighed",`Total (${weightUnit})`],
+      weightsBy("averageWeight"),row => row.averageWeight,
+      row => [row.averageWeight,row.weighed,row.totalWeight]),
+    table("trips","Trips & places","Most productive trips",["Trip","Landed","Hours","Fish / hr"],tripRows,landed,
+      row => [row.fish,row.hours,row.rate]),
+    tripGroup("location","Trips & places","Waterbody"),
+    tripGroup("launch","Trips & places","Launch"),
+    fishingArea("spot","Spot"),
+    fishingArea("drift","Drift"),
+    tripGroup("method","Trips & places","Method"),
+    table("lures","Lures","Top lures by catch",["Lure","Landed","hr","Fish / hr"],byCatch,landed,
+      row => [row.fish,row.hours,row.rate]),
+    table("lureRates","Lures","Top lures by rate",["Lure","Fish / hr","Timed catch","hr"],byRate,row => row.rate,
+      row => [row.rate,row.timedFish,row.hours]),
+    ...[
+      ["trollingPresentation","Catch by presentation","Presentation"],
+      ["trollingSide","Catch by line side","Line side"],
+      ["trollingDirection","Catch by direction","Direction"],
+      ["trollingGpsSpeed","Production by GPS speed","GPS speed"],
+      ["trollingBallSpeed","Production by ball speed","Ball speed"],
+      ["trollingDeepestRigger","Deepest vs. other downriggers","Downrigger"]
+    ].flatMap(([id,label,column]) => {
+      const rows = model.breakdowns.find(item => item.id === id)?.rows
+        .filter(row => !hideEmpty || bites(row) > 0) || [];
+      return rows.length ? [table(id,"Trolling",label,[column,"Landed","Lost","Trips"],rows,bites,
+        row => [row.fish,row.lost,row.trips])] : [];
+    }),
+    tripGroup("clarity","Conditions","Clarity"),
+    tripGroup("weather","Conditions","Weather"),
+    tripGroup("weatherFront","Conditions","Front"),
+    tripGroup("chop","Conditions","Chop")
   ];
-  for (const group of model.breakdowns) {
-    const rows = group.rows.filter(row => !hideEmpty || row.fish > 0);
-    if (group.byFish) {
-      const lost = group.id === "lostSpecies";
-      tables.push(table(group.id,group.label,[lost ? "Possible species" : "Species",lost ? "Lost" : "Landed","Trips","Share"],rows,
-        row => [formatStat(row.fish),formatStat(row.trips),formatStat(pct(row.fish,lost ? model.totals.lost : model.totals.fish),"%")]));
-    } else {
-      tables.push(table(group.id,group.label,["Group","Landed","Trips","Fish / hr"],rows,
-        row => [formatStat(row.fish),formatStat(row.trips),formatStat(row.rate)]));
-    }
-  }
   return hideEmpty ? tables.filter(item => item.rows.length) : tables;
 }
-
 export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
   const { c, facts, seasonFacts, seasonLabels, overview } = scopedStats(book, scope, today, true);
   const methods = valueOf(scope.method) ? [scope.method] : usedStatsMethods(book.trips || []);
@@ -505,7 +659,16 @@ export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
   const requestedReport = reports.find(x => x.id === opts.report);
   const defaultReport = reportForMethod(scope.method);
   const reportFactsFor = report => report.id === "season" ? seasonFacts : facts;
-  const reportDimension = report => report.id === "season" ? { ...report, read: t => seasonLabels.get(t) } : report;
+  const reportDimension = report => {
+    if (report.id === "season") return { ...report, read: t => seasonLabels.get(t) };
+    if (report.id === "lureType" && opts.lureSubtypeType) return {
+      ...report, read: (t, r, context) => {
+        const lure = context.maps.lures.get(r.lureId);
+        return text(lure?.type) === opts.lureSubtypeType ? lureSubtypeValue(lure) : "";
+      }
+    };
+    return report;
+  };
   const evaluate = (report, split = null, reportOptions = opts) => reportRows(reportFactsFor(report),reportDimension(report),split,c,reportOptions);
   const independentOptions = { ...opts, a:"", b:"", matched:false, minTrips:0, minHours:0 };
   const groupCounts = new Map(reports.map(report => [report, evaluate(report,null,independentOptions).rows.length]));
@@ -517,15 +680,12 @@ export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
     || withData.find(report => report.id === defaultReport)
     || withData[0]
     || reports[0];
-  const compareOptions = reports.filter(report => report === requestedReport || withData.includes(report));
+  const compareOptions = reports;
   const special = ["target","season","sizes","angler","probe"];
-  const splitCandidates = special.includes(d.id) ? [] : reports.filter(report => report !== d && !special.includes(report.id)
+  const splitCandidates = special.includes(d.id) ? [] : reports.filter(report => report !== d && !(d.id === "lureType" && opts.lureSubtypeType && report.id === "lureSubtype") && !special.includes(report.id)
     && !(d.kind === "window" && report.kind === "window")
     && (!d.modes || !report.modes || d.modes.some(method => report.modes.includes(method))));
-  const splits = withData.includes(d) ? splitCandidates.filter(report => {
-    const rows = evaluate(d,report,independentOptions).rows;
-    return new Set(rows.map(row => row.secondary)).size > 1 || (report.id === opts.split && rows.length > 0);
-  }) : [];
+  const splits = withData.includes(d) ? splitCandidates : [];
   const split = splits.find(report => report.id === opts.split) || null;
   // A multi-year custom range can overlap its own comparison period.
   const reportFacts = reportFactsFor(d);
@@ -657,6 +817,7 @@ export function comparisonCount(m, visible, table) {
 
 export function trendPlot(rows, metric, reportId, hideEmpty = false) {
   const index = name => {
+    if (reportId === "date") return calendarDate(name) ? Date.parse(`${name}T00:00:00Z`) / 86400000 : NaN;
     if (reportId === "month") { const [y,m] = name.split("-").map(Number); return y * 12 + m - 1; }
     return parseFloat(name);
   };
@@ -668,7 +829,7 @@ export function trendPlot(rows, metric, reportId, hideEmpty = false) {
   const points = [], segments = [];
   let segment = [], prior = null;
   for (const s of samples) {
-    if (s.value === null || (reportId !== "probe" && prior !== null && s.x - prior > 1)) {
+    if (s.value === null || (!["probe","date"].includes(reportId) && prior !== null && s.x - prior > 1)) {
       if (segment.length) segments.push(segment);
       segment = [];
     }
@@ -678,7 +839,21 @@ export function trendPlot(rows, metric, reportId, hideEmpty = false) {
     points.push(p); segment.push(p);
   }
   if (segment.length) segments.push(segment);
-  return { points, segments, lo, hi, first: samples[0].name, last: samples.at(-1).name };
+  const tickCount = reportId === "date" ? Math.min(3,right - left + 1) : Math.min(5,points.length);
+  const xTicks = Array.from({length:tickCount}, (_, index) => {
+    if (reportId === "date") {
+      const day = Math.round(left + index * (right - left) / Math.max(1,tickCount - 1));
+      const key = new Date(day * 86400000).toISOString().slice(0,10);
+      return {x:right === left ? 0.5 : (day-left)/(right-left),name:shortDate(key),key};
+    }
+    const point = points[Math.round(index * (points.length - 1) / Math.max(1, tickCount - 1))];
+    return { x:point.x, name:point.name, key:point.key };
+  });
+  const yTicks = lo === hi ? [{ position:0.5, value:hi }]
+    : Array.from({length:5}, (_, index) => ({
+      position:index / 4, value:hi - (hi - lo) * index / 4
+    }));
+  return { points, segments, lo, hi, first: samples[0].name, last: samples.at(-1).name, xTicks, yTicks };
 }
 export function overviewStats(model, hideEmpty = false) {
   const v = model.totals, best = model.trips.find(t => t.id === model.bestTripId);
@@ -709,12 +884,13 @@ export function overviewStats(model, hideEmpty = false) {
 export function basicOverviewStats(model, hideEmpty = false) {
   const v = model.totals;
   return [
-    ["Trips", v.trips, "Completed trips"], ["Days fished", model.daysFished, ""],
-    ["Fishing hours", v.hours, `${v.timedTrips} timed ${v.timedTrips === 1 ? "trip" : "trips"}`],
+    ["Trips", v.trips, ""], ["Days fished", model.daysFished, ""],
+    ["Fishing hours", v.hours, ""],
     ["Landed fish", v.fish, ""], ["Lost fish", v.lost, ""], ["Released", v.released, ""], ["Kept", v.kept, ""],
     ["Fish / trip", v.fishPerTrip, ""], ["Fish / hour", v.fishPerHour, ""],
-    ["Landing rate", v.landingPercentage, "Landed / logged strikes", "%"],
-    ["Skunk rate", v.skunk, "Trips with no landed fish", "%"]
+    ["Landing rate", v.landingPercentage, "", "%"],
+    ["Species", model.speciesCount, ""],
+    ["Skunk rate", v.skunk, "", "%"]
   ].filter(([, value]) => !hideEmpty || nonzero(value))
     .map(([label, value, detail, unit]) => ({ label, value: formatStat(value, unit), detail }));
 }

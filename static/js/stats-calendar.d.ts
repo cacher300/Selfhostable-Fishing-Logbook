@@ -5,6 +5,9 @@ export interface CalendarDay {date:Date; key:string; fish:number; trips:number; 
 export interface ActivityOptions {bounds?:DateBounds | null; month?:string; mode?:ActivityMode; today?:Date}
 export const statsMonthNames:readonly string[];
 export function monthName(date:unknown):string;
+export function weekdayName(date:unknown):string;
+export function shortDate(date:unknown):string;
+export function hourLabel(hour:number):string;
 export interface MonthDayCell {key:string; label:string; days:number; trips:number; fish:number; value:number; level:number}
 export interface MonthDayRow {label:string; cells:MonthDayCell[]}
 export function monthDayDescription(cell:MonthDayCell):string;

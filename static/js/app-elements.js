@@ -366,7 +366,7 @@ export const els = {
   galleryClearSelectionButton: document.querySelector("#galleryClearSelectionButton"),
   galleryGrid: document.querySelector("#galleryGrid"),
   gearLureTypeFilter: document.querySelector("#gearLureTypeFilter"),
-  gearSoftPlasticStyleFilter: document.querySelector("#gearSoftPlasticStyleFilter"),
+  gearLureSubtypeFilter: document.querySelector("#gearLureSubtypeFilter"),
   gearFilterField: document.querySelector("#gearFilterField"),
   gearFilterQuery: document.querySelector("#gearFilterQuery"),
   gearFilterSuggestions: document.querySelector("#gearFilterSuggestions"),

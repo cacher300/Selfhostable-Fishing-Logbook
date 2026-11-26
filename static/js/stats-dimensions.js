@@ -1,6 +1,7 @@
 import { convertUnitValue } from "./measurement-conversion.js";
 
 export const text = value => String(value ?? "").trim();
+const waveChop = value => text(value).replace(/(^|\s)(\S)/gu, (_, space, letter) => space + letter.toLocaleUpperCase());
 export const numeric = value => (typeof value === "number" || typeof value === "string") && text(value) !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
 export const rounded = value => String(Math.round(value * 100) / 100);
 export const clock = value => {
@@ -28,6 +29,16 @@ function band(value, step, unit) {
   return `${rounded(start)}–${rounded(start + step)} ${unit}`;
 }
 const both = (a, b, join = " + ") => a && b ? `${a}${join}${b}` : "";
+export function lureSubtypeField(type) {
+  switch (text(type).toLowerCase()) {
+    case "soft plastic": return "softPlasticType";
+    case "meat rig": return "meatRigType";
+    case "worm harness":
+    case "spinnerbait": return "bladeType";
+    default: return "";
+  }
+}
+export const lureSubtypeValue = lure => text(lure?.[lureSubtypeField(lure?.type)]);
 const lureSubtype = lure => {
   const subtype = text(lure.softPlasticType || lure.meatRigType || lure.bladeType);
   return subtype ? both(text(lure.type), subtype, " · ") || subtype : "";
@@ -212,7 +223,7 @@ add("Lure details", "line", [
   ["lureHookSize", "Fly hook size", (t, r, c) => { const v = text(gear(r, c).flyHookSize); return /^\d+$/.test(v) ? `#${v}` : v; }]
 ]);
 add("Fish & size", "fish", [
-  ["species", "Confirmed species", (t, r) => r.lost ? "" : r.species || "Unidentified"],
+  ["species", "Species", (t, r) => r.lost ? "" : r.species || "Unidentified"],
   ["lostSpecies", "Possible species of lost fish", (t, r) => r.lost ? r.possibleSpecies || "Unidentified" : ""],
   ["outcome", "Kept, released and lost", (t, r) => r.lost ? "Lost" : r.released ? "Released" : "Kept"],
   ["sizes", "Size by species", (t, r) => !r.lost && r.species, "table"],
@@ -239,9 +250,9 @@ add("Timing", "trip", [
 add("Year over year", "trip", [["year", "Year over year", t => /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date.slice(0, 4) : "", "line"]]);
 add("Conditions", "trip", [
   ["waterClarity", "Water clarity", t => t.waterClarity], ["waterTemp", "Surface temperature", (t, r, c) => tempBand(t.waterTemp, c)],
-  ["waveChop", "Wave / chop", t => t.waveChop], ["weather", "Weather tag", t => t.weather],
+  ["waveChop", "Wave / chop", t => waveChop(t.waveChop)], ["weather", "Weather", t => t.weather],
   ["weatherFront", "Weather front", t => FRONT[t.weatherData?.frontAssessment?.value ?? (t.weatherFrontSource === "automatic" && t.weatherFront)] || "Unclassified"],
-  ["frontTag", "Weather pattern tag", t => t.weatherData?.frontTag], ["pressureTrend", "Pressure trend", t => t.weatherData?.trend?.pressureTrend || t.weatherData?.tripWindow?.pressureTrendRateLabel],
+  ["frontTag", "Weather pattern", t => t.weatherData?.frontTag], ["pressureTrend", "Pressure trend", t => t.weatherData?.trend?.pressureTrend || t.weatherData?.tripWindow?.pressureTrendRateLabel],
   ["windDirection", "Wind direction", t => directionLabel(wc(t, "windDirectionDegrees")) || t.wind],
   ["windSpeed", "Wind speed", (t, r, c) => weatherBand(t, c, "windSpeedMph", "windSpeed", "mph", 5)],
   ["pressure", "Barometric pressure", (t, r, c) => weatherBand(t, c, "pressureHpa", "pressure", "hPa", c.units.pressure === "inHg" ? 0.1 : c.units.pressure === "kPa" ? 1 : 10)],
