@@ -1,15 +1,17 @@
 const { expect, test } = require("@playwright/test");
+const { freshLogbook, resetLogbook } = require("./helpers");
 
 test("edits meat rig choices in Settings and saves the selected lure type", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
+  await resetLogbook(page, await freshLogbook(page));
   await page.goto("/settings");
   await page.getByRole("button", { name: "Categories", exact: true }).click();
   const group = page.locator('[data-predefined-key="meatRigTypes"]');
   await group.locator("summary").click();
   await expect(group.locator(".predefined-option-label").first()).toHaveValue("Herring Strip");
-  await group.locator(".add-predefined-option").click();
+  await group.locator(".add-predefined-option").first().click();
   await group.locator(".predefined-option-label").last().fill("Custom bait strip");
   await expect(page.locator("#settingsSaveStatus")).toHaveText("Saved");
 

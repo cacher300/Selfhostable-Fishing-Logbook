@@ -54,6 +54,31 @@ test.describe("stats comparisons", () => {
     await resetLogbook(page, await freshLogbook(page));
   });
 
+  test("typed comparisons show headings and switch measures without losing the comparison", async ({ page }) => {
+    await seedComparisons(page);
+    await page.goto("/stats");
+    const ask = page.getByRole("searchbox", { name: "Ask your logbook" });
+    const answer = page.locator("#statsAskResult");
+    await ask.fill("chartreuse vs blue lures");
+    await ask.press("Enter");
+    const measure = answer.getByRole("combobox", { name: "Measure", exact: true });
+    await expect(measure).toHaveValue("fishPerHour");
+    await expect(answer.locator(".work-bar-head span")).toHaveText(["Color family", "Relative", "Fish / hr"]);
+    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5", "0.25"]);
+    await measure.selectOption("fish");
+    await expect(measure).toBeFocused();
+    await expect(answer.locator(".work-bar-head span")).toHaveText(["Color family", "Relative", "Landed"]);
+    await expect(answer.locator(".work-bar strong")).toHaveText(["4", "1"]);
+    await expect(answer.locator(".work-ask-sentence")).toContainText("Chartreuse 4");
+    await expect(page.locator("#statsCompareMetricSelect")).toHaveValue("fish");
+    await expect(page.locator("#workA")).toHaveValue("Chartreuse");
+    await expect(page.locator("#workB")).toHaveValue("Blue");
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await measure.selectOption("fishPerHour");
+    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5", "0.25"]);
+  });
+
   test("time trends appear above Basic Stats and fit wide and narrow screens", async ({ page }) => {
     const document = await freshLogbook(page,{
       trips:[

@@ -58,7 +58,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: 12px;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--panel);
   color: var(--text);
@@ -102,7 +102,7 @@
   height: 28px;
   flex: 0 0 auto;
   fill: none;
-  stroke: var(--blue);
+  stroke: var(--green-dark);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.6;
@@ -158,9 +158,9 @@
 
 .time-picker-option[aria-pressed="true"],
 .time-picker-periods button[aria-pressed="true"] {
-  border-color: var(--blue);
-  background: var(--blue);
-  color: #061322;
+  border-color: var(--green);
+  background: var(--active-bg);
+  color: var(--active-text);
   font-weight: 850;
 }
 
@@ -199,7 +199,7 @@
 .time-picker-footer button {
   min-height: 30px;
   padding: 0 9px;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 4px;
   background: transparent;
   color: var(--blue);
@@ -207,22 +207,11 @@
   font-weight: 800;
 }
 
-.time-picker-footer button:hover,
-.time-picker-footer button:focus-visible {
+.time-picker-footer button:not(.time-picker-done):hover,
+.time-picker-footer button:not(.time-picker-done):focus-visible {
   background: var(--hover);
   color: var(--active-text);
   outline: none;
-}
-
-.time-picker-footer .time-picker-done {
-  background: var(--green);
-  color: #fff;
-}
-
-.time-picker-footer .time-picker-done:hover,
-.time-picker-footer .time-picker-done:focus-visible {
-  background: var(--green-dark);
-  color: #fff;
 }
 
 @media (max-width: 380px) {

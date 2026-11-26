@@ -1,6 +1,11 @@
 const { expect, test } = require("@playwright/test");
+const { freshLogbook, resetLogbook } = require("./helpers");
 
 test.describe("application smoke", () => {
+  test.beforeEach(async ({ page }) => {
+    await resetLogbook(page, await freshLogbook(page));
+  });
+
   test("loads the Trips screen and switches to Settings", async ({ page }) => {
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));

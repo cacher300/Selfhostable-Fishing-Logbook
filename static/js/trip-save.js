@@ -22,12 +22,12 @@ async function maybeRefreshTripWeather(trip, source) {
   const refreshed = await enrichTripWithWeather(trip);
   const status = refreshed.weatherData?.status || "";
   if (status === "error" || status === "missing-date" || status === "missing-coordinates") {
-    const fallback = {
-      ...trip,
-      weatherData: source?.weatherData ?? trip.weatherData ?? null,
-      wind: source?.wind ?? trip.wind ?? "",
-      weather: source?.weather ?? trip.weather ?? ""
-    };
+    const fallback = { ...trip };
+    for (const field of ["weatherData", "wind", "weather"]) {
+      if (Object.hasOwn(source || {}, field) || Object.hasOwn(trip, field)) {
+        fallback[field] = source?.[field] ?? trip[field];
+      }
+    }
     return contextChanged ? resetAutomaticWeatherFront(fallback) : fallback;
   }
   const withWave = resolveTripWaveSnapshot(refreshed);
@@ -66,7 +66,9 @@ export async function persistTrip(event, { draft = false } = {}) {
     // incomplete, and waiting on enrichment here can leave the user's work
     // unsaved if the external request is slow or unavailable.
     if (!draft && !pristineDraft && (!unchangedEditor || !sourceTrip?.weatherData?.frontAssessment)) trip = await maybeRefreshTripWeather(trip, sourceTrip);
-    trip = { ...trip, ...automaticWeatherFrontPatch(trip) };
+    if (!sourceTrip || weatherRefreshInputsChanged(sourceTrip, trip) || trip.weatherData?.frontAssessment) {
+      trip = { ...trip, ...automaticWeatherFrontPatch(trip) };
+    }
     ui.activeTripWeatherData = trip.weatherData || null;
     if (ui.tripDraft) ui.tripDraft.weatherData = trip.weatherData || null;
 

@@ -64,7 +64,7 @@ test.describe("settings drafts are save authority", () => {
     await page.locator('[data-settings-tab="lists"]').click();
     await page.locator('[data-predefined-key="species"]').evaluate((details) => { details.open = true; });
     await page.locator('[data-predefined-key="species"] .predefined-option-label').first().evaluate((element) => { element.value = "Silent species"; });
-    await page.locator('[data-predefined-key="species"] .add-predefined-option').click();
+    await page.locator('[data-predefined-key="species"] .add-predefined-option').first().click();
     await waitForSave();
     expect((await readLogbook(page)).species[0]).toBe("Walleye");
 

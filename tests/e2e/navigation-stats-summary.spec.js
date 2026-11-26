@@ -180,7 +180,7 @@ test.describe("navigation, stats, and summary characterization", () => {
     const basicHeading = basic.locator(":scope > summary");
     const advancedHeading = advanced.locator(":scope > summary");
     const heatmap = page.locator(".stats-activity-card");
-    await expect(page.locator(".work-scope + #statsMetricGrid + .stats-activity-card + #basicStatsPanel + #advancedStatsPanel")).toHaveCount(1);
+    await expect(page.locator(".work-scope + #statsMetricGrid + .stats-activity-card + #statsTimeTrends + #basicStatsPanel + #advancedStatsPanel")).toHaveCount(1);
     await expect(basic).not.toHaveAttribute("open", "");
     await expect(advanced).not.toHaveAttribute("open", "");
     await page.locator("#statsMethodFilter").selectOption("Trolling");
@@ -263,7 +263,7 @@ test.describe("navigation, stats, and summary characterization", () => {
     const weights = page.getByRole("dialog", { name:"Total weight by species" });
     await expect(weights.getByRole("rowheader")).toHaveCount(7);
     await expect(weights.getByRole("rowheader").first()).toHaveText("Fish 7");
-    await expect(weights).toContainText("Recorded landed weights only");
+    await expect(weights.getByRole("row", { name: /^Fish 7/ }).getByRole("cell")).toHaveText(["7", "1", "7"]);
     await weights.getByRole("button", { name:"Close expanded table" }).click();
     await basic.getByRole("button", { name:"Expand Lost fish by possible species" }).click();
     const empty = page.getByRole("dialog", { name:"Lost fish by possible species" });
@@ -334,7 +334,7 @@ test.describe("navigation, stats, and summary characterization", () => {
     const dialog = page.getByRole("dialog", {name:"Spots"});
     await expect(dialog.getByRole("rowheader")).toHaveCount(6);
     await expect(dialog.getByRole("rowheader",{name:"Spot 6",exact:true})).toBeVisible();
-    await expect(dialog).toContainText("Counts assigned catches and lost fish");
+    await expect(dialog.getByRole("row", { name: /^Spot 1/ }).getByRole("cell")).toHaveText(["1", "1", "1"]);
   });
 
   test("personal bests feature the top catch, keep timeline rows compact, and fit narrow screens", async ({ page }) => {

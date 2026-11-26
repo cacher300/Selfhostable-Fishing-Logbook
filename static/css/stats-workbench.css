@@ -22,6 +22,11 @@
 .work-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .work-ask-chips li { border: 1px solid var(--chip-line); border-radius: 6px; background: var(--active-bg); color: var(--active-text); padding: 3px 8px; font-size: 12px; font-weight: 600; }
 .work-ask-sentence { font-size: 15px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.work-ask-measure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.work-ask-measure select { min-width: 150px; }
+.work-ask-answer :is(.work-bar, .work-bar-head) { grid-template-columns: minmax(120px,1.1fr) minmax(60px,2fr) 90px; }
+.work-bar-head { display: grid; gap: 12px; padding: 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.work-bar-head span:last-child { text-align: right; }
 .work-ask-warning { border-left: 3px solid var(--amber); padding: 4px 10px; color: var(--muted); font-size: 13px; }
 .work-ask-answer > .work-link { justify-self: start; }
 .work-ask-list { display: grid; gap: 6px; margin: 0; padding-left: 24px; font-size: 14px; }
@@ -230,4 +235,5 @@
   .work-fields > label:not(.work-check) { flex-basis: 42%; }
   .work-fields > .work-parameter-field { flex-basis: 42%; }
   .work-bar { grid-template-columns: minmax(85px,1.5fr) minmax(35px,1fr) auto; gap: 6px; }
+  .work-ask-answer :is(.work-bar, .work-bar-head) { grid-template-columns: minmax(85px,1.5fr) minmax(35px,1fr) 70px; gap: 6px; }
 }

@@ -18,8 +18,9 @@ test("depth contours select zoom detail and remove their canvases when hidden", 
   const checkboxLeftEdges = await page
     .locator(".map-layers-menu-panel :is(.map-chart-toggle, .great-lakes-points-options) input[type=checkbox]")
     .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
-  expect(checkboxLeftEdges).toHaveLength(6);
-  expect(new Set(checkboxLeftEdges).size).toBe(1);
+  expect(checkboxLeftEdges).toHaveLength(8);
+  expect(new Set(checkboxLeftEdges).size).toBe(2);
+  checkboxLeftEdges.forEach((left, index) => expect(left).toBe(checkboxLeftEdges[index % 2]));
   const toggle = page.locator("#mapDepthContoursToggle");
   await toggle.check();
   const canvases = page.locator(".leaflet-depthContours-pane canvas");

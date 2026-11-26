@@ -38,9 +38,11 @@ function table(t, sortable = true) {
       : html`<th scope="col" class="work-plain-head">${c.label}</th>`)}
     </tr></thead><tbody>${tableBody(t)}</tbody></table></div>`;
 }
-function bars(m, rows, focus = "") {
+function bars(m, rows, focus = "", headings = false) {
   const max = Math.max(0,...m.rows.map(r => r.values[m.metric] ?? 0)), label = lineMetric(m,m.metric);
-  return html`<div class="work-bars" aria-label="${label}">${rows.map(r => html`
+  return html`<div class="work-bars" aria-label="${label}">
+    ${headings ? html`<div class="work-bar-head"><span>${m.active.label}</span><span>Relative</span><span>${label}</span></div>` : ""}
+    ${rows.map(r => html`
     <button type="button" class="work-bar${focus && r.name === focus ? " is-focus" : ""}" data-work-source="${r.key}">
       <span class="work-bar-name">${title(r)}<small>${r.values.trips} ${r.values.trips === 1 ? "trip" : "trips"}${r.values.hours !== null ? ` · ${formatStat(r.values.hours)} h` : ""}</small></span>
       <span class="work-track" aria-hidden="true"><i style="width:${max ? (r.values[m.metric] || 0) / max * 100 : 0}%"></i></span><strong>${formatStat(r.values[m.metric],label)}</strong>
@@ -207,7 +209,7 @@ function renderAsk(full, hideEmpty) {
   const shown = a && b && !m.split ? [a, b].map(name => m.rows.find(r => r.name === name)).filter(Boolean) : ranked.slice(0, Math.min(q.limit || Math.max(5, only.length), 10));
   const focusRow = focus && ranked.find(r => r.name === focus);
   if (focusRow && !shown.includes(focusRow)) shown.push(focusRow);
-  let visual = shown.length && m.compareOptions.length ? bars(m, shown, focus) : "";
+  let visual = shown.length && m.compareOptions.length ? bars(m, shown, focus, true) : "";
   // "Pie chart of species" or "plot it by month" draws the answer; a size distribution is a histogram even when no chart was named.
   const chart = q.chart || (m.active.chart === "histogram" ? "histogram" : "");
   if (chart && m.compareOptions.length && rows.length) {
@@ -225,11 +227,16 @@ function renderAsk(full, hideEmpty) {
       const ordered = steps ? [...ranked].sort((x, y) => at(x) - at(y) || x.secondary.localeCompare(y.secondary)) : ranked;
       const list = latest ? ordered.slice(-cap) : ordered.slice(0, cap);
       if (focusRow && !list.includes(focusRow)) list.push(focusRow);
-      visual = html`${bars(m, list, focus)}${!q.limit && ordered.length > cap ? html`<p class="work-note">Showing the ${latest ? "latest" : steps ? "first" : q.ascending ? "lowest" : "top"} ${cap} of ${ordered.length}. The full comparison has the rest.</p>` : ""}`;
+      visual = html`${bars(m, list, focus, true)}${!q.limit && ordered.length > cap ? html`<p class="work-note">Showing the ${latest ? "latest" : steps ? "first" : q.ascending ? "lowest" : "top"} ${cap} of ${ordered.length}. The full comparison has the rest.</p>` : ""}`;
     }
   }
   setHtml(result, html`<div class="work-ask-answer">
     ${chipList(chips)}
+    <label class="work-ask-measure">Measure
+      <select id="statsAskMeasure" ${m.columns.length ? "" : "disabled"}>
+        ${m.columns.map(column => html`<option value="${column.id}" ${column.id === m.metric ? "selected" : ""}>${column.label}</option>`)}
+      </select>
+    </label>
     <p class="work-ask-sentence">${describeStatsAnswer(m, { a: m.split ? "" : a, b: m.split ? "" : b, ascending:q.ascending, count:Math.max(3, only.length), rows, focus, lead:extreme ? q.extremeWords : "" })}</p>
     ${visual}
     ${warnings.map(w => html`<p class="work-ask-warning">${w}</p>`)}
@@ -377,6 +384,17 @@ function bind(root) {
   });
   root.addEventListener("change", e => {
     const el = e.target;
+    if (el.id === "statsAskMeasure" && ask && !ask.failed) {
+      ui.activeStatsCompareMetric = el.value;
+      ask.q.metric = el.value;
+      ask.q.metricWords = "";
+      ask.measureChanged = true;
+      sourceKey = "";
+      syncStatsUrl();
+      renderAdvancedStats();
+      byId("statsAskMeasure")?.focus({ preventScroll:true });
+      return;
+    }
     if (el.id === "workHideEmpty") { setHideEmpty(el.checked); return; }
     if (el.id === "statsCompareSubtypeType") {
       ui.activeStatsCompareBy = "lureType";
@@ -494,6 +512,10 @@ export function renderAdvancedStats() {
   bind(root);
   const base = { ...activeStatsFilters, method:ui.activeStatsMethod, date:ui.activeStatsDateRange, from:ui.statsDateFrom, to:ui.statsDateTo };
   const scopeKey = JSON.stringify(base);
+  if (ask?.measureChanged) {
+    ask.key = askKey(scopeKey);
+    delete ask.measureChanged;
+  }
   // Changing a control replaces the typed question, along with the settings only the question could set.
   if (ask && !ask.pending && !ask.failed && ask.key !== askKey(scopeKey)) ask = null;
   const extra = asked();

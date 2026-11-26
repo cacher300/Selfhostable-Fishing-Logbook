@@ -99,8 +99,8 @@ function renderPicker() {
       </section>
     </div>
     <footer class="time-picker-footer">
-      <button type="button" data-time-clear>Clear</button>
-      <div><button type="button" data-time-now>Now</button><button type="button" class="time-picker-done" data-time-done>Done</button></div>
+      <button type="button" class="button secondary" data-time-clear>Clear</button>
+      <div><button type="button" class="button secondary" data-time-now>Now</button><button type="button" class="button primary time-picker-done" data-time-done>Done</button></div>
     </footer>`);
 
   positionPopover();
@@ -150,7 +150,7 @@ function openPicker(trigger) {
   popover.id = id;
   popover.setAttribute("role", "dialog");
   popover.setAttribute("aria-label", `Choose ${fieldLabel(input).toLowerCase()}`);
-  document.body.append(popover);
+  (input.closest("dialog[open]") || document.body).append(popover);
   activePicker = { id, input, trigger, popover, hour: selected.hour, minute: selected.minute };
   trigger.setAttribute("aria-expanded", "true");
   renderPicker();

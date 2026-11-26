@@ -12,7 +12,7 @@ test("a saved Niagara drift adopts the new outline only after an explicit save",
   const row = page.getByRole("button", { name: /My Jackson/ });
   await row.click();
   await page.getByRole("button", { name: "Preview updated Niagara outline" }).click();
-  await expect(page.locator("[data-vertex-index]")).toHaveCount(starter.polygon.length);
+  await expect(page.locator("#fishingAreaVertices [data-remove-vertex]")).toHaveCount(starter.polygon.length);
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await readLogbook(page)).drifts).toEqual([original]);
   await row.click();
@@ -33,8 +33,8 @@ test("spots and drifts open a focused map editor and save once", async ({ page }
       name: "Known drift",
       waterbody: "Niagara River",
       polygon: [
-        { latitude: 43.15, longitude: -79.14 }, { latitude: 43.27, longitude: -79.14 },
-        { latitude: 43.27, longitude: -78.96 }, { latitude: 43.15, longitude: -78.96 }
+        { latitude: 43.5, longitude: -79.4 }, { latitude: 43.51, longitude: -79.4 },
+        { latitude: 43.51, longitude: -79.39 }, { latitude: 43.5, longitude: -79.39 }
       ]
     }]
   });
@@ -65,7 +65,8 @@ test("spots and drifts open a focused map editor and save once", async ({ page }
   await page.locator("[data-close-fishing-area]").first().click();
 
   await page.locator('[data-add-fishing-area="drift"]').click();
-  await expect(mapHint).toBeHidden();
+  await expect(mapHint).toBeVisible();
+  await expect(mapHint).toContainText("Tap the map to add corners");
   await page.locator("#fishingAreaName").fill("Test drift");
   const points = page.locator("#fishingAreaVertices");
   await expect(page.getByRole("button", { name: "Add point at map center" })).toHaveCount(0);
@@ -77,7 +78,7 @@ test("spots and drifts open a focused map editor and save once", async ({ page }
   await page.locator("[data-save-fishing-area]").click();
   await expect(page.locator("#fishingAreaMessage")).toContainText("at least three distinct points");
   await areaMap.click({ position: { x: 310, y: 220 } });
-  await expect(waterbody).toHaveValue("Niagara River");
+  await expect(waterbody).toHaveValue("Lake Ontario");
   await areaMap.click({ position: { x: 180, y: 220 } });
   await expect(points.locator("input")).toHaveCount(0);
   await expect(points.getByRole("button")).toHaveCount(4);
@@ -99,7 +100,7 @@ test("spots and drifts open a focused map editor and save once", async ({ page }
   await page.locator("[data-save-fishing-area]").click();
   await expect(page.locator("#fishingAreaDialog")).toBeHidden();
   const driftRow = page.locator("#areaDriftList .fishing-area-row").filter({ hasText: "Test drift" });
-  await expect(driftRow).toContainText("Niagara River");
+  await expect(driftRow).toContainText("Lake Ontario");
   const saved = await readLogbook(page);
   expect(saved.spots[0].name).toBe("North seam");
   expect(saved.spots[0].lake).toBe("Lake Ontario");

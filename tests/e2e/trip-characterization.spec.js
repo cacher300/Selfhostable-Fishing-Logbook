@@ -44,6 +44,11 @@ async function saveTrip(page) {
   await expect(page.locator("#tripDialog")).toBeHidden();
 }
 
+async function enterNewPerson(page, name) {
+  await page.locator("#personRows .person-select").selectOption("__new__");
+  await page.locator("#personRows .person-name").fill(name);
+}
+
 test.describe("trip editor characterization", () => {
   test.afterEach(async ({ page }) => {
     await resetLogbook(page, await freshLogbook(page));
@@ -58,7 +63,7 @@ test.describe("trip editor characterization", () => {
       title: "Evening casting bite",
       notes: "Wind shifted after sunset."
     });
-    await page.locator("#personRows .person-name").fill("Avery");
+    await enterNewPerson(page, "Avery");
 
     await page.getByRole("button", { name: "Add Catch", exact: true }).click();
     const catchRow = page.locator("#catchRows .catch-row").first();
@@ -126,7 +131,7 @@ test.describe("trip editor characterization", () => {
       start: "05:30",
       end: "09:30"
     });
-    await page.locator("#personRows .person-name").fill("Morgan");
+    await enterNewPerson(page, "Morgan");
 
     for (const [index, line] of [
       { side: "Port", presentation: "Outside Board", lureId: "lure-spoon" },
@@ -269,7 +274,7 @@ test.describe("trip editor characterization", () => {
       start: "07:00",
       end: "08:30"
     });
-    await page.locator("#personRows .person-name").fill("Sam");
+    await enterNewPerson(page, "Sam");
     await saveTrip(page);
 
     const trip = (await readLogbook(page)).trips[0];
@@ -329,7 +334,7 @@ test.describe("trip draft editor flows", () => {
 
       await page.getByRole("button", { name: "New Trip", exact: true }).click();
       await fillRequiredTripBasics(page, { title: "Duplicate catches" });
-      await page.locator("#personRows .person-name").fill("Avery");
+      await enterNewPerson(page, "Avery");
       await page.getByRole("button", { name: "Add Catch", exact: true }).click();
       const first = page.locator("#catchRows .catch-row").first();
       await first.locator(".catch-person").selectOption({ label: "Avery" });

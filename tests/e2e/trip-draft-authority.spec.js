@@ -112,6 +112,7 @@ test.describe("trip draft is the editor authority", () => {
 
     await page.getByRole("button", { name: "New Trip", exact: true }).click();
     await fillBasics(page);
+    await page.locator("#personRows .person-select").selectOption("__new__");
     await page.locator("#personRows .person-name").fill("Avery");
     await page.getByRole("button", { name: "Add Catch", exact: true }).click();
     const first = page.locator("#catchRows .catch-row").first();
@@ -143,6 +144,7 @@ test.describe("trip draft is the editor authority", () => {
     await first.locator(".catch-species").selectOption({ label: "Walleye" });
     await expect(first.locator(".catch-person")).toHaveValue("");
 
+    await page.locator("#personRows .person-select").selectOption("__new__");
     await page.locator("#personRows .person-name").fill("Avery");
     const personId = await page.locator("#personRows .person-row").getAttribute("data-person-id");
     await expect(first.locator(".catch-person")).toHaveValue(personId);

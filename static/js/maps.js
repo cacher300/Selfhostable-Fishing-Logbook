@@ -432,6 +432,7 @@ export function ensureFishMapBasemapControl() {
 }
 
 export function mapDepthText(payload = {}) {
+  if (payload === null) return "";
   if (payload.depth_ft !== null && payload.depth_ft !== undefined && Number(payload.depth_ft) !== 0) return `${formatMapUnitValue(payload.depth_ft, "depth", "ft", { decimals: 1 })} FOW`;
   if (payload.depth_m !== null && payload.depth_m !== undefined && Number(payload.depth_m) !== 0) return `${formatMapUnitValue(payload.depth_m, "depth", "m", { decimals: 1 })} FOW`;
   if (payload.fowCaught) return displayFowValue(payload.fowCaught);
