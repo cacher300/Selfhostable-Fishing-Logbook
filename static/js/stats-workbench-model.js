@@ -174,6 +174,7 @@ function intersections(span, others) {
   return merged;
 }
 const pairKey = (a, b) => JSON.stringify([a, b]);
+const sizeMeasures = ["medianLength","meanLength","minLength","maxLength","medianWeight","meanWeight","minWeight","maxWeight","over"];
 const metricLabels = { fish: "Landed", lost: "Lost", strikes: "Logged strikes", trips: "Trips", hours: "Hours", timedTrips: "Timed trips",
   fishPerHour: "Fish / hour", strikesPerHour: "Strikes / hour", timedFish: "Landed on timed effort", timedStrikes: "Strikes on timed effort",
   landingPercentage: "Landing %", fishPerTrip: "Fish / trip", strikesPerTrip: "Strikes / trip", skunk: "Skunk %", produce: "Trips producing %", released: "Released", kept: "Kept",
@@ -307,6 +308,8 @@ function reportRows(facts, d, split, c, opts) {
       ...(isLine ? ["timeShare","catchShare","timedCatchShare","efficiencyIndex","produce", ...(!split && !matched && !opts.a && !opts.b ? ["sole","quiet"] : [])]
         : win ? [] : ["skunk", ...(d.id === "target" ? ["targetRate"] : [])]), "timedFish","timedStrikes","timedTrips"];
   if (d.id === "target" && !isFish && !isLine && !win) columns.unshift(columns.splice(columns.indexOf("targetRate"),1)[0]);
+  // Every group collects measurements, so a size measure asked for by name is available without widening every table.
+  if (sizeMeasures.includes(opts.metric) && d.kind !== "profile" && !columns.includes(opts.metric)) columns.push(opts.metric);
   const columnLabel = id => ({
     hours: isLine ? "Line-hours" : "Fishing hours", fishPerHour: isLine ? "Fish / line-hour" : "Fish / hour", strikesPerHour: isLine ? "Strikes / line-hour" : "Strikes / hour",
     medianLength: `Median length (${c.units.fishLength})`, meanLength: `Average length (${c.units.fishLength})`, minLength: `Shortest (${c.units.fishLength})`, maxLength: `Longest (${c.units.fishLength})`,
@@ -344,7 +347,7 @@ function scopedStats(book, scope, today, includeSeason = false) {
   const seasonRange = range || [`${today.getFullYear()}-01-01`, dateKey(today)];
   const periods = includeSeason ? [seasonRange,seasonRange.map(lastYear)] : [];
   const seasonLabels = new Map();
-  const facts = [], seasonFacts = [], summary = initial(), fishByTrip = new Map();
+  const facts = [], seasonFacts = [], summary = initial(), fishByTrip = new Map(), hoursByTrip = new Map();
   for (const t of all) {
     if (dateWindow.error) break;
     const current = inDateRange(t.date,range);
@@ -362,13 +365,14 @@ function scopedStats(book, scope, today, includeSeason = false) {
     const before = summary.fish;
     for (const e of f.events) addEvent(summary,e,t,c,!!f.hours);
     fishByTrip.set(t.id,summary.fish - before);
+    hoursByTrip.set(t.id,f.hours);
   }
   const totals = finish(summary, 0);
   const best = facts.reduce((leader, { t }) => {
     const fish = fishByTrip.get(t.id);
     return !leader || fish > leader.fish ? { id: t.id, fish } : leader;
   }, null);
-  const overview = { dateWindow, trips: facts.map(f => f.t), fishByTrip, totals, units: c.units,
+  const overview = { dateWindow, trips: facts.map(f => f.t), fishByTrip, hoursByTrip, totals, units: c.units,
     bestTripId: best?.id || "", bestFish: best?.fish ?? null };
   return { c, facts, seasonFacts, seasonLabels, overview };
 }

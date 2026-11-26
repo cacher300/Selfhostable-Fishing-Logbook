@@ -8,7 +8,7 @@ import { syncStatsUrl } from "./app-control-events.js";
 import { renderStatsLeaderboard } from "./leaderboard.js";
 import { scopedTrips, recordMatchesStatsFilters } from "./stats-scope.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
-import { describeStatsAnswer, parseStatsQuery, reportLabel, statsQueryExamples } from "./stats-query.js";
+import { describeStatsAnswer, describeStatsTotals, parseStatsQuery, reportLabel, statsExtremeRow, statsQueryExamples } from "./stats-query.js";
 
 const byId = id => document.getElementById(id);
 let a = "", b = "", matched = false, view = "", sourceKey = "", limit = 12, lastScope = "", threshold = 0;
@@ -35,10 +35,10 @@ function table(t) {
     ${t.columns.map(c => html`<th scope="col" ${t.sort?.key === c.id ? html`aria-sort="${t.sort.direction}"` : ""}><button type="button" class="work-sort" data-work-sort="${c.id}" title="Sort by ${c.label}">${c.label}<span aria-hidden="true"></span></button></th>`)}
     </tr></thead><tbody>${tableBody(t)}</tbody></table></div>`;
 }
-function bars(m, rows) {
+function bars(m, rows, focus = "") {
   const max = Math.max(0,...m.rows.map(r => r.values[m.metric] ?? 0)), label = lineMetric(m,m.metric);
   return html`<div class="work-bars" aria-label="${label}">${rows.map(r => html`
-    <button type="button" class="work-bar" data-work-source="${r.key}">
+    <button type="button" class="work-bar${focus && r.name === focus ? " is-focus" : ""}" data-work-source="${r.key}">
       <span class="work-bar-name">${title(r)}<small>${r.values.trips} ${r.values.trips === 1 ? "trip" : "trips"}${r.values.hours !== null ? ` · ${formatStat(r.values.hours)} h` : ""}</small></span>
       <span class="work-track" aria-hidden="true"><i style="width:${max ? (r.values[m.metric] || 0) / max * 100 : 0}%"></i></span><strong>${formatStat(r.values[m.metric],label)}</strong>
     </button>`)}</div>`;
@@ -77,7 +77,8 @@ function resetScope() {
   byId("statsAskInput").value = ""; ask = null;
   clearPair(); syncStatsUrl();
 }
-const understood = q => q.report || q.a || q.metric || q.date || q.method || q.limit || Object.keys(q.filters).length;
+const understood = q => q.report || q.a || q.metric || q.date || q.method || q.limit || q.total || q.focus || q.splitValue || q.extreme
+  || q.threshold || q.minTrips || q.minHours || Object.keys(q.filters).length;
 function runQuery(query) {
   const q = parseStatsQuery(query, state, new Date());
   if (!query.trim() || !understood(q)) {
@@ -88,42 +89,70 @@ function runQuery(query) {
   Object.assign(activeStatsFilters, defaultStatsFilters, q.filters);
   ui.activeStatsMethod = q.method || "All methods";
   ui.activeStatsDateRange = q.date || "all"; ui.statsDateFrom = q.from; ui.statsDateTo = q.to;
-  ui.activeStatsMinTrips = 0; ui.activeStatsMinHours = 0; threshold = 0; byId("workSize").value = "";
-  ui.activeStatsCompareBy = q.report; ui.activeStatsCompareSplit = q.split; ui.activeStatsCompareMetric = q.metric;
+  ui.activeStatsMinTrips = q.minTrips || 0; ui.activeStatsMinHours = q.minHours || 0;
+  threshold = q.threshold || 0; byId("workSize").value = q.threshold || "";
+  ui.activeStatsCompareBy = q.total ? "" : q.report; ui.activeStatsCompareSplit = q.total ? "" : q.split; ui.activeStatsCompareMetric = q.total ? "" : q.metric;
   ask = { q, pending:true, key:"", warnings:[] };
   syncStatsUrl(); renderAdvancedStats();
 }
+// "best lure in the morning" reads the lure × time-of-day split and keeps only the morning rows.
+function askView(m, q) {
+  if (!q.splitValue || m.split !== q.split) return m;
+  const rows = m.rows.filter(r => r.secondary === q.splitValue);
+  return rows.length ? { ...m, split:"", rows:rows.map(r => ({ ...r, secondary:"" })) } : m;
+}
 // Read back the settings that were actually applied so the answer never claims more than the workbench shows.
-function renderAsk(m, hideEmpty) {
+function renderAsk(full, hideEmpty) {
   const result = byId("statsAskResult");
   if (!ask) { setHtml(result, ""); return; }
   const { q } = ask;
   if (ask.failed) {
-    setHtml(result, html`<p class="work-ask-warning">Couldn’t match “${q.query}” to anything in your logbook. Try a lure, color, species, waterbody, or one of the examples.</p>`);
+    setHtml(result, html`<p class="work-ask-warning">Couldn’t match “${q.query}” to anything in your logbook. Try a lure, species, waterbody, condition, time of day, or one of the examples.</p>`);
     return;
   }
-  if (m.dateWindow.error) { setHtml(result, html`<p class="work-ask-warning">${m.dateWindow.error}</p>`); return; }
+  if (full.dateWindow.error) { setHtml(result, html`<p class="work-ask-warning">${full.dateWindow.error}</p>`); return; }
   const filters = Object.entries(activeStatsFilters).filter(([, v]) => v && !/^All /.test(v));
+  const method = ui.activeStatsMethod && ui.activeStatsMethod !== "All methods" ? ui.activeStatsMethod : "";
+  const scopeChips = [`Dates: ${full.dateWindow.label}`, ...(method ? [`Method: ${method}`] : []), ...filters.map(([k, v]) => `${filterLabels[k] || k}: ${v}`),
+    ...q.corrections.map(c => `Read “${c.from}” as “${c.to}”`)];
+  const notes = [...q.notes, ...(q.unknown.length ? [`Ignored: ${q.unknown.join(", ")}.`] : [])];
+  const chipList = chips => html`<ul class="work-ask-chips" aria-label="How your question was read">${chips.map(c => html`<li>${c}</li>`)}</ul>`;
+  if (q.total) {
+    setHtml(result, html`<div class="work-ask-answer">${chipList(["Totals", ...scopeChips])}
+      <p class="work-ask-sentence">${describeStatsTotals(full, q.metric, { tripLength:q.tripLength })}</p>${notes.map(w => html`<p class="work-ask-warning">${w}</p>`)}</div>`);
+    return;
+  }
+  const m = askView(full, q), narrowed = m !== full, own = m.active.id === q.report;
+  const rows = comparisonRows(m, hideEmpty);
+  const extreme = own && q.extreme && !q.focus ? statsExtremeRow(m, q.extreme, rows) : "";
+  const focus = own ? q.focus || extreme : "";
   const chips = [
     `Compare: ${m.active.label}${m.split ? ` by ${reportLabel(m.split)}` : ""}`, ...(a && b ? [`${a} vs ${b}`] : []),
-    ...(lineMetric(m, m.metric) ? [`Measure: ${lineMetric(m, m.metric)}`] : []), `Dates: ${m.dateWindow.label}`,
-    ...(ui.activeStatsMethod && ui.activeStatsMethod !== "All methods" ? [`Method: ${ui.activeStatsMethod}`] : []),
-    ...filters.map(([k, v]) => `${filterLabels[k] || k}: ${v}`), ...(q.ascending ? ["Lowest first"] : []), ...(q.limit ? [`Top ${q.limit}`] : [])
+    ...(narrowed ? [`${reportLabel(q.split)}: ${q.splitValue}`] : []), ...(focus ? [`Showing: ${focus}`] : []),
+    ...(lineMetric(m, m.metric) ? [`Measure: ${lineMetric(m, m.metric)}`] : []), ...scopeChips,
+    ...(ui.activeStatsMinTrips ? [`At least ${ui.activeStatsMinTrips} trips`] : []), ...(ui.activeStatsMinHours ? [`At least ${formatStat(ui.activeStatsMinHours)} hours`] : []),
+    ...(threshold ? [`Size ≥ ${formatStat(threshold)} ${m.units.fishLength}`] : []), ...(q.ascending ? ["Lowest first"] : []), ...(q.limit ? [`Top ${q.limit}`] : [])
   ];
   const warnings = [...ask.warnings];
+  const scoped = name => name === method || filters.some(([, v]) => v === name);
   if (q.report && m.active.id !== q.report) warnings.push(`${reportLabel(q.report)} isn’t available in this scope, so this shows ${m.active.label}.`);
-  else if (!(a && b) && m.rows.length === 1 && !m.split) warnings.push(`Only ${m.rows[0].name} matches, so there’s nothing to rank it against.`);
-  if (q.metric && m.metric !== q.metric) warnings.push(`“${q.metricWords}” isn’t measured for ${m.active.label}; showing ${lineMetric(m, m.metric) || "the default measure"}.`);
+  else if (!(a && b) && !focus && m.rows.length === 1 && !m.split && !scoped(m.rows[0].name)) warnings.push(`Only ${m.rows[0].name} matches, so there’s nothing to rank it against.`);
+  // With no records at all, "No matching records" already explains why nothing was measured.
+  const measured = m.rows.length > 0;
+  if (measured && q.metricWords && q.metric && m.metric !== q.metric) warnings.push(`“${q.metricWords}” isn’t measured for ${m.active.label}; showing ${lineMetric(m, m.metric) || "the default measure"}.`);
   if (q.missing.length) warnings.push(`Couldn’t find ${q.missing.map(x => `“${x}”`).join(" or ")} to compare in this scope.`);
-  warnings.push(...q.notes);
-  if (q.unknown.length) warnings.push(`Ignored: ${q.unknown.join(", ")}.`);
-  const ranked = comparisonRows(m, hideEmpty).filter(r => Number.isFinite(r.values[m.metric]))
+  if (q.splitValue && !narrowed) warnings.push(`No ${reportLabel(q.split)} records for this comparison, so “${q.splitValue}” wasn’t applied.`);
+  if (measured && own && q.extreme && !q.focus && !extreme) warnings.push(`No ${m.active.label.toLowerCase()} group has a value here, so “${q.extremeWords}” can’t be picked.`);
+  warnings.push(...notes);
+  const ranked = rows.filter(r => Number.isFinite(r.values[m.metric]))
     .sort((x, y) => q.ascending ? x.values[m.metric] - y.values[m.metric] : y.values[m.metric] - x.values[m.metric]);
   const shown = a && b && !m.split ? [a, b].map(name => m.rows.find(r => r.name === name)).filter(Boolean) : ranked.slice(0, Math.min(q.limit || 5, 10));
+  const focusRow = focus && ranked.find(r => r.name === focus);
+  if (focusRow && !shown.includes(focusRow)) shown.push(focusRow);
   setHtml(result, html`<div class="work-ask-answer">
-    <ul class="work-ask-chips" aria-label="How your question was read">${chips.map(c => html`<li>${c}</li>`)}</ul>
-    <p class="work-ask-sentence">${describeStatsAnswer(m, { a: m.split ? "" : a, b: m.split ? "" : b, ascending:q.ascending, rows:comparisonRows(m, hideEmpty) })}</p>
-    ${shown.length && m.compareOptions.length ? bars(m, shown) : ""}
+    ${chipList(chips)}
+    <p class="work-ask-sentence">${describeStatsAnswer(m, { a: m.split ? "" : a, b: m.split ? "" : b, ascending:q.ascending, rows, focus, lead:extreme ? q.extremeWords : "" })}</p>
+    ${shown.length && m.compareOptions.length ? bars(m, shown, focus) : ""}
     ${warnings.map(w => html`<p class="work-ask-warning">${w}</p>`)}
     <button type="button" class="work-link" data-work-action="ask-details">See the full comparison</button>
   </div>`);
@@ -347,7 +376,7 @@ export function renderAdvancedStats() {
     renderBasic(basic, hideEmpty);
   }
   // A typed answer reads the comparison, so it is built while an answer is showing even if Advanced Stats is closed.
-  if (!advancedPanel.open && (!ask || ask.failed)) { finishAsk(basic,scopeKey,hideEmpty); return; }
+  if (!advancedPanel.open && (!ask || ask.failed || ask.q.total)) { finishAsk(basic,scopeKey,hideEmpty); return; }
   const signature = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit]);
   if (signature !== lastScope) { clearPair(true); lastScope = signature; }
   if (ask?.pending) {
@@ -370,7 +399,7 @@ export function renderAdvancedStats() {
 function finishAsk(m, scopeKey, hideEmpty) {
   if (ask?.failed) ask = null;
   else if (ask) {
-    const key = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit,ui.activeStatsCompareMetric,a,b]);
+    const key = JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit,ui.activeStatsCompareMetric,a,b,threshold,ui.activeStatsMinTrips,ui.activeStatsMinHours]);
     if (ask.pending) Object.assign(ask,{ pending:false, key });
     else if (ask.key !== key) ask = null;
   }
@@ -397,7 +426,7 @@ function renderComparison(m, hideEmpty) {
   menu("workA",m.names.filter(n => n !== b),a,"All groups"); menu("workB",m.names.filter(n => n !== a),b,"All groups");
   byId("workAField").hidden = byId("workBField").hidden = m.names.length < 2;
   byId("workMatched").checked = matched; byId("workMatched").disabled = !(a && b);
-  byId("workMatchField").hidden = !m.pairEnabled || m.names.length < 2; byId("workSizeField").hidden = m.active.id !== "sizes" || !m.compareOptions.length; byId("workSizeUnit").textContent = `(${m.units.fishLength})`;
+  byId("workMatchField").hidden = !m.pairEnabled || m.names.length < 2; byId("workSizeField").hidden = (m.active.id !== "sizes" && !threshold) || !m.compareOptions.length; byId("workSizeUnit").textContent = `(${m.units.fishLength})`;
   byId("workMinHoursField").hidden = !ui.activeStatsMinHours && !m.columns.some(c => c.id === "hours");
   const chart = m.active.chart === "line" && !m.split ? "line" : "bar", pieData = piePlot(m);
   if ((!m.compareOptions.length || !pieData.suitable) && view === "pie") view = "";

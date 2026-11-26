@@ -1,270 +1,727 @@
 // Offline, rule-based reader for typed stats questions. It only chooses existing
 // workbench settings; every number still comes from stats-workbench-model.js.
-import { catalog, colorFamilies, colorFamilyNames, text } from "./stats-dimensions.js";
+import { catalog, colorFamilies, colorFamilyNames, contextFor, rounded, text } from "./stats-dimensions.js";
 import { formatStat, statsDateOptions, statsFilterOptions, statsGroupNameLookup } from "./stats-workbench-model.js";
 import { dateKey, statsMonthNames } from "./stats-calendar.js";
+import { convertUnitValue } from "./measurement-conversion.js";
 
 const stem = w => w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? (w.endsWith("ies") ? `${w.slice(0,-3)}y` : w.slice(0,-1)) : w;
 const rawWords = value => text(value).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/['’]/g,"")
-  .replace(/colour/g,"color").split(/[^a-z0-9]+/).filter(Boolean);
+  .replace(/colour/g,"color").replace(/\+/g," plus ").match(/\d+(?:\.\d+)?|[a-z]+/g) || [];
 export const queryWords = value => rawWords(value).map(stem);
 const keyOf = value => queryWords(value).join(" ");
 const list = value => value.split("|");
+const year = word => /^\d{4}$/.test(word) && +word > 1900 && +word < 2200 ? word : "";
+const table = entries => Object.fromEntries(entries.flatMap(([phrases, meaning]) => list(phrases).map(p => [keyOf(p), meaning])));
 
 const METRICS = {
-  fishPerHour: "fish per hour|fish an hour|fish a hour|fish hour|per hour|fph|catch rate|hourly rate|rate|productive|most productive",
-  fish: "most fish|total fish|fish caught|fish landed|landed|catches|catch count|number of fish|how many fish|how many|most catches|count",
-  strikes: "strikes|bites|hits|most bites|most strikes|most hits|strike count|bite count",
-  strikesPerHour: "strikes per hour|bites per hour|hits per hour|bite rate|strike rate|hit rate|action",
-  lost: "lost|lost fish|most lost|losses",
-  landingPercentage: "landing|landing rate|landing percentage|landing percent|land rate|hookup rate|hook up rate|hookup|conversion",
-  fishPerTrip: "fish per trip|per trip|fish a trip|fish each trip",
-  skunk: "skunk|skunk rate|skunked",
-  produce: "producing trips|consistency|consistent|most consistent|reliable|most reliable",
-  hours: "most hours|total hours|time spent|most used|most time|line hours|fishing hours|effort|hours fished",
-  trips: "most trips|number of trips|trip count",
-  released: "released|most released|releases",
-  kept: "kept|keepers|most kept",
-  releaseRate: "release rate|release percentage",
-  catchShare: "catch share|share of fish|share of catch|share",
+  fishPerHour: "fish per hour|fish an hour|fish a hour|fish hour|per hour|fph|catch rate|hourly rate|hourly catch rate|rate|productive|most productive|productivity|fish per line hour|per line hour|catch per hour|hot bite|best bite|fish per rod hour|per rod hour|fish per rod|catch per rod hour",
+  fish: "most fish|more fish|total fish|fish caught|fish landed|landed|catches|catch count|most catches|more catches|caught the most|most caught|caught most|haul|biggest haul|production|producer|top producer|best producer|most fish caught|land|lands the most|land the most|landed the most|most landed|catch the most|catches the most",
+  strikes: "strike|bite|hit|most bites|most strikes|most hits|more bites|more strikes|strike count|bite count|hookup|hook up|takedown|knockdown|rip",
+  strikesPerHour: "strikes per hour|bites per hour|hits per hour|bite rate|strike rate|hit rate|action|busiest|busy|most action|bite per hour",
+  lost: "lost|lost fish|most lost|losses|lose|losing|dropped|drop|missed|miss|got off|came off|unbuttoned|break off|broke off|pulled hook|lost the most|lost most",
+  landingPercentage: "landing|landing rate|landing percentage|landing percent|land rate|hookup rate|hook up rate|hookup ratio|conversion|conversion rate|landing ratio|percent landed|percent lost|percentage lost|loss rate|lost rate|percent of fish lost|percentage of fish lost|drop rate",
+  fishPerTrip: "fish per trip|per trip|fish a trip|fish each trip|fish per day|per day|fish a day|per outing|fish per outing|average per trip|average catch|avg catch|catch per trip",
+  skunk: "skunk|skunk rate|skunked|skunking|blanked|got skunked|zeroed",
+  produce: "producing trips|consistency|consistent|most consistent|reliable|most reliable|dependable|reliability|success rate|trips with fish|productive trips",
+  hours: "most hours|total hours|time spent|most used|most time|line hours|fishing hours|effort|most fished|used the most|used most|most popular|popular|favorite|favourite|go to|usage",
+  trips: "most trips|trip count|most visited|visits|visited|most often|frequency|times fished",
+  released: "released|most released|releases|catch and release|let go|threw back|tossed back|released fish",
+  kept: "kept|keepers|keeper|most kept|kept fish|harvest|harvested|took home",
+  releaseRate: "release rate|release percentage|percent released|release ratio|percentage released|percent kept|percentage kept|keep rate|kept rate|harvest rate|percent of fish kept|percentage of fish kept|percent of fish released",
+  catchShare: "catch share|share of fish|share of catch|share|percent of fish|percent of catch",
   timeShare: "effort share|time share|share of time",
-  efficiencyIndex: "efficiency|efficient|most efficient",
-  medianLength: "median length|average length|average size|typical size|avg size|avg length",
-  maxLength: "longest|biggest|largest|max length|longest fish|biggest fish|largest fish",
-  medianWeight: "median weight|average weight|avg weight",
-  maxWeight: "heaviest|heaviest fish|max weight",
-  targetRate: "target rate|target success rate"
+  efficiencyIndex: "efficiency|efficient|most efficient|efficiency index",
+  medianLength: "median length|median size|typical size|typical length|median",
+  meanLength: "average length|average size|avg size|avg length|mean length|mean size",
+  maxLength: "longest|biggest|largest|big|big one|bigger|giant|monster|trophy|hog|pig|slob|toad|brute|whopper|lunker|beast|horse|personal best|pb|record fish|personal record|max length|maximum length|longest fish|biggest fish|largest fish|size record",
+  maxWeight: "heaviest|fattest|fat|chunk|chunky|heavy|most weight|max weight|maximum weight|heaviest fish",
+  minLength: "smallest|shortest|tiny|tiniest|dink|runt|peanut|little|baby|small|smallest fish|shortest fish|min length|minimum length",
+  minWeight: "lightest|lightest fish|min weight|minimum weight",
+  meanWeight: "average weight|avg weight|mean weight",
+  medianWeight: "median weight|typical weight",
+  targetRate: "target rate|target success rate|target hit rate"
 };
-const FEWEST = { fish: "fewest fish|least fish", strikes: "fewest bites|fewest strikes|least bites|least action" };
+const ASCENDING_METRICS = new Set(["minLength", "minWeight"]);
+const FEWEST = {
+  fish: "fewest fish|least fish|least productive|least caught|caught the least|fewest catches|worst producer",
+  strikes: "fewest bites|fewest strikes|least bites|least strikes|fewest hits|least action",
+  lost: "fewest lost|least lost|lost the least|fewest losses",
+  strikesPerHour: "slow|slowest|dead|dead bite|tough|tough bite|slow bite|quiet|toughest|slowest bite"
+};
+// Count questions; they ask for totals unless a comparison is also named.
+const WEAK = {
+  fish: ["how many fish|number of fish|count|fish count|how many caught|how many did i catch|how many have i caught", true],
+  trips: ["how many trips|how many days|how many outings|how many times|how often|often|frequently|number of trips|times out|days out|days on the water", true],
+  hours: ["how many hours|how much time|how long did i fish|hours fished|time fished|time on the water|hours on the water|number of hours", true],
+  strikes: ["how many bites|how many strikes|how many hits|number of bites|number of strikes", true],
+  lost: ["how many lost|how many did i lose|how many got off|number lost|how many fish lost", true],
+  kept: ["how many kept|how many did i keep|number kept", true],
+  released: ["how many released|how many did i release|number released", true],
+  meanLength: ["average|avg|mean", false]
+};
+const TOTAL = "how many|how much|total|totals|altogether|all together|sum|tally|in total|grand total|summary|overview|recap|numbers|sum up";
+const BEST_TRIP = "best trip|best day|best outing|best fishing day|biggest day|top trip|best fishing trip|most fish in a day|most fish in one day|best single day|record day|best ever day|best ever trip";
+// "Longest trip" reads per-trip fishing hours rather than fish length.
+const TRIP_LENGTH = [["longest trip|longest outing|longest day|longest session|longest day on the water|most hours in a day|most hours in one day", 1],
+  ["shortest trip|shortest outing|shortest day|shortest session|quickest trip", -1]];
+// "Deepest", "coldest water", "windiest": the far end of a measured report among groups that produced fish.
+const EXTREMES = [
+  ["deepest|deepest depth|deepest bite|deepest catch|deepest strike|furthest down|farthest down", "depthDown", 1], ["shallowest|shallowest depth|shallowest bite|shallowest catch", "depthDown", -1],
+  ["deepest water|deepest bottom|deepest spot", "fow", 1], ["shallowest water|shallowest bottom|skinniest water", "fow", -1],
+  ["fastest|fastest speed|fastest troll|fastest trolling|top speed|highest speed", "gpsSpeed", 1], ["slowest speed|slowest troll|slowest trolling|lowest speed", "gpsSpeed", -1],
+  ["warmest|hottest day|warmest day|hottest air|warmest air|hottest weather|warmest weather", "airTemp", 1], ["coldest|coldest day|coldest air|chilliest|coldest weather|chilliest day|coolest day", "airTemp", -1],
+  ["warmest water|hottest water|warmest surface|warmest lake|warmest temp|hottest temp|highest temp|highest temperature|highest water temp", "waterTemp", 1],
+  ["coldest water|coolest water|coldest surface|coldest lake|coldest temp|lowest temp|lowest temperature|lowest water temp", "waterTemp", -1],
+  ["warmest ball temp|hottest ball temp|warmest down temp", "ballTemp", 1], ["coldest ball temp|coldest down temp|coolest ball temp", "ballTemp", -1],
+  ["windiest|windiest day|strongest wind|most wind|highest wind|roughest wind", "windSpeed", 1], ["calmest|calmest day|lightest wind|least wind|lowest wind|weakest wind", "windSpeed", -1],
+  ["gustiest|strongest gust|biggest gust|highest gust", "windGust", 1],
+  ["roughest|choppiest|roughest water|roughest day|biggest waves|biggest wave|largest waves|highest waves|tallest waves", "waveHeight", 1],
+  ["calmest water|flattest|flattest water|smallest waves|smallest wave|lowest waves|glass calm", "waveHeight", -1],
+  ["highest pressure|highest barometer|highest barometric pressure", "pressure", 1], ["lowest pressure|lowest barometer|lowest barometric pressure", "pressure", -1],
+  ["earliest|earliest bite|earliest fish|earliest catch|earliest strike|earliest hour", "hour", -1], ["latest bite|latest fish|latest catch|latest strike|latest hour", "hour", 1],
+  ["longest setback|farthest back|furthest back|longest lead", "distanceBehind", 1], ["shortest setback|shortest lead|closest to the ball", "distanceBehind", -1],
+  ["most line out|longest line out", "lineOut", 1], ["least line out|shortest line out", "lineOut", -1],
+  ["most humid|highest humidity", "humidity", 1], ["lowest humidity|least humid", "humidity", -1]
+];
+const EXTREME_ORDER = new Set(["highest", "lowest", "maximum", "minimum"].map(stem));
+const CUE_REPORTS = { weight: "weight|weights|how heavy|fish weight", length: "length|lengths|fish length|how long|how big|how large" };
+const UNIT_CUES = { weight: "pound|lb|lbs|kg|kilo|kilogram|ounce|oz|weigh|weighed|weighing|gram|by weight|pounder|in pounds|in lbs|in kg", length: "inch|inches|cm|mm|centimeter|millimeter|by length|incher|in inches|in cm" };
 const REPORTS = {
-  lure: "lure|bait|which lure|what lure",
-  lureColor: "color|exact color",
+  lure: "lure|bait|which lure|what lure|what to use|what should i use|what to run|what should i run|what to throw|what to troll|what worked|what works|gear|tackle",
+  lureColor: "color|exact color|lure color|shade",
   lureColorFamily: "color family|lure color family|family|color group",
-  lureType: "type of lure|kind of lure|lure style|type|style",
-  lureSize: "size of lure",
+  lureType: "type of lure|kind of lure|lure style|lure type|type|style|kind",
+  lureSubtype: "subtype|lure subtype|sub type",
+  lureSize: "size of lure|lure size|spoon size|bead size|jig size|bait size",
+  lureWeight: "lure weight|weight of lure|jig weight|spoon weight|bait weight|weight of jig",
   lureGlow: "glow or not",
   lureBrand: "brand|lure brand|maker|manufacturer|company",
-  bladeType: "blade",
-  rigging: "rig",
-  rod: "rod|rod and reel|combo",
-  species: "species|what fish|which fish|fish species|kind of fish|type of fish|what species|which species",
-  lostSpecies: "lost species|what got away|lost fish species|got away",
-  outcome: "outcome|kept vs released|kept or released|kept released lost",
-  sizes: "size|length|fish size|sizes",
-  catchTarget: "target vs incidental|incidental|bycatch|by catch",
-  target: "target success|target species|target",
-  location: "lake|waterbody|water body|body of water|location|where|river",
-  launch: "launch|ramp|boat launch|marina|harbor|harbour",
-  method: "method|fishing method|technique",
-  rating: "rating|trip rating",
-  spot: "spot|named spot|hotspot|hot spot",
-  angler: "angler|who|person|people|fisherman|fishermen|crew|who caught",
-  structure: "structure|bottom type",
-  hour: "hour|hourly|hour of day|what hour|which hour|clock",
-  timeOfDay: "time of day|time|best time|daytime",
-  sunWindow: "sunrise|sunset|dawn|dusk|sunrise and sunset|low light",
-  moonWindow: "moonrise|moonset|moon rise|moon set",
-  month: "month|monthly|month by month|over time|trend",
-  season: "season vs last season|this year vs last year|this season vs last season|vs last year|vs last season|compared to last year|compared to last season",
-  year: "year|yearly|annual|annually|year by year",
-  waterClarity: "clarity|water color|visibility",
-  waterTemp: "water temp|water temperature|surface temp|temp|temperature",
-  waveChop: "wave|chop|sea state",
-  waveHeight: "swell|swell height",
-  windGust: "gust|gusty|wind gust",
-  precipitation: "rain|rainfall|precipitation|precip",
-  daylightDuration: "daylight|day length",
-  weather: "weather|sky",
-  weatherFront: "front|weather front|cold front",
-  frontTag: "weather pattern|pattern",
-  pressureTrend: "pressure trend|barometer trend",
-  windSpeed: "wind",
-  pressure: "pressure|barometric pressure|barometer|baro",
-  airTemp: "air temp|air temperature",
-  cloudCover: "cloud|cloud cover|cloudiness",
-  sunshine: "sunshine|sun",
+  bladeType: "blade|blade type|blade style",
+  rigging: "rig|rigging",
+  rod: "rod|rod and reel|combo|rod combo|outfit",
+  rodType: "rod type|type of rod|kind of rod",
+  rodPower: "rod power|power",
+  rodAction: "rod action",
+  reel: "reel|which reel",
+  reelStyle: "reel style|reel type|type of reel|kind of reel",
+  species: "species|what fish|which fish|fish species|kind of fish|type of fish|what species|which species|what did i catch|what i caught|what was caught|what kind",
+  lostSpecies: "lost species|what got away|lost fish species|got away|what did i lose|what i lost|species lost",
+  outcome: "outcome|kept vs released|kept or released|kept released lost|keep or release|kept and released|kept versus released",
+  sizes: "size|fish size|size by species|size breakdown|size distribution",
+  catchTarget: "target vs incidental|catch target|incidental catch|bycatch rate|target or incidental",
+  target: "target success|target species|target|targeting success",
+  location: "lake|waterbody|water body|body of water|location|where|river|which lake|what lake|which water|where to fish|where should i fish|place|which river|reservoir|pond",
+  launch: "launch|ramp|boat launch|marina|harbor|harbour|boat ramp|launch site|put in|which launch|which ramp",
+  method: "method|fishing method|technique|how to fish|approach|style of fishing",
+  expedition: "expedition|trip group",
+  intent: "intent|trip intent|purpose",
+  rating: "rating|trip rating|rated",
+  tripStructure: "trip structure|best trip structure|trip structures",
+  tripFow: "water depth range|depth range|depth range fished",
+  spot: "spot|named spot|hotspot|hot spot|waypoint",
+  angler: "angler|who|person|people|fisherman|fishermen|crew|which angler|best angler|top angler|which person|whose|fisher|partner|fishing partner|buddy|fishing buddy|teammate|who caught|who catches|who lands|who landed",
+  structure: "structure|bottom type|structure at the bite|cover|bottom structure",
+  hour: "hour|hourly|hour of day|what hour|which hour|clock|o clock|oclock|by the hour|hour by hour",
+  timeOfDay: "time of day|time|when|what time|which time|part of the day|time of the day",
+  sunWindow: "sun window|sunrise and sunset|sunrise or sunset|low light|around sunrise and sunset",
+  moonWindow: "moonrise and moonset|moon window|lunar window|solunar|major minor",
+  month: "month|monthly|month by month|over time|trend|which month|what month",
+  season: "season vs last season|this year vs last year|this season vs last season|vs last year|vs last season|compared to last year|compared to last season|than last year|than last season|versus last year|versus last season|this year and last year|this season and last season",
+  year: "year|yearly|annual|annually|year by year|which year|what year",
+  waterClarity: "clarity|water color|visibility|water clarity|how clear|stain",
+  waterTemp: "water temp|water temperature|surface temp|surface temperature|temp|temperature|how warm|how cold|degree|surface",
+  waveChop: "wave|chop|sea state|wave chop",
+  weather: "weather|sky|conditions|weather tag|forecast",
+  weatherFront: "front|weather front|cold front|warm front|frontal",
+  frontTag: "weather pattern|pattern|front tag",
+  pressureTrend: "pressure trend|barometer trend|barometric trend|baro trend|pressure change|pressure tendency",
+  windDirection: "wind direction|direction of wind|wind dir|which wind|what wind|wind from",
+  windSpeed: "wind|wind speed|windy|calm|breeze|breezy|how windy|wind strength|blowing",
+  pressure: "pressure|barometric pressure|barometer|baro|air pressure|hpa|mb|millibar|inhg|kpa",
+  airTemp: "air temp|air temperature|air|outside temp|outside temperature",
+  cloudCover: "cloud|cloud cover|cloudiness|cloud coverage|sky cover",
+  sunshine: "sunshine|sun|hours of sun|sunshine hours",
   moonPhase: "moon|moon phase|lunar|lunar phase",
-  biteWeather: "bite weather",
-  presentation: "presentation|board|planer|diver|rigger|downrigger|spread|setup",
-  lineSide: "side|line side|which side",
-  lineTarget: "cheater|main vs cheater|main or cheater",
-  flasher: "flasher|dodger|paddle",
+  moonIllumination: "moon illumination|illumination|moonlight|how bright",
+  waveHeight: "swell|swell height|wave height|wave size|how big were the waves|seas",
+  wavePeriod: "wave period|swell period|period",
+  waveDirection: "wave direction|swell direction",
+  windGust: "gust|gusty|wind gust",
+  precipitation: "rain|rainfall|precipitation|precip|raining|rainy|heavy rain|showers",
+  humidity: "humidity|humid",
+  daylightDuration: "day length|daylight duration|daylight hours|length of day",
+  thermoclineDepth: "thermocline depth|recorded thermocline|depth of thermocline",
+  biteWeather: "bite weather|weather at the bite",
+  presentation: "presentation|board|planer|diver|spread|setup|planer board|trolling setup|delivery",
+  lineSide: "side|line side|which side|side of boat",
+  lineTarget: "line target",
+  flasher: "flasher|dodger|paddle|attractor",
+  flasherColor: "flasher color|dodger color|paddle color",
+  flasherType: "flasher type|dodger type|type of flasher",
   lureFlasher: "lure and flasher|lure flasher|lure flasher combo|lure and flasher combo",
   lureFlasherColor: "lure and flasher color|lure flasher color",
-  dipseyColor: "diver color",
-  distanceBehind: "setback|lead length|how far back|lead",
-  attachedWeight: "snap weight|inline weight|sinker",
-  waterColumn: "depth vs water depth|depth over water depth|water column",
-  depthDown: "depth|how deep|deep|depth down",
-  fow: "water depth|fow|feet of water|total depth|bottom depth",
-  exactFow: "exact depth",
-  gpsSpeed: "speed|trolling speed|how fast|sog",
-  ballSpeed: "ball speed|down speed",
-  ballTemp: "ball temp|temp at the ball|down temp",
-  direction: "direction|heading",
-  speedDelta: "ball vs gps|ball vs gps speed",
-  dipseySetting: "diver setting|dipsey",
-  shaker: "shaker",
-  probe: "probe|temperature profile|temp profile",
-  drift: "drift",
-  beadRig: "bead",
-  flyHatch: "hatch"
+  dipseyColor: "diver color|dipsey color|dipsy color",
+  distanceBehind: "setback|lead length|how far back|lead|distance behind|set back",
+  attachedWeight: "snap weight|inline weight|sinker|attached weight",
+  leadcoreUse: "leadcore use|leadcore or not",
+  gpsSpeed: "speed|trolling speed|how fast|sog|gps speed|boat speed|speed over ground|mph|kph|knot|kmh",
+  ballSpeed: "ball speed|down speed|speed at the ball|speed at depth",
+  directionSpeed: "speed and direction|direction and speed",
+  speedDelta: "current|undercurrent|speed difference|ball vs gps|ball vs gps speed|speed delta",
+  waterColumn: "depth vs water depth|depth over water depth|water column|column",
+  depthDown: "depth|how deep|deep|depth down|fishing depth|what depth|which depth|feet down",
+  fow: "water depth|fow|feet of water|total depth|bottom depth|depth of water",
+  exactFow: "exact depth|exact water depth",
+  ballTemp: "ball temp|temp at the ball|down temp|ball temperature|temp down|temperature at depth|down temperature",
+  direction: "direction|heading|trolling direction|which direction|troll direction",
+  dipseySetting: "diver setting|dipsey|dipsey setting|dipsy|dipsy setting",
+  lineBehindBoard: "line behind board|line behind the board|behind the board|board setback",
+  lineOut: "line out|how much line|line counter|counter|line let out",
+  leadcoreColors: "leadcore colors|colors of leadcore|colors of lead",
+  flatlineWeight: "flatline weight",
+  ballDepth: "ball depth|ball|cannonball depth|rigger depth|downrigger depth|ball down",
+  cheaterDepth: "cheater depth|stacker depth|slider depth",
+  estimatedLureDepth: "lure depth|running depth|estimated depth|estimated lure depth|diving depth",
+  shaker: "shaker share|undersize|undersized|short fish",
+  thermocline: "thermocline|thermo|thermocline position",
+  probe: "probe|temperature profile|temp profile|probe profile",
+  drift: "drift|named drift",
+  beadRig: "bead|bead rig",
+  beadMaterial: "bead material",
+  beadFinish: "bead finish",
+  beadCount: "bead count|number of beads|how many beads",
+  beadAttachment: "bead attachment",
+  beadSpacing: "bead spacing|spacing",
+  beadToHookDistance: "bead to hook|hook distance",
+  flyCategory: "fly|flies|fly pattern|fly category|fly type",
+  retrieve: "retrieve|retrieval|retrieve speed|how to retrieve",
+  flyPresentation: "fly presentation",
+  flyHatch: "hatch|food activity|bug activity|insect",
+  waterLevel: "water level|flow|river level|level"
 };
-const DATES = [
-  ["ever|of all time|all time", "all"], ["this season|this year|so far this year|year to date|ytd", "season"],
-  ["last 30 days|past 30 days|last month|past month|recent|recently|lately", "30"], ["last 90 days|past 90 days|last 3 months|past 3 months|last three months", "90"]
+// Named values inside a report, so "morning", "downriggers" or "post front" can focus or narrow a comparison.
+const WITHIN = "\u0000within";
+const VALUES = {
+  timeOfDay: { Night: "night|nighttime|night time|after dark|overnight|at night", Morning: "morning|early morning|morning bite", Midday: "midday|noon|lunch|middle of the day|mid day|lunchtime", Afternoon: "afternoon|late afternoon", Evening: "evening|evening bite" },
+  sunWindow: { "Around sunrise": "sunrise|dawn|first light|daybreak|sun up|sunup|around sunrise", "Around sunset": "sunset|dusk|last light|sundown|sun down|around sunset|twilight", Daylight: "daylight|daytime|during the day|day time" },
+  moonWindow: { Moonrise: "moonrise|moon rise|moon rising", Moonset: "moonset|moon set|moon setting", "Outside moon windows": "outside moon windows|outside moon window" },
+  weatherFront: { "Pre-front": "pre front|prefront|before the front|before a front|approaching front|ahead of the front", "During front": "during the front|during a front|frontal passage|front passing|passing front", "Post-front": "post front|postfront|after the front|after a front|bluebird|bluebird day", "No front": "no front|stable|stable weather" },
+  cloudCover: { Clear: "clear sky|clear skies|blue sky|blue skies|no clouds|cloudless", "Broken cloud": "partly cloudy|broken cloud|some clouds|scattered clouds", Cloudy: "cloudy|mostly cloudy", Overcast: "overcast|gray sky|grey sky|gray skies|grey skies" },
+  precipitation: { Dry: "dry|no rain|dry weather|without rain" },
+  lineTarget: { Cheater: "cheater|stacker|slider|cheater line", Main: "main|main line|not cheater" },
+  lureGlow: { "Non-glow": "non glow|no glow|nonglow|without glow", Glow: "glow lure|glowing" },
+  shaker: { Shaker: "shaker|marked shaker", "Not marked shaker": "not shaker|not a shaker|non shaker" },
+  leadcoreUse: { Leadcore: "leadcore|lead core|with leadcore|on leadcore", "No leadcore": "no leadcore|without leadcore|no lead core|without lead core" },
+  deepestRigger: { "Marked deepest": "deepest rigger|deepest ball|deepest downrigger|marked deepest", "Other main rigger": "other riggers|other rigger|other downriggers|upper rigger" },
+  speedDelta: { Matched: "same speed|no current|matched speed", "Ball slower": "ball slower|slower at the ball", "Ball faster": "ball faster|faster at the ball" },
+  catchTarget: { Target: "on target|target catch|target fish", Incidental: "incidental|bycatch|by catch|non target|accidental" },
+  lineSide: { Port: "port|left side|port side", Starboard: "starboard|right side|stbd|starboard side", Center: "center|centre|middle line|center line|centre line|down the middle" },
+  presentation: { Downrigger: "downrigger|rigger|cannonball|down rigger", "Outside Board": "outside board|outside planer", "Inside Board": "inside board|inside planer", "High Diver": "high diver|high dipsey|high dipsy", "Low Diver": "low diver|low dipsey|low dipsy", "Chute Rod": "chute rod|chute", Flatline: "flatline|flat line" },
+  thermocline: { Above: "above the thermocline|above thermocline|over the thermocline", Below: "below the thermocline|below thermocline|under the thermocline|beneath the thermocline", [WITHIN]: "in the thermocline|within the thermocline|at the thermocline|on the thermocline|in thermocline" },
+  pressureTrend: { "rising pressure": "rising pressure|rising barometer|pressure rising|barometer rising|rising baro|rising", "falling pressure": "falling pressure|dropping pressure|falling barometer|pressure falling|pressure dropping|barometer falling|falling|dropping", "steady pressure": "steady pressure|stable pressure|pressure steady|steady barometer|steady" },
+  hour: { "00:00": "midnight" },
+  moonPhase: { "New Moon": "new moon", "Full Moon": "full moon", "First Quarter": "first quarter|first quarter moon", "Last Quarter": "last quarter moon|third quarter", "Waxing Crescent": "waxing crescent", "Waxing Gibbous": "waxing gibbous", "Waning Gibbous": "waning gibbous", "Waning Crescent": "waning crescent" }
+};
+const COMPASS = [["N","north"], ["NE","northeast|north east"], ["E","east"], ["SE","southeast|south east"], ["S","south"], ["SW","southwest|south west"], ["W","west"], ["NW","northwest|north west"]];
+// Words that only name a value inside a head-to-head ("night vs day"), where they can't be mistaken for "best day".
+const PAIR_WORDS = { sunWindow: { day:"Daylight", night:"Night" } };
+// Settings lists hold values that may not be logged yet: [book key, report, forms ("" is the bare value)].
+const BOOK_LISTS = [["riggings","rigging","|rig"], ["structureOptions","structure",""], ["flyCategories","flyCategory",""], ["flyPresentations","flyPresentation",""],
+  ["waterLevels","waterLevel","water|water level|flow"], ["lureBladeTypes","bladeType","|blade"], ["reelStyles","reelStyle","reel"], ["rodTypes","rodType","rod"]];
+const METHOD_WORDS = { Trolling: "troll|trolled|trolling", Casting: "cast|casted|casting", Drifting: "drifted|drifting|drift fishing", Jigging: "jigged|jigging|vertical jigging",
+  "Fly Fishing": "fly fished|fly fishing|on the fly", "Ice Fishing": "ice|on the ice|hardwater|hard water|ice fishing|through the ice", "Shore Fishing": "shore|from shore|from the shore|from the bank|bank fishing|off the bank|from the pier|pier",
+  "Bait Fishing": "live bait|bait fishing|still fishing" };
+// Angler slang only applies when exactly one logged species matches.
+const SLANG = [
+  [/chinook|king salmon/i, "king|king salmon|blackmouth|chinook"], [/coho/i, "silver salmon|coho"], [/lake trout/i, "laker|mackinaw|togue"],
+  [/steelhead/i, "steelie|steel"], [/rainbow/i, "bow|rainbow"], [/brown trout/i, "brownie|brown trout"],
+  [/walleye/i, "eye|wally|marble eye|pickerel|walleye"], [/smallmouth/i, "smallie|smally|bronzeback|brown bass|smallmouth"],
+  [/largemouth/i, "largie|bucketmouth|bucket mouth|green bass|bigmouth|largemouth"], [/pike/i, "gator|snake|hammer handle|northern|pike"],
+  [/musk/i, "musky|muskie|muskellunge|ski"], [/perch/i, "jumbo|yellow perch|perch"], [/bluegill|sunfish/i, "gill|bream|panfish"],
+  [/crappie/i, "slab|papermouth|speck|crappie"], [/catfish/i, "cat|channel cat|whisker|catfish"], [/striped bass|striper/i, "striper|linesider"]
 ];
-const ORDER = { best: false, top: false, highest: false, most: false, greatest: false, leading: false, worst: true, lowest: true, least: true, bottom: true, fewest: true, poorest: true, weakest: true };
-const STOP = new Set(list("a|an|the|my|our|your|me|i|we|us|show|give|list|find|tell|what|whats|which|is|are|was|were|be|been|do|does|did|have|has|had|for|in|on|at|of|by|with|to|from|during|when|how|about|stats|stat|statistic|statistics|number|comparison|compare|comparing|between|fishing|fished|fish|catch|caught|catching|work|works|worked|working|good|great|better|performing|perform|performance|result|results|use|used|using|all|any|please|rank|ranking|ranked|overall|data|that|this|those|these|it|its|than|then|there|their|each|per|across|split|broken|down|versus|vs|or|and|while|trips|trip|day|days|lures").map(stem));
-const SPLIT_CUES = new Set(["by", "across", "each", "per"]);
+const SAFE = new Set([...SLANG.flatMap(([, words]) => list(words)), ...Object.values(METHOD_WORDS).flatMap(list)].flatMap(queryWords));
+const DATES = [
+  ["ever|of all time|all time|lifetime|career|forever|all years|since i started", "all"],
+  ["this season|this year|so far this year|year to date|ytd|current season|current year|season to date|so far", "season"],
+  ["last 30 days|past 30 days|recent|recently|lately", "30"], ["last 90 days|past 90 days|last quarter|past quarter", "90"]
+];
+const ORDER = Object.fromEntries([
+  ...list("best|top|highest|most|greatest|leading|more|strongest|deadliest|killer|money|winning|winner|champion|mvp|ideal|optimal|prime|peak|standout|hottest|hot").map(w => [stem(w), false]),
+  ...list("worst|lowest|least|bottom|fewest|poorest|weakest|less|bad|terrible|awful|worse|underperforming|unproductive|dud|loser").map(w => [stem(w), true])
+]);
+const NUMBER_WORDS = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12, fifteen:15, twenty:20, thirty:30, forty:40, fifty:50, dozen:12, couple:2, few:3, several:4 };
+const STOP = new Set([...list("a|an|the|my|our|your|me|i|we|us|show|give|list|find|tell|what|whats|which|is|are|was|were|be|been|being|do|does|did|have|has|had|for|in|on|at|of|by|with|to|from|during|how|about|stats|stat|statistic|statistics|number|comparison|compare|comparing|compared|between|fishing|fished|fish|catch|caught|catching|work|works|worked|working|good|great|better|performing|perform|performance|result|results|use|used|using|all|any|please|rank|ranking|ranked|overall|data|that|this|those|these|it|its|than|then|there|their|each|per|across|split|broken|down|versus|vs|v|against|or|and|while|trips|trip|day|days|lures|one|other|would|could|should|really|usually|typically|normally|generally|going|want|like|know|think|see|get|got|can|will|much|some|spend|spent|if|so|as|just|only|over|under|above|below|around|near|deeper|shallower|faster|warmer|colder|out|off|up|water|line|back|behind|far|am|pm|also|both|difference|every|first|last|past|previous|prior|current|season|im|ive|dont|into|onto|make|made|doing|done|time|percent|percentage"), ...Object.keys(NUMBER_WORDS)].map(stem));
+const SPLIT_CUES = new Set(["by", "across", "each", "per", "every"]);
 const STRONG = new Set(["vs", "v", "versu", "against"]);
-const COMPARE_CUES = new Set(["compare", "comparison", "comparing", "between"]);
+const COMPARE_CUES = new Set(["compare", "comparison", "comparing", "between", "difference"]);
+const FILTER_REPORT = { person:"angler", lureColor:"lureColorFamily", targetSpecies:"target" };
 const PAIR_ORDER = ["lure","lureColorFamily","lureColor","lureType","lureBrand","species","location","launch","angler","method","flasher","flasherColor","flasherType",
-  "presentation","lineSide","lineTarget","outcome","lureGlow","timeOfDay","sunWindow","moonWindow","weather","waterClarity","weatherFront","moonPhase","rating","spot","drift"];
-const SIZE_METRICS = new Set(["medianLength","maxLength","medianWeight","maxWeight"]);
+  "presentation","lineSide","lineTarget","outcome","lureGlow","timeOfDay","sunWindow","moonWindow","weather","waterClarity","weatherFront","cloudCover","pressureTrend",
+  "windDirection","moonPhase","rating","spot","drift","rigging","structure","retrieve","direction","speedDelta","deepestRigger","catchTarget","shaker","leadcoreUse",
+  "thermocline","precipitation","waveChop","flyCategory","flyPresentation","waterLevel","reelStyle","rodType","bladeType","hour"];
+// Reports whose names already have a filter or a dedicated phrase; their data names are not repeated as loose values.
+const SKIP_GENERIC = new Set(["lure","location","launch","species","lostSpecies","angler","method","lureType","flasher","month","weather","waterClarity","rating",
+  "lureColorFamily","lureColor","lureFlasher","lureFlasherColor","year","season","probe","sizes","target","biteWeather","hour","directionSpeed","waterColumn","exactFow","tripFow"]);
+const SIZE_METRICS = new Set(["medianLength","meanLength","minLength","maxLength","medianWeight","meanWeight","minWeight","maxWeight"]);
+const LENGTH_METRICS = new Set(["medianLength","meanLength","minLength","maxLength","over"]);
+const WEIGHT_METRICS = new Set(["medianWeight","meanWeight","minWeight","maxWeight"]);
+const TOTAL_METRICS = new Set(["fish","lost","strikes","trips","hours","fishPerHour","strikesPerHour","landingPercentage","fishPerTrip","skunk","produce","kept","released","releaseRate"]);
+const TO_WEIGHT = { maxLength:"maxWeight", minLength:"minWeight", medianLength:"medianWeight", meanLength:"meanWeight" };
+const TO_LENGTH = Object.fromEntries(Object.entries(TO_WEIGHT).map(([k, v]) => [v, k]));
+const PERCENT_OF = { lost:"landingPercentage", kept:"releaseRate", released:"releaseRate", fish:"catchShare", hours:"timeShare" };
+// Numbers with units: [kind, unit]. Plain degrees use the logbook's own temperature unit.
+const UNIT_WORDS = Object.fromEntries(Object.entries({
+  "trips|": "trip|outing|day|time", "hours|": "hour|hr|hrs|h",
+  "length|in": "in|inch|inche|incher", "length|cm": "cm|centimeter", "length|mm": "mm|millimeter",
+  "weight|lb": "lb|lbs|pound|pounder", "weight|kg": "kg|kilo|kilogram", "weight|oz": "oz|ounce", "weight|g": "g|gram",
+  "depth|ft": "ft|feet|foot|footer|fow", "depth|m": "m|meter|metre", "depth|fm": "fm|fathom",
+  "speed|mph": "mph", "speed|kph": "kph|kmh", "speed|kn": "kn|knot|kt|kts",
+  "temp|": "degree|deg", "temp|F": "f|fahrenheit", "temp|C": "c|celsiu",
+  "pressure|hPa": "hpa|mb|mbar|millibar", "pressure|inHg": "inhg", "pressure|kPa": "kpa"
+}).flatMap(([kind, words]) => list(words).map(w => [w, kind.split("|")])));
+const TEMP_SUFFIX = { f:"F", fahrenheit:"F", c:"C", celsiu:"C" };
+const RANGE_WORDS = new Set(["to", "and", "through", "thru", "or"]);
+const COMPARATORS = table([
+  ["at least|no less than|no fewer than|not less than|minimum of|minimum|min of|min|a minimum of", "min"],
+  ["more than|greater than|bigger than|larger than|longer than|heavier than|deeper than|faster than|warmer than|higher than|over|above|beyond|exceeding", "more"],
+  ["under|less than|fewer than|smaller than|shorter than|lighter than|shallower than|slower than|colder than|lower than|below|at most|no more than|up to|max of|maximum of|not more than|beneath", "max"]
+]);
+const POSTFIX = table([
+  ["plu|or more|and up|or longer|or bigger|or larger|or over|and over|or above|and above|or heavier|or better|or greater|or deeper|and higher|or higher", "min"],
+  ["or less|or fewer|and under|or under|or smaller|or shorter|and below|or below|or lower|and lower|or shallower", "max"]
+]);
+const BAND_REPORTS = {
+  depth: ["depthDown","fow","ballDepth","cheaterDepth","lineOut","lineBehindBoard","distanceBehind","thermoclineDepth","waveHeight","estimatedLureDepth"],
+  speed: ["gpsSpeed","ballSpeed","windSpeed","windGust"], temp: ["waterTemp","ballTemp","airTemp"], pressure: ["pressure"]
+};
+const BAND_IDS = new Set(Object.values(BAND_REPORTS).flat());
+// Reports whose group names begin with a number, so "deepest" or "highest pressure" can pick the far end.
+const EXTREME_IDS = new Set([...BAND_IDS, ...EXTREMES.map(([, id]) => id), "exactFow", "tripFow", "wavePeriod", "humidity", "moonIllumination", "daylightDuration",
+  "precipitation", "lureWeight", "lureSize", "flatlineWeight", "dipseySetting", "leadcoreColors"]);
+// Nearby words that decide which measurement a bare number belongs to; earlier rows win ties.
+const CONTEXT = {
+  depth: [[["board","planer"],"lineBehindBoard"], [["back","behind","setback","lead"],"distanceBehind"], [["out","counter"],"lineOut"], [["cheater","stacker","slider"],"cheaterDepth"],
+    [["ball","cannonball"],"ballDepth"], [["thermocline","thermo"],"thermoclineDepth"], [["wave","swell","chop","sea"],"waveHeight"], [["water","bottom","fow"],"fow"], [["down","deep","depth"],"depthDown"]],
+  speed: [[["gust"],"windGust"], [["wind","windy"],"windSpeed"], [["ball","down"],"ballSpeed"], [["gp","gps","troll","trolling","boat","sog"],"gpsSpeed"]],
+  temp: [[["air","outside"],"airTemp"], [["ball","down","probe","depth"],"ballTemp"], [["water","surface"],"waterTemp"]],
+  pressure: []
+};
+const DEFAULT_BAND = { depth:"depthDown", speed:"gpsSpeed", temp:"waterTemp", pressure:"pressure" };
+const CONSUME = new Set(["board","planer","back","behind","setback","lead","out","counter","cheater","stacker","slider","ball","cannonball","thermocline","thermo",
+  "down","deep","depth","gust","air","outside","surface","gp","gps","sog","probe","bottom","wave","swell","chop","sea"]);
+const SEASONS = { spring:2, summer:5, fall:8, autumn:8, winter:11 };
+const REL_LEAD = new Set(["last", "past", "previou", "prior"]);
+const REL_UNITS = { day:1, week:7, fortnight:14 };
 export const reportLabel = id => catalog.find(d => d.id === id)?.label || id;
-const year = word => /^\d{4}$/.test(word) && +word > 1900 && +word < 2200 ? word : "";
+const choiceText = item => typeof item === "string" ? item : text(item?.label || item?.value || item?.name);
 
-function dictionary(book, today) {
-  const entries = new Map();
+function buildContext(book, today) {
+  const entries = new Map(), display = new Map();
   const put = (phrase, meaning) => {
-    const key = keyOf(phrase);
+    const words = rawWords(phrase), key = words.map(stem).join(" ");
+    if (!key) return;
     const current = entries.get(key);
-    if (key && (!current || meaning.rank < current.rank)) entries.set(key, meaning);
+    if (!current || meaning.rank < current.rank) entries.set(key, meaning);
+    for (const w of words) if (!display.has(stem(w))) display.set(stem(w), w);
   };
-  const filters = statsFilterOptions(book);
+  const filters = statsFilterOptions(book), { units } = contextFor(book);
+  let groupNames = null;
+  const nameMaps = new Map();
+  const names = id => {
+    if (!nameMaps.has(id)) {
+      groupNames ||= statsGroupNameLookup(book, {}, today);
+      nameMaps.set(id, new Map(groupNames(id).map(name => [keyOf(name), name])));
+    }
+    return nameMaps.get(id);
+  };
+  const resolve = (report, label) => names(report).get(keyOf(label)) || label;
+  const value = (report, label, rank = 27) => ({ type:"value", report, value:resolve(report, label), rank });
+
   const ranks = { lure:10, location:11, launch:12, person:13, species:14, method:15, lureType:16, flasher:17, month:18, lureColor:20, weather:24, waterClarity:26 };
-  for (const [key, rank] of Object.entries(ranks)) for (const value of key === "lureColor" ? colorFamilyNames : filters[key]) put(value, { type:"filter", key, value, rank });
-  for (const value of filters.waterClarity) put(`${value} water`, { type:"filter", key:"waterClarity", value, rank:9 });
-  for (const value of filters.rating) for (const form of [`${value} trip`, `${value} day`, `rated ${value}`]) put(form, { type:"filter", key:"rating", value, rank:9 });
-  for (const value of filters.targetSpecies) for (const form of [`targeting ${value}`, `target ${value}`]) put(form, { type:"filter", key:"targetSpecies", value, rank:9 });
-  statsMonthNames.forEach(value => [value.slice(0,3), ...(value.startsWith("Sep") ? ["sept"] : [])].forEach(short => put(short, { type:"filter", key:"month", value, rank:19 })));
-  for (const [id, phrases] of Object.entries(METRICS)) for (const phrase of list(phrases)) put(phrase, { type:"metric", id, rank:25 });
-  for (const [id, phrases] of Object.entries(FEWEST)) for (const phrase of list(phrases)) put(phrase, { type:"metric", id, ascending:true, rank:25 });
-  for (const d of catalog) put(d.label, { type:"report", id:d.id, rank:25 });
-  for (const [id, phrases] of Object.entries(REPORTS)) for (const phrase of list(phrases)) put(phrase, { type:"report", id, rank:25 });
+  for (const [key, rank] of Object.entries(ranks)) for (const v of key === "lureColor" ? colorFamilyNames : filters[key]) put(v, { type:"filter", key, value:v, rank });
+  for (const [method, phrases] of Object.entries(METHOD_WORDS)) if (filters.method.includes(method)) for (const p of list(phrases)) put(p, { type:"filter", key:"method", value:method, rank:15 });
+  for (const v of filters.waterClarity) put(`${v} water`, { type:"filter", key:"waterClarity", value:v, rank:9 });
+  for (const v of filters.rating) for (const form of [`${v} trip`, `${v} day`, `rated ${v}`]) put(form, { type:"filter", key:"rating", value:v, rank:9 });
+  for (const v of filters.targetSpecies) for (const form of [`targeting ${v}`, `target ${v}`, `fishing for ${v}`]) put(form, { type:"filter", key:"targetSpecies", value:v, rank:9 });
+  for (const [re, phrases] of SLANG) {
+    const hits = filters.species.filter(s => re.test(s));
+    if (hits.length === 1) for (const p of list(phrases)) put(p, { type:"filter", key:"species", value:hits[0], rank:14 });
+  }
+  for (const v of (book.lureTypes || []).map(choiceText).filter(Boolean)) put(v, { type:"filter", key:"lureType", value:v, rank:29 });
+  statsMonthNames.forEach(v => [v.slice(0,3), ...(v.startsWith("Sep") ? ["sept"] : [])].forEach(short => put(short, { type:"filter", key:"month", value:v, rank:19 })));
+
+  for (const [id, phrases] of Object.entries(METRICS)) for (const p of list(phrases)) put(p, { type:"metric", id, ascending:ASCENDING_METRICS.has(id), rank:25 });
+  for (const [id, phrases] of Object.entries(FEWEST)) for (const p of list(phrases)) put(p, { type:"metric", id, ascending:true, rank:25 });
+  for (const [id, [phrases, total]] of Object.entries(WEAK)) for (const p of list(phrases)) put(p, { type:"weak", id, total, rank:25 });
+  for (const p of list(TOTAL)) put(p, { type:"total", rank:25 });
+  for (const p of list(BEST_TRIP)) put(p, { type:"total", rank:25 });
+  for (const [phrases, dir] of TRIP_LENGTH) for (const p of list(phrases)) put(p, { type:"tripLength", dir, rank:24 });
+  for (const [phrases, report, dir] of EXTREMES) for (const p of list(phrases)) put(p, { type:"extreme", report, dir, rank:24 });
+  // Labels such as "Glow vs. non-glow" name a head-to-head, so they are left to the pair reader.
+  for (const d of catalog) if (!queryWords(d.label).some(w => STRONG.has(w))) put(d.label, { type:"report", id:d.id, rank:25 });
+  for (const [cue, phrases] of Object.entries(CUE_REPORTS)) for (const p of list(phrases)) put(p, { type:"report", id:"sizes", cue, rank:25 });
+  for (const [id, phrases] of Object.entries(REPORTS)) for (const p of list(phrases)) put(p, { type:"report", id, rank:25 });
+
   const years = new Set(statsDateOptions(book.trips || []).map(o => o.id));
   const yearScope = y => years.has(y) ? { date:y } : { date:"custom", from:`${y}-01-01`, to:`${y}-12-31` };
-  for (const [phrases, date] of DATES) for (const phrase of list(phrases)) put(phrase, { type:"date", date, rank:25 });
-  const previous = String(today.getFullYear() - 1);
-  for (const phrase of ["last year", "last season", "previous year", "previous season"]) put(phrase, { type:"date", ...yearScope(previous), rank:25 });
+  const day = offset => dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset));
+  for (const [phrases, date] of DATES) for (const p of list(phrases)) put(p, { type:"date", date, rank:25 });
+  for (const p of list("last season|previous season|prior season")) put(p, { type:"date", ...yearScope(String(today.getFullYear() - 1)), rank:25 });
+  const weekday = (today.getDay() + 6) % 7, saturday = weekday >= 5 ? 5 - weekday : -weekday - 2;
+  const weekend = shift => ({ from:day(saturday + shift), to:day(Math.min(0, saturday + shift + 1)) });
+  for (const [phrases, from, to] of [["today|tonight|this morning|this afternoon|this evening", day(0), day(0)], ["yesterday|last night", day(-1), day(-1)],
+    ["this week", day(-weekday), day(0)], ["this month", day(1 - today.getDate()), day(0)],
+    ["this weekend", weekend(0).from, weekend(0).to], ["last weekend|past weekend", ...Object.values(weekend(weekday >= 5 ? -7 : 0))]]) {
+    for (const p of list(phrases)) put(p, { type:"date", date:"custom", from, to, rank:25 });
+  }
+
+  const within = [...names("thermocline").values()].find(n => /^Within/.test(n)) || `Within ${rounded(convertUnitValue(10, "ft", units.depth))} ${units.depth}`;
+  for (const [report, labels] of Object.entries(VALUES)) for (const [label, phrases] of Object.entries(labels)) {
+    for (const p of list(phrases)) put(p, value(report, label === WITHIN ? within : label));
+  }
+  for (const [abbr, forms] of COMPASS) {
+    for (const f of list(forms)) {
+      const wind = [`${f} wind`, `wind from the ${f}`, `wind out of the ${f}`, `wind from ${f}`, `${f} breeze`, ...(f.includes(" ") ? [] : [`${f}erly`, `${f}erly wind`])];
+      for (const p of wind) put(p, value("windDirection", abbr));
+      for (const p of [`heading ${f}`, `going ${f}`, `trolling ${f}`, `troll ${f}`, `towards ${f}`, `toward ${f}`, `${f}bound`]) put(p, value("direction", abbr));
+      for (const p of [`${f} swell`, `${f} wave`, `swell from the ${f}`, `waves from the ${f}`]) put(p, value("waveDirection", abbr));
+    }
+    put(`${abbr} wind`, value("windDirection", abbr));
+    put(`${abbr} swell`, value("waveDirection", abbr));
+  }
+  for (const [key, report, forms] of BOOK_LISTS) for (const v of (Array.isArray(book[key]) ? book[key] : []).map(choiceText)) {
+    if (!v || /^other$/i.test(v) || (key === "structureOptions" && /^bait$/i.test(v))) continue;
+    for (const form of forms.split("|")) put(form ? `${v} ${form}` : v, value(report, v));
+  }
+  for (const id of new Set([...PAIR_ORDER, ...catalog.map(d => d.id)])) {
+    if (SKIP_GENERIC.has(id)) continue;
+    for (const name of names(id).values()) {
+      const key = keyOf(name);
+      if (/\d/.test(name) || / \+ | · /.test(name) || key.length < 3 || STOP.has(key) || ORDER[key] !== undefined || /^(other|unidentified|unclassified|unknown)$/.test(key)) continue;
+      put(name, { type:"value", report:id, value:name, rank:28 });
+    }
+  }
+  for (const [cue, phrases] of Object.entries(UNIT_CUES)) for (const p of list(phrases)) put(p, { type:"cue", cue, rank:30 });
   for (const [word, ascending] of Object.entries(ORDER)) put(word, { type:"order", ascending, rank:45 });
   // Unique words become shortcuts ("chinook" for "Chinook Salmon"), unless they already mean something else.
   for (const [key, rank] of [["species",40], ["location",41], ["launch",42], ["person",43], ["lure",44], ["flasher",44]]) {
     const counts = new Map();
-    for (const value of filters[key]) for (const word of new Set(queryWords(value))) counts.set(word, (counts.get(word) || 0) + 1);
-    for (const value of filters[key]) for (const word of new Set(queryWords(value))) {
-      if (counts.get(word) === 1 && word.length >= 4 && !/^\d+$/.test(word) && !STOP.has(word) && !entries.has(word)) entries.set(word, { type:"filter", key, value, rank });
+    for (const v of filters[key]) for (const word of new Set(queryWords(v))) counts.set(word, (counts.get(word) || 0) + 1);
+    for (const v of filters[key]) for (const word of new Set(queryWords(v))) {
+      if (counts.get(word) === 1 && word.length >= 4 && !/^\d+$/.test(word) && !STOP.has(word) && !entries.has(word)) entries.set(word, { type:"filter", key, value:v, rank });
     }
   }
   for (const word of STOP) if (!entries.has(word)) entries.set(word, { type:"stop", rank:50 });
-  return { entries, yearScope, longest: Math.min(8, Math.max(...[...entries.keys()].map(k => k.split(" ").length))) };
+  const vocabulary = new Set();
+  for (const key of entries.keys()) for (const w of key.split(" ")) if (w.length >= 3 && !/\d/.test(w)) vocabulary.add(w);
+  const trips = (book.trips || []).map(t => text(t.date)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  return { entries, display, vocabulary, names, resolve, units, today, day, yearScope, earliest:trips[0] || "2000-01-01",
+    longest: Math.min(8, Math.max(...[...entries.keys()].map(k => k.split(" ").length))) };
 }
 
-/** Turns a typed question into the same settings the Stats controls use. */
-export function parseStatsQuery(input, book, today = new Date()) {
-  const raw = rawWords(input), words = raw.map(stem), used = words.map(() => false);
-  const { entries, yearScope, longest } = dictionary(book, today);
-  const out = { query: text(input), filters:{}, method:"", date:"", from:"", to:"", report:"", split:"", metric:"", metricWords:"",
-    a:"", b:"", ascending:false, limit:0, unknown:[], missing:[], notes:[] };
-  const free = (start, end) => start >= 0 && end <= words.length && start < end && used.slice(start, end).every(x => !x);
-  const take = (start, end) => { for (let i = start; i < end; i++) used[i] = true; };
+function parse(query, raw, ctx) {
+  const { entries, names, resolve, units, today, day, yearScope, earliest, longest } = ctx;
+  const words = raw.map(stem), n = words.length, used = words.map(() => false), covered = words.map(() => false);
+  const out = { query, filters:{}, method:"", date:"", from:"", to:"", report:"", split:"", metric:"", metricWords:"", a:"", b:"", ascending:false, limit:0,
+    focus:"", splitValue:"", total:false, minTrips:0, minHours:0, threshold:0, extreme:0, extremeWords:"", tripLength:0, unknown:[], missing:[], notes:[], corrections:[], unknownAt:[], missingAt:[] };
+  const found = [], valueStarts = new Set(), valueEnds = new Set();
+  let sizeCue = "", metricHint = "";
+  const free = (start, end) => start >= 0 && end <= n && start < end && used.slice(start, end).every(x => !x);
+  const take = (start, end) => { for (let i = Math.max(0, start); i < Math.min(n, end); i++) used[i] = true; };
   const phrase = (start, end) => words.slice(start, end).join(" ");
-  const shown = (start, end) => raw.slice(start, end).join(" ");
+  const shown = (start, end) => raw.slice(Math.max(0, start), end).join(" ");
   const setDate = scope => Object.assign(out, { date:scope.date, from:scope.from || "", to:scope.to || "" });
+  const typeAt = k => entries.get(words[k])?.type;
+  const addValue = (report, v, start, end) => {
+    found.push({ meaning:{ type:"value", report, value:v }, start, end });
+    valueStarts.add(start); valueEnds.add(end); take(start, end);
+  };
+  // Numbers inside saved names ("J-13", "Summer Spoon") and report names ("beads 1 and 2") belong to the name.
+  for (let i = 0; i < n; i++) for (let len = Math.min(longest, n - i); len >= 2; len--) {
+    const m = entries.get(phrase(i, i + len));
+    if (m && (m.type === "filter" || m.type === "value" || m.type === "report")) { covered.fill(true, i, i + len); break; }
+  }
 
-  words.forEach((w, i) => {
-    if (used[i]) return;
-    const y1 = year(w), next = words[i + 1], y2 = year(words[i + 2] || "");
-    if (y1 && ["to","through","thru","until","and"].includes(next) && y2) {
+  const comparingOnly = words.some(w => COMPARE_CUES.has(w) && w !== "between");
+  for (let i = 0; i < n; i++) {
+    if (used[i]) continue;
+    const w = words[i], next = words[i + 1] || "", y1 = year(w);
+    const range = (y2, end) => {
       const [from, to] = [y1, y2].sort();
       setDate({ date:"custom", from:`${from}-01-01`, to:`${to}-12-31` });
-      take(i, i + 3);
-      if (["from","between"].includes(words[i - 1])) used[i - 1] = true;
-    } else if (w === "since" && year(next || "")) {
-      setDate({ date:"custom", from:`${next}-01-01`, to:dateKey(today) });
+      take(i, end);
+      if (["from","between"].includes(words[i - 1])) take(i - 1, i);
+    };
+    if (y1 && ["to","through","thru","until","till","and"].includes(next) && year(words[i + 2] || "") && !(next === "and" && comparingOnly)) range(words[i + 2], i + 3);
+    else if (y1 && year(next)) range(next, i + 2);
+    else if (["since","after","before"].includes(w) && year(next)) {
+      const y = +next;
+      setDate(w === "before" ? { date:"custom", from:earliest, to:`${y - 1}-12-31` } : { date:"custom", from:`${w === "after" ? y + 1 : y}-01-01`, to:day(0) });
       take(i, i + 2);
     }
-  });
-  words.forEach((w, i) => {
-    const n = Number(w);
-    if (used[i] || !/^\d{1,2}$/.test(w) || n < 1) return;
-    if (ORDER[words[i - 1]] !== undefined || ORDER[words[i + 1]] !== undefined || words[i - 1] === "first") { out.limit = n; used[i] = true; }
-  });
+  }
+
+  // "last 2 weeks", "past year", "previous 3 months"; "vs last year" is left for the season comparison.
+  for (let i = 0; i < n; i++) {
+    if (used[i] || !REL_LEAD.has(words[i]) || ["than","vs","v","versu","against","to","with"].includes(words[i - 1])) continue;
+    let j = i + 1, count = null;
+    if (words[j] === "a") j++;
+    if (/^\d+$/.test(words[j] || "") && !year(words[j])) count = +words[j++];
+    else if (NUMBER_WORDS[words[j]]) count = NUMBER_WORDS[words[j++]];
+    if (words[j] === "of") j++;
+    const unit = words[j];
+    if (!(unit in REL_UNITS) && !["month","year"].includes(unit) || !free(i, j + 1) || count === 0) continue;
+    if (REL_UNITS[unit]) {
+      const total = (count ?? 1) * REL_UNITS[unit];
+      setDate(total === 30 ? { date:"30" } : total === 90 ? { date:"90" } : { date:"custom", from:day(1 - total), to:day(0) });
+    } else if (unit === "month") {
+      const c = count ?? 1;
+      setDate(c === 1 ? { date:"30" } : c === 3 ? { date:"90" } : { date:"custom", from:dateKey(new Date(today.getFullYear(), today.getMonth() - c, today.getDate() + 1)), to:day(0) });
+    } else if (count === null && words[i] !== "past") setDate(yearScope(String(today.getFullYear() - 1)));
+    else setDate({ date:"custom", from:dateKey(new Date(today.getFullYear() - (count ?? 1), today.getMonth(), today.getDate() + 1)), to:day(0) });
+    take(i, j + 1);
+  }
+
+  // Calendar seasons: "summer 2025", "last fall", "this winter".
+  for (let i = 0; i < n; i++) {
+    const startMonth = SEASONS[words[i]];
+    if (startMonth === undefined || used[i] || covered[i]) continue;
+    let y = null, s = i, e = i + 1;
+    if (year(words[i + 1] || "") && !used[i + 1]) { y = +words[i + 1]; e = i + 2; }
+    else if (words[i + 1] === "of" && year(words[i + 2] || "") && !used[i + 2]) { y = +words[i + 2]; e = i + 3; }
+    else if (year(words[i - 1] || "") && !used[i - 1]) { y = +words[i - 1]; s = i - 1; }
+    const span = startYear => [new Date(startYear, startMonth, 1), new Date(startYear, startMonth + 3, 0)].map(dateKey);
+    let startYear;
+    if (y !== null) startYear = startMonth === 11 ? y - 1 : y;
+    else {
+      const modifier = words[i - 1];
+      startYear = today.getFullYear();
+      if (REL_LEAD.has(modifier)) while (span(startYear)[1] >= day(0)) startYear--;
+      else while (span(startYear)[0] > day(0)) startYear--;
+      if ((REL_LEAD.has(modifier) || ["thi","current"].includes(modifier)) && !used[i - 1]) s = i - 1;
+    }
+    const [from, to] = span(startYear);
+    setDate({ date:"custom", from, to: from <= day(0) && to > day(0) ? day(0) : to });
+    take(s, e);
+  }
+
+  // Clock times: "6am", "6:30 pm".
+  for (let i = 0; i < n; i++) {
+    if (used[i] || covered[i] || !/^\d{1,2}$/.test(words[i]) || +words[i] < 1 || +words[i] > 12) continue;
+    let j = i + 1, pm = null;
+    if (/^\d{2}$/.test(words[j] || "") && +words[j] < 60) j++;
+    if (words[j] === "am" || words[j] === "pm") { pm = words[j] === "pm"; j++; }
+    else if (["a","p"].includes(words[j]) && words[j + 1] === "m") { pm = words[j] === "p"; j += 2; }
+    if (pm === null || !free(i, j)) continue;
+    const hour = `${String(+words[i] % 12 + (pm ? 12 : 0)).padStart(2, "0")}:00`;
+    addValue("hour", resolve("hour", hour), ["at","around"].includes(words[i - 1]) && !used[i - 1] ? i - 1 : i, j);
+  }
+
+  // Numbers with units: trip/hour minimums, size cutoffs and depth, speed, temperature or pressure bands.
+  const numAt = k => {
+    const w = words[k];
+    if (w === undefined || used[k] || covered[k]) return null;
+    if (/^\d+(?:\.\d+)?$/.test(w)) return year(w) ? null : +w;
+    return NUMBER_WORDS[w] ?? null;
+  };
+  const unitAt = k => {
+    const w = words[k];
+    if (w === undefined || used[k]) return null;
+    if (w === "km" && words[k + 1] === "h") return { kind:"speed", unit:"kph", len:2, word:w };
+    if (["degree","deg"].includes(w) && TEMP_SUFFIX[words[k + 1]]) return { kind:"temp", unit:TEMP_SUFFIX[words[k + 1]], len:2, word:w };
+    const u = UNIT_WORDS[w];
+    return u ? { kind:u[0], unit:u[1], len:1, word:w } : null;
+  };
+  const phraseAt = (map, k, before) => {
+    for (let len = 4; len > 0; len--) {
+      const [s, e] = before ? [k - len, k] : [k, k + len];
+      if (free(s, e) && map[phrase(s, e)]) return { kind:map[phrase(s, e)], start:s, end:e };
+    }
+    return null;
+  };
+  const bandReport = (unit, start, end) => {
+    if (unit.word === "fow") return "fow";
+    const allowed = BAND_REPORTS[unit.kind];
+    // A named measurement next to the number ("water temp of 50", "ball depth 40 ft") decides it.
+    for (const step of [-1, 1]) {
+      let k = step < 0 ? start - 1 : end;
+      for (let skipped = 0; skipped < 2 && typeAt(k) === "stop" && !used[k] && !CONSUME.has(words[k]); skipped++) k += step;
+      for (let len = 4; len > 0; len--) {
+        const [s, e] = step < 0 ? [k - len + 1, k + 1] : [k, k + len];
+        const m = free(s, e) && entries.get(phrase(s, e));
+        if (m?.type === "report" && allowed.includes(m.id)) { take(s, e); return m.id; }
+      }
+    }
+    const cues = CONTEXT[unit.kind];
+    for (let d = 1; d <= 3; d++) {
+      let best = null;
+      for (const k of [start - d, end - 1 + d]) {
+        if (k < 0 || k >= n || used[k]) continue;
+        const index = cues.findIndex(([ws]) => ws.includes(words[k]));
+        if (index >= 0 && (!best || index < best.index)) best = { index, k };
+      }
+      if (best) {
+        if (CONSUME.has(words[best.k])) used[best.k] = true;
+        return cues[best.index][1];
+      }
+    }
+    return DEFAULT_BAND[unit.kind];
+  };
+  const bandFor = (id, v, unit) => {
+    for (const name of names(id).values()) {
+      const m = name.match(/^(-?\d+(?:\.\d+)?)–(-?\d+(?:\.\d+)?) °?(\S+)$/);
+      const x = m && (unit ? convertUnitValue(v, unit, m[3]) : v);
+      if (m && x >= +m[1] && x < +m[2]) return name;
+    }
+    return "";
+  };
+  // "ball temp 48", "depth of 40" or "water temp 50 vs 60": a bare number after a measurement name uses that measurement's own unit.
+  let lastBand = null;
+  const namedBefore = k => {
+    if (lastBand && lastBand.end === k - 2 && (STRONG.has(words[k - 1]) || ["or","and","to"].includes(words[k - 1]))) return { id:lastBand.id, start:k };
+    while (k > 0 && ["of","at","around","about","is","was","near"].includes(words[k - 1]) && !used[k - 1]) k--;
+    for (let len = Math.min(4, k); len > 0; len--) {
+      const m = free(k - len, k) && entries.get(phrase(k - len, k));
+      if (m?.type === "report" && BAND_IDS.has(m.id)) return { id:m.id, start:k - len };
+    }
+    return null;
+  };
+  for (let i = 0; i < n; i++) {
+    const lo = numAt(i);
+    if (lo === null) continue;
+    let j = i + 1, hi = null, start = i, cmp = "", named = null;
+    if (RANGE_WORDS.has(words[j]) && numAt(j + 1) !== null) { hi = numAt(j + 1); j += 2; }
+    else if (numAt(j) !== null && (unitAt(j + 1) || words[j + 1] === "plu")) { hi = numAt(j); j += 1; }
+    let post = phraseAt(POSTFIX, j, false);
+    if (post && unitAt(post.end)) { cmp = post.kind; j = post.end; }
+    let unit = unitAt(j);
+    if (!unit) {
+      named = namedBefore(phraseAt(COMPARATORS, i, true)?.start ?? i);
+      if (!named) continue;
+      unit = { kind:"band", unit:"", len:0, word:"" };
+    }
+    j += unit.len;
+    if (!cmp && (post = phraseAt(POSTFIX, j, false))) { cmp = post.kind; j = post.end; }
+    const pre = phraseAt(COMPARATORS, i, true);
+    if (hi !== null && words[i - 1] === "between" && !used[i - 1]) start = i - 1;
+    else if (pre && !cmp) { cmp = pre.kind; start = pre.start; }
+    const withMin = !cmp && words[start - 1] === "with", said = shown(start, j);
+    if (unit.kind === "trips" || unit.kind === "hours") {
+      if (!cmp && !withMin) continue;
+      if (cmp === "max") out.notes.push(`Only minimum trip and hour counts can be set, so “${said}” wasn’t applied.`);
+      else if (unit.kind === "trips") out.minTrips = cmp === "more" ? Math.floor(lo) + 1 : Math.ceil(lo);
+      else out.minHours = lo;
+      take(start, j);
+    } else if (unit.kind === "length") {
+      if (unit.word === "in" && !cmp) continue;
+      sizeCue ||= "length";
+      if (cmp === "max") out.notes.push(`Size cutoffs are minimums, so “${said}” wasn’t applied.`);
+      else {
+        out.threshold = Number(rounded(convertUnitValue(lo, unit.unit, units.fishLength)));
+        if (hi !== null) out.notes.push(`Size cutoffs are minimums, so this counts fish at or above ${out.threshold} ${units.fishLength}.`);
+      }
+      take(start, j);
+    } else if (unit.kind === "weight") {
+      sizeCue = "weight";
+      metricHint = cmp === "max" ? "minWeight" : "maxWeight";
+      out.notes.push(`Size cutoffs use length, so “${said}” wasn’t applied.`);
+      take(start, j);
+    } else {
+      take(start, j);
+      const id = named ? named.id : bandReport(unit, start, j), label = reportLabel(id), said = shown(Math.min(start, named?.start ?? start), j);
+      if (named) take(named.start, start);
+      lastBand = { id, end:j - 1 };
+      if (cmp) {
+        out.notes.push(`“${said}” can’t be used as a range; showing every ${label} band.`);
+        addValue(id, "", start, j);
+        continue;
+      }
+      const band = bandFor(id, hi === null ? lo : (lo + hi) / 2, unit.unit);
+      if (!band) out.notes.push(`No ${label} records cover “${said}”.`);
+      addValue(id, band, start, j);
+    }
+  }
+
+  const rankWord = k => k >= 0 && k < n && (ORDER[words[k]] !== undefined || words[k] === "first" || typeAt(k) === "metric");
+  for (let i = 0; i < n; i++) {
+    if (used[i] || covered[i]) continue;
+    const w = words[i];
+    if (/^\d{1,2}$/.test(w) && +w >= 1 && (rankWord(i - 1) || rankWord(i + 1))) { out.limit = +w; used[i] = true; }
+    else if (NUMBER_WORDS[w] && w !== "one" && rankWord(i - 1)) { out.limit = NUMBER_WORDS[w]; used[i] = true; }
+  }
 
   const matchAt = (i, accept = () => true) => {
-    for (let len = Math.min(longest, words.length - i); len > 0; len--) {
+    for (let len = Math.min(longest, n - i); len > 0; len--) {
       const meaning = free(i, i + len) && entries.get(phrase(i, i + len));
       if (meaning && accept(meaning, i, i + len)) return { meaning, start:i, end:i + len };
     }
     return null;
   };
-  const found = [];
-  // Phrases such as "kept vs released" are names, not head-to-head requests.
-  const connector = w => STRONG.has(w) || w === "or" || w === "and" || w === "compared";
-  for (let i = 0; i < words.length; i++) {
+  // Phrases such as "kept vs released" or "than last year" are names, not head-to-head requests.
+  const connector = w => STRONG.has(w) || ["or","and","compared","than"].includes(w);
+  for (let i = 0; i < n; i++) {
     const hit = matchAt(i, (m, start, end) => m.type === "report" && words.slice(start, end).some(connector));
     if (hit) { found.push(hit); take(hit.start, hit.end); i = hit.end - 1; }
   }
-
   const subjects = [];
-  for (let i = 0; i < words.length; i++) {
+  for (let i = 0; i < n; i++) {
     const hit = matchAt(i, m => m.type === "report");
     if (hit) { subjects.push(hit.meaning.id); i = hit.end - 1; }
   }
-  const names = new Map();
-  let groupNames = null;
-  const namesFor = id => {
-    groupNames ||= statsGroupNameLookup(book, {}, today);
-    if (!names.has(id)) names.set(id, new Map(groupNames(id).map(name => [keyOf(name), name])));
-    return names.get(id);
-  };
-  const subjectWord = i => entries.get(words[i])?.type === "report";
   const pairCandidates = () => {
     const subject = subjects[0], group = catalog.find(d => d.id === subject)?.group;
     const related = PAIR_ORDER.filter(id => catalog.find(d => d.id === id)?.group === group);
     return [...new Set([subject, ...related, ...PAIR_ORDER, ...catalog.map(d => d.id)].filter(id => id && !["season","probe"].includes(id)))];
   };
-  const lookup = (map, key, loose) => {
+  const lookup = (id, key, loose) => {
+    const map = names(id), m = entries.get(key), alias = PAIR_WORDS[id]?.[key];
     if (map.has(key)) return map.get(key);
+    if (alias) return map.get(keyOf(alias)) || alias;
+    if (m?.type === "value" && m.report === id && m.value) return m.value;
+    if (m?.type === "filter" && (FILTER_REPORT[m.key] || m.key) === id && map.has(keyOf(m.value))) return map.get(keyOf(m.value));
     if (!loose) return "";
     const hits = [...map].filter(([name]) => ` ${name} `.includes(` ${key} `));
     return hits.length === 1 ? hits[0][1] : "";
   };
-  function operand(map, side, loose, ci, gap) {
+  const THAN_SKIP = new Set(["report","stop","order","metric","weak"]);
+  function operand(id, side, loose, ci, gap, than) {
     if (side === "left") {
       let end = ci;
-      while (end > 0 && subjectWord(end - 1) && free(end - 1, end)) end--;
+      while (end > 0 && free(end - 1, end) && (than ? THAN_SKIP.has(typeAt(end - 1)) : typeAt(end - 1) === "report")) end--;
       for (const stop of [...new Set([end, ci])]) for (let len = Math.min(6, stop); len > 0; len--) {
-        const name = free(stop - len, stop) && lookup(map, phrase(stop - len, stop), loose);
+        const name = free(stop - len, stop) && lookup(id, phrase(stop - len, stop), loose);
         if (name) return { name, start:stop - len, end:ci };
       }
       return null;
     }
-    const start = ci + gap;
-    for (let len = Math.min(6, words.length - start); len > 0; len--) {
-      const name = free(start, start + len) && lookup(map, phrase(start, start + len), loose);
-      if (name) return { name, start:ci, end:start + len };
+    let start = ci + gap;
+    while (start < n && free(start, start + 1) && typeAt(start) === "stop") start++;
+    for (const from of [...new Set([start, ci + gap])]) for (let len = Math.min(6, n - from); len > 0; len--) {
+      const name = free(from, from + len) && lookup(id, phrase(from, from + len), loose);
+      if (name) return { name, start:ci, end:from + len };
     }
     return null;
   }
-  function resolvePair(ci, gap, strong) {
+  function resolvePair(ci, gap, strong, than) {
+    if (valueEnds.has(ci) && valueStarts.has(ci + gap)) { take(ci, ci + gap); return true; }
     const left = words[ci - 1] || "", right = words.slice(ci + gap, ci + gap + 2);
     if (right[0] === "last" && ["season","year"].includes(right[1])) {
       out.report = "season";
       take(ci, ci + gap + 2);
       const before = phrase(ci - 2, ci);
-      if (before === "this season" || before === "thi season" || before === "thi year") { setDate({ date:"season" }); take(ci - 2, ci); }
+      if (["thi season","thi year"].includes(before)) { setDate({ date:"season" }); take(ci - 2, ci); }
       else if (year(left)) { setDate(yearScope(left)); take(ci - 1, ci); }
       return true;
     }
-    if (year(left) && year(right[0] || "")) {
+    if (year(left) && year(right[0] || "") && free(ci - 1, ci) && free(ci + gap, ci + gap + 1)) {
       take(ci - 1, ci + gap + 1);
       Object.assign(out, { report:"year", a:left, b:right[0] });
       return true;
     }
     for (const loose of [false, true]) for (const id of pairCandidates()) {
-      const map = namesFor(id), l = operand(map, "left", loose, ci, gap), r = l && operand(map, "right", loose, ci, gap);
+      const l = operand(id, "left", loose, ci, gap, than), r = l && operand(id, "right", loose, ci, gap, than);
       if (l && r && l.name !== r.name) {
         Object.assign(out, { report:id, a:l.name, b:r.name });
         take(l.start, r.end);
@@ -274,59 +731,176 @@ export function parseStatsQuery(input, book, today = new Date()) {
     if (!strong) return false;
     take(ci, ci + gap);
     let leftEnd = ci;
-    while (leftEnd > 1 && subjectWord(leftEnd - 1)) leftEnd--;
+    while (leftEnd > 1 && typeAt(leftEnd - 1) === "report") leftEnd--;
     const [li, ri] = [leftEnd - 1, ci + gap];
+    const miss = i => { if (i >= 0 && i < n) { out.missing.push(raw[i]); out.missingAt.push(i); used[i] = true; } };
     for (const id of pairCandidates()) {
-      const map = namesFor(id), l = operand(map, "left", false, ci, gap), r = operand(map, "right", false, ci, gap);
+      const l = operand(id, "left", false, ci, gap, false), r = operand(id, "right", false, ci, gap, false);
       if (!l && !r) continue;
       out.report = id;
-      if (l) { out.missing.push(shown(ri, ri + 1)); take(l.start, ri + 1); }
-      else { out.missing.push(shown(li, li + 1)); take(li, li + 1); take(ci, r.end); }
+      if (l) { miss(ri); take(l.start, ri + 1); }
+      else { miss(li); take(ci, r.end); }
       return true;
     }
-    out.missing.push(...[shown(li, li + 1), shown(ri, ri + 1)].filter(Boolean));
-    [li, ri].forEach(i => { if (i >= 0 && i < words.length) used[i] = true; });
+    [li, ri].forEach(miss);
     return true;
   }
   const comparing = words.some(w => COMPARE_CUES.has(w));
-  for (let i = 1; i < words.length && !out.a && out.report !== "season"; i++) {
+  for (let i = 1; i < n && !out.a && out.report !== "season"; i++) {
     if (used[i]) continue;
     const gap = words[i] === "compared" && ["to","with"].includes(words[i + 1]) ? 2 : 1;
-    const strong = STRONG.has(words[i]) || gap === 2;
-    if ((strong || words[i] === "or" || (words[i] === "and" && comparing)) && resolvePair(i, gap, strong) && strong) break;
+    const strong = STRONG.has(words[i]) || gap === 2, than = words[i] === "than";
+    if ((strong || than || words[i] === "or" || (words[i] === "and" && comparing)) && resolvePair(i, gap, strong, than) && strong) break;
   }
 
-  for (let i = 0; i < words.length; i++) {
+  for (let i = 0; i < n; i++) {
     if (used[i]) continue;
     const hit = matchAt(i);
     if (hit) { found.push(hit); take(hit.start, hit.end); i = hit.end - 1; continue; }
     const families = colorFamilies(raw[i]);
-    if (!/^\d+$/.test(words[i]) && families.length === 1 && families[0] !== "Other") found.push({ meaning:{ type:"filter", key:"lureColor", value:families[0] }, start:i, end:i + 1 });
-    else out.unknown.push(raw[i]);
+    if (year(words[i])) found.push({ meaning:{ type:"date", ...yearScope(words[i]) }, start:i, end:i + 1 });
+    else if (!/^\d/.test(words[i]) && families.length === 1 && families[0] !== "Other") found.push({ meaning:{ type:"filter", key:"lureColor", value:families[0] }, start:i, end:i + 1 });
+    else { out.unknown.push(raw[i]); out.unknownAt.push(i); }
     used[i] = true;
   }
 
-  const reports = [];
-  for (const { meaning, start, end } of found.sort((x, y) => x.start - y.start)) {
-    if (meaning.type === "filter") {
-      if (meaning.key === "method") out.method = meaning.value;
-      else out.filters[meaning.key] = meaning.value;
-    } else if (meaning.type === "date") setDate(meaning);
-    else if (meaning.type === "order") out.ascending = meaning.ascending;
-    else if (meaning.type === "metric" && !out.metric) {
-      Object.assign(out, { metric:meaning.id, metricWords:shown(start, end) });
-      if (meaning.ascending) out.ascending = true;
-    } else if (meaning.type === "report") reports.push({ id:meaning.id, split:SPLIT_CUES.has(words[start - 1]) });
+  const reports = [], values = [];
+  let totalCue = false, weak = null, cue = sizeCue, ordered = null, metricAscending = false, metricRanked = false, extreme = null, orderAt = null;
+  for (const { meaning:m, start, end } of found.sort((x, y) => x.start - y.start)) {
+    if (m.type === "filter") {
+      if (m.key === "method") out.method = m.value;
+      else out.filters[m.key] = m.value;
+    } else if (m.type === "date") setDate(m);
+    else if (m.type === "order") { ordered = m.ascending; orderAt ??= start; }
+    else if (m.type === "extreme") extreme ||= { report:m.report, dir:m.dir, words:shown(start, end) };
+    else if (m.type === "tripLength") { out.tripLength ||= m.dir; totalCue = true; }
+    else if (m.type === "metric" && !out.metric) {
+      Object.assign(out, { metric:m.id, metricWords:shown(start, end) });
+      metricAscending = m.ascending;
+      metricRanked = words.slice(start, end).some(w => ORDER[w] !== undefined);
+    } else if (m.type === "weak") {
+      weak ||= { id:m.id, words:shown(start, end) };
+      if (m.total) totalCue = true;
+    } else if (m.type === "total") totalCue = true;
+    else if (m.type === "cue") cue ||= m.cue;
+    else if (m.type === "report") {
+      reports.push({ id:m.id, split:SPLIT_CUES.has(words[start - 1]) });
+      if (m.cue) cue ||= m.cue;
+    } else if (m.type === "value") values.push(m);
   }
+  if (!out.metric && weak) Object.assign(out, { metric:weak.id, metricWords:weak.words });
+  const lureFilter = ["lure","lureColor","lureType"].some(key => out.filters[key]);
+  const primary = reports.filter(r => !r.split), splits = reports.filter(r => r.split);
   if (!out.report) {
-    const lureFilter = ["lure","lureColor","lureType"].some(key => out.filters[key]);
-    const primary = reports.filter(r => !r.split), splits = reports.filter(r => r.split);
     let choices = (primary.length ? primary : splits).map(r => r.id);
     if (choices.length > 1 && lureFilter) choices = choices.filter(id => id !== "lure");
-    out.report = choices[0] || (out.filters.lureColor || out.filters.lureType ? "lure" : SIZE_METRICS.has(out.metric) ? "sizes" : "");
-    out.split = splits.map(r => r.id).find(id => id !== out.report) || "";
+    out.report = choices[0] || "";
   }
+  // "Highest pressure" with no measure named means the far end of a numbered report, not a ranking.
+  if (!extreme && orderAt !== null && EXTREME_ORDER.has(words[orderAt]) && !out.metric && EXTREME_IDS.has(out.report)) {
+    extreme = { report:out.report, dir:ordered ? -1 : 1, words:`${raw[orderAt]} ${reportLabel(out.report).toLowerCase()}` };
+    ordered = null;
+  }
+  if (extreme) {
+    if (!out.report && !out.a) out.report = extreme.report;
+    if (EXTREME_IDS.has(out.report) && !out.a) {
+      Object.assign(out, { extreme:extreme.dir, extremeWords:extreme.words });
+      out.metric ||= "fish";
+    } else out.notes.push(`“${extreme.words}” only applies to measured reports such as depth, speed or temperature, so it wasn’t applied.`);
+  }
+  out.ascending = metricAscending || ordered === true;
+  // A bare "lures" after "chartreuse vs blue" names the thing, not a second breakdown.
+  const noun = id => (id === "lure" && lureFilter) || new RegExp(`^${id}[A-Z]`).test(out.report);
+  out.split = splits.map(r => r.id).find(id => id !== out.report)
+    || primary.map(r => r.id).find(id => id !== out.report && id !== "sizes" && !noun(id)) || "";
+
+  const [v1, v2] = values;
+  if (!out.a && values.length === 2 && v1.report === v2.report && v1.value && v2.value && v1.value !== v2.value && (!out.report || out.report === v1.report)) {
+    Object.assign(out, { report:v1.report, a:v1.value, b:v2.value });
+  } else for (const v of values) {
+    if (!v.value) { out.report ||= v.report; continue; }
+    if (!out.a && !out.focus && (!out.report || out.report === v.report || out.report === "sizes")) {
+      if (out.report === "sizes" && v.report !== "sizes") out.metric ||= cue === "weight" ? "medianWeight" : "medianLength";
+      Object.assign(out, { report:v.report, focus:v.value });
+      if (out.split === v.report) out.split = "";
+    } else if (!out.splitValue && (!out.split || out.split === v.report) && v.report !== out.report) Object.assign(out, { split:v.report, splitValue:v.value });
+    else out.notes.push(`Only one value can narrow each comparison, so “${v.value}” wasn’t applied.`);
+  }
+
+  if (out.threshold && (!out.metric || out.metric === "fish")) Object.assign(out, { metric:"over", metricWords:out.metricWords || "size cutoff" });
+  out.metric ||= metricHint;
+  // "What percentage of fish were lost" asks for the rate, not the count.
+  const percent = words.some(w => w === "percent" || w === "percentage");
+  if (percent && PERCENT_OF[out.metric]) out.metric = PERCENT_OF[out.metric];
+  else if (percent && !out.metric && (out.report || lureFilter)) out.metric = "catchShare";
+  const ranked = ordered !== null || metricRanked || out.limit > 0;
+  const understood = found.length || out.date || out.threshold || out.minTrips || out.minHours || totalCue;
+  if (!out.report && !out.a && !out.focus && !out.threshold && (!out.metric || TOTAL_METRICS.has(out.metric)) && understood && (totalCue || (!ranked && !lureFilter))) {
+    out.total = true;
+    out.metric ||= out.tripLength ? "hours" : "fish";
+  }
+  if (!out.report && !out.total) {
+    if (out.filters.lureColor || out.filters.lureType) out.report = "lure";
+    else if (SIZE_METRICS.has(out.metric) || out.metric === "over" || cue) out.report = "sizes";
+  }
+  if (cue && !out.metric) out.metric = cue === "weight" ? "medianWeight" : "medianLength";
+  if (cue === "weight" && TO_WEIGHT[out.metric]) out.metric = TO_WEIGHT[out.metric];
+  if (cue === "length" && TO_LENGTH[out.metric]) out.metric = TO_LENGTH[out.metric];
   return out;
+}
+
+// Optimal string alignment distance, cut off once it exceeds the limit.
+function distance(a, b, limit) {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  const d = Array.from({ length:a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    let low = Infinity;
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      low = Math.min(low, d[i][j]);
+    }
+    if (low > limit) return limit + 1;
+  }
+  return d[a.length][b.length];
+}
+function nearest(word, vocabulary) {
+  const limit = word.length >= 9 ? 2 : 1;
+  let best = "", bestDistance = limit + 1, ties = 0;
+  for (const candidate of vocabulary) {
+    const dist = distance(word, candidate, limit);
+    if (dist < bestDistance) { best = candidate; bestDistance = dist; ties = 1; }
+    else if (dist === bestDistance && dist <= limit) ties++;
+  }
+  return bestDistance <= limit && ties === 1 ? best : "";
+}
+const finish = ({ unknownAt, missingAt, ...q }) => q;
+
+/** Turns a typed question into the same settings the Stats controls use. */
+export function parseStatsQuery(input, book, today = new Date()) {
+  const ctx = buildContext(book, today), query = text(input), raw = rawWords(input);
+  const first = parse(query, raw, ctx);
+  // Misspellings are corrected only to a single closest known word, and only if the fix is then understood.
+  const fixes = [];
+  for (const i of [...first.unknownAt, ...first.missingAt]) {
+    const w = raw[i], s = stem(w);
+    if (w.length < 5 || /\d/.test(w) || SAFE.has(s) || ctx.vocabulary.has(s)) continue;
+    const best = nearest(s, ctx.vocabulary);
+    if (best) fixes.push([i, ctx.display.get(best) || best]);
+  }
+  if (!fixes.length) return finish(first);
+  const attempt = chosen => {
+    const fixed = [...raw];
+    for (const [i, word] of chosen) fixed[i] = word;
+    return parse(query, fixed, ctx);
+  };
+  let result = attempt(fixes);
+  const kept = fixes.filter(([i]) => !result.unknownAt.includes(i) && !result.missingAt.includes(i));
+  if (!kept.length) return finish(first);
+  if (kept.length < fixes.length) result = attempt(kept);
+  result.corrections = kept.map(([i, word]) => ({ from:raw[i], to:word }));
+  return finish(result);
 }
 
 /** Example questions built from the most common names in this logbook. */
@@ -338,18 +912,28 @@ export function statsQueryExamples(book) {
   return [
     first ? `top ${first} lures` : "top lures",
     first && second ? `${first} vs ${second} lures` : "best lure colors",
+    species ? `biggest ${species}` : "biggest fish",
     species ? `best time of day for ${species}` : "best time of day",
-    "fish per hour by month this season"
+    "how many fish this year"
   ];
 }
 
 const sample = (m, r) => {
+  const trips = `${r.values.trips} ${r.values.trips === 1 ? "trip" : "trips"}`;
+  if (LENGTH_METRICS.has(m.metric)) return `${r.values.measured} measured, ${trips}`;
+  if (WEIGHT_METRICS.has(m.metric)) return `${r.values.weighed} weighed, ${trips}`;
   const hours = m.columns.find(c => c.id === "hours")?.label.toLowerCase();
-  return [Number.isFinite(r.values.hours) && hours ? `${formatStat(r.values.hours)} ${hours}` : "", `${r.values.trips} ${r.values.trips === 1 ? "trip" : "trips"}`].filter(Boolean).join(", ");
+  return [Number.isFinite(r.values.hours) && hours ? `${formatStat(r.values.hours)} ${hours}` : "", trips].filter(Boolean).join(", ");
 };
 
+/** The far end ("deepest", "coldest") of a report whose group names start with a number, among groups with a value. */
+export function statsExtremeRow(m, dir, rows = m.rows) {
+  const measured = rows.filter(r => Number.isFinite(parseFloat(r.name)) && r.values[m.metric] > 0);
+  return measured.sort((x, y) => dir * (parseFloat(y.name) - parseFloat(x.name)))[0]?.name || "";
+}
+
 /** One plain-language sentence summarizing the visible comparison. */
-export function describeStatsAnswer(m, { a = "", b = "", ascending = false, count = 3, rows = m.rows } = {}) {
+export function describeStatsAnswer(m, { a = "", b = "", ascending = false, count = 3, rows = m.rows, focus = "", lead = "" } = {}) {
   const column = m.columns.find(c => c.id === m.metric);
   if (!m.compareOptions?.length || !m.rows.length || !column) return "No matching records. Try a wider date range or fewer filters.";
   const name = r => r.secondary ? `${r.name} (${r.secondary})` : r.name;
@@ -358,12 +942,51 @@ export function describeStatsAnswer(m, { a = "", b = "", ascending = false, coun
     const [x, y] = [a, b].map(n => m.rows.find(r => r.name === n));
     const part = (n, r) => r ? `${n} ${value(r)} (${sample(m, r)})` : `${n} has no records here`;
     const [vx, vy] = [x, y].map(r => r?.values[m.metric]);
-    const verdict = !Number.isFinite(vx) || !Number.isFinite(vy) ? "" : vx === vy ? " They are even." : ` ${vx > vy ? a : b} is higher.`;
+    const winner = vx > vy ? a : b;
+    const verdict = !Number.isFinite(vx) || !Number.isFinite(vy) ? "" : vx === vy ? " They are even." : ` ${winner.charAt(0).toUpperCase()}${winner.slice(1)} is higher.`;
     return `${column.label}: ${part(a, x)} vs ${part(b, y)}.${verdict}`;
   }
   const ranked = rows.filter(r => Number.isFinite(r.values[m.metric]))
     .sort((x, y) => (ascending ? x.values[m.metric] - y.values[m.metric] : y.values[m.metric] - x.values[m.metric]) || x.name.localeCompare(y.name));
+  if (focus) {
+    const row = rows.find(r => r.name === focus && !r.secondary) || rows.find(r => r.name === focus);
+    if (!row) return `No records for ${focus} in ${m.active.label} for this scope.`;
+    if (!Number.isFinite(row.values[m.metric])) return `No ${column.label} value for ${focus} in this scope.`;
+    const rank = ranked.indexOf(row) + 1, leader = ranked[0];
+    const standing = ranked.length === 1 ? "It’s the only group with a value." : rank === 1 ? `Ranks 1 of ${ranked.length}.`
+      : `Ranks ${rank} of ${ranked.length}; ${name(leader)} ${ascending ? "is lowest" : "leads"} with ${value(leader)}.`;
+    const intro = lead ? `${lead.charAt(0).toUpperCase()}${lead.slice(1)}: ${focus}. ` : "";
+    return `${intro}${column.label} for ${focus}: ${value(row)} (${sample(m, row)}). ${standing}`;
+  }
   if (!ranked.length) return `No group has a recorded ${column.label} value in this scope.`;
+  if (ranked.length === 1) return `${column.label}: ${name(ranked[0])} ${value(ranked[0])} (${sample(m, ranked[0])}).`;
   const top = ranked.slice(0, count).map((r, i) => `${i + 1}. ${name(r)} ${value(r)} (${sample(m, r)})`);
-  return `${ascending ? "Lowest" : "Highest"} ${column.label} of ${ranked.length} ${ranked.length === 1 ? "group" : "groups"}: ${top.join("; ")}.`;
+  // "Longest" and "Shortest" already say which end of the list is first.
+  const plain = (/^max/.test(m.metric) && !ascending) || (/^min/.test(m.metric) && ascending);
+  return `${plain ? "" : ascending ? "Lowest " : "Highest "}${column.label} of ${ranked.length} groups: ${top.join("; ")}.`;
+}
+
+// Leads for totals the closing sentence doesn't already state; a "%" suffix marks percentages.
+const TOTAL_LEADS = { strikes:"Strikes", fishPerHour:"Fish per hour", strikesPerHour:"Strikes per hour", landingPercentage:"Landing rate|%", fishPerTrip:"Fish per trip",
+  skunk:"Skunked trips|%", produce:"Trips with fish|%", kept:"Kept", released:"Released", releaseRate:"Release rate|%" };
+/** Whole-scope totals for count questions such as "how many fish this year"; tripLength 1/-1 adds the longest/shortest trip. */
+export function describeStatsTotals(m, metric = "fish", { tripLength = 0 } = {}) {
+  const t = m.totals, trips = m.trips?.length || 0;
+  if (!t || !trips) return "No matching trips. Try a wider date range or fewer filters.";
+  const [label, suffix = ""] = (TOTAL_LEADS[metric] || "").split("|"), v = t[metric];
+  const lead = !label ? "" : Number.isFinite(v) ? `${label}: ${formatStat(v, suffix)}.`
+    : ["fishPerHour","strikesPerHour"].includes(metric) ? "No timed fishing hours in this scope, so hourly rates aren’t available." : "";
+  const place = x => `${x.date}${text(x.location) ? ` at ${text(x.location)}` : ""}`;
+  const hoursOf = x => m.hoursByTrip?.get(x.id);
+  const timed = tripLength ? m.trips.filter(x => hoursOf(x) > 0) : [];
+  const long = timed.reduce((pick, x) => !pick || tripLength * (hoursOf(x) - hoursOf(pick)) > 0 ? x : pick, null);
+  const tripLine = !tripLength ? "" : !long ? "No timed fishing hours in this scope, so trip lengths aren’t available."
+    : `${tripLength > 0 ? "Longest" : "Shortest"} trip: ${place(long)}, ${formatStat(hoursOf(long))} fishing hours with ${m.fishByTrip?.get(long.id) ?? 0} fish.`;
+  const hours = Number.isFinite(t.hours) ? ` (${formatStat(t.hours)} fishing hours)` : "";
+  const parts = [tripLine, lead, `${t.fish} fish landed and ${t.lost} lost across ${trips} ${trips === 1 ? "trip" : "trips"}${hours}.`];
+  if (t.measured) parts.push(`Longest fish: ${formatStat(t.maxLength)} ${m.units.fishLength}.`);
+  if (t.weighed) parts.push(`Heaviest fish: ${formatStat(t.maxWeight)} ${m.units.fishWeight}.`);
+  const best = m.bestFish > 0 && m.trips.find(x => x.id === m.bestTripId);
+  if (best) parts.push(`Best trip: ${place(best)} with ${m.bestFish} fish.`);
+  return parts.filter(Boolean).join(" ");
 }

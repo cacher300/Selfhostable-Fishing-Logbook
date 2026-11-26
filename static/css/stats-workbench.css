@@ -99,6 +99,7 @@
 .work-bars { display: grid; }
 .work-bar { display: grid; grid-template-columns: minmax(120px,1.1fr) minmax(60px,2fr) minmax(50px,auto); gap: 12px; text-align: left; align-items: center; margin: 0; padding: 10px 6px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--text); background: transparent; }
 .work-bar:hover, .work-table tbody tr:hover { background: var(--panel-soft); }
+.work-bar.is-focus { background: var(--active-bg); }
 .work-bar-name { font-weight: 650; overflow-wrap: anywhere; }
 .work-bar strong, .work-table td { text-align: right; font-variant-numeric: tabular-nums; }
 .work-track { display: block; height: 8px; border-radius: 3px; overflow: hidden; background: var(--line); }
