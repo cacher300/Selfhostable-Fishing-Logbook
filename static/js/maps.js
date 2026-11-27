@@ -11,7 +11,7 @@ import { isUsableCoordinates, isVideoMedia, mediaMarkup, previewImage } from "./
 import { coordinateText } from "./locations.js";
 import { fishingSpotRadiusText } from "./settings-locations.js";
 import { isPolygonSpot } from "./spot-geometry.js";
-import { ensureGreatLakesConditions, greatLakesLayerLabel, GREAT_LAKES_MODEL_BOUNDS } from "./great-lakes-conditions.js";
+import { ensureGreatLakesConditions, greatLakesLayerLabel } from "./great-lakes-conditions.js";
 import { pauseGreatLakesAnimation } from "./great-lakes-animation.js";
 import { positionLabel, profileActionHtml } from "./cards.js";
 import { addMeasureControl, isMeasuring } from "./measure.js";
@@ -840,30 +840,14 @@ export function refreshFishMapLegend() {
 
 
 const MAP_DEPTH_CONTOURS_STORAGE_KEY = "logbook.mapDepthContours";
+// Full-resolution contour extents with a small shoreline margin, not model bounds.
 const MAP_DEPTH_CONTOUR_LAKES = Object.freeze({
-  erie: [[41.0, -84.0008333333333], [43.0008333332533, -78.00000000024001]],
-  huron: [[43.0, -84.5008333333333], [46.5008333331933, -79.6800000001928]],
-  michigan: [[41.62, -88.0008333333333], [46.0908333331545, -84.50000000014]],
-  ontario: [[43.15, -79.90083333333331], [44.2508333332893, -76.05000000015401]],
-  superior: [[46.0, -92.2008333333333], [49.5008333331933, -84.000000000328]]
+  erie: [[41.35, -83.60], [42.95, -78.83]],
+  huron: [[42.98, -84.53], [46.52, -79.65]],
+  michigan: [[41.60, -88.03], [46.12, -84.47]],
+  ontario: [[43.13, -79.92], [44.28, -76.03]],
+  superior: [[46.41, -92.13], [49.01, -84.33]]
 });
-
-function mapCenterDepthContourLake(center) {
-  const inModelBounds = (model) => {
-    const [[south, west], [north, east]] = GREAT_LAKES_MODEL_BOUNDS[model];
-    return center.lat >= south && center.lat <= north && center.lng >= west && center.lng <= east;
-  };
-  // NOAA's LOOFS rectangle reaches west into Georgian Bay. Resolve its
-  // overlap with LMHOFS as Huron before falling back to Ontario.
-  if (center.lat >= 46.5 && inModelBounds("LSOFS")) return "superior";
-  if (center.lat < 43 && inModelBounds("LEOFS")) return "erie";
-  if (inModelBounds("LMHOFS")) return center.lng < -84.75 ? "michigan" : "huron";
-  if (center.lat >= 43 && inModelBounds("LOOFS")) return "ontario";
-  return Object.entries(MAP_DEPTH_CONTOUR_LAKES).find(([, bounds]) =>
-    center.lat >= bounds[0][0] && center.lat <= bounds[1][0]
-      && center.lng >= bounds[0][1] && center.lng <= bounds[1][1]
-  )?.[0] || null;
-}
 
 function savedMapDepthContours() {
   try { return localStorage.getItem(MAP_DEPTH_CONTOURS_STORAGE_KEY) === "true"; }
@@ -875,7 +859,7 @@ function saveMapDepthContours(show) {
   catch { /* The local contours still work without browser storage. */ }
 }
 
-function setupMapPageDepthContours(map) {
+export function setupMapPageDepthContours(map) {
   if (!map || map._logbookDepthContoursReady) return;
   map._logbookDepthContoursReady = true;
   const control = els.mapDepthContoursToggle;
@@ -939,12 +923,8 @@ function setupMapPageDepthContours(map) {
     if (!visible) { clear(); setStatus(""); return; }
 
     const viewport = map.getBounds();
-    const center = map.getCenter();
     const intersects = (bounds) => viewport.intersects(L.latLngBounds(bounds[0], bounds[1]));
-    const focused = mapCenterDepthContourLake(center);
-    const lakes = map.getZoom() <= 6
-      ? Object.entries(MAP_DEPTH_CONTOUR_LAKES).filter(([, bounds]) => intersects(bounds)).map(([lake]) => lake)
-      : (focused ? [focused] : []);
+    const lakes = Object.entries(MAP_DEPTH_CONTOUR_LAKES).filter(([, bounds]) => intersects(bounds)).map(([lake]) => lake);
     if (!lakes.length) {
       clear();
       setStatus("Move the map over a Great Lake to load depth contours.");

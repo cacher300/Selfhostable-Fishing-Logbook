@@ -275,6 +275,42 @@ export function renderReportSetupTable(trip) {
   return html`<section class="report-setup-section"><div class="report-section-title"><h3>Setup details</h3></div><div class="report-table-scroll" tabindex="0" aria-label="Setup details. Scroll horizontally for more columns."><table class="report-catch-table report-setup-table"><thead><tr>${joinHtml(visibleColumns.map((label) => html`<th scope="col"><span>${label}</span></th>`), "")}</tr></thead><tbody>${rows.length ? joinHtml(rowValues.map((row) => html`<tr>${joinHtml(visibleIndexes.map((index) => html`<td>${reportText(row[index])}</td>`), "")}</tr>`), "") : html`<tr><td colspan="${visibleColumns.length}" class="report-empty-row">No setup lines were logged for this trip.</td></tr>`}</tbody></table></div></section>`;
 }
 
+const liveEventKindLabels = {
+  "trip-started": "Started", "trip-ended": "Ended", catch: "Catch", lost: "Lost", "setup-added": "Setup added",
+  "setup-changed": "Setup changed", "location-changed": "Location", "conditions-changed": "Conditions", note: "Note",
+  photo: "Photo", "technique-changed": "Technique", paused: "Paused", resumed: "Resumed"
+};
+
+export function reportLiveEvents(trip) {
+  const minutes = (value) => {
+    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : Number.POSITIVE_INFINITY;
+  };
+  return (Array.isArray(trip?.liveEvents) ? trip.liveEvents : [])
+    .filter((event) => event && typeof event === "object" && (event.title || event.kind))
+    .map((event, index) => ({ event, index }))
+    .sort((a, b) => (minutes(a.event.time) - minutes(b.event.time)) || (a.index - b.index))
+    .map(({ event }) => event);
+}
+
+export function renderReportLiveLog(trip) {
+  const events = reportLiveEvents(trip);
+  if (!events.length) return "";
+  const status = { active: "Recording in progress", paused: "Recording paused", completed: "Recording completed" }[trip.liveStatus] || "";
+  return html`<section class="report-live-log-section">
+    <div class="report-section-title"><h3>Live trip log</h3>${status ? html`<p class="report-live-log-status">${status}</p>` : ""}</div>
+    <ol class="report-live-log" aria-label="Events recorded during the live trip">${joinHtml(events.map((event) => {
+      const kind = String(event.kind || "");
+      const coordinates = kind === "location-changed" ? "" : reportCoordinates(event);
+      return html`<li class="report-live-event live-event-${kind}">
+        <span class="report-live-event-time">${event.time ? formatTimelineDisplayTime(event.time) : "—"}</span>
+        <span class="report-live-event-kind">${liveEventKindLabels[kind] || displayTitleText(kind.replaceAll("-", " ")) || "Event"}</span>
+        <span class="report-live-event-copy"><strong>${displaySentenceText(event.title || "")}</strong>${event.detail ? html`<span>${displaySentenceText(event.detail)}</span>` : ""}${coordinates ? html`<span class="report-live-event-coords">${coordinates}</span>` : ""}</span>
+      </li>`;
+    }), "")}</ol>
+  </section>`;
+}
+
 export function renderTripReport(trip) {
   const species = tripSpeciesSummary(trip);
   const landed = (trip.catches || []).reduce((total, item) => total + fishCount(item), 0);
@@ -301,6 +337,7 @@ export function renderTripReport(trip) {
     ${isTrollingTripRecord(trip) ? html`<section class="report-spread"><div class="report-section-title"><h3>Trolling spread</h3></div>${renderTrollingSpread(trip)}</section>` : ""}
     ${renderReportSetupTable(trip)}
     ${renderReportTimeline(trip)}
+    ${renderReportLiveLog(trip)}
     ${mapRecords.length ? html`<section class="report-map-section"><div class="report-section-title"><h3>Fish map</h3></div><div class="summary-map-tools"><label><span>Species</span><select id="tripSummaryMapFilter"></select></label></div><div id="tripSummaryMap" class="fish-map trip-summary-map"></div></section>` : ""}
     <section class="report-photos"><h3>Photos</h3>${summaryPhotoGrid(trip.notePhotos || [], "No trip photos", { compact: true, openable: true })}</section>
     <div id="catchDetailHost"></div>

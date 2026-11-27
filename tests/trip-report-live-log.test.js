@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { installBrowserEnv } from "./helpers/browser-env.mjs";
+
+installBrowserEnv();
+const { defaults } = await import("../static/js/app-defaults.js");
+const { setState } = await import("../static/js/app-state.js");
+const { renderReportLiveLog, reportLiveEvents } = await import("../static/js/trip-report.js");
+setState(structuredClone(defaults));
+
+const mobileTrip = {
+  liveStatus: "completed",
+  liveEvents: [
+    { id: "e3", kind: "catch", time: "07:15", title: "Lake Trout landed", detail: "Port Rigger", coordinates: { latitude: 43.25, longitude: -79.1 } },
+    { id: "e1", kind: "trip-started", time: "06:02", title: "Trip started", detail: "Lake Ontario · Trolling" },
+    { id: "e2", kind: "paused", time: "06:40", title: "Trip paused" },
+    { id: "e4", kind: "location-changed", time: "07:30", title: "Location updated", detail: "43.25000, -79.10000", coordinates: { latitude: 43.25, longitude: -79.1 } },
+    { id: "e5", kind: "trip-ended", time: "11:00", title: "Trip ended", detail: "1 landed · 0 lost" },
+  ],
+};
+
+assert.deepEqual(reportLiveEvents(mobileTrip).map((event) => event.id), ["e1", "e2", "e3", "e4", "e5"]);
+
+const markup = String(renderReportLiveLog(mobileTrip));
+assert.match(markup, /Live trip log/);
+assert.match(markup, /Recording completed/);
+assert.match(markup, /Lake Trout landed/);
+assert.match(markup, />Paused</);
+assert.equal(markup.match(/43\.25000, -79\.10000/g).length, 2, "location events do not repeat coordinates already in their detail");
+assert.ok(markup.indexOf("Trip started") < markup.indexOf("Trip ended"));
+
+assert.equal(String(renderReportLiveLog({})), "");
+assert.equal(String(renderReportLiveLog({ liveEvents: [] })), "");
