@@ -282,7 +282,7 @@ function renderFields() {
       </div>
     `}
     ${radius ? html`
-      <label for="fishingAreaRadius"><span>${kind === "home" ? "Privacy radius" : "Radius"} <output id="fishingAreaRadiusValue">${radiusControl.text(draft.radiusMeters)}</output></span><input id="fishingAreaRadius" type="range" min="${radius.min}" max="${radius.max}" step="${radius.step}" value="${radiusControl.display(draft.radiusMeters)}" /></label>
+      <label for="fishingAreaRadius"><span>Radius <output id="fishingAreaRadiusValue">${radiusControl.text(draft.radiusMeters)}</output></span><input id="fishingAreaRadius" type="range" min="${radius.min}" max="${radius.max}" step="${radius.step}" value="${radiusControl.display(draft.radiusMeters)}" /></label>
     ` : html`
       <p class="fishing-area-hint">Numbered pins match the corner list. Tap to add corners or drag a pin to move it; both snap to nearby area corners. At least three corners are required.</p>
       ${defaults.drifts.some(drift => drift.id === draft.id) ? html`<button type="button" class="button secondary" data-use-starter-boundary>Preview updated Niagara outline</button>` : ""}

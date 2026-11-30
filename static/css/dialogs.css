@@ -75,11 +75,13 @@
   color: var(--text);
 }
 
-.table-sort-button span {
+.table-sort-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table-sort-button > .sort-icon {
   color: var(--green-dark);
-  flex: 0 0 auto;
-  font-size: 13px;
-  line-height: 1;
 }
 
 .table-row:not(.header):hover {

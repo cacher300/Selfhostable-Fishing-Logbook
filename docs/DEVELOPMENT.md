@@ -36,6 +36,10 @@ npm run build:watch    # rebuild on change while developing
 node scripts/build-frontend.mjs --production   # what the Docker image ships
 ```
 
+Use text or SVG icons rather than emoji in the UI. Keep sort arrows beside
+their column labels in a single row, including when a label wraps. Use the
+shared `sortIndicator` for sortable headers.
+
 `static/dist/manifest.json` maps `app.js`/`app.css` to content-hashed URLs that
 the templates read through `asset_url()`; there are no hand-maintained `?v=`
 strings. `static/dist/` and `standalone.html` are generated and not committed.

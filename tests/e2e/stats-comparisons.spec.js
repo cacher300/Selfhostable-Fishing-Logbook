@@ -93,7 +93,13 @@ test.describe("stats comparisons", () => {
     const trends = page.locator("#statsTimeTrends");
     await expect(trends.locator("h3")).toHaveText(["Fish / hr over time","Average weight over time","Fishing hours over time","Landed fish over time"]);
     await expect(trends.locator("svg")).toHaveCount(4);
+    await expect(trends.locator("figcaption")).toHaveCount(0);
+    await expect(trends.locator(".work-line-y-title")).toHaveText(["Fish / hr","Weight (lb)","Hours","Fish"]);
+    await expect(trends.locator(".work-line-x-title")).toHaveText(["Date","Date","Date","Date"]);
     await expect(trends.locator("svg").first().locator("circle")).toHaveCount(3);
+    const medianWeightCard = page.locator("#basicStatsHighlights .metric-card").filter({has:page.getByText("Median weight",{exact:true})});
+    await expect(medianWeightCard).toHaveCount(1);
+    await expect(medianWeightCard.locator("small")).toHaveCount(0);
     expect(await page.locator("#basicStatsPanel").evaluate(el => el.open)).toBe(false);
     for (const width of [1440,390]) {
       await page.setViewportSize({width,height:900});
@@ -124,12 +130,15 @@ test.describe("stats comparisons", () => {
     await resetLogbook(page,document);
     await stubExternalApis(page);
     await page.goto("/stats?tab=advanced&compare=lureType");
+    const compare = page.locator("#statsCompareBySelect");
     const select = page.getByLabel("Show subtypes for");
     const results = page.locator("#comparisonBuilderTable");
+    await expect(compare.locator('option[value="lureType"]')).toHaveCount(1);
+    await expect(compare.locator('option[value="lureSubtype"]')).toHaveCount(0);
     await expect(select).toHaveValue("");
     await expect(select.locator("option")).toHaveText(["All lure types","Meat Rig","Soft Plastic"]);
     await select.selectOption("Soft Plastic");
-    await expect(page.locator("#statsCompareBySelect")).toHaveValue("lureType");
+    await expect(compare).toHaveValue("lureType");
     await expect(results).toContainText("Paddle Tail");
     await expect(results).toContainText("Tube");
     await expect(results).not.toContainText("Herring");
@@ -282,7 +291,14 @@ test.describe("stats comparisons", () => {
     const head = name => rail.getByRole("columnheader",{name,exact:true});
     const labels = rail.getByRole("rowheader");
     await expect(head("Fish / hr")).toHaveAttribute("aria-sort","descending");
+    await expect(head("Fish / hr").locator(".sort-icon-down")).toHaveCSS("display","inline");
     expect(await rail.locator("thead button").count()).toBe(await rail.locator("thead th").count());
+    expect(await rail.locator("thead button").evaluateAll(buttons => buttons.every(button => {
+      const label = button.querySelector("span")?.getBoundingClientRect();
+      const arrow = button.querySelector("svg")?.getBoundingClientRect();
+      return label && arrow && arrow.width > 0 && arrow.left >= label.right &&
+        arrow.top < label.bottom && arrow.bottom > label.top;
+    }))).toBe(true);
     const sample = head("Sample").getByRole("button");
     await sample.click();
     const offset = await rail.evaluate(el => el.scrollLeft);

@@ -100,8 +100,8 @@
 .workbench .basic-ranking-header h5 { font-size: 14px; font-weight: 800; }
 .basic-ranking-header span { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .basic-ranking-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
-.basic-expand { min-height: 36px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--blue); font-size: 12px; font-weight: 700; cursor: pointer; }
-.basic-expand:hover { background: var(--panel); }
+.basic-expand { min-height: 36px; padding: 6px 9px; border: 0; background: transparent; color: var(--blue); font-size: 12px; font-weight: 700; cursor: pointer; }
+.basic-expand:hover { color: var(--text); text-decoration: underline; }
 .basic-ranking-dialog { width: min(960px, calc(100vw - 32px)); background: var(--panel); color: var(--text); }
 .basic-ranking-dialog .dialog-header p { margin-top: 4px; color: var(--muted); font-size: 13px; }
 .basic-table-scroll { overflow-x: auto; padding: 0 14px; }
@@ -154,18 +154,13 @@
 .work-table table { width: max-content; border-collapse: collapse; font-size: 13px; }
 .work-table :is(th,td) { border-bottom: 1px solid var(--line); padding: 9px; white-space: nowrap; }
 .work-table thead th { padding: 0; text-align: right; color: var(--muted); }
-.work-sort { width: 100%; min-height: 44px; padding: 6px 9px; border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.work-sort { display: flex; align-items: center; justify-content: flex-end; gap: 4px; width: 100%; min-height: 44px; padding: 6px 9px; border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.work-sort > span { min-width: 0; }
+th:first-child > .work-sort { justify-content: flex-start; }
 .work-sort:hover, .work-sort:focus-visible { background: var(--panel-soft); color: var(--text); }
 .work-sort:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-.work-sort span { display: inline-block; width: 1em; margin-left: .25em; text-align: center; }
-.work-sort span::before { content: "↕"; }
-.work-table th[aria-sort] .work-sort { color: var(--active-text); }
-.work-table th[aria-sort="ascending"] .work-sort span::before { content: "↑"; }
-.work-table th[aria-sort="descending"] .work-sort span::before { content: "↓"; }
+:is(.work-table, .basic-table) th[aria-sort] .work-sort { color: var(--active-text); }
 .basic-table .work-sort { min-height: 36px; padding: 0; }
-.basic-table th[aria-sort] .work-sort { color: var(--active-text); }
-.basic-table th[aria-sort="ascending"] .work-sort span::before { content: "↑"; }
-.basic-table th[aria-sort="descending"] .work-sort span::before { content: "↓"; }
 .work-table td small { display: block; color: var(--muted); font-size: 11px; }
 .work-table tr > :first-child { text-align: left; position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: min(8rem, 40cqi); max-width: min(220px, 40cqi); white-space: normal; overflow-wrap: anywhere; }
 .work-table tbody tr:is(:hover, :focus-within) > :first-child { background: var(--panel-soft); }
@@ -187,6 +182,12 @@
 .work-line-x-labels .start { transform: translateX(0); }
 .work-line-x-labels .center { transform: translateX(-50%); }
 .work-line-x-labels .end { transform: translateX(-100%); }
+.work-line-labeled { --axis-gutter: 70px; }
+.work-line-labeled .work-line-chart, .work-line-labeled .work-line-x-title { margin-left: var(--axis-gutter); }
+.work-line-labeled .work-line-y-labels span { left: auto; right: calc(100% + 8px); width: auto; }
+.work-line-y-title, .work-line-x-title { color: var(--text); font-size: 12px; font-weight: 600; }
+.work-line-y-title { position: absolute; left: calc(-1 * var(--axis-gutter)); top: 41.18%; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; white-space: nowrap; }
+.work-line-x-title { text-align: center; }
 .work-line g polyline { stroke: var(--series, var(--green)); }
 .work-line g circle { fill: var(--series, var(--green)); }
 .work-line-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }

@@ -218,7 +218,7 @@ const sizeMeasures = ["medianLength","meanLength","minLength","maxLength","media
 const metricLabels = { fish: "Landed", lost: "Lost", strikes: "Logged strikes", trips: "Trips", hours: "Hours", timedTrips: "Timed trips",
   fishPerHour: "Fish / hour", strikesPerHour: "Strikes / hour", timedFish: "Landed on timed effort", timedStrikes: "Strikes on timed effort",
   landingPercentage: "Landing %", fishPerTrip: "Fish / trip", strikesPerTrip: "Strikes / trip", skunk: "Skunk %", produce: "Trips producing %", released: "Released", kept: "Kept",
-  releaseRate: "Released %", targetRate: "Target success %", catchShare: "Catch share %", timedCatchShare: "Timed catch share %", timeShare: "Effort share %", efficiencyIndex: "Timed catch / effort share",
+  releaseRate: "Released %", targetRate: "Target species success %", catchShare: "Catch share %", timedCatchShare: "Timed catch share %", timeShare: "Effort share %", efficiencyIndex: "Timed catch / effort share",
   sole: "Sole producer trips", quiet: "Quiet while others hit", measured: "Lengths logged", weighed: "Weights logged", over: "At / above size %", under: "Under size %",
   overWeight: "At / above weight %", underWeight: "Under weight %",
   readings: "Readings", temperature: "Mean", minTemp: "Minimum", maxTemp: "Maximum" };
@@ -551,25 +551,46 @@ export function buildBasicStats(book, scope = {}, today = new Date()) {
   const speciesCount = breakdowns[0].rows.filter(row => row.name !== "Unidentified").length;
   const timeline = [...days.values()].sort((a,b) => a.date.localeCompare(b.date)).map(day => ({
     key:day.date, name:day.date, secondary:"", tripIds:day.tripIds,
-    values:{fish:day.fish, hours:day.hours, fishPerHour:ratio(day.timedFish,day.hours), meanWeight:ratio(day.totalWeight,day.weighed)}
+    values:{fish:day.fish, hours:day.hours, fishPerHour:ratio(day.timedFish,day.hours), meanWeight:ratio(day.totalWeight,day.weighed), weighed:day.weighed}
   }));
   return { ...overview, breakdowns, daysFished, ...sizes, mostProductiveTrips, lureStats, speciesCount, timeline,
     speciesWeights:[...speciesWeights.values()].map(row => ({ ...row, averageWeight:row.totalWeight / row.weighed })),
     topMonth:busiest(monthName, day => day.getMonth()), topWeekday:busiest(weekdayName, day => (day.getDay() + 6) % 7), peakHour };
 }
-export const basicTrendCharts = model => [
-  {id:"fishPerHour",label:"Fish / hr over time",unit:"Fish / hr"},
-  {id:"meanWeight",label:"Average weight over time",unit:model.units.fishWeight},
-  {id:"hours",label:"Fishing hours over time",unit:"Hours"},
-  {id:"fish",label:"Landed fish over time",unit:"Fish"}
-].map(chart => ({...chart,rows:model.timeline}));
+export const basicTrendCharts = model => {
+  let fish = 0, hours = 0, timedFish = 0, totalWeight = 0, weighed = 0;
+  const cumulativeRows = model.timeline.map(row => {
+    fish += row.values.fish;
+    if (row.values.hours != null) {
+      hours += row.values.hours;
+      if (row.values.fishPerHour != null) timedFish += row.values.fishPerHour * row.values.hours;
+    }
+    if (row.values.weighed > 0) {
+      totalWeight += row.values.meanWeight * row.values.weighed;
+      weighed += row.values.weighed;
+    }
+    return {...row,values:{
+      ...row.values,
+      fish,
+      hours:row.values.hours == null ? null : hours,
+      fishPerHour:row.values.hours == null ? null : ratio(timedFish,hours),
+      meanWeight:weighed ? ratio(totalWeight,weighed) : null
+    }};
+  });
+  return [
+  {id:"fishPerHour",label:"Fish / hr to date",unit:"Fish / hr"},
+  {id:"meanWeight",label:"Average weight to date",unit:model.units.fishWeight},
+  {id:"hours",label:"Cumulative fishing hours over time",unit:"Hours"},
+  {id:"fish",label:"Cumulative landed fish over time",unit:"Fish"}
+  ].map(chart => ({...chart,rows:cumulativeRows}));
+};
 const basicPrimary = { landed: row => row.fish, lost: row => row.lost, bites: row => row.fish + row.lost };
 const plural = (count, word) => `${formatStat(count)} ${word}${count === 1 ? "" : "s"}`;
 
 export function basicSizeStats(model, hideEmpty = false) {
   const v = model.totals;
   const stat = (label, value, key, detail) => value == null
-    ? { label, value:"—", detail:"" }
+    ? { label, value:"None", detail:"" }
     : { label, value:`${formatStat(value)} ${model.units[key]}`, detail };
   const record = (label, fish, key) => stat(label, fish?.value, key, [fish?.species, shortDate(fish?.date)].filter(Boolean).join(" · "));
   return [
@@ -579,9 +600,9 @@ export function basicSizeStats(model, hideEmpty = false) {
     stat("Average weight", v.meanWeight, "fishWeight", `${v.weighed} weighed`),
     record("Shortest fish", model.shortest, "fishLength"),
     record("Lightest fish", model.lightest, "fishWeight"),
-    stat("Median length", v.medianLength, "fishLength", "Middle recorded length"),
-    stat("Median weight", v.medianWeight, "fishWeight", "Middle recorded weight")
-  ].filter(item => !hideEmpty || item.value !== "—");
+    stat("Median length", v.medianLength, "fishLength", ""),
+    stat("Median weight", v.medianWeight, "fishWeight", "")
+  ].filter(item => !hideEmpty || item.value !== "None");
 }
 
 export function basicPatternStats(model, hideEmpty = false) {
@@ -590,16 +611,16 @@ export function basicPatternStats(model, hideEmpty = false) {
   const busiest = period => period ? `${formatStat(period.fish)} landed · ${plural(period.trips,"trip")}` : "";
   const averageTrip = ratio(v.hours ?? 0, v.timedTrips);
   return [
-    ["Species landed", model.speciesCount, formatStat(model.speciesCount), topSpecies ? `Most landed: ${topSpecies.name}` : ""],
+    ["Species landed", model.speciesCount, formatStat(model.speciesCount), topSpecies?.name || ""],
     ["Top month", model.topMonth?.fish, model.topMonth?.name, busiest(model.topMonth)],
     ["Top weekday", model.topWeekday?.fish, model.topWeekday?.name, busiest(model.topWeekday)],
-    ["Peak bite hour", peak?.bites, peak ? hourLabel(peak.hour) : "", peak ? `${formatStat(peak.bites)} of ${plural(peak.total,"timed bite")}` : ""],
+    ["Peak bite hour", peak?.bites, peak ? hourLabel(peak.hour) : "", peak ? `${formatStat(peak.bites)} of ${formatStat(peak.total)} ${peak.total === 1 ? "catch" : "catches"}` : ""],
     ["Average trip", averageTrip, averageTrip == null ? "" : `${formatStat(averageTrip)} h`, `Across ${plural(v.timedTrips,"timed trip")}`],
-    ["Target success", v.targetRate, formatStat(v.targetRate,"%"), "Trips that landed their target"],
+    ["Target species success", v.targetRate, formatStat(v.targetRate,"%"), "Trips that landed their target"],
     ["Release rate", v.releaseRate, formatStat(v.releaseRate,"%"), `${formatStat(v.released)} of ${formatStat(v.fish)} landed fish`],
     ["Strikes / hour", v.strikesPerHour, formatStat(v.strikesPerHour), "Landed + lost on timed effort"]
   ].filter(([, raw]) => !hideEmpty || nonzero(raw))
-    .map(([label, , value, detail]) => !value || value === "—" ? { label, value:"—", detail:"" } : { label, value, detail });
+    .map(([label, , value, detail]) => !value || value === "None" ? { label, value:"None", detail:"" } : { label, value, detail });
 }
 
 export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}) {
@@ -698,6 +719,7 @@ export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
   const { c, facts, seasonFacts, seasonLabels, overview } = scopedStats(book, scope, today, true);
   const methods = valueOf(scope.method) ? [scope.method] : usedStatsMethods(book.trips || []);
   const reports = catalog.filter(d => !d.modes || methods.some(m => supports(d,m)));
+  const compareOptions = reports.filter(report => report.id !== "lureSubtype");
   const requestedReport = reports.find(x => x.id === opts.report);
   const defaultReport = reportForMethod(scope.method);
   const reportFactsFor = report => report.id === "season" ? seasonFacts : facts;
@@ -714,20 +736,19 @@ export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
   const evaluate = (report, split = null, reportOptions = opts) => reportRows(reportFactsFor(report),reportDimension(report),split,c,reportOptions);
   const independentOptions = { ...opts, a:"", b:"", matched:false, minTrips:0, minHours:0, maxTrips:0, maxHours:0 };
   const groupCounts = new Map(reports.map(report => [report, evaluate(report,null,independentOptions).rows.length]));
-  const withData = reports.filter(report => groupCounts.get(report) > 0);
+  const withData = compareOptions.filter(report => groupCounts.get(report) > 0);
   const comparable = withData.filter(report => groupCounts.get(report) > 1);
   const d = requestedReport
     || comparable.find(report => report.id === defaultReport)
     || comparable[0]
     || withData.find(report => report.id === defaultReport)
     || withData[0]
-    || reports[0];
-  const compareOptions = reports;
+    || compareOptions[0];
   const special = ["target","season","sizes","angler","probe"];
   const splitCandidates = special.includes(d.id) ? [] : reports.filter(report => report !== d && !(d.id === "lureType" && opts.lureSubtypeType && report.id === "lureSubtype") && !special.includes(report.id)
     && !(d.kind === "window" && report.kind === "window")
     && (!d.modes || !report.modes || d.modes.some(method => report.modes.includes(method))));
-  const splits = withData.includes(d) ? splitCandidates : [];
+  const splits = groupCounts.get(d) > 0 ? splitCandidates : [];
   const split = splits.find(report => report.id === opts.split) || null;
   // A multi-year custom range can overlap its own comparison period.
   const reportFacts = reportFactsFor(d);
@@ -764,7 +785,7 @@ export function buildCatchList(book, scope = {}, opts = {}, today = new Date()) 
   return { ...overview, fish, unmeasured };
 }
 export function formatStat(value, label = "") {
-  if (!Number.isFinite(value)) return "—";
+  if (!Number.isFinite(value)) return "None";
   const display = rounded(value);
   return `${display === "0" && value !== 0 ? (value > 0 ? "<0.01" : ">-0.01") : display}${label.includes("%") ? "%" : ""}`;
 }
@@ -973,18 +994,18 @@ export function overviewStats(model, hideEmpty = false) {
     ["Landing rate", v.landingPercentage, "Landed / logged strikes", "%"], ["Skunk rate", v.skunk, "Trips with no landed fish", "%"],
     ["Best trip", model.bestFish, best?.date || "No trips in scope"]
   ].filter(([,value]) => !hideEmpty || nonzero(value)).map(([label,value,detail,unit]) => ({ label, value: formatStat(value,unit), detail }));
-  const sizeValue = (value, unit) => value == null ? "—" : `${formatStat(value)} ${unit}`;
-  const sizeRange = (min, max, unit) => min == null || max == null ? "—" : `${formatStat(min)}–${formatStat(max)} ${unit}`;
+  const sizeValue = (value, unit) => value == null ? "None" : `${formatStat(value)} ${unit}`;
+  const sizeRange = (min, max, unit) => min == null || max == null ? "None" : `${formatStat(min)}–${formatStat(max)} ${unit}`;
   if (v.measured > 0) stats.push(
     { label: "Length measurements", value: formatStat(v.measured), detail: "Landed catch rows with a recorded length" },
     { label: "Average length", value: sizeValue(v.meanLength, model.units.fishLength), detail: "Mean of recorded lengths" },
-    { label: "Median length", value: sizeValue(v.medianLength, model.units.fishLength), detail: "Middle recorded length" },
+    { label: "Median length", value: sizeValue(v.medianLength, model.units.fishLength), detail: "" },
     { label: "Length range", value: sizeRange(v.minLength, v.maxLength, model.units.fishLength), detail: "Shortest to longest recorded" }
   );
   if (v.weighed > 0) stats.push(
     { label: "Weight measurements", value: formatStat(v.weighed), detail: "Landed catch rows with a recorded weight" },
     { label: "Average weight", value: sizeValue(v.meanWeight, model.units.fishWeight), detail: "Mean of recorded weights" },
-    { label: "Median weight", value: sizeValue(v.medianWeight, model.units.fishWeight), detail: "Middle recorded weight" },
+    { label: "Median weight", value: sizeValue(v.medianWeight, model.units.fishWeight), detail: "" },
     { label: "Weight range", value: sizeRange(v.minWeight, v.maxWeight, model.units.fishWeight), detail: "Lightest to heaviest recorded" }
   );
   return stats;

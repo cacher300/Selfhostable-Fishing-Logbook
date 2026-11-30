@@ -240,7 +240,7 @@ add("Fish & size", "fish", [
   ["fishWeightBand", "Weight distribution", (t, r, c) => sizeBand(r, c, "weight", "fishWeight", { lb:1, kg:0.5 }), "histogram"],
   ["catchTarget", "Target vs. incidental catch", (t, r) => !r.lost && t.targetSpecies && t.targetSpecies !== "Anything" && r.species ? r.species === t.targetSpecies ? "Target" : "Incidental" : ""]
 ]);
-add("Fish & size", "trip", [["target", "Target success", t => t.targetSpecies && t.targetSpecies !== "Anything" ? t.targetSpecies : "", "table"]]);
+add("Fish & size", "trip", [["target", "Target species success", t => t.targetSpecies && t.targetSpecies !== "Anything" ? t.targetSpecies : "", "table"]]);
 add("Water & people", "trip", [
   ["location", "Waterbody", (t, r, c) => waterbody(t, c)], ["launch", "Launch", (t, r, c) => launch(t, c)],
   ["method", "Fishing method", t => t.method], ["expedition", "Expedition", (t, r, c) => c.label("expeditions", t.expeditionId)],

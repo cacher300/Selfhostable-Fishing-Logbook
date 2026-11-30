@@ -11,6 +11,18 @@ const line = (id,lureId,startTime,endTime,extra = {}) => ({id,lureId,startTime,e
 const run = (b, report, opts = {}, scope = {}) => buildStats(b,scope,{report,...opts},today);
 const group = (m,name) => m.rows.find(r => r.name === name).values;
 
+test("Stats distinguishes zero counts from missing measurements without dash placeholders", () => {
+  const model = buildBasicStats(book(trip("untimed",{catches:[{species:"Walleye"}]})),{},today);
+  const overview = basicOverviewStats(model);
+  assert.equal(overview.find(stat => stat.label === "Lost fish").value,"0");
+  assert.equal(overview.find(stat => stat.label === "Fish / hour").value,"None");
+  assert.ok(basicSizeStats(model).every(stat => stat.value === "None"));
+  assert.deepEqual(basicSizeStats(model,true),[]);
+  assert.equal(basicPatternStats(model).find(stat => stat.label === "Peak bite hour").value,"None");
+  assert.ok(!basicPatternStats(model,true).some(stat => stat.label === "Peak bite hour"));
+  assert.equal(model.timeline[0].values.fishPerHour,null);
+});
+
 test("daily trends aggregate timed effort and recorded landed weights within the Stats scope", () => {
   const b = book(
     trip("later",{date:"2026-01-03",hours:2,catches:[]}),
@@ -24,9 +36,9 @@ test("daily trends aggregate timed effort and recorded landed weights within the
   b.settings = {units:{fishWeight:"kg"}};
   const model = buildBasicStats(b,{},today);
   assert.deepEqual(model.timeline.map(row => [row.name,row.values]),[
-    ["2025-12-31",{fish:112,hours:4,fishPerHour:3,meanWeight:3}],
-    ["2026-01-01",{fish:1,hours:null,fishPerHour:null,meanWeight:null}],
-    ["2026-01-03",{fish:0,hours:2,fishPerHour:0,meanWeight:null}]
+    ["2025-12-31",{fish:112,hours:4,fishPerHour:3,meanWeight:3,weighed:2}],
+    ["2026-01-01",{fish:1,hours:null,fishPerHour:null,meanWeight:null,weighed:0}],
+    ["2026-01-03",{fish:0,hours:2,fishPerHour:0,meanWeight:null,weighed:0}]
   ]);
   const plot = trendPlot(model.timeline,"fishPerHour","date");
   assert.deepEqual(plot.segments.map(segment => segment.map(point => point.value)),[[3],[0]]);
@@ -38,6 +50,13 @@ test("daily trends aggregate timed effort and recorded landed weights within the
   assert.equal(scoped.timeline[0].values.fish,12);
   assert.equal(scoped.timeline.length,2);
   assert.equal(basicTrendCharts(model).find(chart => chart.id === "meanWeight").unit,"kg");
+  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "fish").rows.map(row => row.values.fish),[112,113,113]);
+  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "hours").rows.map(row => row.values.hours),[4,null,6]);
+  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "fishPerHour").rows.map(row => row.values.fishPerHour),[3,null,2]);
+  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "meanWeight").rows.map(row => row.values.meanWeight),[3,3,3]);
+  const laterScope = buildBasicStats(b,{date:"custom",from:"2026-01-01",to:"2026-01-03"},today);
+  assert.deepEqual(basicTrendCharts(laterScope).find(chart => chart.id === "hours").rows.map(row => row.values.hours),[null,2]);
+  assert.deepEqual(model.timeline.map(row => row.values.hours),[4,null,2]);
   b.settings.units.fishWeight = "lb";
   assert.ok(Math.abs(buildBasicStats(b,{},today).timeline[0].values.meanWeight - 6.6138678655) < 0.00001);
 });
@@ -54,6 +73,10 @@ test("lure type comparisons optionally drill into a selected type's recorded sub
   ];
   assert.deepEqual(statsLureSubtypeTypes(b),["Meat Rig","Soft Plastic"]);
   const all = run(b,"lureType");
+  assert.ok(all.compareOptions.some(report => report.id === "lureType"));
+  assert.ok(!all.compareOptions.some(report => report.id === "lureSubtype"));
+  assert.ok(all.splits.some(report => report.id === "lureSubtype"));
+  assert.equal(run(b,"lureSubtype").rows.length,3);
   assert.deepEqual(all.rows.map(r => r.name).sort(),["Meat Rig","Soft Plastic"]);
   const drill = run(b,"lureType",{lureSubtypeType:"Soft Plastic"});
   assert.equal(drill.active.id,"lureType");
@@ -155,7 +178,7 @@ test("Basic caps rankings at five and separates total lure catches from timed ef
   const rows = id => tables.find(table => table.id === id).rows;
   assert.deepEqual(rows("trips").map(row => row.name),["Trip 0","Trip 1","Trip 2","Trip 3","Trip 4"]);
   assert.equal(rows("lures").length,5);
-  assert.deepEqual(rows("lures")[0],{name:"Lure 0",detail:undefined,values:["8","—","—"],share:1});
+  assert.deepEqual(rows("lures")[0],{name:"Lure 0",detail:undefined,values:["8","None","None"],share:1});
   assert.equal(rows("lureRates").length,5);
   assert.equal(rows("lureRates")[0].name,"Lure 2");
   assert.ok(tables.every(table => !("note" in table)));
@@ -258,10 +281,10 @@ test("Basic adds catch patterns, bite timing, launches, and sectioned rankings w
   assert.deepEqual(basic.topWeekday,{name:weekdayName("2026-07-04"),fish:4,trips:1});
   assert.deepEqual(basic.peakHour,{hour:7,bites:4,total:6});
   const patterns = Object.fromEntries(basicPatternStats(basic).map(stat => [stat.label,[stat.value,stat.detail]]));
-  assert.deepEqual(patterns["Species landed"],["2","Most landed: Walleye"]);
-  assert.deepEqual(patterns["Peak bite hour"],[hourLabel(7),"4 of 6 timed bites"]);
+  assert.deepEqual(patterns["Species landed"],["2","Walleye"]);
+  assert.deepEqual(patterns["Peak bite hour"],[hourLabel(7),"4 of 6 catches"]);
   assert.deepEqual(patterns["Average trip"],["3 h","Across 2 timed trips"]);
-  assert.deepEqual([patterns["Target success"][0],patterns["Release rate"][0],patterns["Strikes / hour"][0]],["50%","40%","1"]);
+  assert.deepEqual([patterns["Target species success"][0],patterns["Release rate"][0],patterns["Strikes / hour"][0]],["50%","40%","1"]);
   assert.equal(basicSizeStats(basic).find(stat => stat.label === "Longest fish").detail,`Perch · ${shortDate("2026-07-04")}`);
   const tables = basicStatsTables(basic);
   assert.deepEqual([...new Set(tables.map(table => table.section))],["Fish & bites","Trips & places","Lures","Conditions"]);
@@ -362,7 +385,7 @@ test("hiding zero trend points leaves gaps and keeps negative and tiny measureme
   assert.deepEqual([plot.first,plot.last],["0 ft","40 ft"]);
   assert.deepEqual(plot.xTicks.map(tick => tick.name),["0 ft","20 ft","40 ft"]);
   assert.deepEqual(plot.yTicks.map(tick => formatStat(tick.value)),["<0.01","-0.5","-1","-1.5","-2"]);
-  assert.deepEqual([formatStat(.001),formatStat(-.001,"%"),formatStat(0),formatStat(null)],["<0.01",">-0.01%","0","—"]);
+  assert.deepEqual([formatStat(.001),formatStat(-.001,"%"),formatStat(0),formatStat(null)],["<0.01",">-0.01%","0","None"]);
   assert.equal(trendPlot(rows,"temperature","probe").points.length,4);
 });
 

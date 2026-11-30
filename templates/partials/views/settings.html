@@ -260,7 +260,7 @@
                 <div class="settings-section-header">
                   <div class="settings-section-copy">
                     <h4 id="homeLocationSettingsHeading">Home Location</h4>
-                    <p>Photos taken within a home location’s privacy radius stay off the fish map.</p>
+                    <p>Photos taken within a home location’s radius are excluded from the fish map.</p>
                   </div>
                   <button class="button primary settings-button-with-icon" id="addPrivatePhotoLocationButton" data-add-fishing-area="home" type="button">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
@@ -269,9 +269,9 @@
                 </div>
                 <div class="fishing-area-settings-content">
                   <div class="fishing-area-settings-map-column">
-                    <div id="homeLocationOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved home locations and privacy radii"></div>
+                    <div id="homeLocationOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved home locations and radii"></div>
                     <div class="fishing-area-overview-controls"><button class="button secondary" type="button" data-fit-fishing-area-overview="home">Fit map</button></div>
-                    <ul class="fishing-area-map-legend" aria-label="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--home" aria-hidden="true"></span>Home locations and privacy radii</li></ul>
+                    <ul class="fishing-area-map-legend" aria-label="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--home" aria-hidden="true"></span>Home locations and radii</li></ul>
                     <p class="fishing-area-overview-empty" id="homeLocationOverviewEmpty" role="status" hidden>No home locations saved.</p>
                   </div>
                   <div class="fishing-area-settings-list-column">

@@ -55,6 +55,12 @@
   box-sizing: border-box;
 }
 
+.sort-icon { display: block; flex: none; }
+.sort-icon-up, .sort-icon-down,
+:is([aria-sort="ascending"], [aria-sort="descending"], [data-sort-direction]) .sort-icon-neutral { display: none; }
+:is([aria-sort="ascending"], [data-sort-direction="ascending"]) .sort-icon-up,
+:is([aria-sort="descending"], [data-sort-direction="descending"]) .sort-icon-down { display: inline; }
+
 /* Shared minimal scrollbar treatment for every scrollable surface. */
 * {
   scrollbar-color: var(--muted) var(--panel-soft);

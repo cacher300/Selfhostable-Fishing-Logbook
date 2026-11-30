@@ -210,6 +210,8 @@ test.describe("navigation, stats, and summary characterization", () => {
     await expect(size("Longest fish")).toHaveText("27 in");
     await expect(size("Shortest fish")).toHaveText("10 in");
     await expect(size("Species landed")).toHaveText("2");
+    await expect(basic.locator(".metric-card").filter({has:page.getByText("Species landed",{exact:true})}).locator("small")).toHaveText("Perch");
+    await expect(basic.locator(".metric-card").filter({has:page.getByText("Peak bite hour",{exact:true})}).locator("small")).toHaveText(/catches$/);
     await expect(basic.locator("[data-view-trip], a[href]")).toHaveCount(0);
     await advancedHeading.click();
     await expect(advanced).toHaveAttribute("open", "");
@@ -282,19 +284,30 @@ test.describe("navigation, stats, and summary characterization", () => {
       id:`sorted-${index}`,species:`Fish ${index + 1}`,quantity:index + 1,photos:[]
     }));
     await statsSeed(page,{catches,lostFish:[]});
+    await page.setViewportSize({width:390,height:844});
     await page.goto("/stats");
     await page.locator("#statsMethodFilter").selectOption("Trolling");
     const basic = page.locator("#basicStatsPanel");
     await basic.locator(":scope > summary").click();
     const preview = basic.getByRole("table",{name:"Top species"});
     const species = preview.getByRole("button",{name:"Species"});
+    await expect(species.locator(".sort-icon-neutral")).toHaveCSS("display","inline");
+    const arrowsBesideLabels = table => table.locator("thead button").evaluateAll(buttons => buttons.length > 0 && buttons.every(button => {
+      const label = button.querySelector("span")?.getBoundingClientRect();
+      const arrow = button.querySelector("svg")?.getBoundingClientRect();
+      return label && arrow && arrow.width > 0 && arrow.left >= label.right &&
+        arrow.top < label.bottom && arrow.bottom > label.top;
+    }));
+    expect(await arrowsBesideLabels(preview)).toBe(true);
     await species.click();
     await expect(preview.getByRole("rowheader")).toHaveText(["Fish 1","Fish 2","Fish 3","Fish 4","Fish 5"]);
     await expect(preview.getByRole("columnheader",{name:"Species"})).toHaveAttribute("aria-sort","ascending");
+    await expect(species.locator(".sort-icon-up")).toHaveCSS("display","inline");
     await expect(species).toBeFocused();
     await basic.getByRole("button",{name:"Expand Top species"}).click();
     const dialog = page.getByRole("dialog",{name:"Top species"});
     await expect(dialog.getByRole("rowheader")).toHaveCount(7);
+    expect(await arrowsBesideLabels(dialog)).toBe(true);
     await expect(dialog.getByRole("rowheader").first()).toHaveText("Fish 1");
     await dialog.getByRole("button",{name:"Landed"}).click();
     await expect(dialog.getByRole("rowheader").first()).toHaveText("Fish 7");

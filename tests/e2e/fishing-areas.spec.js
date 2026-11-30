@@ -154,7 +154,7 @@ test("home locations use the shared area cards and save privacy settings from th
   await areaMap.press("ArrowUp");
   await expect.poll(async () => (await homePin.boundingBox())?.y).toBeGreaterThan(initialPin.y);
   await areaMap.press("Enter");
-  await dialog.getByRole("slider", { name: /privacy radius/i }).press("ArrowRight");
+  await dialog.getByRole("slider", { name: /radius/i }).press("ArrowRight");
   await dialog.getByRole("button", { name: "Save area" }).click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("Renamed home");

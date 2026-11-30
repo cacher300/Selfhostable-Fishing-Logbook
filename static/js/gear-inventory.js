@@ -1,4 +1,5 @@
 ﻿import { html, joinHtml, setHtml } from "./html.js";
+import { sortIndicator } from "./sort-indicator.js";
 import { state, ui } from "./app-state.js";
 import { displayStoredMeasurement, unitSymbol } from "./app-units.js";
 import { els } from "./app-elements.js";
@@ -22,7 +23,7 @@ export function renderInventoryTable(container, headers, rows, emptyText) {
         const sortable = Boolean(header) && header !== "Photo";
         const sorted = sortState?.index === index;
         const direction = sorted ? sortState.direction : "none";
-        return html`<th aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">${sortable ? html`<button class="inventory-sort-button" type="button" data-inventory-sort-table="${container.id}" data-inventory-sort-index="${index}">${header}${sorted ? html`<span aria-hidden="true"> ${direction === "asc" ? "â†‘" : "â†“"}</span>` : ""}</button>` : header}</th>`;
+        return html`<th aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">${sortable ? html`<button class="inventory-sort-button" type="button" data-inventory-sort-table="${container.id}" data-inventory-sort-index="${index}">${header}${sorted ? sortIndicator : ""}</button>` : header}</th>`;
       }), "")}</tr></thead>
       <tbody>${joinHtml(rows.map((row) => {
         const cells = Array.isArray(row) ? row : row.cells;
@@ -46,7 +47,7 @@ export function activeInventoryTable() {
 }
 
 export function inventoryHeaderLabels(container) {
-  return [...container.querySelectorAll("thead th")].map((header) => header.textContent.replace(/[â†‘â†“]/g, "").trim());
+  return [...container.querySelectorAll("thead th")].map((header) => header.textContent.trim());
 }
 
 export function syncGearFilterFields() {

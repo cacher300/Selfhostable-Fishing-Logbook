@@ -182,11 +182,6 @@
   outline-offset: 1px;
 }
 
-.leaderboard-sort-indicator {
-  flex: 0 0 auto;
-  color: var(--muted);
-}
-
 .leaderboard-metrics > div {
   min-width: 0;
 }

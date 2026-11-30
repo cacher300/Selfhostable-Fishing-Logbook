@@ -1,5 +1,6 @@
 import { beadRigDetails } from "./bead-rig.js";
 import { html, insertHtml, joinHtml } from "./html.js";
+import { sortIndicator } from "./sort-indicator.js";
 import { storageKey } from "./app-config.js";
 import { state, ui } from "./app-state.js";
 import { hasFishHawk, spotName } from "./app-normalization.js";
@@ -194,7 +195,7 @@ export function renderReportTimeline(trip) {
       <div class="report-timeline-tools"><div class="report-filter-group" role="group" aria-label="Filter catches">${joinHtml(filters.map(([value, label]) => html`<button type="button" class="report-filter ${ui.activeReportTimelineFilter === value ? "is-active" : ""}" data-report-filter="${value}">${label}</button>`), "")}</div>
         <details class="report-column-picker"><summary>Columns</summary><div class="report-column-picker-menu">${joinHtml(definitions.map(([key, label]) => html`<label><input type="checkbox" data-report-column="${key}" ${columns.has(key) ? "checked" : ""}> ${label}</label>`), "")}</div></details></div></div>
     <div class="report-table-scroll" tabindex="0" aria-label="Catch timeline. Scroll horizontally for more columns.">
-      <table class="report-catch-table"><thead><tr>${joinHtml(visible.map(([column, label]) => html`<th scope="col"><button type="button" data-report-sort="${column}" aria-label="Sort by ${label}">${label}${key === column ? html`<span aria-hidden="true"> ${direction === "asc" ? "↑" : "↓"}</span>` : ""}</button></th>`), "")}</tr></thead>
+      <table class="report-catch-table"><thead><tr>${joinHtml(visible.map(([column, label]) => html`<th scope="col" ${key === column ? html`aria-sort="${direction === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" data-report-sort="${column}" aria-label="Sort by ${label}">${label}${key === column ? sortIndicator : ""}</button></th>`), "")}</tr></thead>
       <tbody>${records.length ? joinHtml(records.map((row, index) => html`<tr data-summary-catch-index="${row.catchIndex}" data-summary-catch-type="${row.catchType}" tabindex="0" role="button" aria-label="Open details for ${row.species}">${joinHtml(visible.map(([column]) => {
         if (column === "number") return html`<td>${index + 1}</td>`;
         if (column === "time") return html`<td>${row.time ? formatTimelineDisplayTime(row.time) : "—"}</td>`;

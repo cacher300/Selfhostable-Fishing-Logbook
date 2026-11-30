@@ -1,4 +1,5 @@
 import { html, joinHtml, setHtml } from "./html.js";
+import { sortIndicator } from "./sort-indicator.js";
 import { activeStatsFilters, state } from "./app-state.js";
 import { previewImage } from "./app-media.js";
 import { fishCount } from "./dashboard.js";
@@ -290,13 +291,12 @@ export function leaderboardRowMarkup(row, rank, kind) {
 
 function leaderboardSortButton(listId, key, label, sort) {
   const active = sort.key === key;
-  const direction = active ? sort.direction : "";
-  const indicator = active ? (direction === "asc" ? "↑" : "↓") : "↕";
-  const ariaLabel = active ? `${label}, sorted ${direction === "asc" ? "ascending" : "descending"}` : `Sort by ${label}`;
+  const direction = sort.direction === "asc" ? "ascending" : "descending";
+  const ariaLabel = active ? `${label}, sorted ${direction}` : `Sort by ${label}`;
   return html`
     <button type="button" class="leaderboard-sort" data-leaderboard-list="${listId}" data-leaderboard-sort="${key}"
-      aria-label="${ariaLabel}" aria-pressed="${active}">
-      <span>${label}</span><span class="leaderboard-sort-indicator" aria-hidden="true">${indicator}</span>
+      aria-label="${ariaLabel}" aria-pressed="${active}" ${active ? html`data-sort-direction="${direction}"` : ""}>
+      <span>${label}</span>${sortIndicator}
     </button>
   `;
 }
@@ -366,13 +366,14 @@ function sortLeaderboardList(container, sort) {
   });
   container.querySelectorAll("[data-leaderboard-sort]").forEach((button) => {
     const active = button.dataset.leaderboardSort === sort.key;
+    const direction = sort.direction === "asc" ? "ascending" : "descending";
     const label = button.querySelector("span")?.textContent || "leaderboard column";
-    const indicator = button.querySelector(".leaderboard-sort-indicator");
     button.setAttribute("aria-pressed", String(active));
     button.setAttribute("aria-label", active
-      ? `${label}, sorted ${sort.direction === "asc" ? "ascending" : "descending"}`
+      ? `${label}, sorted ${direction}`
       : `Sort by ${label}`);
-    if (indicator) indicator.textContent = active ? (sort.direction === "asc" ? "↑" : "↓") : "↕";
+    if (active) button.dataset.sortDirection = direction;
+    else delete button.dataset.sortDirection;
   });
 }
 

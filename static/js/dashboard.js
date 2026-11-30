@@ -1,4 +1,5 @@
 import { html, joinHtml, setHtml } from "./html.js";
+import { sortIndicator } from "./sort-indicator.js";
 import { renderExperiments } from "./experiments.js";
 import { weatherFrontLabel, weatherFrontOptions, weatherFrontValue } from "./weather-front.js";
 import { activeStatsFilters, defaultStatsFilters, state, ui } from "./app-state.js";
@@ -574,7 +575,7 @@ export function tripHeaderSortButton(key, label) {
   const active = ui.activeTripSort?.key === key;
   const direction = ui.activeTripSort?.direction === "asc" ? "asc" : "desc";
   const ariaSort = active ? (direction === "asc" ? "ascending" : "descending") : "none";
-  return html`<button class="table-sort-button${active ? " is-active" : ""}" type="button" data-trip-sort="${key}" aria-sort="${ariaSort}">${label}${active ? html`<span>${direction === "desc" ? "↓" : "↑"}</span>` : ""}</button>`;
+  return html`<button class="table-sort-button${active ? " is-active" : ""}" type="button" data-trip-sort="${key}" aria-sort="${ariaSort}"><span>${label}</span>${active ? sortIndicator : ""}</button>`;
 }
 
 export function renderTrips() {

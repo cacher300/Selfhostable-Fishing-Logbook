@@ -307,7 +307,7 @@ function metricValue(item, metric) {
 }
 
 function metricText(value, metric) {
-  if (value === null) return "—";
+  if (value === null) return "None";
   if (metric === "landingPercentage") return `${trimNumber(value)}%`;
   if (["fishPerHour", "strikesPerHour"].includes(metric)) return `${trimNumber(value)}/hr`;
   return String(trimNumber(value));
@@ -315,7 +315,7 @@ function metricText(value, metric) {
 
 function matrixCell(item, metric, best) {
   const value = metricValue(item, metric);
-  if (!item || value === null) return { html: html`<span class="stats-matrix-empty">—</span>`, value: -1 };
+  if (!item || value === null) return { html: html`<span class="stats-matrix-empty">None</span>`, value: -1 };
   const detail = item.hasUsableTime ? `${item.fish} fish · ${trimNumber(item.hours)} hr` : `${item.fish} fish · ${item.lost} lost`;
   return {
     html: html`<span class="stats-matrix-cell${best ? " is-best" : ""}"><strong>${metricText(value, metric)}</strong><small>${detail}</small></span>`,
@@ -393,7 +393,7 @@ export function comparisonHighlights(sources, dimensionIds) {
       lift === null ? "n/a" : `${lift >= 0 ? "+" : ""}${trimNumber(lift)}%`,
       best.fish,
       trimNumber(best.hours),
-      trailing ? `${trailing.name} (${trimNumber(trailing.fishPerHour)}/hr)` : "—",
+      trailing ? `${trailing.name} (${trimNumber(trailing.fishPerHour)}/hr)` : "None",
       sampleLabel(best)
     ];
   }).filter(Boolean);

@@ -194,7 +194,7 @@ function renderWebcams(records) {
       keyboard: true,
       zIndexOffset: 900
     });
-    marker.bindPopup(html`<div class="great-lakes-webcam-popup"><strong>${camera.name || "Great Lakes webcam"}</strong><span>${camera.location || camera.provider || ""}</span><a href="${url}" target="_blank" rel="noopener noreferrer">Open live camera ↗</a></div>`);
+    marker.bindPopup(html`<div class="great-lakes-webcam-popup"><strong>${camera.name || "Great Lakes webcam"}</strong><span>${camera.location || camera.provider || ""}</span><a href="${url}" target="_blank" rel="noopener noreferrer">Open live camera</a></div>`);
     webcamGroup.addLayer(marker);
   });
 }

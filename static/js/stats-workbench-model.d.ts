@@ -7,7 +7,7 @@ export interface StatsRow { key: string; name: string; secondary: string; values
 interface SourceTrip { id: string; date: string; title?: string; }
 interface StatsOverview<T extends SourceTrip> {
   dateWindow:StatsDateWindow;
-  trips: T[]; fishByTrip: Map<string, number>; totals: Record<string, number | null>; bestTripId: string; bestFish: number | null;
+  trips: T[]; fishByTrip: Map<string, number>; hoursByTrip: Map<string, number | null>; totals: Record<string, number | null>; bestTripId: string; bestFish: number | null;
   units: Record<string,string>;
 }
 interface FishMeasurement { value: number; species: string; date: string; }
@@ -39,6 +39,10 @@ export function catchQuantity(record:{quantity?:unknown}):number;
 export function reportForMethod(method?: string): string;
 export function buildStats<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, options?: ReportOptions, today?: Date): StatsModel<T>;
 export function buildBasicStats<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, today?: Date): BasicStatsModel<T>;
+export function buildCatchList<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, options?: {metric?:string; threshold?:number; under?:number; overWeight?:number; underWeight?:number}, today?: Date): StatsOverview<T> & {
+  fish: {tripId:string; date:string; time:string; species:string; length:number | null; weight:number | null; count:number; released:boolean; lure:string; location:string}[];
+  unmeasured: number;
+};
 export function basicSizeStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail?: string }[];
 export function basicPatternStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail: string }[];
 export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean, limit?: number, sorts?: Record<string, TableSort>): BasicStatsTable[];

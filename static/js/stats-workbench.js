@@ -1,6 +1,7 @@
 import { activeStatsFilters, defaultStatsFilters, state, ui } from "./app-state.js";
 import { els } from "./app-elements.js";
 import { html, joinHtml, setHtml } from "./html.js";
+import { sortIndicator } from "./sort-indicator.js";
 import { StatsActivityHeatmap } from "./stats-heatmap.js";
 import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
@@ -29,12 +30,12 @@ const lineMetric = (m, id) => m.columns.find(c => c.id === id)?.label || "";
 const title = r => r.secondary ? `${r.name} · ${r.secondary}` : r.name;
 function tableBody(t) {
   return joinHtml(t.rows.map(r => html`<tr><th scope="row">${t.matrix ? r.label : html`<button type="button" class="work-link" data-work-source="${r.key}">${r.label}</button>`}</th>
-    ${r.cells.map(c => html`<td>${c?.key ? html`<button type="button" class="work-link" data-work-source="${c.key}">${c.text}</button>${c.detail ? html`<small>${c.detail}</small>` : ""}` : c?.text ?? "—"}</td>`)}</tr>`));
+    ${r.cells.map(c => html`<td>${c?.key ? html`<button type="button" class="work-link" data-work-source="${c.key}">${c.text}</button>${c.detail ? html`<small>${c.detail}</small>` : ""}` : c?.text ?? "None"}</td>`)}</tr>`));
 }
 // A typed answer shows a read-only header; sorting belongs to the full comparison table.
 function table(t, sortable = true) {
   return html`<div class="work-table" tabindex="0" role="region" aria-label="${t.matrix ? "Side-by-side comparison" : "Comparison data, horizontally scrollable"}"><table><thead><tr>
-    ${t.columns.map(c => sortable ? html`<th scope="col" ${t.sort?.key === c.id ? html`aria-sort="${t.sort.direction}"` : ""}><button type="button" class="work-sort" data-work-sort="${c.id}" title="Sort by ${c.label}">${c.label}<span aria-hidden="true"></span></button></th>`
+    ${t.columns.map(c => sortable ? html`<th scope="col" ${t.sort?.key === c.id ? html`aria-sort="${t.sort.direction}"` : ""}><button type="button" class="work-sort" data-work-sort="${c.id}" title="Sort by ${c.label}"><span>${c.label}</span>${sortIndicator}</button></th>`
       : html`<th scope="col" class="work-plain-head">${c.label}</th>`)}
     </tr></thead><tbody>${tableBody(t)}</tbody></table></div>`;
 }
@@ -50,13 +51,15 @@ function bars(m, rows, focus = "", headings = false) {
 }
 // A trend line needs every group on an ordered axis and at least two steps along it.
 const trendOk = plot => !!plot && !plot.partial && plot.steps > 1;
-function line(m, hideEmpty, plot = trendLines(m,hideEmpty), emptyText = "No measured points in this scope. Use the table for logged counts.") {
+function line(m, hideEmpty, plot = trendLines(m,hideEmpty), { emptyText = "No measured points in this scope. Use the table for logged counts.", axisLabel = "" } = {}) {
   const label = lineMetric(m,m.metric);
   if (!plot) return html`<p>${emptyText}</p>`;
   const x = p => 58 + 492*p.x, y = p => 10 + 120*p.y, named = plot.lines.some(l => l.name);
-  return html`<figure class="work-line"><figcaption>${label} · ${formatStat(plot.lo,label)} to ${formatStat(plot.hi,label)}</figcaption>
+  const viewLeft = axisLabel ? 58 : 0, viewWidth = 560 - viewLeft;
+  return html`<figure class="work-line${axisLabel ? " work-line-labeled" : ""}">
+    ${axisLabel ? "" : html`<figcaption>${label} · ${formatStat(plot.lo,label)} to ${formatStat(plot.hi,label)}</figcaption>`}
     <div class="work-line-chart">
-    <svg viewBox="0 0 560 170" preserveAspectRatio="none" role="img" aria-label="${label} from ${plot.first} to ${plot.last}${named ? `: ${plot.lines.map(l => l.name).join(", ")}` : ""}">
+    <svg viewBox="${viewLeft} 0 ${viewWidth} 170" preserveAspectRatio="none" role="img" aria-label="${axisLabel || label} from ${plot.first} to ${plot.last}${named ? `: ${plot.lines.map(l => l.name).join(", ")}` : ""}">
       <line x1="58" x2="58" y1="10" y2="130" class="work-axis"></line>
       <line x1="58" x2="550" y1="130" y2="130" class="work-axis"></line>
       ${plot.yTicks.map(tick => html`<line x1="58" x2="550" y1="${10 + 120*tick.position}" y2="${10 + 120*tick.position}" class="work-gridline"></line>`)}
@@ -72,8 +75,10 @@ function line(m, hideEmpty, plot = trendLines(m,hideEmpty), emptyText = "No meas
       <span style="top:${(10 + 120*tick.position) / 170 * 100}%">${formatStat(tick.value,label)}</span>`)}</div>
     <div class="work-line-x-labels" aria-hidden="true">${plot.xTicks.map((tick,index) => html`
       <span class="${plot.xTicks.length === 1 ? "center" : index === 0 ? "start" : index === plot.xTicks.length - 1 ? "end" : "center"}"
-        style="left:${(58 + 492*tick.x) / 560 * 100}%">${tick.name}</span>`)}</div>
+        style="left:${(x(tick) - viewLeft) / viewWidth * 100}%">${tick.name}</span>`)}</div>
+    ${axisLabel ? html`<span class="work-line-y-title" aria-hidden="true">${axisLabel}</span>` : ""}
     </div>
+    ${axisLabel ? html`<div class="work-line-x-title" aria-hidden="true">Date</div>` : ""}
     ${named ? html`<ul class="work-line-legend">${plot.lines.map(l => html`<li><i aria-hidden="true" style="background:${l.color}"></i>${l.name}</li>`)}</ul>` : ""}
     ${plot.hidden ? html`<p class="work-note">${plot.hidden} more ${plot.hidden === 1 ? "line is" : "lines are"} in the table.</p>` : ""}</figure>`;
 }
@@ -448,7 +453,7 @@ const basicRankingContents = (table, headingId) => table.rows.length ? html`
     <table class="basic-table" aria-labelledby="${headingId}">
       <thead><tr>${table.columns.map((column, index) => {
         const key = index === 0 ? "group" : String(index);
-        return html`<th scope="col" ${table.sort?.key === key ? html`aria-sort="${table.sort.direction}"` : ""}><button type="button" class="work-sort" data-basic-sort="${table.id}" data-basic-column="${key}" title="Sort by ${column}">${column}<span aria-hidden="true"></span></button></th>`;
+        return html`<th scope="col" ${table.sort?.key === key ? html`aria-sort="${table.sort.direction}"` : ""}><button type="button" class="work-sort" data-basic-sort="${table.id}" data-basic-column="${key}" title="Sort by ${column}"><span>${column}</span>${sortIndicator}</button></th>`;
       })}</tr></thead>
       <tbody>${table.rows.map(row => html`
         <tr><th scope="row"><div class="basic-row">
@@ -477,7 +482,7 @@ function renderBasic(model, hideEmpty) {
   if (dialog.open) dialog.close();
   const empty = !model.trips.length;
   for (const [id, metrics] of [["basicStatsHighlights", empty ? [] : basicSizeStats(model, hideEmpty)], ["basicStatsPatterns", empty ? [] : basicPatternStats(model, hideEmpty)]]) {
-    const grid = byId(id), shown = metrics.some(stat => stat.value !== "—");
+    const grid = byId(id), shown = metrics.some(stat => stat.value !== "None");
     setHtml(grid, shown ? metricCards(metrics) : "");
     grid.closest(".basic-section").hidden = !shown;
   }
@@ -558,7 +563,9 @@ export function renderAdvancedStats() {
     setHtml(byId("statsTimeTrends"),joinHtml(basicTrendCharts(basic).map(chart => html`
       <section class="stats-time-chart" aria-labelledby="trend-${chart.id}">
         <h3 id="trend-${chart.id}">${chart.label}</h3>
-        ${line({rows:chart.rows,metric:chart.id,active:{id:"date"},columns:[{id:chart.id,label:chart.unit}]},hideEmpty,undefined,"No recorded values in this scope.")}
+        ${line({rows:chart.rows,metric:chart.id,active:{id:"date"},columns:[{id:chart.id,label:chart.unit}]},hideEmpty,undefined,{
+          emptyText:"No recorded values in this scope.", axisLabel:chart.id === "meanWeight" ? `Weight (${chart.unit})` : chart.unit
+        })}
       </section>`)));
     renderBasic(basic, hideEmpty);
   }
@@ -614,7 +621,8 @@ function renderComparison(m, hideEmpty) {
   setHtml(byId("workTopics"),groups.length ? joinHtml(groups.map(g => tab(g,m.compareOptions.find(d => d.group === g).id,g === m.active.group,"topic")))
     : html`<span class="work-no-options" role="status">No categories have recorded data.</span>`);
   const compareOptions = m.compareOptions.filter(report => report.group === m.active.group);
-  menu("statsCompareBySelect",compareOptions,m.active.id,compareOptions.length ? undefined : "No comparable categories");
+  const compareValue = compareOptions.some(report => report.id === m.active.id) ? m.active.id : "";
+  menu("statsCompareBySelect",compareOptions,compareValue,!compareOptions.length ? "No comparable categories" : compareValue ? undefined : "Choose a comparison");
   byId("statsCompareBySelect").disabled = !compareOptions.length;
   const subtypeTypes = statsLureSubtypeTypes(state);
   byId("statsCompareSubtypeField").hidden = m.active.id !== "lureType" || !subtypeTypes.length;
