@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { stubExternalApis } = require("./helpers");
 
-test("depth contours select zoom detail and remove their canvases when hidden", async ({ page }) => {
+test("contour lines select zoom detail and remove their canvases when hidden", async ({ page }) => {
   const errors = [], details = [];
   page.on("pageerror", error => errors.push(error.message));
   await stubExternalApis(page);
@@ -18,9 +18,14 @@ test("depth contours select zoom detail and remove their canvases when hidden", 
   const checkboxLeftEdges = await page
     .locator(".map-layers-menu-panel :is(.map-chart-toggle, .great-lakes-points-options) input[type=checkbox]")
     .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
-  expect(checkboxLeftEdges).toHaveLength(8);
+  expect(checkboxLeftEdges).toHaveLength(7);
   expect(new Set(checkboxLeftEdges).size).toBe(2);
-  checkboxLeftEdges.forEach((left, index) => expect(left).toBe(checkboxLeftEdges[index % 2]));
+  const [left, right] = checkboxLeftEdges;
+  for (const grid of [".map-layer-options-grid", ".great-lakes-points-options"]) {
+    const edges = await page.locator(`.map-layers-menu-panel ${grid} input[type=checkbox]`)
+      .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
+    edges.forEach((edge, index) => expect(edge).toBe(index % 2 ? right : left));
+  }
   const toggle = page.locator("#mapDepthContoursToggle");
   await toggle.check();
   const canvases = page.locator(".leaflet-depthContours-pane canvas");
@@ -35,7 +40,7 @@ test("depth contours select zoom detail and remove their canvases when hidden", 
   expect(errors).toEqual([]);
 });
 
-test("depth shading version 2 switches styles and uses versioned Great Lakes tiles", async ({ page }) => {
+test("depth shading is always under the map and depth contours use versioned Great Lakes tiles", async ({ page }) => {
   await stubExternalApis(page);
   const manifestPath = "**/api/v1/bathymetry/tiles/manifest";
   const tilePath = "**/api/v1/bathymetry/tiles/test-revision/v2/**/*.png";
@@ -52,31 +57,30 @@ test("depth shading version 2 switches styles and uses versioned Great Lakes til
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=", "base64")
   }));
   await page.goto("/map");
+  const shadingImages = page.locator(".leaflet-bathymetryShading-pane .noaa-bathymetry-overlay");
+  await expect(shadingImages.first()).toBeAttached();
+  expect(await page.locator(".leaflet-bathymetryShading-pane").evaluate((pane) => pane.style.zIndex)).toBe("210");
   const layersMenu = page.locator(".map-layers-menu > summary");
   await layersMenu.click();
-  const original = page.getByRole("checkbox", { name: "Show depth shading", exact: true });
-  const v2 = page.getByRole("checkbox", { name: "Depth shading version 2" });
-  const originalImages = page.locator(".noaa-bathymetry-overlay");
+  await expect(page.getByRole("checkbox", { name: /depth shading/i })).toHaveCount(0);
+  const v2 = page.getByRole("checkbox", { name: "Show depth contours", exact: true });
+  await expect(page.getByRole("checkbox", { name: "Show contour lines", exact: true })).toBeVisible();
   const v2Images = page.locator('.leaflet-bathymetry-pane .leaflet-tile-loaded[src*="/test-revision/v2/"]');
-  await original.check();
-  await expect(originalImages.first()).toBeAttached();
   const manifestRequest = page.waitForRequest((request) => request.url().endsWith("/api/v1/bathymetry/tiles/manifest"));
   try {
     await v2.check();
     await manifestRequest;
-    await expect(original).not.toBeChecked();
-    await expect(originalImages).toHaveCount(0);
-    await original.check();
+    // Turning depth contours off before the manifest arrives must not attach stale tiles.
+    await v2.uncheck();
   } finally {
     manifest.resolve();
   }
   await expect(v2).not.toBeChecked();
-  await expect(originalImages.first()).toBeAttached();
   await expect(v2Images).toHaveCount(0);
 
   await v2.check();
   await expect(v2Images.first()).toBeAttached();
-  await expect(originalImages).toHaveCount(0);
+  await expect(shadingImages.first()).toBeAttached();
   await page.getByRole("combobox", { name: "Units", exact: true }).selectOption("metric");
   await expect(page.getByRole("img", { name: "Depth scale from 0 m to 400 m" })).toBeVisible();
   await page.reload();
@@ -85,4 +89,5 @@ test("depth shading version 2 switches styles and uses versioned Great Lakes til
   await expect(v2Images.first()).toBeAttached();
   await v2.uncheck();
   await expect(v2Images).toHaveCount(0);
+  await expect(shadingImages.first()).toBeAttached();
 });

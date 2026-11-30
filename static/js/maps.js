@@ -77,23 +77,24 @@ export let MAP_BASEMAPS;
 
 export let fishMapBasemapLayer = null;
 
+// Stores whether "Show depth contours" (the v2 tiles) is on. Older saves used
+// "true" for the original shading, which is now always shown.
 const MAP_BATHYMETRY_STORAGE_KEY = "logbook.mapBathymetry";
 let mapBathymetryManifestPromise;
 let mapBathymetryV2ManifestPromise;
-let fallbackMapBathymetryStyle = "";
+let fallbackMapBathymetryV2 = false;
 
-function savedMapBathymetryStyle() {
+function savedMapBathymetryV2() {
   try {
-    const saved = localStorage.getItem(MAP_BATHYMETRY_STORAGE_KEY);
-    return saved === "true" ? "v1" : saved === "v2" ? "v2" : "";
+    return localStorage.getItem(MAP_BATHYMETRY_STORAGE_KEY) === "v2";
   } catch {
-    return fallbackMapBathymetryStyle;
+    return fallbackMapBathymetryV2;
   }
 }
 
-export function saveMapBathymetryPreference(show, style = "v1") {
-  fallbackMapBathymetryStyle = show ? style : "";
-  try { localStorage.setItem(MAP_BATHYMETRY_STORAGE_KEY, show && style === "v2" ? "v2" : String(Boolean(show))); }
+export function saveMapBathymetryPreference(show) {
+  fallbackMapBathymetryV2 = Boolean(show);
+  try { localStorage.setItem(MAP_BATHYMETRY_STORAGE_KEY, show ? "v2" : "false"); }
   catch { /* The local overlay still works without browser storage. */ }
 }
 
@@ -129,7 +130,7 @@ function setupMapPageBathymetryV2(map) {
     status.textContent = message;
     status.classList.toggle("is-error", isError);
   };
-  const showFailure = () => setStatus("Depth tiles could not load. Toggle version 2 to retry.", true);
+  const showFailure = () => setStatus("Depth contours could not load. Toggle depth contours to retry.", true);
   let enabled = false;
   let sequence = 0;
   let layer = null;
@@ -147,7 +148,7 @@ function setupMapPageBathymetryV2(map) {
     }
 
     updateLegend();
-    setStatus("Loading depth tiles…");
+    setStatus("Loading depth contours…");
     try {
       mapBathymetryV2ManifestPromise ||= getBathymetryV2Tiles().catch((error) => {
         mapBathymetryV2ManifestPromise = null;
@@ -164,7 +165,7 @@ function setupMapPageBathymetryV2(map) {
       current.on("loading", () => {
         if (layer !== current) return;
         tileFailed = false;
-        setStatus("Loading depth tiles…");
+        setStatus("Loading depth contours…");
       });
       current.on("tileerror", () => {
         if (layer !== current) return;
@@ -189,32 +190,32 @@ export function syncMapPageBathymetryOverlay(map) {
     els.mapBathymetryStatus.textContent = message;
     els.mapBathymetryStatus.classList.toggle("is-error", isError);
   };
-  const style = savedMapBathymetryStyle();
-  const visible = style === "v1";
-  if (els.mapBathymetryToggle) els.mapBathymetryToggle.checked = visible;
-  if (els.mapBathymetryV2Toggle) els.mapBathymetryV2Toggle.checked = style === "v2";
+  const showV2 = savedMapBathymetryV2();
+  if (els.mapBathymetryV2Toggle) els.mapBathymetryV2Toggle.checked = showV2;
   if (!map.getPane("bathymetryPane")) {
     const pane = map.createPane("bathymetryPane");
-    // Keep the depth shading above NOAA chart and Great Lakes model overlays
+    // Keep the depth contours above NOAA chart and Great Lakes model overlays
     // (Leaflet's default overlay pane is 400), as on the standalone map.
     pane.style.zIndex = "420";
     pane.style.pointerEvents = "none";
   }
+  if (!map.getPane("bathymetryShadingPane")) {
+    const pane = map.createPane("bathymetryShadingPane");
+    // Depth shading is always on, just above the basemap (Leaflet's tile pane
+    // is 200) and below every other overlay, layer, and marker.
+    pane.style.zIndex = "210";
+    pane.style.pointerEvents = "none";
+  }
   map._logbookBathymetryV2Sync ||= setupMapPageBathymetryV2(map);
-  void map._logbookBathymetryV2Sync(style === "v2");
+  void map._logbookBathymetryV2Sync(showV2);
   const group = map._logbookBathymetryGroup || (map._logbookBathymetryGroup = L.layerGroup());
   if (!map._logbookBathymetryMoveBound) {
     map.on("moveend", () => syncMapPageBathymetryOverlay(map));
     map._logbookBathymetryMoveBound = true;
   }
-  if (!visible) {
-    if (map.hasLayer(group)) map.removeLayer(group);
-    setStatus("");
-    return;
-  }
-  setStatus("Loading NOAA depth shading…");
   mapBathymetryManifest().then((manifest) => {
-    if (savedMapBathymetryStyle() !== "v1") return;
+    // Before the map has a view, wait for its first moveend to sync again.
+    if (!map._loaded) return;
     const lakeLayers = map._logbookBathymetryLakeLayers || (map._logbookBathymetryLakeLayers = {});
     const view = map.getBounds();
     const center = map.getCenter();
@@ -251,26 +252,25 @@ export function syncMapPageBathymetryOverlay(map) {
     lakeEntries.forEach(({ slug, lake, bounds }) => {
       let layer = lakeLayers[slug];
       if (!layer) {
-        layer = lakeLayers[slug] = L.imageOverlay(lake.image, bounds, {
-          pane: "bathymetryPane", opacity: 0.72, interactive: false, className: "noaa-bathymetry-overlay"
+        const created = L.imageOverlay(lake.image, bounds, {
+          pane: "bathymetryShadingPane", opacity: 0.72, interactive: false, className: "noaa-bathymetry-overlay"
         });
-        layer.on("error", () => setStatus("NOAA depth shading could not be loaded.", true));
+        created.on("error", () => {
+          setStatus("NOAA depth shading could not be loaded. It will retry when the map moves.", true);
+          // A failed image overlay never reloads, so the next sync creates a new one.
+          group.removeLayer(created);
+          if (lakeLayers[slug] === created) delete lakeLayers[slug];
+        });
+        layer = lakeLayers[slug] = created;
       }
       const visible = focusedLake ? slug === focusedLake.slug : view.intersects(bounds);
       if (visible) group.addLayer(layer);
       else group.removeLayer(layer);
     });
-    if (group.getLayers().length) {
-      if (!map.hasLayer(group)) group.addTo(map);
-      setStatus("");
-    } else {
-      if (map.hasLayer(group)) map.removeLayer(group);
-      setStatus("Move the map over a Great Lake to show depth shading.");
-    }
+    if (!map.hasLayer(group)) group.addTo(map);
+    setStatus("");
   }).catch(() => {
-    if (savedMapBathymetryStyle() !== "v1") return;
-    if (els.mapBathymetryToggle) els.mapBathymetryToggle.title = "NOAA bathymetry could not be loaded";
-    setStatus("NOAA depth shading could not be loaded.", true);
+    setStatus("NOAA depth shading could not be loaded. It will retry when the map moves.", true);
   });
 }
 
@@ -927,7 +927,7 @@ export function setupMapPageDepthContours(map) {
     const lakes = Object.entries(MAP_DEPTH_CONTOUR_LAKES).filter(([, bounds]) => intersects(bounds)).map(([lake]) => lake);
     if (!lakes.length) {
       clear();
-      setStatus("Move the map over a Great Lake to load depth contours.");
+      setStatus("Move the map over a Great Lake to load contour lines.");
       return;
     }
 
@@ -936,15 +936,15 @@ export function setupMapPageDepthContours(map) {
     const viewKey = [...lakes].sort().join(",") + ":" + detail;
     if (activeViewKey === viewKey && map.hasLayer(group)) return;
     clear();
-    setStatus("Loading NOAA depth contours…");
+    setStatus("Loading NOAA contour lines…");
     const results = await Promise.allSettled(lakes.map(lake => loadLayer(lake, detail)));
     if (sequence !== requestSequence || !savedMapDepthContours()) return;
     const layers = results.filter(result => result.status === "fulfilled").map(result => result.value);
     layers.forEach(layer => group.addLayer(layer));
     if (layers.length) group.addTo(map);
     const failed = results.length - layers.length;
-    if (failed && layers.length) setStatus("Some lake contours could not be loaded; the other visible contours are shown.", true);
-    else if (failed) setStatus("NOAA depth contours could not be loaded.", true);
+    if (failed && layers.length) setStatus("Some lake contour lines could not be loaded; the other visible contour lines are shown.", true);
+    else if (failed) setStatus("NOAA contour lines could not be loaded.", true);
     else { activeViewKey = viewKey; setStatus(""); }
   };
 

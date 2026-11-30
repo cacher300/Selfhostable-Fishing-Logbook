@@ -78,27 +78,20 @@
                   <div class="map-layer-options-grid">
                     <div class="map-layer-option">
                       <label class="inline-toggle map-chart-toggle">
-                        <input id="mapDepthContoursToggle" type="checkbox" />
-                        <span>Show depth contours</span>
-                      </label>
-                      <small id="mapDepthContoursStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
-                    </div>
-                    <div class="map-layer-option">
-                      <label class="inline-toggle map-chart-toggle">
-                        <input id="mapBathymetryToggle" type="checkbox" />
-                        <span>Show depth shading</span>
-                      </label>
-                      <small id="mapBathymetryStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
-                    </div>
-                    <div class="map-layer-option">
-                      <label class="inline-toggle map-chart-toggle">
                         <input id="mapBathymetryV2Toggle" type="checkbox" />
-                        <span>Depth shading version 2</span>
+                        <span>Show depth contours</span>
                       </label>
                       <div id="mapBathymetryV2Legend" class="map-depth-v2-legend hidden" role="img" aria-label="Depth scale">
                         <span data-depth-min></span><span class="map-depth-v2-gradient"></span><span data-depth-max></span>
                       </div>
                       <small id="mapBathymetryV2Status" class="map-bathymetry-status" role="status" aria-live="polite"></small>
+                    </div>
+                    <div class="map-layer-option">
+                      <label class="inline-toggle map-chart-toggle">
+                        <input id="mapDepthContoursToggle" type="checkbox" />
+                        <span>Show contour lines</span>
+                      </label>
+                      <small id="mapDepthContoursStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
                     </div>
                     <div class="map-layer-option map-layer-option-satellite">
                       <label class="inline-toggle map-chart-toggle">
@@ -130,6 +123,7 @@
                       </label>
                     </div>
                   </div>
+                  <small id="mapBathymetryStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
                   <fieldset class="great-lakes-points-options" aria-label="Data point layers">
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-stations /> <span>Buoys</span></label>
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-model-points /> <span>NOAA Model calculation points</span></label>

@@ -46,7 +46,6 @@ export const els = {
     mapDriftsToggle: document.querySelector("#mapDriftsToggle"),
   mapDirectionArrowsToggle: document.querySelector("#mapDirectionArrowsToggle"),
   mapNoaaChartsToggle: document.querySelector("#mapNoaaChartsToggle"),
-  mapBathymetryToggle: document.querySelector("#mapBathymetryToggle"),
   mapBathymetryStatus: document.querySelector("#mapBathymetryStatus"),
   mapBathymetryV2Toggle: document.querySelector("#mapBathymetryV2Toggle"),
   mapBathymetryV2Status: document.querySelector("#mapBathymetryV2Status"),

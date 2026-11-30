@@ -827,13 +827,8 @@ export function setup() {
     syncMapPageChartOverlay(ui.fishMap);
   });
 
-  els.mapBathymetryToggle?.addEventListener("change", () => {
-    saveMapBathymetryPreference(Boolean(els.mapBathymetryToggle.checked));
-    syncMapPageBathymetryOverlay(ui.fishMap);
-  });
-
   els.mapBathymetryV2Toggle?.addEventListener("change", () => {
-    saveMapBathymetryPreference(Boolean(els.mapBathymetryV2Toggle.checked), "v2");
+    saveMapBathymetryPreference(Boolean(els.mapBathymetryV2Toggle.checked));
     syncMapPageBathymetryOverlay(ui.fishMap);
   });
 
