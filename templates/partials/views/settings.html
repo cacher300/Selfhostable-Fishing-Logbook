@@ -87,6 +87,70 @@
                   <span class="database-backup-status" id="databaseBackupStatus" role="status" aria-live="polite"></span>
                 </div>
               </section>
+              <section class="settings-section logbook-sync-section" aria-labelledby="logbookSyncSettingsHeading">
+                <div class="settings-section-copy">
+                  <h4 id="logbookSyncSettingsHeading">Logbook Sync</h4>
+                  <p>Keep this logbook the same on your computers and the Fishing Logbook mobile app through greatlakestrolling.com. Photos and videos sync too. Nothing syncs on its own: choose Sync now on each device when you want to send and receive changes. The website only passes changes along and deletes them once your other devices have them, or after a day at most; a device that missed them gets them after a device that has them chooses Sync now again.</p>
+                </div>
+                <div class="logbook-sync">
+                  <div class="logbook-sync-setup" id="logbookSyncSetup" hidden>
+                    <label class="settings-control">
+                      <span>Name for this computer</span>
+                      <input id="logbookSyncDeviceName" type="text" maxlength="64" autocomplete="off" />
+                    </label>
+                    <div class="logbook-sync-choice">
+                      <div>
+                        <strong>New synced logbook</strong>
+                        <span>Start syncing this computer's logbook, then add your phone or other computers with a pairing code.</span>
+                      </div>
+                      <div class="settings-row database-backup-actions">
+                        <button class="button secondary" id="logbookSyncCreateButton" type="button">Start syncing</button>
+                      </div>
+                    </div>
+                    <div class="logbook-sync-choice">
+                      <div>
+                        <strong>Join a synced logbook</strong>
+                        <span>On a device that already syncs, choose Add a device and enter the code here.</span>
+                      </div>
+                      <label class="settings-control">
+                        <span>Pairing code</span>
+                        <input id="logbookSyncCodeInput" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" />
+                      </label>
+                      <fieldset class="settings-radio-group">
+                        <legend>This computer's current logbook</legend>
+                        <label><input type="radio" name="logbookSyncJoinStrategy" value="merge" checked /> Merge it into the synced logbook</label>
+                        <label><input type="radio" name="logbookSyncJoinStrategy" value="use-remote" /> Replace it with the synced logbook</label>
+                      </fieldset>
+                      <div class="settings-row database-backup-actions">
+                        <button class="button secondary" id="logbookSyncJoinButton" type="button">Join</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="logbook-sync-connected" id="logbookSyncConnected" hidden>
+                    <div class="logbook-sync-summary" id="logbookSyncSummary"></div>
+                    <div class="settings-row database-backup-actions">
+                      <button class="button secondary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span>Sync now</span></button>
+                      <button class="button secondary" id="logbookSyncPairButton" type="button">Add a device</button>
+                      <button class="button secondary" id="logbookSyncDisconnectButton" type="button">Disconnect</button>
+                    </div>
+                    <div class="logbook-sync-pairing" id="logbookSyncPairing" hidden></div>
+                    <div class="logbook-sync-conflicts" id="logbookSyncConflicts"></div>
+                    <details class="logbook-sync-details" id="logbookSyncDevicesDetails">
+                      <summary>Devices</summary>
+                      <div class="logbook-sync-devices" id="logbookSyncDevices"></div>
+                    </details>
+                    <details class="logbook-sync-details">
+                      <summary>Fix a sync problem</summary>
+                      <p>Use these only if the logbooks should not be merged. The replaced logbook cannot be recovered unless you exported a .logbook archive first.</p>
+                      <div class="settings-row database-backup-actions">
+                        <button class="button secondary" id="logbookSyncUseRemoteButton" type="button">Replace this computer's logbook</button>
+                        <button class="button secondary" id="logbookSyncUseLocalButton" type="button">Replace the synced logbook</button>
+                      </div>
+                    </details>
+                  </div>
+                  <span class="database-backup-status" id="logbookSyncStatus" role="status" aria-live="polite"></span>
+                </div>
+              </section>
               <section class="settings-section" aria-labelledby="sharedTripSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="sharedTripSettingsHeading">Shared Trips</h4>

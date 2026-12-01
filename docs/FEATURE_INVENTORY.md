@@ -179,6 +179,7 @@ archive/restore actions, and the companion mobile workflow are unchanged.
 | D04 | Gear referential cleanup | Deleting gear clears references from combos/trips/catches where coded. | Implemented | Gear delete actions | Client-side cascading updates | `gear-dialogs.js` | Gear and nested IDs | PUT `/api/logbook` | Gear |
 | D05 | Moderation tools | No shared content, reports, bans, review queue, or moderation role. | Not implemented | None | — | — | — | — | — |
 | D06 | Administrative console | No admin-only screen or privileged API. Settings and cleanup are available to every visitor. | Not implemented | None | — | — | — | — | — |
+| D07 | Logbook sync | Keep one logbook and its photos in sync with the mobile app and other computers through the Great Lakes Trolling website, which only relays them: it holds a copy until every device has it, for at most 24 hours. Create a shared logbook or join one with a pairing code. Sync runs only when the user chooses Sync now (or Start syncing, Join, Add a device, a conflict switch or a replace) in Settings; it never runs automatically. A three-way merge keeps changes from both sides, and same-field edits are listed so the user can switch values. A device that missed the website's copy waits for a device with the newest changes. Devices can be removed and the computer disconnected. Media over the website's size limit stays local. | Implemented; external verification required | Settings > Logbook Sync | Great Lakes Trolling `/api/v1/sync`; per-device token in `<data_dir>/sync/`; not end-to-end encrypted | `sync.js`, `sync_service.py`, `sync_merge.py`, `sync_client.py`, `routes/sync.py` | Entire logbook and referenced media | `/api/sync/*` | Settings |
 
 ## Technical Features, Integrations, and Hidden Capabilities
 
@@ -207,7 +208,7 @@ archive/restore actions, and the companion mobile workflow are unchanged.
 - Media, map, and environmental capabilities: **17**.
 - Analytics capabilities counted: **23** (excluding the standalone diagnostics report).
 - User/preferences capabilities counted: **10**.
-- Administrative/data-management capabilities counted: **4**.
+- Administrative/data-management capabilities counted: **5**.
 - Technical capabilities counted: **14**.
 
 These six mutually exclusive sections contain **114 rows**. “Not implemented” rows are retained for audit completeness but excluded from the verified capability count.

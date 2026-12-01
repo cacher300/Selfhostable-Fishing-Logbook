@@ -38,7 +38,7 @@ Read the relevant document before making a cross-cutting change:
 - `..\Mobile\docs\MOBILE_DATABASE_FIELDS.md`: desktop/mobile field coverage.
 - `..\Mobile\docs\MOBILE_DESKTOP_PARITY_AUDIT.md`: verified behavior parity and intentional differences.
 - `..\Mobile\docs\MOBILE_FEATURE_MATRIX.md`: mobile scope and staged features.
-- `..\Mobile\docs\OFFLINE_STRATEGY.md`: local-first storage, media, and future sync requirements.
+- `..\Mobile\docs\OFFLINE_STRATEGY.md`: local-first storage, media, and logbook sync.
 - `PRODUCT.md`: product purpose, trusted-operator context, visual roles, and accessibility commitments.
 - `.impeccable/`: active UI briefs; read the relevant brief before changing a surface covered by it.
 

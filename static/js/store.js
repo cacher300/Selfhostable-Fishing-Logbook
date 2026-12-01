@@ -84,6 +84,16 @@ async function persist(document) {
 }
 
 /**
+ * Run `task` after queued commits finish and before later ones start, so it
+ * can replace the state (for example after a sync) without racing a save.
+ */
+export function exclusive(task) {
+  const result = queue.then(task, task);
+  queue = result.catch(() => {});
+  return result;
+}
+
+/**
  * Apply `mutate(draft)` to a copy of the current logbook and persist it.
  * `mutate` may modify the draft in place or return a replacement document.
  * Resolves with the new state; rejects (leaving state unchanged) on failure.
@@ -99,7 +109,5 @@ export function commit(mutate) {
     cacheLocally(serialized);
     return installed;
   };
-  const result = queue.then(run, run);
-  queue = result.catch(() => {});
-  return result;
+  return exclusive(run);
 }

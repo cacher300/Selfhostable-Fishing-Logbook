@@ -69,7 +69,12 @@ production this should be outside the checkout. It contains:
 ```text
 data/logbook.sqlite3
 data/uploads/
+data/sync/
 ```
+
+`data/sync/` exists once Logbook Sync is connected. It holds this computer's
+sync token and the last synced copy of the logbook. Treat it as a secret. Do not
+copy it to a second computer; pair that computer with its own code instead.
 
 `data/uploads/` is intentionally ignored by Git. The database stores references
 to those files, but not the binary photo data. Restore the photo files from a
@@ -84,6 +89,8 @@ storage such as S3-compatible storage, Cloudflare R2, or Backblaze B2.
 ## Great Lakes API
 
 The desktop browser uses the public Great Lakes Trolling API directly, as the mobile app does. `GREAT_LAKES_API_URL` defaults to `https://greatlakestrolling.com`; an alternate host must allow browser cross-origin requests. The desktop server keeps only a local cache for bundled depth-contour indexes. It does not download or refresh Great Lakes forecast layers.
+
+Logbook Sync is the exception: the Flask server itself calls `GREAT_LAKES_API_URL` + `/api/v1/sync`, so the container needs outbound HTTPS access to that host for syncing.
 ## Cloudflare D1 and R2 foundation
 
 The production cloud API is maintained under `cloud/worker/` and deployed by

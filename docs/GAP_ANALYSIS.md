@@ -20,7 +20,7 @@ Audit date: 2026-09-23. Findings are source-verified against the canonical code 
 | Accounts, profiles, roles, permissions | No auth dependencies, routes, session logic, or data entities. | Not implemented. |
 | Notifications | No browser Notification API, email/SMS integration, notification entity, or scheduler. | Not implemented. |
 | Moderation/admin console | No role boundary or privileged views/routes. | Not implemented. |
-| Full PWA/offline sync | No manifest, service worker, cache, IndexedDB, or sync process. | Not implemented. |
+| Full PWA/offline sync | No manifest, service worker, cache, or IndexedDB. Logbook sync with mobile through the Great Lakes Trolling website exists, but the browser itself cannot work offline. | Partially implemented. |
 | Feature flags | No flag store or conditional configuration framework. | Not implemented. |
 
 ## Data Fields Not Exposed or Not Fully Exposed in UI
@@ -49,7 +49,9 @@ No unused public API route was found; the current archive, media, weather, bathy
 - No Flask `MAX_CONTENT_LENGTH`; upload size is unbounded in application code.
 - File acceptance relies primarily on extension, with MIME used only as a fallback classifier; content is not malware-scanned.
 - Recursive logbook validation, uniqueness checks, and coordinate/reference checks exist; array/text size limits and some field-level constraints remain limited.
-- SQLite writes are atomic within a transaction and revision-checked: a browser save based on an outdated revision is refused with `412` instead of overwriting newer data. There is still no automatic merge; the user reloads and repeats the edit.
+- SQLite writes are atomic within a transaction and revision-checked: a browser save based on an outdated revision is refused with `412` instead of overwriting newer data. Browser tabs still have no automatic merge; the user reloads and repeats the edit. Logbook sync with other devices uses a three-way merge (see `ARCHITECTURE.md`).
+- Logbook sync is not end-to-end encrypted. The Great Lakes Trolling website holds the logbook and media readably until every device has received them (at most 24 hours), protected only by per-device bearer tokens. The token file `<data_dir>/sync/state.json` grants access to the shared logbook, so protect and back it up like the database.
+- Because the website does not keep the logbook, a device that has not synced for more than a day waits until a device with the newest changes chooses Sync now again. Sync is manual, so this is more likely when a device is not synced daily. It can continue on its own after the other device is removed, or with **Replace the synced logbook**.
 - Missing or empty SQLite storage falls back to defaults; invalid stored data raises an error rather than silently resetting it.
 - Browser state and localStorage are updated only after successful persistence. A startup fallback without a valid server revision is read-only until reload, preventing stale cached data from replacing the server document.
 - Queue delete is idempotent but does not report “not found,” reducing auditability.

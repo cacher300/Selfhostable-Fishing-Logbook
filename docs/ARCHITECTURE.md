@@ -10,6 +10,7 @@ flowchart LR
   Browser -->|"upload/list/claim/delete"| Flask
   Browser -->|"weather/marine/astronomy query"| Flask
   Browser -->|"Great Lakes `/api/v1` conditions"| SiteAPI["Great Lakes Trolling API"]
+  Flask -->|"logbook sync `/api/v1/sync`"| SiteAPI
   Flask --> SQLite["data/logbook.sqlite3"]
   Flask --> Media["data/uploads/*"]
   Flask --> OM["Open-Meteo APIs"]
@@ -51,7 +52,7 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 
 `server.py` is only the entry point: it builds an `AppConfig` from the environment once (`backend/config.py`) and calls `create_app(config)` in `backend/app_factory.py`. Tests and tools pass their own `AppConfig` instead of patching module globals.
 
-- `backend/routes/`: Flask blueprints for the SPA shell, logbook, media, and weather, astronomy, and bathymetry endpoints. Great Lakes conditions come from the public API directly.
+- `backend/routes/`: Flask blueprints for the SPA shell, logbook, logbook sync, media, and weather, astronomy, and bathymetry endpoints. Great Lakes conditions come from the public API directly.
 - `backend/storage/`: the `LogbookStore` and `MediaStore` interfaces (`base.py`), chosen once by `create_storage(config)`. `local.py` is SQLite plus the on-disk uploads tree; `cloud.py` holds the unchanged Cloudflare Worker behaviour and is only selected when `FISH_STORAGE_BACKEND=cloud` and `FISH_CLOUD_API_URL` are set. `media_transaction.py` stages, promotes, and rolls back file operations for archive import, Shared Trip import, and photo-queue claim/copy.
 - `logbook_store.py`: v2 validation ? the shared JSON Schema (`schema/logbook.schema.json`) plus semantic rules JSON Schema cannot express.
 - `logbook_repository.py`: SQLite I/O and revisions.
@@ -59,6 +60,7 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 - `media_service.py`: `UploadLibrary` (paths, sidecars, previews for one uploads tree) and pure media helpers (references, captions, EXIF, HEIF conversion, private-location scrubbing).
 - `weather_service.py` and `bathymetry_service.py`: server-side weather and depth lookups. Great Lakes forecast layers, history, point readings, stations, and animation data are requested by the browser from the configured Great Lakes API host.
 - `request_security.py`: session-backed CSRF protection for mutating requests.
+- `sync_service.py`, `sync_merge.py`, `sync_patch.py`, `sync_client.py`: logbook sync with the Great Lakes Trolling website (see [Logbook sync](#logbook-sync)).
 - `backend_config.py`: static constants, loaded from `schema/constants.json` and `schema/default-logbook.json` where shared with the browser and mobile app. `frontend_assets.py` resolves the built bundle URLs.
 
 Flask runs threaded locally and under gunicorn (2 workers) in Docker. Concurrent saves are safe: every write carries the revision it was based on and a stale write is refused with `412` instead of silently overwriting (last-write-wins no longer applies).
@@ -111,6 +113,21 @@ The trip editor also fills an empty water-temperature field from a Great Lakes s
 3. Flask validates category/extension, assigns a UUID filename, creates an image preview when possible, and writes a sidecar.
 4. The returned reference is embedded in the logbook document.
 5. Queue claim moves the file to a final category. Orphan detection compares disk items with recursive logbook references.
+
+### Logbook sync
+
+Desktop and mobile share one logbook through a *vault* on the Great Lakes Trolling website (`/api/v1/sync`). The website is a relay, not a store: it holds each revision's changes (and a whole v2 document only while a device needs one) and uploaded media only until every connected device has acknowledged them, and never longer than 24 hours. It does not merge or interpret records. Each device holds its own revocable token, and other devices join with a single-use pairing code that lasts 10 minutes. The revision number and device list stay on the website so devices can tell what they have missed.
+
+Only changes travel. `sync_patch.py` turns two documents into a list of `set`, `remove` and `order` changes addressed by the same paths as merge conflicts (record ids within lists), applies such a list strictly, and computes a digest of a document's canonical JSON. `Mobile/src/domain/services/logbook-sync-patch.ts` implements the same rules and must produce byte-identical canonical JSON, so both apps agree on the digest. A whole document is uploaded only for the first upload and for a copy that continues from an older revision, and shared as a snapshot when the website asks for one.
+
+1. `static/js/sync.js` starts a sync only from a Settings > Logbook Sync action: Start syncing, Join, Sync now, Add a device (a sync so the website asks this computer for a copy for the joining device; if that sync first had to catch up, it syncs once more to leave the copy), a conflict switch, or a replace. Nothing syncs on a timer, after an edit, or when the page is reopened; the page only reloads the sync status. A result with pending transfers (another device is waiting for a copy, or photos are still to be sent or received) tells the user to choose Sync now again later. Flask runs the sync in a background thread (`sync_service.py`), and a lock file in `<data_dir>/sync/` allows only one at a time across Gunicorn workers.
+2. The service asks the website for anything newer than its base revision and applies the changes it receives to the base, or to the full copy the website sends when that is smaller or the base cannot use the stored changes. The result must match the digest of the last change; otherwise the service downloads a full copy instead. `304` means nothing changed; if the website then asks for a share (`X-Sync-Share: 1`, because a device cannot use the stored changes or a pairing code is open), the computer uploads a full copy of the latest revision with `PUT /logbook/snapshot`. When the website no longer holds what this computer needs, the service waits for a device that has the latest revision (`waitingFor`) instead of overwriting it; local edits are kept and are merged once that device shares. If no remaining device has newer changes (`canUpload`), this computer's copy becomes the latest.
+3. The service three-way merges the local document and the website copy (`sync_merge.py`) against the last document both agreed on (`<data_dir>/sync/base.json.gz`). Records are matched by `id`. Fields changed on only one side are taken from that side. Same-field edits keep this computer's value and are listed as conflicts the user can switch. Edit-versus-delete keeps the record. Additions keep their position relative to neighbours. If the website copy continued from an older revision than this computer's base (`forked`), the merge runs without a base so nothing newer is deleted. The merge then repairs referenced records that were deleted and duplicate names, and validates the result with the server's v2 rules. An invalid result is never saved.
+4. Media added here is uploaded when other devices are connected, along with any media other devices ask for (`wanted`). The changes from the website's latest revision to the merged document are uploaded with `PATCH /logbook`, `If-Match` and the merged document's digest (a whole document goes with `PUT /logbook` and `X-Sync-Base`). If another device uploaded first (`412`), the sync starts again. A full website (`507`) leaves the remaining media for a later sync.
+5. Media this computer lacks is downloaded while the website holds it, and the merged document is saved locally through `import_shared_media` with the usual revision check. If the user saved in the meantime, the sync merges again, so the edit is not lost. Only then is the merged document recorded as the new base, and the service acknowledges the revision, the media it received, and the media it still wants, so the website can delete what every device has. Until an acknowledgement succeeds (for example after a failed request, a rejoin or an interrupted sync), each sync checks every referenced file again and repeats it.
+6. When the sync finishes, the browser reloads the logbook through `store.exclusive()`, which waits for queued saves first.
+
+The vault is not end-to-end encrypted: while the website holds a copy, the website operator can read it. In cloud storage mode (`FISH_STORAGE_BACKEND=cloud`) the sync state still lives in the local data directory.
 
 ### Great Lakes conditions API
 
