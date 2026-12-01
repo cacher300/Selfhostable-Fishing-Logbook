@@ -1,14 +1,14 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { renderWeatherFrontChoice } from "./weather-front.js";
 import { L } from "./vendor.js";
-import { createId, defaultTimeValue } from "./app-defaults.js";
+import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { findLaunchByIdOrName, findLocationByIdOrName, generatedTripTitle, optionLabels } from "./app-normalization.js";
 import { convertUnitValue, explicitMeasurementUnit, unitPreference, unitSymbol } from "./app-units.js";
 import { deleteTrip } from "./actions.js";
 import { els } from "./app-elements.js";
 import { beginMediaEditSession, cleanupDeletedMedia, isUsableCoordinates, mediaReferenceKeys, previewImage } from "./app-media.js";
-import { LOCATION_FOCUS_ZOOM, coordinateText, populateLaunchSelect, populateLocationSelect, selectedTripLocationCoordinates, tripLocationCoordinates } from "./locations.js";
+import { LOCATION_FOCUS_ZOOM, coordinateText, populateLaunchSelect, populateLocationSelect, selectedTripLocationCoordinates } from "./locations.js";
 import { refreshTripWaterConditions, renderWeatherSummary, resetTripWaterConditionsAutofill, scheduleTripWeatherPreview, setWeatherStatus, updateMarineWaveHeightPlaceholder, weatherCardConditionsLabel } from "./location-weather.js";
 import { syncUnitLabels } from "./settings.js";
 import { populateDatalist, populateOptionSelect, renderAll } from "./dashboard.js";
@@ -25,10 +25,10 @@ import { isTrollingTrip, syncFishHawkVisibility, trimNumber } from "./form-utils
 import { updateMethodVisibility } from "./app.js";
 import { createTripDraft } from "./trip-draft.js";
 import { applyTripDraftBindings, findDraftRecord, updateTripRow } from "./draft-binding.js";
-import { isGreatLakesFishingTrip, loadSavedFishingConditions, thermoclineDisplayValue } from "./trip-fishing-conditions.js";
+import { isGreatLakesFishingTrip } from "./trip-fishing-conditions.js";
+import { floatRigError, isFloatFishing } from "./float-rig.js";
 import { missingProbeDepthNote, probeCatchMarkers, probeMarkerX } from "./probe-catch-depths.js";
 
-const tripThermoclineRequestIds = new WeakMap();
 let tripSaveInProgress = false;
 let tripSaveFailed = false;
 
@@ -172,48 +172,14 @@ export function syncTripContinuationGate() {
 }
 
 export function refreshTripEnvironmentalConditions() {
-  const field = document.querySelector(".trip-thermocline-field");
-  const input = document.querySelector("#tripThermoclineDepth");
   const trip = ui.tripDraft || {};
   const eligible = isGreatLakesFishingTrip(trip, state.locations);
   els.tripDialog?.classList.toggle("is-great-lakes-fishing", eligible);
   syncFishHawkVisibility();
-  field?.classList.toggle("hidden", !eligible);
   document.querySelectorAll("#tripDialog .great-lakes-current-field").forEach((element) => {
     element.classList.toggle("hidden", !eligible);
   });
 
-  const requestId = input ? (tripThermoclineRequestIds.get(input) || 0) + 1 : 0;
-  if (input) tripThermoclineRequestIds.set(input, requestId);
-  if (!eligible) {
-    if (input) {
-      input.value = "";
-      input.title = "";
-    }
-    refreshAllCatchFishingConditions(trip);
-    return;
-  }
-
-  const coordinates = tripLocationCoordinates(trip);
-  if (!coordinates) {
-    if (input) {
-      input.value = "No map pin";
-      input.title = "Add a map pin to the selected launch or waterbody to load thermocline depth.";
-    }
-    refreshAllCatchFishingConditions(trip);
-    return;
-  }
-
-  if (input) input.value = "Loading…";
-  loadSavedFishingConditions(trip, coordinates).then((conditions) => {
-    if (!input?.isConnected || tripThermoclineRequestIds.get(input) !== requestId) return;
-    input.value = thermoclineDisplayValue(conditions || {});
-    input.title = conditions?.temperatureProfile?.historyTime || conditions?.time || "Saved NOAA historical conditions";
-  }).catch(() => {
-    if (!input?.isConnected || tripThermoclineRequestIds.get(input) !== requestId) return;
-    input.value = "Unavailable";
-    input.title = "Saved thermocline data is unavailable for this trip time and location.";
-  });
   refreshAllCatchFishingConditions(trip);
 }
 
@@ -266,6 +232,21 @@ export function validateTripForm() {
     items: missing.map(({ field, label }) => ({ field, label, detail: "Required to save" }))
   });
   return false;
+}
+
+export function validateFloatRigFields() {
+  if (!isFloatFishing(ui.tripDraft?.method)) return true;
+  for (const [index, line] of (ui.tripDraft.gearUsed || []).entries()) {
+    const error = floatRigError(line.floatRig);
+    if (!error) continue;
+    const row = els.tripGearRows.querySelector(`[data-gear-id="${CSS.escape(line.id)}"]`);
+    row?.classList.remove("collapsed");
+    row?.querySelector("[data-toggle-row]")?.setAttribute("aria-expanded", "true");
+    const field = row?.querySelector(`[data-bind="floatRig.${error.key}"]`);
+    showTripFormMessage(`Rod ${index + 1}: ${error.message}`, field ? [field] : []);
+    return false;
+  }
+  return true;
 }
 
 export function tripSaveWarnings() {
@@ -442,8 +423,9 @@ export function openTripDialog(trip = null) {
   populateLocationSelect(location?.id || "");
   const launch = findLaunchByIdOrName(location, tripDraft.launchId, tripDraft.launch);
   populateLaunchSelect(launch?.id || "");
-  setValue("launchTime", trip ? (tripDraft.launchTime || "") : defaultTimeValue);
-  setValue("linesPulledTime", trip ? (tripDraft.linesPulledTime || "") : defaultTimeValue);
+  setValue("launchTime", tripDraft.launchTime || "");
+  setValue("linesPulledTime", tripDraft.linesPulledTime || "");
+  setValue("tripThermoclineDepth", tripDraft.thermoclineDepth ?? "");
   setValue("tripIdleTime", tripDraft.idleHours || "");
   setValue("targetSpecies", tripDraft.targetSpecies || "");
   setValue("method", tripDraft.method || "");

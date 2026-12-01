@@ -1,4 +1,4 @@
-﻿import { createId, defaultTimeValue } from "./app-defaults.js";
+﻿import { createId } from "./app-defaults.js";
 import { state } from "./app-state.js";
 import { automaticDriftId } from "./drifts.js";
 import { findLaunchByIdOrName } from "./app-normalization.js";
@@ -8,6 +8,7 @@ import { calculateHours, calculateMinutes } from "./stats.js";
 import { weatherWindText } from "./location-weather.js";
 
 import { beadRigPatch } from "./bead-rig.js";
+import { isFloatFishing, normalizeFloatRig } from "./float-rig.js";
 
 const draftSources = new WeakMap();
 const emptyDefaults = new Map([
@@ -94,6 +95,7 @@ function tripMethodFlags(method = "") {
     trolling: key === "trolling",
     casting: key === "casting",
     flyFishing: key === "fly fishing",
+    floatFishing: isFloatFishing(key),
     drifting: key === "drifting"
   };
 }
@@ -166,8 +168,8 @@ export function createTripDraft(trip = null) {
     locationId: "",
     launch: "",
     launchId: "",
-    launchTime: defaultTimeValue,
-    linesPulledTime: defaultTimeValue,
+    launchTime: "",
+    linesPulledTime: "",
     idleHours: "",
     targetSpecies: "",
     method: "",
@@ -244,6 +246,9 @@ function normalizeSetupLine(line = {}, context = {}) {
     hasCheater: flags.trolling && downrigger ? Boolean(line.hasCheater) : false,
     cheaterLureId: flags.trolling && downrigger && line.hasCheater ? trimText(line.cheaterLureId) : ""
   };
+  const floatRig = flags.floatFishing ? normalizeFloatRig(line.floatRig) : undefined;
+  if (floatRig) normalized.floatRig = floatRig;
+  else delete normalized.floatRig;
   normalized.lureMinutes = normalized.lureId ? lineMinutes(normalized) : 0;
   normalized.flasherMinutes = flags.trolling && normalized.flasherId ? lineMinutes(normalized) : 0;
   return normalized;
@@ -251,7 +256,7 @@ function normalizeSetupLine(line = {}, context = {}) {
 
 function setupLineIsNotEmpty(item) {
   return Boolean(
-    item.startTime || item.endTime || item.changeNote || item.lineLabel || item.hasLeadcore || item.experimentAssignments?.length
+    item.startTime || item.endTime || item.changeNote || item.lineLabel || item.hasLeadcore || item.experimentAssignments?.length || normalizeFloatRig(item.floatRig)
     || item.comboId || item.rodId || item.reelId || item.lureId || item.rigging || item.riggingDetails
     || item.flasherId || item.lureMinutes || item.flasherMinutes || item.presentation || item.distanceBehind
     || item.dipseyDiverColor || item.attachedWeightOz || item.hasCheater || item.cheaterLureId
@@ -372,6 +377,7 @@ export function tripFromDraft(draft = {}, context = {}) {
   const sourceTrip = sourceTripForDraft(draft);
   const appState = context.state || state;
   const flags = tripMethodFlags(draft.method);
+  const leavingFloatFishing = !flags.floatFishing && isFloatFishing(sourceTrip?.method);
   const location = ensureArray(appState.locations).find((item) => item.id === trimText(draft.locationId));
   const launch = findLaunchByIdOrName(location, trimText(draft.launchId), draft.launch || "");
   const idleHours = Number(draft.idleHours || 0);
@@ -399,10 +405,11 @@ export function tripFromDraft(draft = {}, context = {}) {
     intent: draft.intent === "experimental" ? "experimental" : "serious",
     tripRating: normalizedTripRating(draft.tripRating),
     waterTemp: trimText(draft.waterTemp),
+    thermoclineDepth: trimText(draft.thermoclineDepth) || undefined,
     probeTemperatureProfile: ensureArray(draft.probeTemperatureProfile).filter((entry) => entry?.temperature),
     waterClarity: trimText(draft.waterClarity),
     flyHatch: flags.flyFishing ? trimText(draft.flyHatch) : "",
-    waterLevel: flags.flyFishing ? trimText(draft.waterLevel) : "",
+    waterLevel: flags.flyFishing || flags.floatFishing ? trimText(draft.waterLevel) : "",
     weather: trimText(draft.weather),
     weatherFront: trimText(draft.weatherFront),
     waveHeight,
@@ -421,6 +428,10 @@ export function tripFromDraft(draft = {}, context = {}) {
         sourceTrip?.gearUsed,
         (item) => normalizeSetupLine(item, { state: appState, method, methodFlags: flags })
       ))
+      .map(line => {
+        if (leavingFloatFishing) delete line.floatRig;
+        return line;
+      })
       .filter(setupLineIsNotEmpty),
     catches: ensureArray(draft.catches)
       .map((fish) => normalizeMaybeChangedRecord(
@@ -437,5 +448,6 @@ export function tripFromDraft(draft = {}, context = {}) {
       ))
       .filter(fishIsNotEmpty)
   };
+  if (!normalized.thermoclineDepth) delete normalized.thermoclineDepth;
   return preserveUnchangedFields(normalized, draft, sourceTrip);
 }

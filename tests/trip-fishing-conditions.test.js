@@ -7,8 +7,7 @@ setState({ settings: { units: { depth: "ft", speed: "mph", waterTemperature: "F"
 const {
   catchCurrentDisplayValues,
   isGreatLakesFishingTrip,
-  loadSavedFishingConditions,
-  thermoclineDisplayValue
+  loadSavedFishingConditions
 } = await import("../static/js/trip-fishing-conditions.js");
 
 const locations = [
@@ -26,11 +25,6 @@ assert.equal(isGreatLakesFishingTrip({ locationId: "excluded", method: "jigging"
 assert.equal(isGreatLakesFishingTrip({ locationId: "erie", method: "casting" }, locations), false);
 assert.equal(isGreatLakesFishingTrip({ locationId: "claire", method: "trolling" }, locations), false);
 assert.equal(isGreatLakesFishingTrip({ location: "Lake St. Clair", method: "trolling" }), false);
-
-assert.match(thermoclineDisplayValue({ temperatureProfile: { available: true, thermocline: { topDepthMeters: 12 } } }), /ft$/);
-assert.equal(thermoclineDisplayValue({ temperatureProfile: { available: true, thermocline: null } }), "Not identified");
-assert.equal(thermoclineDisplayValue({ temperatureProfile: { available: false, thermocline: null } }), "Unavailable");
-assert.equal(thermoclineDisplayValue({ temperatureProfile: { available: true, noThermocline: "mixed" } }), "No distinct thermocline");
 
 assert.deepEqual(catchCurrentDisplayValues({
   currentProfile: {

@@ -140,6 +140,7 @@ export function displayStoredMeasurement(value, key) {
 export function convertStoredMeasurements(previousUnits, nextUnits, document = state) {
   const tripMeasurements = [
     ["waterTemp", "waterTemperature"],
+    ["thermoclineDepth", "depth"],
     ["waveHeight", "waveHeight"],
     ["structure", "depth"]
   ];

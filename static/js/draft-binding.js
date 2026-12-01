@@ -18,6 +18,7 @@ const rootBindings = [
   ["#targetSpecies", "targetSpecies"],
   ["#method", "method"],
   ["#waterTemp", "waterTemp"],
+  ["#tripThermoclineDepth", "thermoclineDepth"],
   ["#waterClarity", "waterClarity"],
   ["#flyHatch", "flyHatch"],
   ["#waterLevel", "waterLevel"],

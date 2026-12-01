@@ -9,6 +9,9 @@ import {
 } from "./great-lakes-conditions.js";
 import { directionIconHtml, readingHtml } from "./cards.js";
 import { greatLakesAnimationActive } from "./great-lakes-animation.js";
+import {
+  RIVERS_STORAGE_KEY, riverMarkerHtml, riverMarkerTitle, riverPopupHtml, riverSeriesHtml, riversStatusMessage
+} from "./rivers.js";
 
 // Where Great Lakes values come from: live NOAA buoy/shore measurements, and
 // the forecast model's own calculation points (FVCOM mesh nodes for
@@ -32,6 +35,12 @@ let modelPointsTimer = null;
 let layerRange = null;
 let stationsMessage = "";
 let modelPointsMessage = "";
+let riversLayer = null;
+let riverMarkers = [];
+let riversPayload = null;
+let riversRequest = null;
+let riversRefreshTimer = null;
+let riversMessage = "";
 
 function stored(key) {
   try { return localStorage.getItem(key) === "1"; } catch { return false; }
@@ -47,7 +56,7 @@ function toggle(name) {
 
 function setPointsStatus() {
   const node = document.querySelector("[data-gl-points-status]");
-  if (node) node.textContent = [stationsMessage, modelPointsMessage].filter(Boolean).join("\n");
+  if (node) node.textContent = [stationsMessage, riversMessage, modelPointsMessage].filter(Boolean).join("\n");
 }
 
 export function relativeTimeLabel(isoTime, now = Date.now()) {
@@ -286,6 +295,89 @@ function setStationsEnabled(enabled) {
   stationsRefreshTimer = setInterval(loadStations, STATIONS_REFRESH_MS);
 }
 
+// A river's past week of gauge readings, kept a few minutes for its popup.
+const riverSeries = new Map();
+const RIVER_SERIES_MAX_AGE_MS = 15 * 60 * 1000;
+
+function savedRiverSeriesHtml(river) {
+  const saved = riverSeries.get(river.id);
+  if (!saved || saved.loading) return null;
+  if (saved.error) return html`<span class="gl-reading-label">Past 7 days</span><p class="gl-reading-note">The past week of readings is unavailable right now.</p>`;
+  return riverSeriesHtml(saved.payload, stationSparklineHtml);
+}
+
+async function loadRiverSeries(river, popup) {
+  const saved = riverSeries.get(river.id);
+  if (saved && (saved.loading || Date.now() - saved.at < RIVER_SERIES_MAX_AGE_MS)) return;
+  riverSeries.set(river.id, { loading: true, at: Date.now() });
+  try {
+    riverSeries.set(river.id, { payload: await window.noaaGreatLakesApi.river({ id: river.id }), at: Date.now() });
+  } catch {
+    // Retried the next time the popup opens.
+    riverSeries.set(river.id, { error: true, at: 0 });
+  }
+  if (popup.isOpen()) popup.update();
+}
+
+function renderRivers() {
+  if (!riversLayer) return;
+  const openRiverId = riverMarkers.find((marker) => marker.isPopupOpen())?.riverId ?? null;
+  riversLayer.clearLayers();
+  riverMarkers = [];
+  if (!toggle("rivers")?.checked || !riversPayload) return;
+  const now = Date.now();
+  for (const river of riversPayload.rivers || []) {
+    if (!Number.isFinite(river.latitude) || !Number.isFinite(river.longitude)) continue;
+    const icon = L.divIcon({ className: "great-lakes-river-marker", iconSize: [24, 24], iconAnchor: [12, 12], html: String(riverMarkerHtml(river, now)) });
+    const title = riverMarkerTitle(river, now);
+    const marker = L.marker([river.latitude, river.longitude], { icon, pane: "greatLakesStations", title, alt: title, riseOnHover: true })
+      .bindPopup(() => String(riverPopupHtml(river, Date.now(), savedRiverSeriesHtml(river))), { className: "gl-popup", minWidth: 250, maxWidth: 300 })
+      .on("popupopen", (event) => loadRiverSeries(river, event.popup))
+      .addTo(riversLayer);
+    marker.riverId = river.id;
+    riverMarkers.push(marker);
+  }
+  if (openRiverId !== null) riverMarkers.find((marker) => marker.riverId === openRiverId)?.openPopup();
+  riversMessage = riversStatusMessage(riversPayload, now);
+  setPointsStatus();
+}
+
+async function loadRivers() {
+  if (!toggle("rivers")?.checked) return;
+  riversRequest?.abort();
+  riversRequest = new AbortController();
+  if (!riversPayload) {
+    riversMessage = "Loading river gauges…";
+    setPointsStatus();
+  }
+  try {
+    riversPayload = await window.noaaGreatLakesApi.rivers({ signal: riversRequest.signal });
+    renderRivers();
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    riversMessage = riversPayload
+      ? "River gauge readings could not be refreshed; showing the last ones loaded."
+      : "River gauge readings are unavailable right now.";
+    setPointsStatus();
+  }
+}
+
+function setRiversEnabled(enabled) {
+  store(RIVERS_STORAGE_KEY, enabled);
+  clearInterval(riversRefreshTimer);
+  if (!enabled) {
+    riversRequest?.abort();
+    riversLayer?.clearLayers();
+    riverMarkers = [];
+    riversMessage = "";
+    setPointsStatus();
+    return;
+  }
+  renderRivers();
+  loadRivers();
+  riversRefreshTimer = setInterval(loadRivers, STATIONS_REFRESH_MS);
+}
+
 export function modelPointKind() {
   const layer = greatLakesControlValue("layer");
   return layer === "currents" || layer === "waves" || layer === "wind" ? layer : "temperature";
@@ -365,13 +457,16 @@ function attach(fishMap) {
   modelPointsRenderer = L.canvas({ pane: "greatLakesModelPoints", padding: 0.1 });
   modelPointsLayer = L.layerGroup().addTo(map);
   stationsLayer = L.layerGroup().addTo(map);
+  riversLayer = L.layerGroup().addTo(map);
   map.on("moveend", () => { if (toggle("model-points")?.checked) scheduleModelPoints(); });
   map.on("zoomend", declutterStations);
-  const stationsToggle = toggle("stations"), modelPointsToggle = toggle("model-points");
+  const stationsToggle = toggle("stations"), modelPointsToggle = toggle("model-points"), riversToggle = toggle("rivers");
   if (stationsToggle) stationsToggle.checked = stored(STATIONS_STORAGE_KEY);
   if (modelPointsToggle) modelPointsToggle.checked = stored(MODEL_POINTS_STORAGE_KEY);
+  if (riversToggle) riversToggle.checked = stored(RIVERS_STORAGE_KEY);
   if (stationsToggle?.checked) setStationsEnabled(true);
   if (modelPointsToggle?.checked) setModelPointsEnabled(true);
+  if (riversToggle?.checked) setRiversEnabled(true);
 }
 
 export function setup() {
@@ -379,8 +474,12 @@ export function setup() {
     if (!map) return;
     if (event.target.matches("[data-gl-stations]")) setStationsEnabled(event.target.checked);
     else if (event.target.matches("[data-gl-model-points]")) setModelPointsEnabled(event.target.checked);
+    else if (event.target.matches("[data-gl-rivers]")) setRiversEnabled(event.target.checked);
     else if (event.target.matches("[data-gl-layer]") && toggle("model-points")?.checked) scheduleModelPoints();
   });
+
+  // River readings and popups follow the map's unit system.
+  document.addEventListener("map-units-changed", renderRivers);
 
   // Station dots use the colours on screen: the surface temperature range the map is fitted to.
   document.addEventListener("great-lakes-palette-range", (event) => {

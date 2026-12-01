@@ -152,6 +152,11 @@ The trip start time is stored in `launchTime`; the end of fishing is stored in `
 
 ## Setup Line (`trip.gearUsed[]`)
 
+Float Fishing setup lines may include `floatRig` with float mounting, rating in
+grams, float-to-hook and leader lengths in feet, shot pattern, hook size, and
+river current. Both clients use the same seven optional fields; trip depth-unit
+preferences do not change the float rig's lengths.
+
 `id`, optional `personId`, `startTime`, `endTime`, `changeNote`, `side`, `lineLabel`, `comboId`, `rodId`, `reelId`, `lureId`, `flasherId`, `presentation`, `dipseyDiverColor`, `hasLeadcore`, `hasCheater`, `cheaterLureId`, `distanceBehind`, `attachedWeightOz`, `lureMinutes`, `flasherMinutes`, `rigging`, and `riggingDetails`. `dipseyDiverColor` is a free-form string used by High Diver and Low Diver setup lines. `attachedWeightOz` is used for Outside Board, Inside Board, and Chute Rod setup lines.
 
 Setup rows intentionally do not collect fish-specific speed/depth parameters.

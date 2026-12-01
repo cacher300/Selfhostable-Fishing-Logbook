@@ -1,4 +1,5 @@
 import { html, joinHtml, setHtml } from "./html.js";
+import { FLOAT_METHOD } from "./float-rig.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { renderExperiments } from "./experiments.js";
 import { weatherFrontLabel, weatherFrontOptions, weatherFrontValue } from "./weather-front.js";
@@ -627,7 +628,9 @@ export function renderSelectOptions() {
   populateTripExpeditionSelect();
   populateDatalist(els.personOptions, state.people.map((person) => person.name).filter(Boolean));
   populateOptionSelect(document.querySelector("#targetSpecies"), targetSpeciesOptions(), "Select target species");
-  populateOptionSelect(document.querySelector("#method"), state.methods, "Select method");
+  const methods = state.methods.some(method => method.trim().toLowerCase() === FLOAT_METHOD.toLowerCase())
+    ? state.methods : [...state.methods, FLOAT_METHOD];
+  populateOptionSelect(document.querySelector("#method"), methods, "Select method");
   populateOptionSelect(document.querySelector("#waterClarity"), optionLabels("waterClarities"), "Select water clarity");
   populateOptionSelect(document.querySelector("#weather"), optionLabels("weatherTypes"), "Select weather");
   populateOptionSelect(document.querySelector("#lureType"), state.lureTypes, "Select lure type");

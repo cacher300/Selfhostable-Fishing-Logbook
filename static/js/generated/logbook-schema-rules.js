@@ -280,7 +280,8 @@ export const defaultLogbook = {
     "Fly Fishing",
     "Bait Fishing",
     "Ice Fishing",
-    "Shore Fishing"
+    "Shore Fishing",
+    "Float Fishing"
   ],
   "lureTypes": [
     "Bead",

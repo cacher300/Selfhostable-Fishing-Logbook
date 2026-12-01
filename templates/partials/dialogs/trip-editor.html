@@ -113,16 +113,16 @@
                 <span data-unit-label="waterTemperature" data-unit-label-text="Water temperature">Water temperature</span>
                 <input id="waterTemp" type="text" placeholder="54 F" />
               </label>
-              <label class="trip-thermocline-field hidden">
-                <span>Thermocline depth</span>
-                <input id="tripThermoclineDepth" type="text" readonly aria-readonly="true" placeholder="Saved NOAA conditions" />
+              <label>
+                <span data-unit-label="depth" data-unit-label-text="Thermocline depth">Thermocline depth</span>
+                <input id="tripThermoclineDepth" type="text" inputmode="decimal" />
               </label>
               <label>
                 <span>Water clarity</span>
                 <select id="waterClarity"></select>
               </label>
               <label class="fly-trip-field hidden"><span>Hatch / food activity</span><input id="flyHatch" type="text" placeholder="BWO hatch, sparse" /></label>
-              <label class="fly-trip-field hidden"><span>Water level</span><select id="waterLevel"></select></label>
+              <label class="hidden"><span>Water level</span><select id="waterLevel"></select></label>
               <label class="fow-range-field">
                 <span data-unit-label="depth" data-unit-label-text="FOW range">FOW range</span>
                 <input id="structure" type="text" placeholder="40-60 FOW" />
@@ -252,7 +252,7 @@
               <p>Rods and gear used throughout the trip.</p>
             </div>
             <div class="section-actions">
-              <button class="button secondary non-trolling-field" id="pickSavedSetupButton" type="button">Pick Setup</button>
+              <button class="button secondary non-trolling-field" id="pickSavedSetupButton" type="button">Select setup</button>
               <button class="button secondary non-trolling-field" id="importLastTripSetupButton" type="button" title="Import rods from the latest earlier trip with the same method and target species.">Import from Last Trip</button>
               <button class="button secondary trolling-field" id="pickTrollingSpreadButton" type="button">Pick Spread</button>
               <button class="button secondary trolling-field" id="importLastTrollingSpreadButton" type="button">Import Last Spread</button>

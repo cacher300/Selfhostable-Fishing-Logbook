@@ -21,6 +21,7 @@ import { catchCurrentDisplayValues, isGreatLakesFishingTrip, loadSavedFishingCon
 
 import { mountBeadRigEditor, refreshBeadRigEditor } from "./bead-rig-editor.js";
 import { BEAD_RIG_FIELDS, beadRigPatch } from "./bead-rig.js";
+import { renderFloatRigFields } from "./float-rig.js";
 
 const catchFishingRequestIds = new WeakMap();
 
@@ -281,11 +282,11 @@ export function updateCatchDetailsUnknown(row, { clear = false } = {}) {
 }
 
 export function defaultSetupStartTime(gearItem = {}) {
-  return gearItem.startTime ?? (ui.tripDraft?.launchTime || getValue("launchTime") || defaultTimeValue);
+  return gearItem.startTime ?? (ui.tripDraft?.linesSetTime || ui.tripDraft?.launchTime || "");
 }
 
 export function defaultSetupEndTime(gearItem = {}) {
-  return gearItem.endTime ?? (ui.tripDraft?.linesPulledTime || getValue("linesPulledTime") || defaultTimeValue);
+  return gearItem.endTime ?? (ui.tripDraft?.linesPulledTime || "");
 }
 
 export function syncTripTimesToBlankRows() {
@@ -572,6 +573,7 @@ export function addTripGearRow(gearItem = {}) {
   node.querySelector(".trip-gear-rigging-details").value = draftRecord.riggingDetails || "";
   node.querySelector(".trip-gear-leader").value = draftRecord.leader || "";
   node.querySelector(".trip-gear-tippet").value = draftRecord.tippet || "";
+  renderFloatRigFields(node.querySelector(".float-rig-inputs"), draftRecord.floatRig);
   populateLureSelect(node.querySelector(".trip-gear-cheater-lure"), draftRecord.cheaterLureId || "");
   populateFlasherSelect(node.querySelector(".trip-gear-flasher"), draftRecord.flasherId || "");
   renderLurePreview(node);
@@ -607,9 +609,6 @@ export function applyStartupTrollingSpread() {
     cheaterLureId: "",
     hasCheater: false
   }));
-  [...els.tripGearRows.querySelectorAll(".gear-used-row")].slice(-spread.length).forEach((row) => {
-    row.dataset.autoAddedSpread = "true";
-  });
   return true;
 }
 
@@ -659,6 +658,23 @@ export function lastTripSpreadGearItem(gearItem) {
   };
 }
 
+export function hasPopulatedTripSetup(trip = ui.tripDraft) {
+  const linked = new Set([...(trip?.catches || []), ...(trip?.lostFish || [])].map(fish =>
+    String(fish.setupLineId || fish.setupLineValue || fish.rodSelect || "").split("::")[0]));
+  const tackleFields = [
+    "lureId", "flasherId", "changeNote", "rigging", "riggingDetails", "leader", "tippet", "leaderStrengthLb",
+    "distanceBehind", "dipseyDiverColor", "attachedWeightOz", "cheaterLureId", ...BEAD_RIG_FIELDS
+  ];
+  const populated = (value) => String(value ?? "").trim() !== "";
+  return (trip?.gearUsed || []).some(line =>
+    linked.has(line.id) ||
+    (line.startTime && line.startTime !== (trip.linesSetTime || trip.launchTime)) ||
+    (line.endTime && line.endTime !== trip.linesPulledTime) ||
+    line.hasLeadcore || line.hasCheater || line.experimentAssignments?.length ||
+    Object.values(line.floatRig || {}).some(populated) ||
+    tackleFields.some(key => populated(line[key])));
+}
+
 export function importLastTrollingSpread() {
   const sourceTrip = previousTrollingTripForTargetSpecies();
   if (!sourceTrip) {
@@ -666,8 +682,7 @@ export function importLastTrollingSpread() {
     return;
   }
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  const onlyAutoAddedRows = rows.length > 0 && rows.every((row) => row.dataset.autoAddedSpread === "true");
-  if (rows.length && !onlyAutoAddedRows && !window.confirm("Replace the current setup with the spread from your last matching trip?")) return;
+  if (hasPopulatedTripSetup() && !window.confirm("Replace the current setup with the spread from your last matching trip?")) return;
 
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);
@@ -782,7 +797,7 @@ export function importLastTripSetup() {
   }
 
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  if (rows.length && !window.confirm(`Replace the current rod setup with the setup from ${formatDate(sourceTrip.date)}?`)) return;
+  if (hasPopulatedTripSetup() && !window.confirm(`Replace the current rod setup with the setup from ${formatDate(sourceTrip.date)}?`)) return;
 
   const existingRows = structuredClone(ui.tripDraft?.gearUsed || []);
   const usedIds = new Set();

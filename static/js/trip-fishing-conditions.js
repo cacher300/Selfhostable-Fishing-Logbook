@@ -18,14 +18,6 @@ export function isGreatLakesFishingTrip(trip = {}, locations = []) {
   return isPointInsideGreatLake(location.coordinates);
 }
 
-export function thermoclineDisplayValue(conditions = {}) {
-  const profile = conditions.temperatureProfile || {};
-  const topDepth = profile.thermocline?.topDepthMeters;
-  if (typeof topDepth === "number" && Number.isFinite(topDepth)) return formatUnitValue(topDepth, "depth", "m", { decimals: 1 });
-  if (profile.noThermocline) return "No distinct thermocline";
-  return profile.available ? "Not identified" : "Unavailable";
-}
-
 function catchDepthMeters(catchItem = {}) {
   for (const raw of [catchItem.estimatedLureDepth, catchItem.depthDown, catchItem.estimatedDepth, catchItem.ballDepth]) {
     const match = String(raw ?? "").trim().match(/^(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*([a-zA-Z]+))?$/);

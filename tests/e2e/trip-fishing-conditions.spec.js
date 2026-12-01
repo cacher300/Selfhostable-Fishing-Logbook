@@ -1,7 +1,7 @@
 const { expect, test } = require("@playwright/test");
-const { fillDate, freshLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { fillDate, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
-test("Great Lakes trolling and jigging trips show saved thermocline and catch current", async ({ page }) => {
+test("Great Lakes trips only use saved conditions for catch current, not thermocline", async ({ page }) => {
   const document = await freshLogbook(page, { locations: [seededLocation()] });
   document.settings.units.speed = "mph";
   await resetLogbook(page, document);
@@ -40,7 +40,10 @@ test("Great Lakes trolling and jigging trips show saved thermocline and catch cu
   await expect(dialog.locator("#waveHeight")).toHaveAttribute("placeholder", "Not available");
   const thermocline = dialog.locator("#tripThermoclineDepth");
   await expect(thermocline).toBeVisible();
-  await expect(thermocline).toHaveValue("39.4 ft");
+  await expect(thermocline).toBeEditable();
+  await expect(thermocline).toHaveValue("");
+  expect(conditionRequests).toHaveLength(0);
+  await thermocline.fill("41");
   await page.getByRole("button", { name: "Add Catch", exact: true }).click();
 
   const catchRow = dialog.locator(".catch-row").first();
@@ -57,4 +60,17 @@ test("Great Lakes trolling and jigging trips show saved thermocline and catch cu
   await expect(catchRow.locator(".catch-current-direction")).toHaveValue("Toward NW (315°)");
   await expect(catchRow.locator(".catch-direction")).toBeHidden();
   await expect(thermocline).toBeVisible();
+  await expect(thermocline).toHaveValue("41");
+
+  await dialog.locator("#launchTime").fill("07:00");
+  await dialog.locator("#linesPulledTime").fill("11:00");
+  await catchRow.locator(".catch-species").selectOption("Walleye");
+  page.once("dialog", dialog => dialog.accept());
+  await dialog.locator("[data-trip-save]").first().click();
+  await expect(dialog).toBeHidden();
+  const { trips } = await readLogbook(page);
+  expect(trips[0].thermoclineDepth).toBe("41");
+  await page.locator(`.table-row[data-view-trip="${trips[0].id}"]`).click();
+  await page.getByRole("button", { name: "Edit Trip", exact: true }).click();
+  await expect(thermocline).toHaveValue("41");
 });

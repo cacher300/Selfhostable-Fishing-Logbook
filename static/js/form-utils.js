@@ -7,6 +7,7 @@ import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { findDraftRecord, updateTripRow } from "./draft-binding.js";
 import { state, ui } from "./app-state.js";
 import { isGreatLakesFishingTrip } from "./trip-fishing-conditions.js";
+import { isFloatFishing } from "./float-rig.js";
 
 function draftCollectionForFishRow(row) {
   return row?.classList?.contains?.("lost-fish-row") ? "lostFish" : "catches";
@@ -46,6 +47,7 @@ export function updateTrollingVisibility() {
   const drifting = String(ui.tripDraft?.method || "").trim().toLowerCase() === "drifting";
   const casting = isCastingTrip();
   const flyFishing = isFlyFishingTrip();
+  const floatFishing = isFloatFishing(ui.tripDraft?.method);
   const greatLakesFishing = isGreatLakesFishingTrip(ui.tripDraft, state.locations);
   const tripDialog = document.querySelector("#tripDialog");
   if (!trolling) {
@@ -59,7 +61,6 @@ export function updateTrollingVisibility() {
   });
   tripDialog?.classList.toggle("is-trolling", trolling);
   tripDialog?.classList.toggle("is-great-lakes-fishing", greatLakesFishing);
-  document.querySelector("#tripThermoclineDepth")?.closest(".trip-thermocline-field")?.classList.toggle("hidden", !greatLakesFishing);
   document.querySelectorAll("#tripDialog .great-lakes-current-field").forEach((element) => {
     element.classList.toggle("hidden", !greatLakesFishing);
   });
@@ -72,6 +73,11 @@ export function updateTrollingVisibility() {
   document.querySelectorAll("#tripDialog .fly-trip-field, #tripDialog .fly-setup-field, #tripDialog .fly-catch-field").forEach((element) => {
     element.classList.toggle("hidden", !flyFishing);
   });
+  document.querySelectorAll("#tripDialog .float-rig-fields").forEach((element) => {
+    element.classList.toggle("hidden", !floatFishing);
+    element.disabled = !floatFishing;
+  });
+  document.querySelector("#waterLevel")?.closest("label")?.classList.toggle("hidden", !flyFishing && !floatFishing);
   document.querySelectorAll("#tripDialog .fow-range-field").forEach((element) => {
     element.classList.toggle("hidden", flyFishing);
   });

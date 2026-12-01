@@ -3,7 +3,7 @@ import { ui } from "./app-state.js";
 import { currentTrollingSpreads } from "./app-normalization.js";
 import { els } from "./app-elements.js";
 import { syncTripFormChrome } from "./trip-editor.js";
-import { addTripGearRow, populateCatchRodSelects, populateSetupLineSelects, updateAllRowSummaries } from "./trip-rows.js";
+import { addTripGearRow, hasPopulatedTripSetup, populateCatchRodSelects, populateSetupLineSelects, updateAllRowSummaries } from "./trip-rows.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { isTrollingTrip } from "./form-utils.js";
 import { replaceTripRows } from "./draft-binding.js";
@@ -32,7 +32,7 @@ export function applySavedTrollingSpread(spreadId) {
   const spread = currentTrollingSpreads().find((item) => item.id === spreadId);
   if (!spread) return;
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  if (rows.length && !window.confirm(`Replace the current setup with the ${spread.name} spread?`)) return;
+  if (hasPopulatedTripSetup() && !window.confirm(`Replace the current setup with the ${spread.name} spread?`)) return;
 
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);

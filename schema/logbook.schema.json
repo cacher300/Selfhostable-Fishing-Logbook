@@ -684,6 +684,19 @@
               "dipseyDiverColor": {
                 "type": "string"
               },
+              "floatRig": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mount": { "type": "string" },
+                  "ratingGrams": { "type": "string" },
+                  "floatToHook": { "type": "string" },
+                  "shotPattern": { "type": "string" },
+                  "leaderLength": { "type": "string" },
+                  "hookSize": { "type": "string" },
+                  "current": { "type": "string" }
+                }
+              },
               "beadCount": {
                 "type": "integer",
                 "minimum": 1,

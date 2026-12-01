@@ -6,7 +6,7 @@ import { cleanupDeletedMedia, markMediaEditSessionSaved, mediaReferenceKeys } fr
 import { enrichTripWithWeather, resolveTripWaveSnapshot, weatherWindText } from "./location-weather.js";
 import { renderAll } from "./dashboard.js";
 import { refreshOpenTripSummary } from "./trip-timeline.js";
-import { closeTripDialog, confirmTripSaveWarnings, deleteTripById, mergePeople, setTripSaveFailed, setTripSaveLoading, setValue, showTripFormMessage, validateTripForm } from "./trip-editor.js";
+import { closeTripDialog, confirmTripSaveWarnings, deleteTripById, mergePeople, setTripSaveFailed, setTripSaveLoading, setValue, showTripFormMessage, validateFloatRigFields, validateTripForm } from "./trip-editor.js";
 import { sourceTripForDraft, tripDraftIsPristine, tripFromDraft } from "./trip-draft.js";
 
 function weatherRefreshInputsChanged(source, trip) {
@@ -48,6 +48,7 @@ export async function saveTripAsDraft(event) {
 export async function persistTrip(event, { draft = false } = {}) {
   event.preventDefault();
   if (!draft && !validateTripForm()) return;
+  if (!validateFloatRigFields()) return;
   if (!draft && !confirmTripSaveWarnings()) return;
   setTripSaveLoading(true, draft ? "draft" : "save");
 

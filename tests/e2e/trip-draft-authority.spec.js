@@ -200,7 +200,7 @@ test.describe("trip draft is the editor authority", () => {
 
     await page.getByRole("button", { name: "New Trip", exact: true }).click();
     await fillBasics(page, { title: "Saved setup trip", method: "Casting" });
-    await page.getByRole("button", { name: "Pick Setup", exact: true }).click();
+    await page.getByRole("button", { name: "Select setup", exact: true }).click();
     await page.locator('[data-pick-saved-setup="setup-cast"]').click();
     await page.locator("#savedSetupPickerDialog").evaluate((dialog) => dialog.close());
     await saveTrip(page);
@@ -254,8 +254,8 @@ test.describe("trip draft is the editor authority", () => {
     await page.goto("/trips", { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "New Trip", exact: true }).click();
     await fillBasics(page, { title: "Morning drift", method: "Drifting" });
-    await page.getByRole("button", { name: "Pick Setup", exact: true }).click();
-    const picker = page.getByRole("dialog", { name: "Pick Setup" });
+    await page.getByRole("button", { name: "Select setup", exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "Select setup" });
     await expect(picker).toContainText("No saved Drifting setups yet.");
     await picker.getByRole("button", { name: "Create Setup", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Create Setup" });

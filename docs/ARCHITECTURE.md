@@ -114,7 +114,7 @@ The trip editor also fills an empty water-temperature field from a Great Lakes s
 
 ### Great Lakes conditions API
 
-The desktop and mobile apps use the same public Great Lakes Trolling `/api/v1` service. `static/js/noaa-api.js` maps the desktop UI's layer, point, station, animation, model-point, and history requests to that API. The manifest supplies update versions; image and frame URLs from responses are resolved against `GREAT_LAKES_API_URL`, which defaults to `https://greatlakestrolling.com`.
+The desktop and mobile apps use the same public Great Lakes Trolling `/api/v1` service. `static/js/noaa-api.js` maps the desktop UI's layer, point, station, river, animation, model-point, and history requests to that API. The manifest supplies update versions; image and frame URLs from responses are resolved against `GREAT_LAKES_API_URL`, which defaults to `https://greatlakestrolling.com`.
 
 Map temperature inspections, including currents with water temperature as the background, use the direct point value when available. At a shoreline point where that value is missing, a valid water-column profile can supply its closest depth; the popup identifies the model point coordinates so the nearby estimate is clear. This fallback stays off during saved-frame animation because the profile endpoint is not pinned to that frame, and missing data is shown explicitly.
 
@@ -139,6 +139,10 @@ The Air temperature layer uses NOAA HRRR 2 m air temperature from the public `/l
 Air freshness reads `/api/v1/status` with an independent status cache and `airTemperatureVersion`; GLOFS/wave updates cannot invalidate or conceal HRRR updates. The status summary updates remaining-horizon controls before requesting a layer. When `lakeCoverageAvailable` is false, Lakes only shows an explicit coverage error and no overlay, including animation, instead of treating the empty coverage as success or substituting regional imagery.
 
 Depth and history are disabled. Forecast choices respect `metadata.forecastHours` and the remaining `metadata.maxForecastHour`, never exceeding 48 hours. Animation uses only the available index frames, with no synthetic final-frame padding. Air snapshots step without crossfading/interpolation so `/point/air-temperature` can inspect the exact displayed hour and saved `frame` / `inputs`; failed or unidentifiable pinned readings remain unavailable rather than falling back to the live run. Point cards identify HRRR, 2 m height, and valid time without offering a water-column profile.
+
+### Great Lakes river mouths
+
+The Rivers data-point toggle (`static/js/rivers.js`, wired in `great-lakes-points.js`) requests `/api/v1/rivers` and places one marker at each river's mouth, never at the gauge. The marker colour and arrow follow the 24-hour flow trend, or the water-level trend for rivers without a flow gauge; readings older than 48 hours show a neutral marker. Pop-ups list only the measurements the river's gauges report, with the gauge's distance upstream and reading age, and lazily load `/api/v1/rivers/<id>` for a seven-day chart drawn with the station sparkline. The list refreshes every 10 minutes while the toggle is on, and the toggle state is stored as `logbook.greatLakesRivers`. Units follow the map unit system and re-render on `map-units-changed`. River markers stay visible during forecast animation because they are observations unrelated to the forecast frame.
 
 ### Great Lakes past 90 days
 

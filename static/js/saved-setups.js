@@ -6,7 +6,7 @@ import { updateSettings } from "./actions.js";
 import { els } from "./app-elements.js";
 import { runSettingsSave, scheduleSettingsAutosave, cancelSettingsAutosave, settingsUi } from "./settings-core.js";
 import { getValue, syncTripFormChrome } from "./trip-editor.js";
-import { addTripGearRow, populateCatchRodSelects, populateSetupLineSelects, updateAllRowSummaries } from "./trip-rows.js";
+import { addTripGearRow, hasPopulatedTripSetup, populateCatchRodSelects, populateSetupLineSelects, updateAllRowSummaries } from "./trip-rows.js";
 import { handleSettingsDraftControlEvent, replaceTripRows } from "./draft-binding.js";
 import { comboName } from "./gear-core.js";
 import { gearSelectOptions, tripRodIsAvailable } from "./gear-pickers.js";
@@ -401,7 +401,7 @@ export function applySavedSetup(setupId) {
   const setup = savedSetupForCurrentMethod(setupId);
   if (!setup) return;
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  if (rows.length && !window.confirm(`Replace the current setup with ${setup.name}?`)) return;
+  if (hasPopulatedTripSetup() && !window.confirm(`Replace the current setup with ${setup.name}?`)) return;
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);
   setup.rows.forEach((row) => addTripGearRow({

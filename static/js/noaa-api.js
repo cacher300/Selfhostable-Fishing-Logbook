@@ -234,6 +234,14 @@ export function setup() {
 
     modelPoints({ kind, south, west, north, east, signal }) {
       return get(withQuery("/model-points", { kind, south, west, north, east }), signal);
+    },
+
+    rivers({ signal } = {}) {
+      return get("/rivers", signal);
+    },
+
+    river({ id, signal }) {
+      return get(`/rivers/${encodeURIComponent(id)}`, signal);
     }
   };
 }

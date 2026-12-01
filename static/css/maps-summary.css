@@ -947,3 +947,18 @@ body.great-lakes-layer-none :is(.great-lakes-temperature-raster, .great-lakes-th
 .great-lakes-station-marker:focus-visible .great-lakes-station { outline: 3px solid var(--green); outline-offset: 1px; }
 .great-lakes-station.is-compact { padding: 2px; transform: translate(-9px, -50%); }
 .great-lakes-station.is-compact :is(b, .great-lakes-station-arrow) { display: none; }
+.great-lakes-river-marker { background: transparent; border: 0; }
+.great-lakes-river { --river-color: #737b86; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%; background: var(--river-color); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); cursor: pointer; }
+.great-lakes-river.is-rising { --river-color: #d97706; }
+.great-lakes-river.is-steady { --river-color: #0284c7; }
+.great-lakes-river.is-falling { --river-color: #059669; }
+.great-lakes-river.is-unknown { --river-color: #475569; }
+.great-lakes-river.is-none { opacity: .75; }
+.great-lakes-river svg { width: 16px; height: 16px; overflow: visible; }
+.great-lakes-river-arrow { fill: #fff; transform-origin: 12px 12px; }
+.great-lakes-river-wave { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
+.great-lakes-river.is-level-only { border-color: var(--river-color); background: rgba(15, 22, 33, .92); }
+.great-lakes-river.is-level-only .great-lakes-river-arrow { fill: var(--river-color); }
+.great-lakes-river.is-level-only .great-lakes-river-wave { stroke: var(--river-color); }
+.great-lakes-river.is-proxy { border-style: dashed; }
+.great-lakes-river-marker:focus-visible .great-lakes-river { outline: 3px solid var(--green); outline-offset: 2px; }

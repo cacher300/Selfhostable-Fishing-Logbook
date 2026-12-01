@@ -214,8 +214,8 @@ does not proxy its forecasts or run their refresh worker. Keep the desktop's
 local contour/depth-calibration endpoints distinct from this remote service.
 
 In trip workflows, remote readings can fill an empty surface water-temperature
-field while preserving manual values. Historical thermocline and catch-depth
-current readouts are derived, display-only context for eligible trolling/jigging
+field while preserving manual values. Thermocline depth is recorded manually.
+Historical catch-depth current readouts are derived, display-only context for eligible trolling/jigging
 trips; eligibility follows the saved waterbody pin or its manual Great Lakes
 override. Treat network/provider failures as unavailable enrichment, never as a
 reason a valid trip cannot be saved. A self-hosted API on another origin must
