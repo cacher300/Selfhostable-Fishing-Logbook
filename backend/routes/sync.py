@@ -84,8 +84,8 @@ def run_sync() -> tuple[Response, int]:
 def pairing_code() -> tuple[Response, int]:
     service = _service()
     pairing = service.create_pairing_code()
-    # While the code is open the website asks this computer to share its copy for the joining device.
-    service.start(app=current_app._get_current_object())
+    # One sync now, while the code is open, leaves this computer's copy on the website for the joining device.
+    service.start(app=current_app._get_current_object(), for_pairing=True)
     return jsonify(pairing), 201
 
 

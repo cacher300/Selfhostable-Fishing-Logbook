@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import uuid
 from copy import deepcopy
 from pathlib import Path
@@ -347,7 +348,7 @@ def trip_ids(fish: FishTestApp) -> list[str]:
 def invite(first_sync: LogbookSyncService) -> str:
     """Show a pairing code; like the app, sync right away so the website holds a copy for the joining device."""
     code = first_sync.create_pairing_code()["code"]
-    first_sync.run()
+    first_sync.run(for_pairing=True)
     return code
 
 
@@ -716,6 +717,50 @@ def test_removed_device_must_reconnect_and_disconnect_forgets_credentials(tmp_pa
     assert not (Path(first.config.data_dir) / "sync" / "base.json.gz").exists()
     with pytest.raises(SyncError):
         first_sync.run()
+
+
+def test_a_computer_that_was_behind_still_leaves_a_copy_for_the_device_it_adds(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
+    save(second, {**document(second), "trips": [*document(second)["trips"], trip("from-second")]})
+    second_sync.run()
+    third, third_sync = device(tmp_path / "third", server)
+
+    third_sync.join_vault(invite(first_sync), "Third", "merge")
+    result = third_sync.run()
+
+    assert result["waiting"] is False
+    assert sorted(trip_ids(third)) == ["from-second", "shared"]
+    assert sorted(trip_ids(first)) == ["from-second", "shared"]
+
+
+def test_status_and_sync_ride_out_a_moment_of_windows_file_locking(tmp_path: Path, server: FakeSyncServer, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows briefly refuses to open or replace a file another thread uses, e.g. a status poll during a sync."""
+    fish, service = device(tmp_path / "desktop", server)
+    save(fish, v2(trips=[trip("locked")]))
+    service.create_vault("Desktop")
+    sync_dir = Path(fish.config.data_dir) / "sync"
+
+    def refuse_first_try(real, target):
+        refused = set()
+
+        def call(*args, **kwargs):
+            path = Path(target(args))
+            if path.parent == sync_dir and path.name not in refused:
+                refused.add(path.name)
+                raise PermissionError(13, "Access is denied")
+            refused.discard(path.name)
+            return real(*args, **kwargs)
+        return call
+
+    monkeypatch.setattr(os, "replace", refuse_first_try(os.replace, lambda args: args[1]))
+    monkeypatch.setattr(Path, "read_text", refuse_first_try(Path.read_text, lambda args: args[0]))
+    monkeypatch.setattr(Path, "read_bytes", refuse_first_try(Path.read_bytes, lambda args: args[0]))
+
+    assert service.run()["pushed"] is True
+    status = service.status()
+    assert status["connected"] is True
+    assert status["lastError"] is None
+    assert status["baseRevision"] == server.revision
 
 
 def test_sync_routes_require_csrf_hide_the_token_and_sync_in_the_background(tmp_path: Path, server: FakeSyncServer) -> None:

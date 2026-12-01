@@ -73,6 +73,7 @@ MAX_ATTEMPTS = 5
 MAX_WARNINGS = 20
 MAX_PREVIEW_BYTES = 4 * 1024 * 1024
 MAX_METADATA_BYTES = 60 * 1024
+LOCKED_FILE_ATTEMPTS = 20
 PUBLIC_STATE_KEYS = (
     "serverUrl",
     "vaultId",
@@ -232,6 +233,19 @@ class _Uploads:
         self.blocked = False
 
 
+def _retry_while_locked(action: Callable[[], Any]) -> Any:
+    # Windows refuses to open or replace a file for a moment while another
+    # thread reads or replaces it, e.g. a status poll during a running sync.
+    for attempt in range(LOCKED_FILE_ATTEMPTS):
+        try:
+            return action()
+        except PermissionError:
+            if attempt == LOCKED_FILE_ATTEMPTS - 1:
+                raise
+            time.sleep(0.01 * (attempt + 1))
+    return None
+
+
 def _atomic_write(path: Path, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}-")
@@ -240,7 +254,7 @@ def _atomic_write(path: Path, content: bytes) -> None:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        _retry_while_locked(lambda: os.replace(temporary, path))
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
@@ -272,7 +286,7 @@ class LogbookSyncService:
 
     def _read_state(self) -> dict:
         try:
-            state = json.loads(self._state_path.read_text(encoding="utf-8"))
+            state = json.loads(_retry_while_locked(lambda: self._state_path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             return {}
         except (OSError, ValueError):
@@ -296,7 +310,7 @@ class LogbookSyncService:
 
     def _read_base(self) -> tuple[int, dict] | None:
         try:
-            payload = json.loads(gzip.decompress(self._base_path.read_bytes()))
+            payload = json.loads(gzip.decompress(_retry_while_locked(self._base_path.read_bytes)))
             return int(payload["revision"]), payload["document"]
         except FileNotFoundError:
             return None
@@ -449,7 +463,7 @@ class LogbookSyncService:
 
     # Sync -------------------------------------------------------------------------
 
-    def start(self, strategy: str | None = None, *, app=None) -> dict:
+    def start(self, strategy: str | None = None, *, app=None, for_pairing: bool = False) -> dict:
         """Run a sync in a background thread; returns immediately."""
         if strategy is not None and strategy not in STRATEGIES:
             raise SyncError("Unknown sync option.")
@@ -462,9 +476,9 @@ class LogbookSyncService:
             try:
                 if app is not None:
                     with app.app_context():
-                        self._run_locked(strategy)
+                        self._run_passes(strategy, for_pairing)
                 else:
-                    self._run_locked(strategy)
+                    self._run_passes(strategy, for_pairing)
             except Exception:  # noqa: BLE001 - recorded in state by _run_locked
                 pass
             finally:
@@ -479,7 +493,7 @@ class LogbookSyncService:
             raise
         return self.status()
 
-    def run(self, strategy: str | None = None) -> dict:
+    def run(self, strategy: str | None = None, *, for_pairing: bool = False) -> dict:
         """Run a sync in the calling thread (tests and scripts)."""
         if strategy is not None and strategy not in STRATEGIES:
             raise SyncError("Unknown sync option.")
@@ -488,9 +502,17 @@ class LogbookSyncService:
         if handle is None:
             raise SyncError("A sync is already running.", 409)
         try:
-            return self._run_locked(strategy)
+            return self._run_passes(strategy, for_pairing)
         finally:
             self._sync_lock.release(handle)
+
+    def _run_passes(self, strategy: str | None, for_pairing: bool) -> dict:
+        result = self._run_locked(strategy)
+        if for_pairing and result.get("download"):
+            # The website only asks a computer that already had the latest revision to share
+            # its copy, so after catching up, sync once more to leave one for the joining device.
+            result = self._run_locked(strategy)
+        return result
 
     def _activity(self, phase: str, **details: Any) -> None:
         self._update_state(lambda state: state.update(activity={"phase": phase, "startedAt": (state.get("activity") or {}).get("startedAt") or _now_iso(), **details}))

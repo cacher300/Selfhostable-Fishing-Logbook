@@ -19,7 +19,6 @@ class LogbookConflictError extends Error {
 
 let persistedJson = null;
 let queue = Promise.resolve();
-const committedListeners = new Set();
 
 // Validate and persist exactly what JSON transport carries (undefined
 // properties are dropped, as JSON.stringify always did for saves).
@@ -72,8 +71,8 @@ async function responseError(response, fallback) {
 
 async function persist(document) {
   const body = JSON.stringify(document);
-  if (location.protocol === "file:") return { body, saved: false };
-  if (persistedJson !== null && body === persistedJson) return { body, saved: false };
+  if (location.protocol === "file:") return body;
+  if (persistedJson !== null && body === persistedJson) return body;
   if (!logbookRevision) {
     throw new Error("The server logbook could not be loaded. Reload the page before saving changes; the cached copy is available for viewing.");
   }
@@ -81,23 +80,7 @@ async function persist(document) {
   const response = await protectedFetch("/api/logbook", { method: "PUT", headers, body });
   if (!response.ok) throw await responseError(response, "Could not save logbook database");
   setLogbookRevision(response.headers.get("ETag") || logbookRevision);
-  return { body, saved: true };
-}
-
-function notifyCommitted() {
-  for (const listener of committedListeners) {
-    try {
-      listener();
-    } catch (error) {
-      console.error("A logbook commit listener failed.", error);
-    }
-  }
-}
-
-/** Call `listener()` after every commit that saved a change; returns an unsubscribe function. */
-export function onCommitted(listener) {
-  committedListeners.add(listener);
-  return () => committedListeners.delete(listener);
+  return body;
 }
 
 /**
@@ -120,11 +103,10 @@ export function commit(mutate) {
     const draft = structuredClone(state);
     const replacement = await mutate(draft);
     const next = validateState(jsonDocument(replacement === undefined ? draft : replacement));
-    const { body, saved } = await persist(next);
+    const serialized = await persist(next);
     const installed = installState(next);
-    persistedJson = body;
-    cacheLocally(body);
-    if (saved) notifyCommitted();
+    persistedJson = serialized;
+    cacheLocally(serialized);
     return installed;
   };
   return exclusive(run);

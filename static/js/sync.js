@@ -1,27 +1,17 @@
 // Logbook sync with the Great Lakes Trolling website.
 //
 // The server runs each sync in the background (backend/sync_service.py). This
-// module shows the Settings controls, starts syncs (on load, shortly after
-// each saved change, periodically while the page is visible, and every 30
-// seconds while photos are on their way, another device is waiting or a
-// pairing code is shown), polls their progress, and reloads the logbook when
-// a sync brought in changes from another device.
+// module shows the Settings controls, starts a sync only when one of them is
+// used (Start syncing, Join, Sync now, Add a device, a conflict switch or a
+// replace), polls its progress, and reloads the logbook when a sync brought in
+// changes from another device. Nothing syncs on its own.
 import { html, joinHtml, setHtml } from "./html.js";
 import { protectedFetch } from "./app-config.js";
 import { logbookRevision } from "./app-state.js";
-import { exclusive, onCommitted, replaceState } from "./store.js";
+import { exclusive, replaceState } from "./store.js";
 import { renderAll } from "./dashboard.js";
 
-const AFTER_EDIT_DELAY_MS = 5000;
-const STARTUP_DELAY_MS = 1500;
-const PERIODIC_SYNC_MS = 5 * 60 * 1000;
-const RESUME_SYNC_AFTER_MS = 60 * 1000;
 const POLL_MS = 1500;
-// While photos are on their way or another device is waiting, sync again soon,
-// but stop after this many follow-ups in a row without a transfer.
-const FOLLOW_UP_MS = 30 * 1000;
-const MAX_FOLLOW_UPS = 20;
-const PAIRING_SYNC_MS = 30 * 1000;
 
 const PHASES = {
   starting: "Starting sync",
@@ -41,15 +31,10 @@ const CONFLICT_KINDS = {
 const syncEls = {};
 let syncStatus = null;
 let seenSyncAt = null;
-let seenAttemptAt;
 let pollTimer = 0;
-let autoTimer = 0;
-let followUpTimer = 0;
-let followUps = 0;
 let actionInProgress = false;
 let pairing = null;
 let pairingTimer = 0;
-let pairingSyncAt = 0;
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -88,6 +73,8 @@ export function syncPhaseText(activity) {
   return `${label}…`;
 }
 
+const PENDING_TEXT = "Some photos, videos or changes are still on their way between your devices. Choose Sync now again after your other devices have synced.";
+
 export function syncResultText(result) {
   if (!result) return "";
   const parts = [];
@@ -95,9 +82,9 @@ export function syncResultText(result) {
   if (result.pushed) parts.push("sent changes");
   if (result.uploadedMedia) parts.push(`uploaded ${plural(result.uploadedMedia, "file")}`);
   if (result.downloadedMedia) parts.push(`downloaded ${plural(result.downloadedMedia, "file")}`);
-  if (!parts.length) return "Everything is up to date.";
+  if (!parts.length) return result.pendingTransfers ? PENDING_TEXT : "Everything is up to date.";
   const text = parts.join(", ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${result.pendingTransfers ? ` ${PENDING_TEXT}` : ""}`;
 }
 
 function joinNames(names) {
@@ -107,7 +94,7 @@ function joinNames(names) {
 
 export function syncWaitingText(names) {
   const who = names?.length ? joinNames(names) : "your other device";
-  return `Waiting for ${who} to share the latest changes. The website keeps changes for about a day, so open the Fishing Logbook on ${who} to send them again. Changes made here are kept and will sync then.`;
+  return `Waiting for ${who} to share the latest changes. The website keeps changes for about a day, so choose Sync now in Logbook Sync on ${who} to send them again, then Sync now here. Changes made here are kept and will sync then.`;
 }
 
 export function conflictValueText(conflict, side) {
@@ -223,17 +210,11 @@ function renderPairing() {
     renderPairing();
     return;
   }
-  // Sync while the code is open so the joining device gets this computer's
-  // copy and the photos it asks for without waiting for the periodic sync.
-  if (Date.now() - pairingSyncAt >= PAIRING_SYNC_MS) {
-    pairingSyncAt = Date.now();
-    startSync(undefined, { automatic: true });
-  }
   syncEls.pairing.hidden = false;
   setHtml(syncEls.pairing, html`
     <p>On your phone or other computer, open Logbook Sync, choose Join, and enter this code:</p>
     <output class="logbook-sync-code" aria-label="Pairing code">${pairing.code}</output>
-    <span>Expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}. It can be used once.</span>
+    <span>Expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}. It can be used once. After the other device has joined, choose Sync now here to send it your photos and receive its changes, then Sync now on that device.</span>
   `);
 }
 
@@ -269,29 +250,10 @@ async function refreshLogbook() {
   });
 }
 
-function scheduleFollowUp(current) {
-  clearTimeout(followUpTimer);
-  const result = current.lastResult || {};
-  if (current.lastError || !result.pendingTransfers) {
-    followUps = 0;
-    return;
-  }
-  if (result.changed || result.uploadedMedia || result.downloadedMedia) followUps = 0;
-  if (followUps >= MAX_FOLLOW_UPS) return;
-  followUps += 1;
-  followUpTimer = setTimeout(() => startSync(undefined, { automatic: true }), FOLLOW_UP_MS);
-}
-
 async function applyStatus(next) {
   syncStatus = next;
   clearTimeout(pollTimer);
   if (next.running) pollTimer = setTimeout(loadStatus, POLL_MS);
-  const attemptAt = next.lastAttemptAt || null;
-  if (!next.running && attemptAt !== seenAttemptAt) {
-    // The first status after page load is an old sync; the startup sync covers it.
-    if (seenAttemptAt !== undefined) scheduleFollowUp(next);
-    seenAttemptAt = attemptAt;
-  }
   const lastSyncAt = next.lastSyncAt || null;
   if (!next.running && lastSyncAt !== seenSyncAt) {
     seenSyncAt = lastSyncAt;
@@ -316,25 +278,14 @@ async function loadStatus() {
   }
 }
 
-async function startSync(strategy, { automatic = false } = {}) {
+async function startSync(strategy) {
   if (!syncStatus?.connected) return;
-  if (automatic && (syncStatus.running || syncStatus.needsReconnect)) return;
   try {
     await applyStatus(await syncRequest("/api/sync/run", { method: "POST", body: strategy ? { strategy } : {} }));
-    if (!automatic) setSyncMessage("");
+    setSyncMessage("");
   } catch (error) {
-    if (automatic) {
-      console.warn("Automatic logbook sync could not start.", error);
-      return;
-    }
     setSyncMessage(error.message, "error");
   }
-}
-
-function scheduleAutomaticSync(delay) {
-  if (!syncStatus?.connected) return;
-  clearTimeout(autoTimer);
-  autoTimer = setTimeout(() => startSync(undefined, { automatic: true }), delay);
 }
 
 async function runAction(work, button) {
@@ -361,7 +312,7 @@ async function createVault() {
   await runAction(async () => {
     setSyncMessage("Creating your synced logbook…");
     await applyStatus(await syncRequest("/api/sync/create", { method: "POST", body: { deviceName: deviceName() } }));
-    setSyncMessage("Your synced logbook is ready. Choose Add a device and keep this page open while your phone joins.", "success");
+    setSyncMessage("Your synced logbook is ready. Choose Add a device to connect your phone or another computer.", "success");
   }, syncEls.createButton);
 }
 
@@ -378,15 +329,15 @@ async function joinVault() {
     setSyncMessage("Joining…");
     await applyStatus(await syncRequest("/api/sync/pair", { method: "POST", body: { code, deviceName: deviceName(), strategy } }));
     if (syncEls.codeInput) syncEls.codeInput.value = "";
-    setSyncMessage("Connected. Your logbooks are syncing.", "success");
+    setSyncMessage("Connected. Your logbooks are syncing now; after this, choose Sync now whenever you want to sync.", "success");
   }, syncEls.joinButton);
 }
 
 async function showPairingCode() {
   await runAction(async () => {
     pairing = await syncRequest("/api/sync/pairing-code", { method: "POST", body: {} });
-    // Creating the code started a sync on the server.
-    pairingSyncAt = Date.now();
+    // Creating the code started a sync on the server that shares this
+    // computer's copy with the joining device.
     clearInterval(pairingTimer);
     pairingTimer = setInterval(renderPairing, 1000);
     renderPairing();
@@ -496,18 +447,10 @@ export function setup() {
     return undefined;
   });
 
-  onCommitted(() => scheduleAutomaticSync(AFTER_EDIT_DELAY_MS));
-  setInterval(() => {
-    if (document.visibilityState === "visible") startSync(undefined, { automatic: true });
-  }, PERIODIC_SYNC_MS);
+  // Status only: shows the last sync and finishes reloading after one that
+  // was still running when the page was opened or hidden. It never syncs.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !syncStatus?.connected) return;
-    const last = Date.parse(syncStatus.lastAttemptAt || syncStatus.lastSyncAt || "") || 0;
-    if (Date.now() - last > RESUME_SYNC_AFTER_MS) scheduleAutomaticSync(0);
-    else loadStatus();
+    if (document.visibilityState === "visible" && syncStatus?.connected) loadStatus();
   });
-
-  setTimeout(() => {
-    loadStatus().then(() => scheduleAutomaticSync(0));
-  }, STARTUP_DELAY_MS);
+  loadStatus();
 }

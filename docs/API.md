@@ -109,7 +109,7 @@ Body `{strategy?}`. Starts a sync (`202`), or returns `409` while one is running
 
 ### `POST /api/sync/pairing-code`
 
-Returns `201 {code, expiresAt, expiresInSeconds}`. The single-use code expires after 10 minutes. A sync starts as well, so the website holds a copy of this logbook for the joining device; keep the page open until it joins.
+Returns `201 {code, expiresAt, expiresInSeconds}`. The single-use code expires after 10 minutes. A sync starts as well, so the website holds a copy of this logbook for the joining device; if this computer first had to receive changes, it syncs a second time to leave that copy. After the device joins, run `POST /api/sync/run` here so its changes arrive and the photos it asks for are uploaded.
 
 ### `GET /api/sync/devices` and `DELETE /api/sync/devices/<device_id>`
 
