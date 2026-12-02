@@ -7,6 +7,7 @@ standalone.html is generated output and is not committed.
 from __future__ import annotations
 
 import sys
+import hashlib
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -29,7 +30,8 @@ def rendered_document(*, demo_mode: bool = False) -> str:
         keep_trailing_newline=True,
     )
     environment.globals["asset_url"] = (lambda name: "/" + asset_url(name)) if demo_mode else asset_url
-    document = environment.get_template("index.html").render(initial_theme="", demo_mode=demo_mode, great_lakes_api_url="https://greatlakestrolling.com")
+    runtime_version = hashlib.sha256((ROOT / "demo/runtime.js").read_bytes()).hexdigest()[:12] if demo_mode else ""
+    document = environment.get_template("index.html").render(initial_theme="", demo_mode=demo_mode, demo_runtime_version=runtime_version, great_lakes_api_url="https://greatlakestrolling.com")
     return document.replace("<!doctype html>\n", f"<!doctype html>\n{GENERATED_BANNER}", 1)
 
 
