@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { windParticleFields } from "./wind-fields.js";
 import { html, setHtml } from "./html.js";
 import { L } from "./vendor.js";
@@ -103,7 +104,7 @@ const PAYLOAD_CACHE_LIMIT = 80;
 
 export function savedAnimationSpeed() {
   try {
-    const saved = localStorage.getItem(ANIMATION_SPEED_STORAGE_KEY);
+    const saved = browserStorage.getItem(ANIMATION_SPEED_STORAGE_KEY);
     return Object.hasOwn(ANIMATION_SPEEDS, saved) ? saved : "normal";
   } catch { return "normal"; }
 }
@@ -237,7 +238,7 @@ export function setupGreatLakesTimeline(host, reload) {
     button.textContent = label;
     button.setAttribute("aria-label", `Animation speed: ${label}. Click to change.`);
     button.title = `Animation speed: ${label}`;
-    try { localStorage.setItem(ANIMATION_SPEED_STORAGE_KEY, speed); } catch { /* storage unavailable */ }
+    try { browserStorage.setItem(ANIMATION_SPEED_STORAGE_KEY, speed); } catch { /* storage unavailable */ }
     applyFadeDuration();
     if (state.playing) scheduleNextFrame();
   });

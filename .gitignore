@@ -39,3 +39,5 @@ cloud/worker/wrangler.generated.json
 static/dist/
 standalone.html
 static/data/depth-indexes/
+
+/dist/

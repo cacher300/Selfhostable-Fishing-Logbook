@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 // Central logbook store.
 //
 // `state` (from app-state.js) is the read-only view every renderer uses. All
@@ -6,6 +7,7 @@
 // (with If-Match, so a stale save is refused), and only then becomes the new
 // state. Failed commits leave `state` untouched. Commits run one at a time, and
 // a commit that changes nothing sends no request.
+import { isDemo } from "./browser-storage.js";
 import { protectedFetch, storageKey } from "./app-config.js";
 import { logbookRevision, setLogbookRevision, setState, state } from "./app-state.js";
 import { validateState } from "./app-normalization.js";
@@ -46,7 +48,7 @@ function installState(document) {
 
 function cacheLocally(serializedDocument) {
   try {
-    localStorage.setItem(storageKey, serializedDocument);
+    browserStorage.setItem(storageKey, serializedDocument);
   } catch (error) {
     console.warn("Could not cache the saved logbook in browser storage.", error);
   }
@@ -71,6 +73,10 @@ async function responseError(response, fallback) {
 
 async function persist(document) {
   const body = JSON.stringify(document);
+  if (isDemo) {
+    browserStorage.setItem(storageKey, body); // Fail before installing state if session storage is full.
+    return body;
+  }
   if (location.protocol === "file:") return body;
   if (persistedJson !== null && body === persistedJson) return body;
   if (!logbookRevision) {

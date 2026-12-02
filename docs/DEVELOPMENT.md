@@ -182,3 +182,7 @@ failure artifacts outside the repository, and never reuses an existing server.
 ## Adding an API Route
 
 Add the route to the matching blueprint in `backend/routes/` and keep concern logic in `backend/`; reach storage only through `storage()` (the `LogbookStore`/`MediaStore` interfaces), never through backend-specific branches. Validate all externally supplied paths, categories, coordinates, dates, and payload types. Remember that every current route is unauthenticated; adding a mutating endpoint affects every device on the private network that can reach the app.
+
+## Browser demo
+
+`npm run build:demo` builds `dist/demo` from shared source with fictional v2 fixtures. Use Python 3.13 (or run `npm run build` then the project Python on `scripts/build-demo.py`). The hosted demo uses tab sessionStorage for all preferences and edits, never the Flask database or sync relay. Imports, uploads, exports and sharing are disabled. Read-only Great Lakes conditions remain live; server-only enrichment is unavailable. Browser tab restore may restore sessionStorage. Mobile and the shared v2 contract are unchanged.

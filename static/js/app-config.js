@@ -2,6 +2,7 @@ export const storageKey = "fishing-logbook-v2";
 export let csrfTokenPromise;
 
 export async function protectedFetch(url, options = {}, retry = true) {
+  if (typeof document !== "undefined" && document.documentElement.dataset.demo === "true" && !["GET", "HEAD", "OPTIONS"].includes(String(options.method || "GET").toUpperCase())) throw new Error("This action is unavailable in the browser demo.");
   const method = String(options.method || "GET").toUpperCase();
   if (["GET", "HEAD", "OPTIONS"].includes(method)) return fetch(url, options);
 

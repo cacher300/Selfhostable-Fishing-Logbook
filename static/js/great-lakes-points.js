@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { html, joinHtml } from "./html.js";
 import { L } from "./vendor.js";
 import { ui } from "./app-state.js";
@@ -43,11 +44,11 @@ let riversRefreshTimer = null;
 let riversMessage = "";
 
 function stored(key) {
-  try { return localStorage.getItem(key) === "1"; } catch { return false; }
+  try { return browserStorage.getItem(key) === "1"; } catch { return false; }
 }
 
 function store(key, enabled) {
-  try { localStorage.setItem(key, enabled ? "1" : "0"); } catch { /* storage unavailable */ }
+  try { browserStorage.setItem(key, enabled ? "1" : "0"); } catch { /* storage unavailable */ }
 }
 
 function toggle(name) {

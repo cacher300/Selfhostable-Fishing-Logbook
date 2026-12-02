@@ -138,7 +138,8 @@ export function updateChecklistCardProgress(card) {
   const percent = items.length ? Math.round((done / items.length) * 100) : 0;
   card.querySelector(".checklist-progress-label").textContent = `${done} of ${items.length} complete`;
   card.querySelector(".checklist-progress span").style.width = `${percent}%`;
-  card.querySelector("[data-reset-checklist]").disabled = done === 0;
+  const resetButton = card.querySelector("[data-reset-checklist]");
+  if (resetButton) resetButton.disabled = done === 0;
 }
 
 export async function createChecklist() {

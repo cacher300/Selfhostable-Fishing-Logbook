@@ -16,7 +16,9 @@
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:ui": "playwright test --ui",
     "playwright:install": "playwright install chromium",
-    "lint": "eslint static/js scripts"
+    "lint": "eslint static/js scripts",
+    "build:demo": "npm run build && python scripts/build-demo.py",
+    "test:demo": "node scripts/test-demo.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

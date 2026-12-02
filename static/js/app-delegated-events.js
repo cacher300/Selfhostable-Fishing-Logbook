@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { activeStatsChartMetric, activeStatsTableSort, state, ui } from "./app-state.js";
 import { els } from "./app-elements.js";
 import { deleteManagedLaunch, deleteManagedLocation, locationFormCoordinates, openCatchLocationDialog, openLocationDialog, populateLaunchSelect, setLocationFormCoordinates, toggleHomeLaunch, updateCatchFowFromLocation, updateCatchLocationSummary, updateLocationControls } from "./locations.js";
@@ -714,7 +715,7 @@ export function setup() {
     if (columnToggle.checked) columns.add(columnToggle.dataset.reportColumn);
     else columns.delete(columnToggle.dataset.reportColumn);
     try {
-      localStorage.setItem(reportColumnPreferenceKey, JSON.stringify([...columns]));
+      browserStorage.setItem(reportColumnPreferenceKey, JSON.stringify([...columns]));
     } catch {
       // Column preferences remain available for this session when storage is unavailable.
     }

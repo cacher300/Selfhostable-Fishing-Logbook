@@ -1,3 +1,6 @@
+import { browserStorage } from "./browser-storage.js";
+import { isDemo } from "./browser-storage.js";
+import demoSeed from "../../demo/logbook.js";
 import { storageKey } from "./app-config.js";
 import { defaults } from "./app-defaults.js";
 import { validateState } from "./app-normalization.js";
@@ -126,7 +129,7 @@ export const returnToTripDialog = {
 
 export function loadMapNoaaChartsPreference() {
   try {
-    const saved = localStorage.getItem(mapNoaaChartsPreferenceKey);
+    const saved = browserStorage.getItem(mapNoaaChartsPreferenceKey);
     return saved === null ? false : saved === "true";
   } catch {
     return false;
@@ -135,7 +138,7 @@ export function loadMapNoaaChartsPreference() {
 
 export function saveMapNoaaChartsPreference(showCharts) {
   try {
-    localStorage.setItem(mapNoaaChartsPreferenceKey, String(Boolean(showCharts)));
+    browserStorage.setItem(mapNoaaChartsPreferenceKey, String(Boolean(showCharts)));
   } catch {
     // The map can still work when browser storage is unavailable.
   }
@@ -144,7 +147,7 @@ export function saveMapNoaaChartsPreference(showCharts) {
 export async function loadState() {
   // A cached document has no server revision and must never enable a save.
   logbookRevision = "";
-  if (location.protocol !== "file:") {
+  if (!isDemo && location.protocol !== "file:") {
     try {
       const response = await fetch("/api/logbook");
       if (response.ok) {
@@ -158,17 +161,17 @@ export async function loadState() {
   }
 
   try {
-    const saved = localStorage.getItem(storageKey);
-    if (!saved) return validateState(structuredClone(defaults));
+    const saved = browserStorage.getItem(storageKey);
+    if (!saved) return validateState(structuredClone(isDemo ? demoSeed : defaults));
     return validateState(JSON.parse(saved));
   } catch (error) {
     console.warn("Could not load the cached v2 logbook; showing an empty logbook instead.", error);
-    return validateState(structuredClone(defaults));
+    return validateState(structuredClone(isDemo ? demoSeed : defaults));
   }
 }
 
 export function setup() {
-  state = structuredClone(defaults);
+  state = structuredClone(isDemo ? demoSeed : defaults);
 
   mapNoaaChartsPreferenceKey = `${storageKey}-map-noaa-charts`;
 

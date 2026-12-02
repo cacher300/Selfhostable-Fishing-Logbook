@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { html, safeUrl } from "./html.js";
 import { L } from "./vendor.js";
 
@@ -19,12 +20,12 @@ let satelliteLayer = null;
 let satelliteSequence = 0;
 
 function storageValue(key, fallback = "") {
-  try { return localStorage.getItem(key) ?? fallback; }
+  try { return browserStorage.getItem(key) ?? fallback; }
   catch { return fallback; }
 }
 
 function saveValue(key, value) {
-  try { localStorage.setItem(key, String(value)); }
+  try { browserStorage.setItem(key, String(value)); }
   catch { /* Browser storage can be disabled. */ }
 }
 

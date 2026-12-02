@@ -1,3 +1,4 @@
+import { isDemo } from "./browser-storage.js";
 import { html, safeUrl } from "./html.js";
 import { protectedFetch } from "./app-config.js";
 import { createId } from "./app-defaults.js";
@@ -67,7 +68,7 @@ export function mediaReferenceKeys(value, keys = new Set(), seen = new Set()) {
 }
 
 export async function cleanupDeletedMedia(mediaKeys) {
-  if (typeof location === "undefined" || location.protocol === "file:") {
+  if (isDemo || typeof location === "undefined" || location.protocol === "file:") {
     return { deleted: 0, retained: 0, failed: 0 };
   }
 

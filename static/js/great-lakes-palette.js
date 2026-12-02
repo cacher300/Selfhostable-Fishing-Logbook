@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 // Colours that follow what is on screen.
 //
 // Each lake image comes with a value image (render.py: _encode_values): its
@@ -94,14 +95,14 @@ let filterCount = 0;
 
 export function savedTemperatureColorMode() {
   try {
-    const saved = localStorage.getItem(TEMPERATURE_COLOR_MODE_STORAGE_KEY);
+    const saved = browserStorage.getItem(TEMPERATURE_COLOR_MODE_STORAGE_KEY);
     return saved === "fixed" || saved === "dynamic" ? saved : DEFAULT_TEMPERATURE_COLOR_MODE;
   } catch { return DEFAULT_TEMPERATURE_COLOR_MODE; }
 }
 
 export function setTemperatureColorMode(mode) {
   const selected = mode === "fixed" || mode === "dynamic" ? mode : DEFAULT_TEMPERATURE_COLOR_MODE;
-  try { localStorage.setItem(TEMPERATURE_COLOR_MODE_STORAGE_KEY, selected); } catch { /* storage unavailable */ }
+  try { browserStorage.setItem(TEMPERATURE_COLOR_MODE_STORAGE_KEY, selected); } catch { /* storage unavailable */ }
   document.dispatchEvent(new CustomEvent("glc-temperature-color-mode-changed", { detail: { mode: selected } }));
 }
 

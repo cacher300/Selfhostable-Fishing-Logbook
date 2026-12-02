@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { weatherFrontLabel, weatherFrontValue } from "./weather-front.js";
 import { L } from "./vendor.js";
@@ -86,7 +87,7 @@ let fallbackMapBathymetryV2 = false;
 
 function savedMapBathymetryV2() {
   try {
-    return localStorage.getItem(MAP_BATHYMETRY_STORAGE_KEY) === "v2";
+    return browserStorage.getItem(MAP_BATHYMETRY_STORAGE_KEY) === "v2";
   } catch {
     return fallbackMapBathymetryV2;
   }
@@ -94,7 +95,7 @@ function savedMapBathymetryV2() {
 
 export function saveMapBathymetryPreference(show) {
   fallbackMapBathymetryV2 = Boolean(show);
-  try { localStorage.setItem(MAP_BATHYMETRY_STORAGE_KEY, show ? "v2" : "false"); }
+  try { browserStorage.setItem(MAP_BATHYMETRY_STORAGE_KEY, show ? "v2" : "false"); }
   catch { /* The local overlay still works without browser storage. */ }
 }
 
@@ -276,7 +277,7 @@ export function syncMapPageBathymetryOverlay(map) {
 
 export function savedMapBasemap() {
   try {
-    const saved = localStorage.getItem(MAP_BASEMAP_STORAGE_KEY);
+    const saved = browserStorage.getItem(MAP_BASEMAP_STORAGE_KEY);
     return MAP_BASEMAPS[saved] ? saved : "dark";
   } catch {
     return "dark";
@@ -413,7 +414,7 @@ export function setFishMapBasemap(basemap) {
   if (!ui.fishMap) return;
   if (fishMapBasemapLayer) ui.fishMap.removeLayer(fishMapBasemapLayer);
   fishMapBasemapLayer = addSeamlessTileLayer(ui.fishMap, key);
-  try { localStorage.setItem(MAP_BASEMAP_STORAGE_KEY, key); } catch {}
+  try { browserStorage.setItem(MAP_BASEMAP_STORAGE_KEY, key); } catch {}
 }
 
 export function ensureFishMapBasemapControl() {
@@ -850,12 +851,12 @@ const MAP_DEPTH_CONTOUR_LAKES = Object.freeze({
 });
 
 function savedMapDepthContours() {
-  try { return localStorage.getItem(MAP_DEPTH_CONTOURS_STORAGE_KEY) === "true"; }
+  try { return browserStorage.getItem(MAP_DEPTH_CONTOURS_STORAGE_KEY) === "true"; }
   catch { return false; }
 }
 
 function saveMapDepthContours(show) {
-  try { localStorage.setItem(MAP_DEPTH_CONTOURS_STORAGE_KEY, String(Boolean(show))); }
+  try { browserStorage.setItem(MAP_DEPTH_CONTOURS_STORAGE_KEY, String(Boolean(show))); }
   catch { /* The local contours still work without browser storage. */ }
 }
 

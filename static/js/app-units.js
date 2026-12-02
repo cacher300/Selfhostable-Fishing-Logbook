@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { defaultChopRanges, defaultUnits, unitOptions } from "./app-defaults.js";
 import { state } from "./app-state.js";
 import { trimNumber } from "./form-utils.js";
@@ -40,7 +41,7 @@ const MAP_UNIT_SYSTEMS = Object.freeze({
 
 export function savedMapUnitSystem() {
   try {
-    const saved = localStorage.getItem(MAP_UNIT_SYSTEM_STORAGE_KEY);
+    const saved = browserStorage.getItem(MAP_UNIT_SYSTEM_STORAGE_KEY);
     if (MAP_UNIT_SYSTEMS[saved]) return saved;
   } catch { // storage unavailable
   }
@@ -56,7 +57,7 @@ export function mapUnitPreference(key) {
 
 export function setMapUnitSystem(system) {
   const selected = MAP_UNIT_SYSTEMS[system] ? system : "imperial";
-  try { localStorage.setItem(MAP_UNIT_SYSTEM_STORAGE_KEY, selected); } catch { // storage unavailable
+  try { browserStorage.setItem(MAP_UNIT_SYSTEM_STORAGE_KEY, selected); } catch { // storage unavailable
   }
   document.dispatchEvent(new CustomEvent("map-units-changed", { detail: { system: selected } }));
 }

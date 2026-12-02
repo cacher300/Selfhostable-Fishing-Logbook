@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { setupWind, refreshWind, windReading, windSpeedLabel } from "./wind.js";
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
 import { L } from "./vendor.js";
@@ -434,7 +435,7 @@ export function historyTimeLabel(value) {
 
 export function savedGreatLakesLayer() {
   try {
-    const saved = localStorage.getItem(GREAT_LAKES_LAYER_STORAGE_KEY);
+    const saved = browserStorage.getItem(GREAT_LAKES_LAYER_STORAGE_KEY);
     return GREAT_LAKES_LAYER_OPTIONS.some(([value]) => value === saved) ? saved : DEFAULT_GREAT_LAKES_LAYER;
   } catch { return DEFAULT_GREAT_LAKES_LAYER; }
 }
@@ -635,11 +636,11 @@ export function ensureGreatLakesConditions(map) {
     if (select.matches("[data-gl-layer], [data-gl-current-background], [data-gl-forecast]")) syncLayerSpecificControls();
     if (select.matches("[data-gl-layer]")) {
       syncTimelineControls();
-      try { localStorage.setItem(GREAT_LAKES_LAYER_STORAGE_KEY, select.value); } catch {}
+      try { browserStorage.setItem(GREAT_LAKES_LAYER_STORAGE_KEY, select.value); } catch {}
     }
     if (select.matches("[data-gl-current-background]")) storeCurrentBackground(select.value);
     if (select.matches("[data-gl-wave-display]")) {
-      try { localStorage.setItem(WAVE_DISPLAY_STORAGE_KEY, select.value); } catch { /* storage unavailable */ }
+      try { browserStorage.setItem(WAVE_DISPLAY_STORAGE_KEY, select.value); } catch { /* storage unavailable */ }
     }
     // Picking a forecast time ends the animation; other choices change what it animates.
     if (select.matches("[data-gl-forecast]")) stopGreatLakesAnimation();
@@ -825,7 +826,7 @@ function syncGreatLakesForecastLabel(host, hour = Number(host.querySelector("[da
 
 export function savedWaveDisplay() {
   try {
-    const saved = localStorage.getItem(WAVE_DISPLAY_STORAGE_KEY);
+    const saved = browserStorage.getItem(WAVE_DISPLAY_STORAGE_KEY);
     return ["flow", "arrows", "off"].includes(saved) ? saved : "arrows";
   } catch { return "arrows"; }
 }
@@ -857,13 +858,13 @@ export function waveDirectionText(fromDegrees) {
 
 export function savedCurrentBackground() {
   try {
-    const saved = localStorage.getItem(CURRENT_BACKGROUND_STORAGE_KEY);
+    const saved = browserStorage.getItem(CURRENT_BACKGROUND_STORAGE_KEY);
     return CURRENT_BACKGROUND_OPTIONS.some(([value]) => value === saved) ? saved : "speed";
   } catch { return "speed"; }
 }
 
 export function storeCurrentBackground(value) {
-  try { localStorage.setItem(CURRENT_BACKGROUND_STORAGE_KEY, value); } catch { /* storage unavailable */ }
+  try { browserStorage.setItem(CURRENT_BACKGROUND_STORAGE_KEY, value); } catch { /* storage unavailable */ }
 }
 
 export function currentBackgroundOptionsHtml(selected) {
@@ -886,7 +887,7 @@ export function normalizedWindParticleColor(value) {
 }
 
 export function savedWindParticleColor() {
-  try { return normalizedWindParticleColor(localStorage.getItem(WIND_PARTICLE_COLOR_STORAGE_KEY)); } catch { return DEFAULT_WIND_PARTICLE_COLOR; }
+  try { return normalizedWindParticleColor(browserStorage.getItem(WIND_PARTICLE_COLOR_STORAGE_KEY)); } catch { return DEFAULT_WIND_PARTICLE_COLOR; }
 }
 
 export function windParticleColorParts(color = savedWindParticleColor()) {
@@ -898,7 +899,7 @@ export function windParticleColorParts(color = savedWindParticleColor()) {
 
 export function setWindParticleColor(color) {
   const value = normalizedWindParticleColor(color);
-  try { localStorage.setItem(WIND_PARTICLE_COLOR_STORAGE_KEY, value); } catch { /* storage unavailable */ }
+  try { browserStorage.setItem(WIND_PARTICLE_COLOR_STORAGE_KEY, value); } catch { /* storage unavailable */ }
   document.dispatchEvent(new CustomEvent("great-lakes-wind-color-changed", { detail: { color: value } }));
   return value;
 }
@@ -909,7 +910,7 @@ export function normalizedFlowColor(value) {
 }
 
 export function savedFlowColor() {
-  try { return normalizedFlowColor(localStorage.getItem(FLOW_COLOR_STORAGE_KEY)); } catch { return DEFAULT_FLOW_COLOR; }
+  try { return normalizedFlowColor(browserStorage.getItem(FLOW_COLOR_STORAGE_KEY)); } catch { return DEFAULT_FLOW_COLOR; }
 }
 
 // The trail keeps a contrasting outline so every colour stays readable over
@@ -937,7 +938,7 @@ export function applyFlowColor(color) {
 export function onFlowColorChange(map, host, value) {
   const previous = greatLakesFlowColor;
   applyFlowColor(value);
-  try { localStorage.setItem(FLOW_COLOR_STORAGE_KEY, greatLakesFlowColor); } catch { /* storage unavailable */ }
+  try { browserStorage.setItem(FLOW_COLOR_STORAGE_KEY, greatLakesFlowColor); } catch { /* storage unavailable */ }
   const background = host.querySelector("[data-gl-current-background]");
   let reload = greatLakesControlValue("current-display") === "arrows" && (previous === FLOW_COLOR_BY_SPEED) !== (greatLakesFlowColor === FLOW_COLOR_BY_SPEED);
   if (greatLakesFlowColor === FLOW_COLOR_BY_SPEED && background?.value === "speed") {

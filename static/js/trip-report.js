@@ -1,3 +1,4 @@
+import { browserStorage } from "./browser-storage.js";
 import { beadRigDetails } from "./bead-rig.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
 import { html, insertHtml, joinHtml } from "./html.js";
@@ -62,7 +63,7 @@ export function reportColumnDefinitionsForTrip(trip) {
 export function reportColumns() {
   if (ui.activeReportTimelineColumns) return ui.activeReportTimelineColumns;
   try {
-    const saved = JSON.parse(localStorage.getItem(reportColumnPreferenceKey) || "null");
+    const saved = JSON.parse(browserStorage.getItem(reportColumnPreferenceKey) || "null");
     ui.activeReportTimelineColumns = Array.isArray(saved) ? new Set(saved) : new Set(reportDefaultColumns);
   } catch {
     ui.activeReportTimelineColumns = new Set(reportDefaultColumns);

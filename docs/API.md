@@ -241,3 +241,7 @@ Lures accept optional string `beadMaterial` and `beadFinish`. Setup lines, catch
 ### Trip weather-front field
 
 Trip `weatherFront` is an optional enum: `pre-front`, `during-front`, `post-front`, `no-front`, or an empty string for Unclassified. Omission is also Unclassified. The logbook and full/shared-trip archive endpoints validate it via the shared v2 schema and preserve older values until the one-time historical reclassification is applied. Weather proxies supply the hourly series; clients derive the current classification through shared rules and do not expose manual selection. Optional `weatherFrontSource` retains `automatic` and `manual` as schema-compatible values for older archives, and `weatherData.frontAssessment` stores the method, reason, source, timestamp and passage evidence. Older values without an automatic assessment display as Unclassified. The older `weatherData.frontTag` is independent.
+
+## Public browser demo
+
+The opt-in static demo build reuses this interface with fictional v2 fixtures. All data and preferences use tab sessionStorage and no Flask logbook or sync writes are made. Media uploads, archive transfer, sharing, downloads and sync are disabled; the gallery contains a bundled illustration. Great Lakes conditions still use the unchanged read-only service API. Desktop server behavior, the v2 schema and mobile interchange are unchanged. See DEVELOPMENT.md for build commands.

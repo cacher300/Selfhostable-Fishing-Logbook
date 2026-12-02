@@ -175,7 +175,8 @@ Wave rasters, readings, and animation frames come from the public API. The deskt
 
 ### Great Lakes wind
 
-Wind payloads carry GFS particle points plus asters[] that shade each lake by wind speed. The same calm-to-rough palette applies: blues under 5 kn, red at 25 kn or the strongest wind on screen. Particle speed follows wind speed on the same curve as waves, reaching full speed at 25 kn. Forecast animation frames show both the shading and the particles.
+Wind payloads carry GFS particle points plus 
+asters[] that shade each lake by wind speed. The same calm-to-rough palette applies: blues under 5 kn, red at 25 kn or the strongest wind on screen. Particle speed follows wind speed on the same curve as waves, reaching full speed at 25 kn. Forecast animation frames show both the shading and the particles.
 
 ## Routing
 
@@ -190,3 +191,7 @@ Current protections include session-backed CSRF tokens for mutations, path resol
 ## Deployment and Automation
 
 Local Python defaults to `127.0.0.1:8080`. Docker listens on `0.0.0.0:8080` inside the container and publishes it to `127.0.0.1:8080` on the host by default, mounts `./data`, and restarts unless stopped. Set `APP_PORT` when a different loopback proxy target is required. Backups are host-managed; this repository has no backup scheduler or restore tool. No in-process background worker or scheduler exists.
+
+## Public browser demo
+
+The opt-in static demo build reuses this interface with fictional v2 fixtures. All data and preferences use tab sessionStorage and no Flask logbook or sync writes are made. Media uploads, archive transfer, sharing, downloads and sync are disabled; the gallery contains a bundled illustration. Great Lakes conditions still use the unchanged read-only service API. Desktop server behavior, the v2 schema and mobile interchange are unchanged. See DEVELOPMENT.md for build commands.
