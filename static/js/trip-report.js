@@ -19,6 +19,7 @@ import { compactSetupDisplayLabel, displayPhotoTitle, displaySentenceText, displ
 import { formatTimelineDisplayTime } from "./trip-timeline.js";
 import { presentationLabel } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
+import { reportPersonLink } from "./person-card.js";
 
 
 export const reportColumnDefinitions = [
@@ -80,7 +81,8 @@ export function reportText(value) {
 }
 
 export function reportPersonName(trip, personId) {
-  return displayTitleText((trip.people || []).find((person) => person.id === personId)?.name || "");
+  const person = state?.people?.find(item => item.id === personId) || trip.people?.find(item => item.id === personId);
+  return person?.name || "";
 }
 
 export function reportCoordinates(record) {
@@ -129,7 +131,8 @@ export function reportTimelineRecords(trip) {
       structure: displayTitleText(item.structureType || item.structure || ""),
       size: [displayStoredMeasurement(record.length, "fishLength"), displayStoredMeasurement(record.weight, "fishWeight")].filter(Boolean).join(" / "),
       method: displayTitleText(presentationLabel(record.presentation) || trip.method || ""),
-      type: type === "lost" ? "Lost fish" : "Catch", angler: reportPersonName(trip, item.personId), setup: compactSetupDisplayLabel(record),
+      type: type === "lost" ? "Lost fish" : "Catch", personId: item.personId || record.setupLine?.personId,
+      angler: reportPersonName(trip, item.personId || record.setupLine?.personId), setup: compactSetupDisplayLabel(record),
       waterDepth: reportDepthValue(record.fowCaught || record.waterDepth), depth: reportDepthDown(record, item), lure, flasher,
       lureId: record.lureId || "", flasherId: record.flasherId || "",
       direction: displayTitleText(record.direction), gpsSpeed: displaySpeedValue(record.gpsSpeed), ballSpeed: displaySpeedValue(record.ballSpeed), ballTemp: displayStoredMeasurement(record.ballTemp, "waterTemperature"),
@@ -159,7 +162,8 @@ function renderReportOverview(trip) {
     ["Launch / area", displayTitleText(trip.launch)],
     ["Target species", displayTitleText(trip.targetSpecies)],
     ["Method", displayTitleText(trip.method)],
-    ["People", (trip.people || []).map((person) => displayTitleText(person.name)).filter(Boolean).join(", ")],
+    ["People", joinHtml((trip.people || []).filter(person => person.name).map(person =>
+      html`${reportPersonLink(trip, person.id, reportPersonName(trip, person.id))}`), ", ")],
     ["Intent", displayTitleText(trip.intent)],
     ["Rating", trip.tripRating ? html`<span class="rating-pill ${tripRatingClass(trip.tripRating)}">${tripRatingLabel(trip.tripRating)}</span>` : ""]
   ]);
@@ -200,6 +204,7 @@ export function renderReportTimeline(trip) {
       <table class="report-catch-table"><thead><tr>${joinHtml(visible.map(([column, label]) => html`<th scope="col" ${key === column ? html`aria-sort="${direction === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" data-report-sort="${column}" aria-label="Sort by ${label}">${label}${key === column ? sortIndicator : ""}</button></th>`), "")}</tr></thead>
       <tbody>${records.length ? joinHtml(records.map((row, index) => html`<tr data-summary-catch-index="${row.catchIndex}" data-summary-catch-type="${row.catchType}" tabindex="0" role="button" aria-label="Open details for ${row.species}">${joinHtml(visible.map(([column]) => {
         if (column === "number") return html`<td>${index + 1}</td>`;
+        if (column === "angler") return html`<td>${reportPersonLink(trip, row.personId, row.angler) || "—"}</td>`;
         if (column === "time") return html`<td>${row.time ? formatTimelineDisplayTime(row.time) : "—"}</td>`;
         if (column === "result") return html`<td><span class="report-result result-${row.result.toLowerCase()}">${row.result}</span></td>`;
         if (column === "photo") return html`<td>${row.photos[0] ? mediaMarkup(row.photos[0], "report-row-photo", { download: false }) : "—"}</td>`;

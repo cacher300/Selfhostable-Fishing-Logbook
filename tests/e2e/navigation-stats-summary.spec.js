@@ -156,6 +156,26 @@ test.describe("navigation, stats, and summary characterization", () => {
     }
   });
 
+  test("completed trip and catch names open read-only angler stats without closing the report", async ({ page }) => {
+    await statsSeed(page);
+    await page.goto("/trips");
+    await page.locator('.table-row[data-view-trip="trip-summary"]').click();
+    const report = page.locator("#tripSummaryDialog");
+    const card = page.getByRole("dialog", { name: "Avery" });
+    await report.locator(".report-overview-row").getByRole("button", { name: "View stats for Avery" }).press("Enter");
+    const scope = name => card.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await expect(scope("This trip").locator("dd")).toHaveText(["2", "1", "67%"]);
+    await expect(scope("All completed trips").locator("dd")).toHaveText(["2", "3", "1", "75%"]);
+    await card.getByRole("button", { name: "Close" }).click();
+    await report.locator('tr[data-summary-catch-index="0"][data-summary-catch-type="catch"]').locator("td").first().click();
+    const catchDetail = page.locator("#catchDetailPopout");
+    await catchDetail.getByRole("button", { name: "View stats for Avery" }).click();
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).not.toBeVisible();
+    await expect(catchDetail).toBeVisible();
+  });
+
   test("stats and personal bests render seeded calculations", async ({ page }) => {
     await statsSeed(page);
     await page.goto("/stats", { waitUntil: "domcontentloaded" });

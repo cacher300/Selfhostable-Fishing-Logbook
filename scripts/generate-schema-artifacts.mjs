@@ -231,7 +231,7 @@ emit(path.join(desktopGenerated, "logbook-validator.js"), validatorCode);
 emit(path.join(desktopGenerated, "logbook-schema-rules.js"), rulesCode());
 emit(path.join(desktopGenerated, "package.json"), "{\n  \"type\": \"module\"\n}\n");
 if (!desktopOnly) {
-  for (const name of ["measurement-conversion.js", "probe-catch-depths.js", "probe-catch-depths.d.ts", "stats-dimensions.js", "stats-calendar.js", "stats-calendar.d.ts", "stats-workbench-model.js", "stats-workbench-model.d.ts", "experiments-model.js", "experiments-model.d.ts"]) {
+  for (const name of ["measurement-conversion.js", "probe-catch-depths.js", "probe-catch-depths.d.ts", "stats-dimensions.js", "stats-calendar.js", "stats-calendar.d.ts", "stats-workbench-model.js", "stats-workbench-model.d.ts", "experiments-model.js", "experiments-model.d.ts", "people-stats.js", "people-stats.d.ts"]) {
     const source = await fs.readFile(path.join(root, "static", "js", name), "utf8");
     const file = path.join(mobileGenerated, name);
     sharedFiles.add(file);

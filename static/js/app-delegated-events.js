@@ -18,6 +18,7 @@ import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { closeTripReportPhotoLightbox, openTripReportPhotoLightbox, refreshReportTimeline, reportColumnPreferenceKey, reportColumns } from "./trip-report.js";
 import { closeSummaryCatchDetail, closeSummaryCatchLocationMap, openSummaryCatchDetail, openTripSummary, refreshCatchMediaGallery, setSummaryCatchLocationScope, toggleSummaryCatchLocationMap } from "./trip-timeline.js";
 import { openTripShareStudio } from "./trip-sharing.js";
+import { openReportPersonCard } from "./person-card.js";
 import { renderAdvancedStats } from "./stats.js";
 import { updateCheaterDepth, updateLeadcoreEstimatedDepth, updatePresentationFields } from "./form-utils.js";
 import { draftRecordForRow, handleGearDraftControlEvent, handleTripDraftControlEvent, removeDraftRecord } from "./draft-binding.js";
@@ -109,6 +110,12 @@ export function setup() {
       refreshReportTimeline();
     }
   
+    const reportPerson = event.target.closest("[data-report-person-id]");
+    if (reportPerson) {
+      openReportPersonCard(state, ui.activeSummaryTripId, reportPerson.dataset.reportPersonId);
+      return;
+    }
+
     const reportLureLink = event.target.closest("[data-report-lure-id]");
     if (reportLureLink) {
       event.stopPropagation();
@@ -945,6 +952,7 @@ export function setup() {
   });
 
   document.addEventListener("keydown", (event) => {
+    if (event.target.closest?.("#reportPersonDialog")) return;
     if (event.key === "Escape" && document.querySelector("#catchDetailLocationPopout")) {
       closeSummaryCatchLocationMap();
       return;

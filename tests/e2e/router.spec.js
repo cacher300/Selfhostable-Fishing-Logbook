@@ -1,7 +1,8 @@
 const { expect, test } = require("@playwright/test");
+const { readFile } = require("node:fs/promises");
 const { failOnHtmlEscapedMarkup, fillDate, freshLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
-async function routerSeed(page) {
+async function routerSeed(page, tripOverrides = {}) {
   const document = await freshLogbook(page, {
     locations: [seededLocation()],
     lures: [{ id: "lure-blue", name: "Tom's \"Blue\" & Silver", type: "Spoon", color: "Blue & Silver", media: [] }],
@@ -38,7 +39,8 @@ async function routerSeed(page) {
         coordinates: { latitude: 41.651, longitude: -82.822 },
         photos: []
       }],
-      lostFish: []
+      lostFish: [],
+      ...tripOverrides
     }]
   });
   await resetLogbook(page, document);
@@ -50,6 +52,78 @@ test.describe("pushState router", () => {
 
   test.afterEach(async ({ page }) => {
     await resetLogbook(page, await freshLogbook(page));
+  });
+
+  test("share studio exports the chosen layout and keeps an edited text draft", async ({ page }) => {
+    // A tall test photo with green in the middle distinguishes cropping from stretching.
+    const photo = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 100;
+      canvas.height = 300;
+      const ctx = canvas.getContext("2d");
+      ["red", "lime", "blue"].forEach((color, i) => { ctx.fillStyle = color; ctx.fillRect(0, i * 100, 100, 100); });
+      return canvas.toDataURL().split(",")[1];
+    });
+    await page.route("**/uploads/trip-photos/postcard.png", route => route.fulfill({ contentType: "image/png", body: Buffer.from(photo, "base64") }));
+    await routerSeed(page, { notePhotos: [{ id: "postcard-photo", category: "trip-photos", filename: "postcard.png", mediaType: "image" }] });
+    await page.goto("/trips");
+    await page.locator('.table-row[data-view-trip="trip-amp"]').click();
+    await page.getByRole("button", { name: "Share Trip", exact: true }).click();
+    const dialog = page.locator("#shareTripDialog");
+    const report = dialog.locator(".share-report");
+    await expect(report.locator(".report-timeline")).toBeVisible();
+    await dialog.getByText("Postcard", { exact: true }).click();
+    await expect(report.locator(".report-timeline")).toHaveCount(0);
+    const sample = await report.evaluate(el => {
+      const box = el.getBoundingClientRect(), hero = el.querySelector(".report-hero").getBoundingClientRect();
+      return { x: (hero.x - box.x + hero.width / 2) / box.width, y: (hero.y - box.y + hero.height * 0.1) / box.height };
+    });
+    const jpgEvent = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download JPG" }).click();
+    const jpg = await readFile(await (await jpgEvent).path());
+    const pixel = await page.evaluate(async ({ base64, x, y }) => {
+      const img = new Image();
+      img.src = `data:image/jpeg;base64,${base64}`;
+      await img.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(img, Math.round(x * img.width), Math.round(y * img.height), 1, 1, 0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    }, { base64: jpg.toString("base64"), ...sample });
+    expect(pixel[1]).toBeGreaterThan(240);
+    expect(pixel[0]).toBeLessThan(10);
+    await dialog.getByText("Included in image").click();
+    await dialog.getByRole("checkbox", { name: "Catch timeline", exact: true }).check();
+    await dialog.getByText("Scorecard", { exact: true }).click();
+    await expect(report.locator(".report-highlights")).toBeVisible();
+    await expect(report.locator(".report-timeline")).toHaveCount(0);
+    const pngEvent = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download PNG" }).click();
+    const png = await pngEvent;
+    const bytes = await readFile(await png.path());
+    expect(bytes.readUInt32BE(16)).toBe(1200);
+    expect(bytes.readUInt32BE(20)).toBeGreaterThan(200);
+    expect(bytes.length).toBeGreaterThan(15000);
+    await dialog.getByText("Postcard", { exact: true }).click();
+    await expect(report.locator(".report-timeline")).toBeVisible();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await dialog.getByRole("tab", { name: "Text Report" }).click();
+    const editor = dialog.getByRole("textbox", { name: "Editable text report" });
+    await expect(editor).toBeInViewport();
+    await editor.fill("A personal trip recap.");
+    await dialog.getByRole("tab", { name: "Image Report" }).click();
+    await expect(dialog.getByRole("radio", { name: "Postcard" })).toBeChecked();
+    await dialog.getByText("Customize image", { exact: true }).click();
+    await dialog.getByLabel("Headline", { exact: true }).fill("Sunrise at the launch");
+    await expect(report.getByRole("heading", { name: "Sunrise at the launch" })).toBeVisible();
+    await dialog.getByRole("tab", { name: "Text Report" }).click();
+    await expect(editor).toHaveValue("A personal trip recap.");
+    const txtEvent = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download TXT" }).click();
+    expect(await readFile(await (await txtEvent).path(), "utf8")).toBe("A personal trip recap.");
+    await dialog.getByRole("button", { name: "Replace draft with generated text" }).click();
+    await expect(editor).toHaveValue(/Sunrise at the launch/);
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
   test("primary navigation updates URL and browser history restores panels", async ({ page }) => {

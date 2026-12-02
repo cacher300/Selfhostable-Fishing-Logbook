@@ -691,152 +691,38 @@
   font-size: 1.05cqw;
 }
 
-@media (max-width: 860px) {
-  .share-trip-dialog {
-    width: calc(100vw - 12px);
-    max-height: calc(100vh - 12px);
-  }
-
-  .share-trip-shell {
-    height: calc(100vh - 12px);
-    overflow-y: auto;
-  }
-
-  .share-trip-layout {
-    display: flex;
-    flex-direction: column;
-    overflow: visible;
-  }
-
-  .share-trip-controls {
-    flex: 0 0 auto;
-    max-height: none !important;
-    overflow: visible !important;
-    border-right: 0;
-    border-bottom: 1px solid #29475e;
-  }
-
-  .share-trip-preview-panel {
-    min-height: 520px;
-    overflow: visible;
-  }
-
-  .share-trip-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 4;
-    grid-template-columns: auto 1fr;
-  }
-
-  .share-trip-status {
-    grid-column: 2;
-  }
-
-  .share-trip-actions > div {
-    grid-column: 1 / -1;
-    justify-content: stretch;
-  }
-
-  .share-trip-actions > div .button {
-    flex: 1 1 130px;
-  }
-}
-
-@media (max-width: 540px) {
-  .share-trip-tabs {
-    grid-template-columns: repeat(2, 1fr);
-    padding-inline: 12px;
-  }
-
-  .share-trip-header {
-    padding-inline: 14px;
-  }
-
-  .share-trip-controls,
-  .share-trip-preview-panel {
-    padding: 14px !important;
-  }
-
-  .share-control-pair,
-  .share-option-group > div {
-    grid-template-columns: 1fr;
-  }
-
-  .share-trip-preview-panel {
-    min-height: 400px;
-  }
-
-  .share-trip-actions {
-    padding: 10px;
-  }
-}
-
-/* Share studio: intentionally mirrors the compact trip-view surface system. */
-.share-trip-dialog {
-  border-color: var(--line);
-  background: var(--panel);
-  color: var(--text);
-  font-family: inherit;
-  box-shadow: var(--shadow);
-}
-
-.share-trip-shell { grid-template-rows: auto auto auto auto; }
-.share-trip-header { min-height: 58px; padding: 0 24px; border-bottom-color: var(--line); background: var(--panel); }
-.share-trip-header h2 { color: var(--text); font-family: inherit; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
-.share-trip-header .icon-button { border-color: var(--line); color: var(--text); background: var(--field); }
-.share-trip-tabs { gap: 8px; padding: 12px 22px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
-.share-tab { min-height: 36px; border-color: transparent; border-radius: 6px 6px 0 0; color: var(--muted); background: transparent; font: 700 12px/1 inherit; }
-.share-tab:hover { color: var(--text); background: var(--hover); }
-.share-tab.is-active { border-color: var(--green); color: var(--active-text); background: var(--active-bg); }
-
-.share-trip-layout { grid-template-columns: minmax(288px, 330px) minmax(0, 1fr); background: var(--panel); }
-.share-trip-controls { gap: 16px; padding: 18px !important; border-right-color: var(--line); background: var(--panel-soft); }
-.share-trip-controls label > span, .share-trip-controls summary { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-.share-trip-controls label > span small { color: var(--muted); font-size: 10px; }
-.share-trip-controls select, .share-trip-controls input, .share-trip-controls textarea { min-height: 38px; border-color: var(--line); border-radius: 6px; color: var(--text); background: var(--field); font: 500 13px/1.25 inherit; }
-.share-trip-controls select:focus, .share-trip-controls input:focus, .share-trip-text-editor:focus { border-color: var(--green); outline-color: color-mix(in srgb, var(--green) 26%, transparent); }
-.share-save-appearance { align-self: end; min-height: 38px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--field); font: 750 12px/1 inherit; }
-.share-save-appearance:hover { border-color: var(--muted); background: var(--hover); }
-.share-option-group { border-color: var(--line); border-radius: 8px; background: var(--panel); }
-.share-option-group summary, .share-option-group > h3 { color: var(--text); font-size: 13px; font-weight: 750; }
-.share-check { color: var(--muted); }
-.share-check input { accent-color: var(--green); }
-.share-content-card { min-height: 48px; border-color: var(--line); border-radius: 6px; color: var(--muted); background: var(--field); }
-.share-content-card:hover { border-color: var(--muted); background: var(--hover); }
-.share-content-card input { accent-color: var(--green); }
-.share-content-card:has(input:checked) { border-color: var(--green); color: var(--active-text); background: var(--active-bg); }
-.share-content-card:has(input:focus-visible) { outline-color: color-mix(in srgb, var(--green) 42%, transparent); }
-
-.share-trip-preview-panel { display: grid; align-content: start; gap: 12px; padding: 18px 20px 24px; background: var(--panel); }
-.share-preview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: min(100%, 820px); margin: 0 auto; }
-.share-preview-heading h3 { margin: 0; color: var(--text); font-size: 16px; font-weight: 800; }
-.share-preview-heading span { color: var(--muted); font-size: 12px; font-weight: 600; }
-.share-trip-preview-frame { border-color: var(--line); border-radius: 8px; background: var(--panel-soft); box-shadow: var(--shadow); }
-.share-trip-text-editor { border-color: var(--line); border-radius: 8px; color: var(--text); background: var(--field); font-family: inherit; box-shadow: var(--shadow); }
-.share-trip-preview-panel:has(.share-trip-text-editor:not([hidden])) {
-  grid-template-rows: auto minmax(0, 1fr);
-  min-height: clamp(540px, calc(100dvh - 220px), 900px);
-}
-.share-trip-preview-panel:has(.share-trip-text-editor:not([hidden])) .share-preview-heading {
-  width: 100%;
-  margin: 0;
-  justify-content: flex-start;
-}
-.share-trip-preview-panel:has(.share-trip-text-editor:not([hidden])) .share-trip-text-editor {
-  width: 100%;
-  min-height: 0;
-  height: 100%;
-  align-self: stretch;
-}
-.share-trip-actions { min-height: 64px; border-top-color: var(--line); background: var(--panel-soft); }
-.share-trip-actions .button { min-height: 36px; border-color: var(--line); border-radius: 6px; color: var(--text); background: var(--field); font: 700 12px/1 inherit; }
-.share-trip-actions .button.primary { border-color: var(--green); background: var(--green); color: #062117; }
-.share-trip-status { color: var(--muted); }
-
 .share-report { --report-bg: #131b24; --report-surface: #18232d; --report-surface-2: #141f29; --report-text: #edf3f8; --report-muted: #aab7c5; --report-line: #2b3b4a; }
 .share-report.theme-clean-light { --report-bg: #f8fafb; --report-surface: #eef2f5; --report-surface-2: #ffffff; --report-text: #17212b; --report-muted: #5d6b78; --report-line: #cad4dc; }
 
-@media (max-width: 860px) {
-  .share-trip-controls { border-bottom-color: var(--line); }
-  .share-trip-preview-panel { background: var(--panel); }
+.share-report .report-masthead {
+  margin-bottom: 2.4cqw;
+  padding-top: 1cqw;
+  border-top: .35cqw solid var(--report-accent);
+  color: var(--report-accent);
+  font-size: 1.45cqw;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
 }
+.share-report .report-header:not(:has(.report-hero)) { grid-template-columns: 1fr; }
+.share-report .report-header h3 { overflow-wrap: anywhere; }
+.share-report.layout-postcard .report-header { display: flex; flex-direction: column; align-items: stretch; gap: 2.5cqw; }
+.layout-postcard .report-header .report-title { align-self: stretch; text-align: center; }
+.share-report.layout-postcard .report-header h3 { max-width: none; font: bold 6.2cqw/1.08 Georgia, serif; }
+.share-report.layout-postcard .report-header .report-subtitle { margin-inline: auto; }
+.share-report.layout-postcard .report-hero {
+  order: -1; display: flex; align-items: center; justify-content: center;
+  height: 39cqw; border-radius: .4cqw;
+}
+/* Size the image itself: the canvas exporter does not implement object-fit. */
+.share-report.layout-postcard .report-hero img {
+  flex: none; width: max(100%, calc(39cqw * var(--hero-aspect, 1))); height: auto; max-width: none;
+}
+.share-report.layout-scorecard .report-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1cqw; }
+.share-report.layout-scorecard .report-metrics > div {
+  min-height: 14cqw; align-items: start; padding: 1.8cqw;
+  border-radius: .4cqw; border-top: .45cqw solid var(--report-accent);
+}
+.share-report.layout-scorecard .report-metrics strong { font-size: 4.3cqw; text-align: start; }
+.share-report.layout-scorecard .report-metrics span { order: 0; }
+.share-report.layout-scorecard .report-hero { aspect-ratio: 1.2; max-width: 16cqw; justify-self: end; }

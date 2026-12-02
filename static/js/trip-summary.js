@@ -12,6 +12,7 @@ import { fishCount } from "./dashboard.js";
 import { flasherName, gearPhotos, lureName, rodName } from "./gear-core.js";
 import { isTrollingTripRecord, resolveTripLineRecord, setupLineSideLabel } from "./trolling-spread.js";
 import { reportDepthDown, reportDepthValue, reportPersonName } from "./trip-report.js";
+import { reportPersonLink } from "./person-card.js";
 import { presentationLabel } from "./stats.js";
 
 export function tripSpeciesSummary(trip) {
@@ -247,7 +248,7 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
   const rows = [
     { key: "species", group: "overview", label: "Species", value: displayTitleText(record.species || catchItem.species || catchItem.possibleSpecies) },
     { key: "time", group: "overview", label: "Time", value: catchItem.time ? formatDisplayTime(catchItem.time) : "" },
-    { key: "angler", group: "overview", label: "Angler", value: reportPersonName(trip, catchItem.personId) },
+    { key: "angler", group: "overview", label: "Angler", value: reportPersonLink(trip, catchItem.personId || record.setupLine?.personId, reportPersonName(trip, catchItem.personId || record.setupLine?.personId)) },
     { key: "length", group: "overview", label: "Length", value: displayStoredMeasurement(record.length, "fishLength") },
     { key: "weight", group: "overview", label: "Weight", value: formatWeightDetail(record.weight) },
     { key: "spot", group: "location", label: "Spot", value: String(trip.method || "").trim().toLowerCase() === "drifting" ? "" : spotName(catchItem.spotId) },

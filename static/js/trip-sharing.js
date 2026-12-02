@@ -15,10 +15,25 @@ import { trimNumber } from "./form-utils.js";
 export let activeShareTrip = null;
 export let activeShareMode = "image";
 export let shareTextDirty = false;
-export let shareLastPreviewFrameSize = "";
 export let shareBestLurePhotoFlipped = false;
 
 export const SHARE_REPORT_WIDTH = 1200;
+const compactHidden = ["shareShowTimeline", "shareShowConditions", "shareShowBestLure", "shareShowBestFlasher"];
+const layouts = {
+  journal: { name: "Field journal", description: "The complete record, from conditions to catch timeline.", hidden: [] },
+  postcard: { name: "Postcard", description: "A photo-led keepsake with a short note and catch totals.", hidden: [...compactHidden, "shareShowHighlights", "shareStatRate", "shareStatHours", "shareStatFow"] },
+  scorecard: { name: "Scorecard", description: "Big numbers and highlights from the day on the water.", hidden: [...compactHidden, "shareShowNotes"] },
+};
+let activeLayout = "journal";
+let layoutOptions = {};
+
+function selectLayout(id) {
+  activeLayout = id;
+  document.querySelectorAll(".share-image-settings input[type=checkbox]").forEach(box => {
+    box.checked = layoutOptions[id]?.[box.id] ?? !layouts[id].hidden.includes(box.id);
+  });
+  shareControl("shareLayoutDescription").textContent = layouts[id].description;
+}
 
 export function shareLaunch(trip) {
   return displayTitleText(trip.launch || "Launch not logged");
@@ -407,7 +422,8 @@ export function shareReportHtml(trip) {
   const notesText = shareChecked("shareShowNotes") ? displaySentenceText(trip.notes || "") : "";
   const notes = notesText ? html`<section class="report-notes"><h4>Trip Notes</h4><p>${notesText}</p></section>` : "";
   const branding = html`<footer>Fishing Logbook</footer>`;
-  return html`<article class="share-report layout-complete theme-${theme}" data-dynamic="true" style="--report-accent:${shareControl("shareTripAccent")?.value || "#42c98a"};--report-bg:${shareControl("shareTripBackground")?.value || "#131b24"};--report-text:${shareControl("shareTripTextColor")?.value || "#edf3f8"};--report-surface-2:${shareControl("shareTripCardBackground")?.value || "#141f29"};--report-surface:color-mix(in srgb, var(--report-surface-2) 97%, #fff)">
+  return html`<article class="share-report layout-${activeLayout} theme-${theme}" data-dynamic="true" style="--report-accent:${shareControl("shareTripAccent")?.value || "#42c98a"};--report-bg:${shareControl("shareTripBackground")?.value || "#131b24"};--report-text:${shareControl("shareTripTextColor")?.value || "#edf3f8"};--report-surface-2:${shareControl("shareTripCardBackground")?.value || "#141f29"}">
+    <p class="report-masthead">${layouts[activeLayout].name} / Fishing Logbook</p>
     <header class="report-header">
       <div class="report-title"><p class="report-meta">${headerMeta}</p><h3>${headline}</h3>${subtitle ? html`<p class="report-subtitle">${subtitle}</p>` : ""}</div>
       ${hero}
@@ -501,6 +517,11 @@ export function shareTextReport(trip) {
 
 export function sharePreview() {
   if (!activeShareTrip) return;
+  if (activeShareMode === "text") {
+    if (!shareTextDirty) shareControl("shareTripTextEditor").value = shareTextReport(activeShareTrip);
+    updateDraftTools();
+    return;
+  }
   const frame = shareControl("shareTripPreviewFrame");
   if (frame) {
     frame.classList.add("is-dynamic");
@@ -509,7 +530,14 @@ export function sharePreview() {
   shareFitReport();
   shareValidatePreviewImages();
   document.fonts?.ready.then(shareFitReport);
-  if (!shareTextDirty) shareControl("shareTripTextEditor").value = shareTextReport(activeShareTrip);
+}
+
+function updateDraftTools() {
+  const text = shareControl("shareTripTextEditor").value.trim();
+  const count = text ? text.split(/\s+/).length : 0;
+  shareControl("sharePreviewMeta").textContent = `${count} ${count === 1 ? "word" : "words"}`;
+  shareControl("shareRebuildDraft").hidden = !shareTextDirty;
+  shareControl("shareDraftHint").textContent = shareTextDirty ? "Your edits are kept when settings change." : "Edit the generated report before copying or sharing it.";
 }
 
 export function shareFitReport() {
@@ -527,6 +555,7 @@ export function shareValidatePreviewImages() {
       if (!hero.naturalWidth || !hero.naturalHeight) return;
       const figure = hero.closest(".report-hero");
       figure?.style.setProperty("--hero-ratio", `${hero.naturalWidth} / ${hero.naturalHeight}`);
+      figure?.style.setProperty("--hero-aspect", String(hero.naturalWidth / hero.naturalHeight));
       figure?.classList.toggle("is-portrait", hero.naturalHeight > hero.naturalWidth);
       figure?.classList.toggle("is-landscape", hero.naturalWidth > hero.naturalHeight);
       requestAnimationFrame(shareFitReport);
@@ -564,6 +593,11 @@ export function setShareMode(mode) {
   shareControl("shareTripTextEditor").hidden = mode !== "text";
   shareControl("shareTripCopyImage").hidden = mode !== "image" || !(window.ClipboardItem && navigator.clipboard?.write);
   shareControl("shareTripCopyText").hidden = mode !== "text" || !navigator.clipboard?.writeText;
+  shareControl("sharePreviewTitle").textContent = mode === "text" ? "Your draft" : "Image preview";
+  shareControl("sharePreviewMeta").textContent = "1200 px wide";
+  shareControl("shareSettingsLabel").textContent = mode === "text" ? "Text report settings" : "Customize image";
+  shareControl("shareSettings").open = window.matchMedia("(min-width: 861px)").matches;
+  els.shareTripDialog.querySelector(".share-trip-layout").scrollTop = 0;
   shareSetStatus("");
   sharePreview();
 }
@@ -581,20 +615,14 @@ export function openTripShareStudio(trip) {
   shareApplyAppearance("deep-water");
   shareControl("shareTripAppearanceName").value = "";
   shareBestLurePhotoFlipped = false;
+  layoutOptions = {};
+  setHtml(shareControl("shareLayoutChoices"), joinHtml(Object.entries(layouts).map(([id, layout]) => html`<label class="share-layout-card">
+    <input type="radio" name="shareLayout" value="${id}" ${id === "journal" ? html`checked` : ""} />
+    <i class="layout-mark mark-${id}" aria-hidden="true"><i></i><i></i>${id === "scorecard" ? html`<i></i>` : ""}</i>
+    <strong>${layout.name}</strong></label>`), ""));
+  selectLayout("journal");
+  shareControl("shareSettings").querySelectorAll("details").forEach(details => { details.open = false; });
   [
-    ["shareStatLanded", true],
-    ["shareStatMissed", true],
-    ["shareStatBiggest", true],
-    ["shareStatRate", true],
-    ["shareStatHours", true],
-    ["shareStatFow", true],
-    ["shareShowNotes", true],
-    ["shareShowConditions", true],
-    ["shareShowHighlights", true],
-    ["shareShowTimeline", true],
-    ["shareIncludeMisses", true],
-    ["shareShowBestLure", true],
-    ["shareShowBestFlasher", true],
     ["shareTextShowNotes", true],
     ["shareTextShowConditions", true],
     ["shareTextShowHighlights", true],
@@ -759,22 +787,25 @@ export async function saveShareAppearancePreset() {
 }
 
 export function setup() {
-  shareControl("shareTripForm")?.addEventListener("input", () => {
+  const form = shareControl("shareTripForm");
+  form?.addEventListener("submit", event => event.preventDefault());
+  form?.addEventListener("input", ({ target }) => {
+    if (target.name === "shareLayout") selectLayout(target.value);
+    if (target.type === "checkbox" && target.closest(".share-image-settings")) {
+      (layoutOptions[activeLayout] ??= {})[target.id] = target.checked;
+    }
+    if (target.id === "shareTripTheme") shareApplyAppearance(target.value);
+    if (target.id !== "shareTripAppearanceName") sharePreview();
+  });
+  shareControl("shareRebuildDraft")?.addEventListener("click", () => {
     shareTextDirty = false;
     sharePreview();
-  });
-
-  shareControl("shareTripForm")?.addEventListener("change", () => {
-    shareTextDirty = false;
-    sharePreview();
-  });
-
-  shareControl("shareTripTheme")?.addEventListener("change", (event) => {
-    shareApplyAppearance(event.currentTarget.value);
+    shareControl("shareTripTextEditor").focus();
   });
 
   shareControl("shareTripTextEditor")?.addEventListener("input", () => {
     shareTextDirty = true;
+    updateDraftTools();
   });
 
   document.querySelectorAll("[data-share-mode]").forEach((button) => button.addEventListener("click", () => setShareMode(button.dataset.shareMode)));
@@ -798,15 +829,4 @@ export function setup() {
     sharePreview();
   });
 
-  if (window.ResizeObserver && shareControl("shareTripPreviewFrame")) {
-    const sharePreviewResizeObserver = new ResizeObserver(([entry]) => {
-      const width = Math.round(entry?.contentRect.width || 0);
-      const height = Math.round(entry?.contentRect.height || 0);
-      const sizeKey = `${width}x${height}`;
-      if (!width || !height || sizeKey === shareLastPreviewFrameSize) return;
-      shareLastPreviewFrameSize = sizeKey;
-      if (activeShareTrip && activeShareMode === "image") window.requestAnimationFrame(sharePreview);
-    });
-    sharePreviewResizeObserver.observe(shareControl("shareTripPreviewFrame"));
-  }
 }

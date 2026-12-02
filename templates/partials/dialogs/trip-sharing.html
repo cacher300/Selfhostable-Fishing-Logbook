@@ -1,7 +1,7 @@
-<dialog id="shareTripDialog" class="dialog share-trip-dialog">
+<dialog id="shareTripDialog" class="dialog share-trip-dialog" aria-labelledby="shareTripHeading">
       <div class="share-trip-shell">
         <div class="share-trip-header">
-          <h2>Share trip</h2>
+          <div><h2 id="shareTripHeading">Share trip</h2><p>Build the report before it leaves your logbook.</p></div>
           <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div class="share-trip-tabs" role="tablist" aria-label="Report format">
@@ -10,12 +10,23 @@
         </div>
         <div class="share-trip-layout">
           <form id="shareTripForm" class="share-trip-controls">
+            <fieldset class="share-image-settings share-layout-picker">
+              <legend>Image layout</legend>
+              <div id="shareLayoutChoices" class="share-layout-choices"></div>
+              <p id="shareLayoutDescription"></p>
+            </fieldset>
+            <details id="shareSettings" class="share-settings">
+              <summary id="shareSettingsLabel">Customize image</summary>
+              <div class="share-settings-body">
+            <label><span>Headline</span><input id="shareTripHeadline" maxlength="90" /></label>
+            <label><span>Subtitle <small>optional</small></span><input id="shareTripSubtitle" maxlength="120" /></label>
             <div class="share-image-settings">
               <label><span>Appearance</span><select id="shareTripTheme"></select></label>
               <label><span>Photo</span><select id="shareTripPhoto"></select></label>
             </div>
-            <label><span>Headline</span><input id="shareTripHeadline" maxlength="90" /></label>
-            <label><span>Subtitle <small>optional</small></span><input id="shareTripSubtitle" maxlength="120" /></label>
+            <details class="share-image-settings share-option-group">
+              <summary>Customize colors</summary>
+              <div class="share-colors">
             <div class="share-image-settings share-control-pair">
               <label><span>Accent</span><input id="shareTripAccent" type="color" value="#42c98a" /></label>
               <label><span>Card background</span><input id="shareTripCardBackground" type="color" value="#141f29" /></label>
@@ -28,8 +39,10 @@
               <label><span>Preset name</span><input id="shareTripAppearanceName" maxlength="40" placeholder="My lake palette" /></label>
               <button id="shareSaveAppearance" class="share-save-appearance" type="button">Save</button>
             </div>
-            <section class="share-option-group share-content-group share-image-settings" aria-labelledby="shareImageContentHeading">
-              <h3 id="shareImageContentHeading">Content</h3>
+              </div>
+            </details>
+            <details class="share-option-group share-content-group share-image-settings">
+              <summary>Included in image</summary>
               <div>
                 <label class="share-check share-content-card"><input id="shareStatLanded" type="checkbox" checked /><span>Landed</span></label>
                 <label class="share-check share-content-card"><input id="shareStatMissed" type="checkbox" checked /><span>Lost</span></label>
@@ -46,16 +59,20 @@
                 <label class="share-check share-content-card"><input id="shareShowBestFlasher" type="checkbox" checked /><span>Show best flasher</span></label>
                 <button class="share-lure-flip-button" id="shareFlipBestLurePhoto" type="button">Flip best lure photo</button>
               </div>
-            </section>
+            </details>
             <section class="share-option-group share-content-group share-text-settings" aria-labelledby="shareTextContentHeading" hidden>
-              <h3 id="shareTextContentHeading">Content</h3>
+              <h3 id="shareTextContentHeading">Included in draft</h3>
               <div>
                 <label class="share-check share-content-card"><input id="shareTextShowNotes" type="checkbox" checked /><span>Trip notes</span></label>
                 <label class="share-check share-content-card"><input id="shareTextShowConditions" type="checkbox" checked /><span>Conditions</span></label>
                 <label class="share-check share-content-card"><input id="shareTextShowHighlights" type="checkbox" checked /><span>Trip highlights</span></label>
                 <label class="share-check share-content-card"><input id="shareTextShowTimeline" type="checkbox" checked /><span>Catch timeline</span></label>
                 <label class="share-check share-content-card"><input id="shareTextIncludeMisses" type="checkbox" checked /><span>Missed or lost fish</span></label>
-                <p class="share-content-subheading">Timeline fields</p>
+              </div>
+            </section>
+            <details class="share-option-group share-content-group share-text-settings" hidden>
+              <summary>Timeline fields</summary>
+              <div>
                 <label class="share-check share-content-card"><input id="shareTextTimelineNumber" type="checkbox" checked /><span>Fish number</span></label>
                 <label class="share-check share-content-card"><input id="shareTextTimelineTime" type="checkbox" checked /><span>Time</span></label>
                 <label class="share-check share-content-card"><input id="shareTextTimelineResult" type="checkbox" checked /><span>Result</span></label>
@@ -69,10 +86,16 @@
                 <label class="share-check share-content-card"><input id="shareTextTimelineFlasher" type="checkbox" checked /><span>Flasher</span></label>
                 <label class="share-check share-content-card"><input id="shareTextTimelineNotes" type="checkbox" checked /><span>Catch notes</span></label>
               </div>
-            </section>
+            </details>
+              </div>
+            </details>
           </form>
           <section class="share-trip-preview-panel" aria-label="Live report preview">
-            <div class="share-preview-heading"><h3>Preview</h3></div>
+            <div class="share-preview-heading"><h3 id="sharePreviewTitle">Image preview</h3><span id="sharePreviewMeta">1200 px wide</span></div>
+            <div class="share-draft-tools share-text-settings" hidden>
+              <p id="shareDraftHint">Edit the generated report before copying or sharing it.</p>
+              <button id="shareRebuildDraft" class="button secondary" type="button" hidden>Replace draft with generated text</button>
+            </div>
             <div id="shareTripPreviewFrame" class="share-trip-preview-frame">
               <div id="shareTripPreview" class="share-trip-preview" aria-live="polite"></div>
             </div>
@@ -84,7 +107,7 @@
           <span id="shareTripStatus" class="share-trip-status" role="status" aria-live="polite"></span>
           <div>
             <button class="button secondary share-text-action" id="shareTripCopyText" type="button" hidden>Copy Text</button>
-            <button class="button secondary share-text-action" id="shareTripDownloadText" type="button" hidden>Download TXT</button>
+            <button class="button primary share-text-action" id="shareTripDownloadText" type="button" hidden>Download TXT</button>
             <button class="button secondary share-image-action" id="shareTripCopyImage" type="button">Copy Image</button>
             <button class="button secondary share-image-action" id="shareTripDownloadJpg" type="button">Download JPG</button>
             <button class="button primary share-image-action" id="shareTripDownloadPng" type="button">Download PNG</button>
