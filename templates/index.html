@@ -11,6 +11,10 @@
           root.style.colorScheme = root.dataset.theme;
           return;
         }
+        if (root.dataset.demo === "true") {
+          root.dataset.theme = "dark";
+          root.style.colorScheme = "dark";
+        }
         try {
           const saved = JSON.parse((document.documentElement.dataset.demo === "true" ? sessionStorage : localStorage).getItem("fishing-logbook-v2") || "null");
           const theme = saved?.settings?.theme;
@@ -27,7 +31,7 @@
   </head>
   <body>
     {% if demo_mode %}
-    <aside class="demo-banner" role="status">Fishing Logbook demo · Fictional sample data · Changes stay in this tab.
+    <aside class="demo-banner" role="status">Fishing Logbook demo · Changes stay in this tab.
       <button type="button" id="resetDemo">Reset demo</button>
       <span id="demoStatus" aria-live="polite"></span>
     </aside>

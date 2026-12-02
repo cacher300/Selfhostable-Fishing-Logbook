@@ -9,7 +9,7 @@
       if (url.pathname.startsWith("/api/bathymetry/contours/")) {
         return nativeFetch("https://greatlakestrolling.com/api/v1/bathymetry/" + url.pathname.split("/").pop() + "-contours" + url.search, { credentials: "omit" });
       }
-      if (["/api/gallery", "/api/orphaned-media", "/api/photo-queue"].includes(url.pathname)) return Response.json({ media: url.pathname === "/api/gallery" ? [{id:"demo-image",category:"trip-photos",filename:"sample.svg",name:"Fictional sample illustration",uri:"/sample.svg",mediaType:"image",mimeType:"image/svg+xml"}] : [], photos: [] });
+      if (["/api/gallery", "/api/orphaned-media", "/api/photo-queue"].includes(url.pathname)) return Response.json({ media: url.pathname === "/api/gallery" ? [{id:"demo-image",category:"trip-photos",filename:"lake-day.svg",name:"Morning on Lake Ontario",uri:"/lake-day.svg",mediaType:"image",mimeType:"image/svg+xml"}] : [], photos: [] });
       if (["/api/sync", "/api/sync/status"].includes(url.pathname)) return Response.json({ configured: false, connected: false });
       return Response.json({ error: "This feature requires the desktop server and is unavailable in the demo." }, { status: 503 });
     }

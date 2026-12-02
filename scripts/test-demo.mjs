@@ -17,7 +17,9 @@ try{
  await page.waitForTimeout(1500);
  
  assert.equal(await page.evaluate(()=>localStorage.length),0);
- assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).trips.length),6);
+ assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+ assert.equal(/sample/i.test(await page.locator('body').innerText()),false);
+ assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).trips.length),30);
  for(const view of ['stats','bests','gear','checklists','gallery','settings','map','trips']){await page.goto(url+'/'+view,{waitUntil:'domcontentloaded'});await page.waitForTimeout(300);assert.equal(await page.locator('body').getAttribute('data-active-view'),view);}
  await page.goto(url+'/checklists',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.body.dataset.activeView==='checklists');await page.waitForTimeout(500);await page.locator('.checklist-item-done').first().check();await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).settings.checklists[0].items[0].done,{},{timeout:15000});
  assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).settings.checklists[0].items[0].done),true);

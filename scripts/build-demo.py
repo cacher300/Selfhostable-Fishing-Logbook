@@ -15,7 +15,7 @@ out.mkdir(parents=True)
 (out / "index.html").write_text(module.rendered_document(demo_mode=True), encoding="utf-8")
 shutil.copytree(root / "static/dist", out / "static/dist", ignore=shutil.ignore_patterns("*.map"))
 shutil.copyfile(root / "demo/runtime.js", out / "demo-runtime.js")
-shutil.copyfile(root / "demo/sample.svg", out / "sample.svg")
+shutil.copyfile(root / "demo/lake-day.svg", out / "lake-day.svg")
 # Only public bathymetry assets referenced by the desktop manifest.
 shutil.copytree(root / "static/data/bathymetry", out / "static/data/bathymetry")
 sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
