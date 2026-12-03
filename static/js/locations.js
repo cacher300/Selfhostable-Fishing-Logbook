@@ -1,17 +1,19 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { L } from "./vendor.js";
+import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { findLaunchByIdOrName, slugId } from "./app-normalization.js";
 import { deleteLaunch, deleteLocation, reorderLocations, saveLocation, updateSettings } from "./actions.js";
 import { els } from "./app-elements.js";
 import { isUsableCoordinates } from "./app-media.js";
-import { scheduleTripWeatherPreview } from "./location-weather.js";
+import { refreshTripWaterConditions, scheduleTripWeatherPreview } from "./location-weather.js";
 import { renderFilters } from "./dashboard.js";
 import { firstCatchCoordinates, fishCoordinatesFromRow, isCatchMetadataLocked } from "./photos.js";
-import { refreshCatchSpotSelect, updateRowSummary } from "./trip-rows.js";
+import { refreshCatchSpotSelect, syncLastTripSetupImportButton, updateRowSummary } from "./trip-rows.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
-import { draftRecordForRow, updateTripRow } from "./draft-binding.js";
+import { draftRecordForRow, updateTripField, updateTripRow } from "./draft-binding.js";
+import { markTripFormChanged, refreshTripEnvironmentalConditions } from "./trip-editor.js";
 import { checkGreatLakesHomePort, greatLakeNameAt, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
 
 
@@ -21,7 +23,6 @@ let locationManagerResizeObserver = null;
 let locationManagerLastWidth = -1;
 let locationManagerSpanFrame = 0;
 let locationManagerResizeListenerBound = false;
-let locationPickerIsEditingWaterbody = false;
 const GREAT_LAKE_NAME_CANDIDATES = ["Lake Superior", "Lake Michigan", "Lake Huron", "Lake Erie", "Lake Ontario"];
 
 function isGreatLakeNameCandidate(value) {
@@ -282,7 +283,7 @@ function locationCoordinatesKey(coordinates) {
 export function setLocationFormCoordinates(coordinates) {
   els.locationLatitude.value = coordinates?.latitude ?? "";
   els.locationLongitude.value = coordinates?.longitude ?? "";
-  if (ui.activeLocationPickerMode !== "launch" && !locationPickerIsEditingWaterbody && isUsableCoordinates(coordinates)) {
+  if (ui.activeLocationPickerMode !== "launch" && !ui.activeLocationPickerLocationId && isUsableCoordinates(coordinates)) {
     const detectedLake = greatLakeNameAt(coordinates);
     if (detectedLake && isGreatLakeNameCandidate(els.locationName.value)) els.locationName.value = detectedLake;
   }
@@ -530,12 +531,11 @@ export function clearActiveCatchLocation() {
 
 export function openLocationDialog(mode = "location", locationId = "", launchId = "") {
   ui.activeLocationPickerMode = mode;
-  ui.activeLocationPickerLocationId = locationId || els.tripLocation.value || "";
-  ui.activeLocationPickerLaunchId = launchId || els.tripLaunch.value || "";
-  const location = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId);
-  const launch = findLaunchByIdOrName(location, ui.activeLocationPickerLaunchId, "");
+  ui.activeLocationPickerLocationId = locationId;
+  ui.activeLocationPickerLaunchId = launchId;
+  const location = state.locations.find((item) => item.id === locationId);
+  const launch = launchId ? findLaunchByIdOrName(location, launchId, "") : null;
   const editingLaunch = mode === "launch";
-  locationPickerIsEditingWaterbody = !editingLaunch && Boolean(locationId);
   els.locationDialogTitle.textContent = editingLaunch ? (launch ? "Edit Area" : "Add Area") : (location ? "Edit Location" : "Add Location");
   els.locationParentRow.classList.toggle("hidden", !editingLaunch);
   ui.locationGreatLakesOverrideTouched = false;
@@ -566,6 +566,22 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
   ensureLocationPickerMap(coordinates);
 }
 
+function selectSavedTripLocation(locationId, launchId = "") {
+  if (!els.tripDialog?.open) {
+    populateLocationSelect();
+    return;
+  }
+  if (ui.tripDraft?.locationId !== locationId) updateTripField("locationId", locationId);
+  updateTripField("launchId", launchId);
+  populateLocationSelect(locationId);
+  populateLaunchSelect(launchId);
+  markTripFormChanged();
+  syncLastTripSetupImportButton();
+  refreshTripEnvironmentalConditions();
+  refreshTripWaterConditions();
+  scheduleTripWeatherPreview(true);
+}
+
 export async function saveLocationPin(event) {
   event.preventDefault();
   const name = els.locationName.value.trim();
@@ -578,9 +594,17 @@ export async function saveLocationPin(event) {
   if (ui.activeLocationPickerMode === "launch") {
     const location = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId);
     if (!location) return;
-    const existing = findLaunchByIdOrName(location, ui.activeLocationPickerLaunchId, name);
+    const launchId = ui.activeLocationPickerLaunchId;
+    const existing = launchId ? findLaunchByIdOrName(location, launchId, "") : null;
+    const launches = location.launches || [];
+    if (!existing && findLaunchByIdOrName(location, "", name)) {
+      alert("An area with that name already exists for this waterbody.");
+      return;
+    }
+    const newId = slugId(`${location.id}-launch`, name);
     const launch = {
-      id: existing?.id || slugId(`${location.id}-launch`, name),
+      ...existing,
+      id: existing?.id || (launches.some(item => item.id === newId) ? createId() : newId),
       name,
       coordinates
     };
@@ -590,8 +614,7 @@ export async function saveLocationPin(event) {
     }
     try {
       await saveLocation(location, { mode: "launch", launch: { existingId: existing?.id || "", record: launch } });
-      populateLocationSelect(location.id);
-      populateLaunchSelect(launch.id);
+      selectSavedTripLocation(location.id, launch.id);
       renderLocationManager();
       els.locationDialog.close();
       renderFilters();
@@ -599,16 +622,18 @@ export async function saveLocationPin(event) {
       console.error("Could not save location pin.", error);
     }
   } else {
-    const existing = (locationPickerIsEditingWaterbody
-      ? state.locations.find((item) => item.id === ui.activeLocationPickerLocationId)
-      : undefined)
-      || state.locations.find((item) => item.name.toLowerCase() === name.toLowerCase());
+    const existing = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId);
+    if (!existing && state.locations.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+      alert("A waterbody with that name already exists.");
+      return;
+    }
     const greatLakesOverride = ui.locationGreatLakesOverrideTouched
       ? Boolean(els.locationGreatLakes?.checked)
       : ui.locationGreatLakesSavedOverride;
+    const newId = slugId("loc", name);
     const location = {
       ...(existing || {}),
-      id: existing?.id || slugId("loc", name),
+      id: existing?.id || (state.locations.some(item => item.id === newId) ? createId() : newId),
       name,
       coordinates,
       launches: existing?.launches || []
@@ -617,7 +642,7 @@ export async function saveLocationPin(event) {
     else delete location.greatLakesOverride;
     try {
       await saveLocation(location);
-      populateLocationSelect(location.id);
+      selectSavedTripLocation(location.id);
       renderLocationManager();
       els.locationDialog.close();
       renderFilters();
@@ -625,7 +650,6 @@ export async function saveLocationPin(event) {
       console.error("Could not save location pin.", error);
     }
   }
-  scheduleTripWeatherPreview(true);
 }
 
 export function tripUsesLocation(trip, location) {

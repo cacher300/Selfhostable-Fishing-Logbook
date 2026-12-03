@@ -65,13 +65,21 @@ test.describe("pushState router", () => {
       return canvas.toDataURL().split(",")[1];
     });
     await page.route("**/uploads/trip-photos/postcard.png", route => route.fulfill({ contentType: "image/png", body: Buffer.from(photo, "base64") }));
-    await routerSeed(page, { notePhotos: [{ id: "postcard-photo", category: "trip-photos", filename: "postcard.png", mediaType: "image" }] });
+    await routerSeed(page, {
+      notePhotos: [{ id: "postcard-photo", category: "trip-photos", filename: "postcard.png", mediaType: "image" }],
+      catches: [{ id: "grouped-catch", species: "Walleye", quantity: 4, time: "07:30", setupLineId: "gear-blue" }],
+      lostFish: [{ id: "grouped-loss", possibleSpecies: "Walleye", quantity: 2 }]
+    });
     await page.goto("/trips");
     await page.locator('.table-row[data-view-trip="trip-amp"]').click();
+    const summaryStats = page.locator("#tripSummaryDialog .report-stat-strip");
+    await expect(summaryStats.locator("div").filter({ hasText: "Missed / lost" }).locator("strong")).toHaveText("2");
     await page.getByRole("button", { name: "Share Trip", exact: true }).click();
     const dialog = page.locator("#shareTripDialog");
     const report = dialog.locator(".share-report");
     await expect(report.locator(".report-timeline")).toBeVisible();
+    await expect(report.locator(".report-metrics div").filter({ hasText: "Landed" })).toHaveText("4Landed");
+    await expect(report.locator(".report-metrics div").filter({ hasText: "Lost" })).toHaveText("2Lost");
     await dialog.getByText("Postcard", { exact: true }).click();
     await expect(report.locator(".report-timeline")).toHaveCount(0);
     const sample = await report.evaluate(el => {
@@ -110,6 +118,7 @@ test.describe("pushState router", () => {
     await dialog.getByRole("tab", { name: "Text Report" }).click();
     const editor = dialog.getByRole("textbox", { name: "Editable text report" });
     await expect(editor).toBeInViewport();
+    await expect(editor).toHaveValue(/Finished 4 for 6/);
     await editor.fill("A personal trip recap.");
     await dialog.getByRole("tab", { name: "Image Report" }).click();
     await expect(dialog.getByRole("radio", { name: "Postcard" })).toBeChecked();

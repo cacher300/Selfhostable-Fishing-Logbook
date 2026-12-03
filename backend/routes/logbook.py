@@ -97,7 +97,10 @@ def export_archive() -> tuple[Response, int] | Response:
     return Response(
         chunks(),
         mimetype="application/zip",
-        headers={"Content-Disposition": "attachment; filename=fishing-logbook-archive.logbook"},
+        headers={
+            "Content-Disposition": "attachment; filename=fishing-logbook-archive.logbook",
+            "Content-Length": str(archive_path.stat().st_size),
+        },
     )
 
 

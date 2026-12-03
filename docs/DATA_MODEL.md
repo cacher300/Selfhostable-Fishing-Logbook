@@ -179,7 +179,7 @@ Catch depth uses named fields. A generic `depth` field is not part of v2 because
 
 Landed catches additionally use `species`, `released`, `length`, and `weight`; both landed catches and lost fish can use `manualCoordinates`, `coordinates`, `lockedLocationCoordinates`, `spotId`, `spotAssignmentMode`, `driftId`, `driftAssignmentMode`, `photoLocationId`, `heroPhotoId`, `photos[]`, and optional `weatherData`. Lost fish use `possibleSpecies` and force `released: false` while retaining the shared location and media fields.
 
-An optional numeric `quantity` is honored by analytics. The desktop form has no quantity input, so it preserves an existing value when editing that fish; newly created UI records default to one fish.
+Analytics, trip summary totals, and shared reports honor the optional numeric `quantity`. The desktop form has no quantity input, so it preserves an existing value when editing that fish. Newly created UI records default to one fish.
 
 ## Gear Entities
 

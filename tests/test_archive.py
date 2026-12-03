@@ -40,6 +40,7 @@ def test_archive_contains_v2_logbook_and_media_and_import_restores_it() -> None:
         assert exported.status_code == 200
         assert exported.headers["Content-Disposition"] == "attachment; filename=fishing-logbook-archive.logbook"
         assert exported.mimetype == "application/zip"
+        assert int(exported.headers["Content-Length"]) == len(exported.data)
         with zipfile.ZipFile(io.BytesIO(exported.data)) as bundle:
             manifest = json.loads(bundle.read("manifest.json"))
             assert manifest["archiveVersion"] == 2

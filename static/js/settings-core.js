@@ -100,7 +100,7 @@ export async function exportArchive() {
   button.setAttribute("aria-disabled", "true");
   button.classList.add("is-loading");
   button.setAttribute("aria-busy", "true");
-  setDatabaseBackupStatus("Preparing logbook and media archive...");
+  setDatabaseBackupStatus("Preparing .logbook export... 0%");
   try {
     if (location.protocol === "file:") throw new Error("Archive export requires the app server to be running.");
     const response = await protectedFetch("/api/archive");
@@ -108,7 +108,29 @@ export async function exportArchive() {
       const payload = await response.json().catch(() => ({}));
       throw new Error(payload.error || "Could not prepare the archive.");
     }
-    const archive = await response.blob();
+    const totalBytes = Number(response.headers.get("content-length"));
+    const reader = Number.isFinite(totalBytes) && totalBytes > 0 ? response.body?.getReader() : null;
+    let archive;
+    if (!reader) {
+      archive = await response.blob();
+    } else {
+      const chunks = [];
+      let receivedBytes = 0;
+      let lastPercentage = -1;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        receivedBytes += value.byteLength;
+        const percentage = Math.min(100, Math.floor((receivedBytes / totalBytes) * 100));
+        if (percentage !== lastPercentage) {
+          setDatabaseBackupStatus(`Downloading .logbook export... ${percentage}%`);
+          lastPercentage = percentage;
+        }
+      }
+      archive = new Blob(chunks, { type: response.headers.get("content-type") || "application/zip" });
+      setDatabaseBackupStatus("Downloading .logbook export... 100%");
+    }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(archive);
     link.download = "fishing-logbook-archive.logbook";

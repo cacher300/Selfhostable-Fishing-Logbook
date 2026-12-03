@@ -333,7 +333,7 @@ export function renderReportLiveLog(trip) {
 export function renderTripReport(trip) {
   const species = tripSpeciesSummary(trip);
   const landed = (trip.catches || []).reduce((total, item) => total + fishCount(item), 0);
-  const lost = (trip.lostFish || []).length;
+  const lost = (trip.lostFish || []).reduce((total, item) => total + fishCount(item), 0);
   const biggestFish = biggestCatchMeasurement(trip.catches);
   const hours = tripHours(trip);
   const fishPerHour = hours ? trimNumber(landed / hours) : "";

@@ -63,6 +63,55 @@ test.describe("trip draft is the editor authority", () => {
     await resetLogbook(page, await freshLogbook(page));
   });
 
+  test("adding a waterbody and area leaves existing pins intact and saves both selections", async ({ page }) => {
+    await resetWith(page);
+    await page.goto("/trips", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "New Trip", exact: true }).click();
+    await fillBasics(page);
+
+    const picker = page.locator("#locationDialog");
+    const name = picker.getByRole("textbox", { name: "Name", exact: true });
+    const map = picker.locator("#locationPickerMap");
+    const savePin = picker.getByRole("button", { name: "Save Pin" });
+    await page.getByRole("button", { name: "Add location", exact: true }).click();
+    await expect(picker.getByRole("heading", { name: "Add Location" })).toBeVisible();
+    await expect(name).toHaveValue("");
+    await expect(picker.locator("#deleteLocationDialogButton")).toBeHidden();
+    await map.click({ position: { x: 170, y: 110 } });
+    await name.fill("lake erie");
+    const duplicate = page.waitForEvent("dialog", { timeout: 5000 });
+    const duplicateSave = savePin.click();
+    const warning = await duplicate;
+    expect(warning.message()).toContain("waterbody with that name already exists");
+    await warning.accept();
+    await duplicateSave;
+    await expect(picker).toBeVisible();
+    await name.fill("Audit Lake");
+    await savePin.click();
+    await expect(picker).toBeHidden();
+    await expect(page.locator("#tripLocation")).toHaveValue("loc-audit-lake");
+    await expect(page.locator("#tripLaunch")).toHaveValue("");
+
+    for (const area of ["First area", "Second area"]) {
+      await page.getByRole("button", { name: "Add area", exact: true }).click();
+      await expect(picker.getByRole("heading", { name: "Add Area" })).toBeVisible();
+      await expect(name).toHaveValue("");
+      await expect(picker.locator("#deleteLocationDialogButton")).toBeHidden();
+      await name.fill(area);
+      await map.click({ position: { x: 170, y: 110 } });
+      await savePin.click();
+      await expect(picker).toBeHidden();
+    }
+
+    await page.locator("#tripDialog [data-trip-draft-save]").first().click();
+    await expect(page.locator("#tripDialog")).toBeHidden();
+    const saved = await readLogbook(page);
+    expect(saved.locations.find(location => location.id === seededLocation().id)).toEqual(seededLocation());
+    expect(saved.locations.find(location => location.id === "loc-audit-lake").launches.map(area => area.name)).toEqual(["First area", "Second area"]);
+    expect(saved.trips[0]).toMatchObject({ locationId: "loc-audit-lake", location: "Audit Lake",
+      launchId: "loc-audit-lake-launch-second-area", launch: "Second area" });
+  });
+
   test("silent DOM value writes are ignored but normal edits persist", async ({ page }) => {
     await resetWith(page, {
       trips: [{

@@ -11,6 +11,8 @@ import { flasherName, lureName } from "./gear-core.js";
 import { displaySentenceText, displayTitleText } from "./trip-summary.js";
 import { formatTimelineDisplayTime } from "./trip-timeline.js";
 import { trimNumber } from "./form-utils.js";
+import { catchQuantity } from "./stats-workbench-model.js";
+import { resolveTripLineRecord } from "./trolling-spread.js";
 
 export let activeShareTrip = null;
 export let activeShareMode = "image";
@@ -160,15 +162,18 @@ export function shareEventRecords(trip, includeMisses = shareChecked("shareInclu
 }
 
 export function shareSpecies(trip) {
-  return Object.entries((trip.catches || []).reduce((counts, fish) => {
+  const counts = new Map();
+  for (const fish of trip.catches || []) {
+    const count = catchQuantity(fish);
+    if (!count) continue;
     const name = displayTitleText(fish.species || "Unspecified");
-    counts[name] = (counts[name] || 0) + 1;
-    return counts;
-  }, {})).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    counts.set(name, (counts.get(name) || 0) + count);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 export function shareBiggestFish(trip) {
-  const catches = Array.isArray(trip.catches) ? trip.catches : [];
+  const catches = (Array.isArray(trip.catches) ? trip.catches : []).filter(fish => catchQuantity(fish) > 0);
   const weighted = catches.filter((fish) => shareNumber(fish.weight) > 0);
   const candidates = weighted.length ? weighted : catches.filter((fish) => shareNumber(fish.length) > 0);
   return [...candidates].sort((a, b) => (
@@ -179,14 +184,16 @@ export function shareBiggestFish(trip) {
 export function shareRankedValues(trip, getter) {
   const scores = new Map();
   const add = (fish, landed) => {
+    const count = catchQuantity(fish);
+    if (!count) return;
     const value = getter(fish);
     if (!value) return;
     const key = String(value).trim();
     if (!key) return;
     const current = scores.get(key) || { value: key, landed: 0, encounters: 0, score: 0 };
-    current.landed += landed ? 1 : 0;
-    current.encounters += 1;
-    current.score += landed ? 2 : 1;
+    current.landed += landed ? count : 0;
+    current.encounters += count;
+    current.score += landed ? 2 * count : count;
     scores.set(key, current);
   };
   (trip.catches || []).forEach((fish) => add(fish, true));
@@ -199,46 +206,44 @@ export function shareRankedValues(trip, getter) {
   return ranked.filter((item) => item.landed === best.landed && item.encounters === best.encounters && item.score === best.score);
 }
 
+function shareLineRecord(trip, fish) {
+  const [setupLineId, legacyTarget] = String(fish.setupLineId || "").split("::");
+  return resolveTripLineRecord({
+    ...fish, trip, setupLineId, setupLineTarget: fish.setupLineTarget || legacyTarget
+  });
+}
+
 export function shareCatchLureName(trip, fish) {
-  const setupLineId = String(fish?.setupLineId || "").split("::")[0];
-  const setup = (trip.gearUsed || []).find((item) => item.id === setupLineId);
-  return lureName(fish?.lureId) || lureName(setup?.lureId);
+  return lureName(shareLineRecord(trip, fish).lureId);
 }
 
 export function shareCatchFlasherName(trip, fish) {
-  const setupLineId = String(fish?.setupLineId || "").split("::")[0];
-  const setup = (trip.gearUsed || []).find((item) => item.id === setupLineId);
-  return flasherName(fish?.flasherId) || flasherName(setup?.flasherId);
+  return flasherName(shareLineRecord(trip, fish).flasherId);
+}
+
+function shareBestGear(trip, nameForCatch) {
+  const counts = new Map();
+  for (const fish of trip.catches || []) {
+    const count = catchQuantity(fish);
+    if (!count) continue;
+    const name = nameForCatch(trip, fish);
+    if (name) counts.set(name, (counts.get(name) || 0) + count);
+  }
+  const ranked = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const bestCount = ranked[0]?.[1];
+  return ranked.filter(([, count]) => count === bestCount).map(([name]) => name);
 }
 
 export function shareBestLures(trip) {
-  const counts = new Map();
-  (trip.catches || []).forEach((fish) => {
-    const lure = shareCatchLureName(trip, fish);
-    if (!lure) return;
-    counts.set(lure, (counts.get(lure) || 0) + 1);
-  });
-  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  if (!ranked.length) return [];
-  const bestCount = ranked[0][1];
-  return ranked.filter(([, count]) => count === bestCount).map(([name]) => name);
+  return shareBestGear(trip, shareCatchLureName);
 }
 
 export function shareBestFlashers(trip) {
-  const counts = new Map();
-  (trip.catches || []).forEach((fish) => {
-    const flasher = shareCatchFlasherName(trip, fish);
-    if (!flasher) return;
-    counts.set(flasher, (counts.get(flasher) || 0) + 1);
-  });
-  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  if (!ranked.length) return [];
-  const bestCount = ranked[0][1];
-  return ranked.filter(([, count]) => count === bestCount).map(([name]) => name);
+  return shareBestGear(trip, shareCatchFlasherName);
 }
 
 export function shareBestMethods(trip) {
-  return shareRankedValues(trip, (fish) => fish.presentation || "").map((item) => item.value);
+  return shareRankedValues(trip, fish => shareLineRecord(trip, fish).presentation).map(item => item.value);
 }
 
 export function shareLocationText(trip) {
@@ -322,8 +327,8 @@ export function shareStatTime(value) {
 }
 
 export function shareMetricData(trip) {
-  const landed = (trip.catches || []).length;
-  const misses = (trip.lostFish || []).length;
+  const landed = (trip.catches || []).reduce((sum, fish) => sum + catchQuantity(fish), 0);
+  const misses = (trip.lostFish || []).reduce((sum, fish) => sum + catchQuantity(fish), 0);
   const encounters = landed + misses;
   const hours = Number(tripHours(trip)) || 0;
   return {
@@ -353,20 +358,20 @@ export function shareTimelineHtml(trip) {
   if (!shareChecked("shareShowTimeline")) return "";
   const events = shareEventRecords(trip);
   const rows = joinHtml(events.map((fish, index) => {
-    const lure = shareCatchLureName(trip, fish);
-    const flasher = shareCatchFlasherName(trip, fish);
+    const { lureId, flasherId, presentation } = shareLineRecord(trip, fish);
+    const count = catchQuantity(fish);
     return html`<tr class="status-${fish.eventType.toLowerCase()}">
       <td>${index + 1}</td>
       <td>${fish.time ? formatTimelineDisplayTime(fish.time) : "—"}</td>
-      <td class="report-timeline-result">${fish.eventType}</td>
+      <td class="report-timeline-result">${fish.eventType}${count !== 1 ? ` ×${count}` : ""}</td>
       <td>${fish.species || fish.possibleSpecies || "Fish"}</td>
       <td>${shareFormatSize(fish) || "—"}</td>
       <td>${shareFow(fish.fowCaught || fish.waterDepth) || "—"}</td>
-      <td>${fish.presentation || "—"}</td>
+      <td>${presentation || "—"}</td>
       <td>${shareDepthText(fish) || "—"}</td>
       <td>${fish.gpsSpeed ? displayStoredMeasurement(fish.gpsSpeed, "speed") : "—"}</td>
-      <td>${lure || "—"}</td>
-      <td>${flasher || "—"}</td>
+      <td>${lureName(lureId) || "—"}</td>
+      <td>${flasherName(flasherId) || "—"}</td>
     </tr>`;
   }), "");
   return html`<section class="report-timeline report-timeline-grid"><div class="report-section-heading"><h4>Trip Timeline</h4></div><table><colgroup><col class="timeline-number" /><col class="timeline-time" /><col class="timeline-result" /><col class="timeline-species" /><col class="timeline-size" /><col class="timeline-fow" /><col class="timeline-method" /><col class="timeline-depth" /><col class="timeline-speed" /><col class="timeline-lure" /><col class="timeline-flasher" /></colgroup><thead><tr><th>#</th><th>Time</th><th>Result</th><th>Species</th><th>Size</th><th>Water depth</th><th>Method</th><th>Depth</th><th>Speed</th><th>Lure</th><th>Flasher</th></tr></thead><tbody>${rows || html`<tr><td colspan="11" class="report-timeline-empty">No events recorded</td></tr>`}</tbody></table></section>`;
@@ -445,17 +450,18 @@ export function shareReportHtml(trip) {
 
 export function shareFormatEventSentence(trip, fish, index) {
   const details = [];
+  const { lureId, flasherId, presentation } = shareLineRecord(trip, fish);
   if (shareChecked("shareTextTimelineTime") && fish.time) details.push(formatTimelineDisplayTime(fish.time));
   if (shareChecked("shareTextTimelineWaterDepth") && (fish.fowCaught || fish.waterDepth)) {
     details.push(`${shareTextMeasurement(shareFow(fish.fowCaught || fish.waterDepth), "depth")} water depth`);
   }
-  if (shareChecked("shareTextTimelineMethod") && fish.presentation) details.push(displayTitleText(fish.presentation));
+  if (shareChecked("shareTextTimelineMethod") && presentation) details.push(displayTitleText(presentation));
   const depth = shareTextDepth(fish);
   if (shareChecked("shareTextTimelineDepth") && depth) details.push(depth);
   if (shareChecked("shareTextTimelineSpeed") && fish.gpsSpeed) details.push(displayStoredMeasurement(fish.gpsSpeed, "speed"));
-  const lure = shareCatchLureName(trip, fish);
+  const lure = lureName(lureId);
   if (shareChecked("shareTextTimelineLure") && lure) details.push(lure);
-  const flasher = shareCatchFlasherName(trip, fish);
+  const flasher = flasherName(flasherId);
   if (shareChecked("shareTextTimelineFlasher") && flasher) details.push(flasher);
 
   const result = [];
@@ -472,7 +478,8 @@ export function shareFormatEventSentence(trip, fish, index) {
   const lead = number
     ? `${number}${details.length ? ` - ${details.join(", ")}.` : " -"}`
     : (details.length ? `${details.join(", ")}.` : "");
-  const outcome = result.length ? `${result.join(", ")}.` : "";
+  const count = catchQuantity(fish);
+  const outcome = result.length ? `${count !== 1 ? `×${count} ` : ""}${result.join(", ")}.` : "";
   const notes = shareChecked("shareTextTimelineNotes") && fish.notes ? displaySentenceText(fish.notes) : "";
   return [lead, outcome, notes].filter(Boolean).join(" ").replace(/\.\./g, ".");
 }
