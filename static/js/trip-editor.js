@@ -606,8 +606,8 @@ export function syncProbeProfileImportSourceNote() {
   const hasMapPoint = isUsableCoordinates(ui.probeProfileImportCoordinates);
   if (note) {
     note.textContent = hasMapPoint
-      ? `NOAA will use your selected map point (${coordinateText(ui.probeProfileImportCoordinates)}) instead of the launch pin.`
-      : "NOAA uses the selected launch / area fished pin by default. If it has no pin, it uses the waterbody pin.";
+      ? `NOAA will use your selected map point (${coordinateText(ui.probeProfileImportCoordinates)}) instead of the area pin.`
+      : "NOAA uses the selected area pin by default. If it has no pin, it uses the waterbody pin.";
   }
   resetButton?.classList.toggle("hidden", !hasMapPoint);
 }
@@ -760,7 +760,7 @@ export function probeProfileDisplayDepths(profile = []) {
 export async function importNoaaProbeTemperatureProfile(button) {
   const source = probeProfileImportSource();
   if (!source) {
-    setProbeProfileImportStatus("Choose a map point, or select a launch or waterbody with a saved map pin before importing NOAA data.", true);
+    setProbeProfileImportStatus("Choose a map point, or select an area or waterbody with a saved map pin before importing NOAA data.", true);
     return;
   }
   const { coordinates } = source;

@@ -18,7 +18,7 @@ test("contour lines select zoom detail and remove their canvases when hidden", a
   const checkboxLeftEdges = await page
     .locator(".map-layers-menu-panel :is(.map-chart-toggle, .great-lakes-points-options) input[type=checkbox]")
     .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
-  expect(checkboxLeftEdges).toHaveLength(7);
+  expect(checkboxLeftEdges).toHaveLength(8);
   expect(new Set(checkboxLeftEdges).size).toBe(2);
   const [left, right] = checkboxLeftEdges;
   for (const grid of [".map-layer-options-grid", ".great-lakes-points-options"]) {

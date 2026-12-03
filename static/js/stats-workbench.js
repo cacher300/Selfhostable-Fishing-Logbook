@@ -505,17 +505,17 @@ function renderBasic(model, hideEmpty) {
 export function renderAdvancedStats() {
   const root = els.statsPanel;
   const activeView = document.body.dataset.activeView;
+  const base = { ...activeStatsFilters, method:ui.activeStatsMethod, date:ui.activeStatsDateRange, from:ui.statsDateFrom, to:ui.statsDateTo };
   if (activeView === "leaderboard") {
     renderLeaderboardFilters();
     renderStatsLeaderboard(scopedTrips(), (record,trip) => {
       const r = resolveTripLineRecord({ ...record,trip });
       return recordMatchesStatsFilters({ ...r, personId:r.personId || r.setupLine?.personId || "" });
-    });
+    }, base);
     return;
   }
   if (!root || activeView !== "stats") return;
   bind(root);
-  const base = { ...activeStatsFilters, method:ui.activeStatsMethod, date:ui.activeStatsDateRange, from:ui.statsDateFrom, to:ui.statsDateTo };
   const scopeKey = JSON.stringify(base);
   if (ask?.measureChanged) {
     ask.key = askKey(scopeKey);
@@ -537,7 +537,7 @@ export function renderAdvancedStats() {
   const basic = basicContext.model;
   const filterOptions = statsFilterOptions(state);
   for (const [key, id, empty] of [
-    ["method","statsMethodFilter","All methods"],["location","statsLocationFilter","All locations"],["launch","statsLaunchFilter","All launches"],
+    ["method","statsMethodFilter","All methods"],["location","statsLocationFilter","All locations"],["launch","statsLaunchFilter","All areas"],
     ["person","statsPersonFilter","All people"],["species","statsSpeciesFilter","All species"],["lure","statsLureFilter","All lures"],
     ["lureColor","statsLureColorFilter","All lure colors"],["lureType","statsLureTypeFilter","All lure types"],
     ["flasher","statsFlasherFilter","All flashers"],["weather","statsWeatherFilter","All weather"],["waterClarity","statsWaterClarityFilter","All clarity"],

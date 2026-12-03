@@ -36,7 +36,7 @@ function selectLayout(id) {
 }
 
 export function shareLaunch(trip) {
-  return displayTitleText(trip.launch || "Launch not logged");
+  return displayTitleText(trip.launch || "Area not logged");
 }
 
 export function sharePhotoUrl(media) {

@@ -1,7 +1,7 @@
 import { html, joinHtml } from "./html.js";
 import { L } from "./vendor.js";
 import { ui } from "./app-state.js";
-import { convertUnitValue, mapUnitPreference as unitPreference } from "./app-units.js";
+import { convertUnitValue, formatUnitValue, mapUnitPreference as unitPreference } from "./app-units.js";
 import {
   TEMPERATURE_COLOR_STOPS, currentDirectionLabel, currentProfileDepthLabel, currentSpeedLabel,
   greatLakesControlValue, greatLakesHistoryMs, greatLakesModelsForView, greatLakesTimeParams, historyTimeLabel,
@@ -79,7 +79,7 @@ export function shortTemperatureLabel(temperatureC) {
 // surface, so a buoy and the water around it read the same colour.
 export function stationTemperatureRange(stations, overlayRange = null) {
   if (overlayRange && Number.isFinite(overlayRange.minC) && Number.isFinite(overlayRange.maxC)) return overlayRange;
-  const values = stations.map((station) => station.waterTemperature?.temperatureC).filter(Number.isFinite);
+  const values = stations.flatMap((station) => [station.waterTemperature?.temperatureC, station.waterTemperatureAtDepth?.temperatureC]).filter(Number.isFinite);
   if (!values.length) return { minC: 0, maxC: STATION_TEMPERATURE_MIN_SPAN_C };
   let minC = Math.min(...values), maxC = Math.max(...values);
   if (maxC - minC < STATION_TEMPERATURE_MIN_SPAN_C) {
@@ -91,23 +91,35 @@ export function stationTemperatureRange(stations, overlayRange = null) {
 }
 
 export function stationMarkerHtml(station, range) {
-  const temperature = station.waterTemperature?.temperatureC;
+  const surfaceTemperature = station.waterTemperature?.temperatureC;
+  const depthTemperature = station.waterTemperatureAtDepth?.temperatureC;
+  const isDepth = !Number.isFinite(surfaceTemperature) && Number.isFinite(depthTemperature);
+  const temperature = isDepth ? depthTemperature : surfaceTemperature;
   const current = (station.current?.values || [])[0];
   const hasTemperature = Number.isFinite(temperature);
-  const color = hasTemperature ? paletteColor((temperature - range.minC) / (range.maxC - range.minC), TEMPERATURE_COLOR_STOPS) : "rgb(148, 163, 184)";
+  const hasOtherData = Boolean(station.waves || station.current);
+  const color = hasTemperature ? paletteColor((temperature - range.minC) / (range.maxC - range.minC), TEMPERATURE_COLOR_STOPS)
+    : hasOtherData ? "rgb(217, 70, 239)" : "rgb(148, 163, 184)";
   return html`<span class="great-lakes-station${current ? " has-current" : ""}" style="--station-color: ${color}">
-    <i class="great-lakes-station-dot" aria-hidden="true"></i>${hasTemperature ? html`<b>${shortTemperatureLabel(temperature)}</b>` : ""}${current ? html`<svg class="great-lakes-station-arrow" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${Math.round(current.directionDegrees)}deg)"><path d="M12 2.5 19 20.5 12 16.2 5 20.5Z"/></svg>` : ""}
+    <i class="great-lakes-station-dot" aria-hidden="true"></i>${hasTemperature ? html`<b title="${isDepth ? "Water temperature at depth" : "Surface water temperature"}">${shortTemperatureLabel(temperature)}${isDepth ? "↓" : ""}</b>` : ""}${current ? html`<svg class="great-lakes-station-arrow" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${Math.round(current.directionDegrees)}deg)"><path d="M12 2.5 19 20.5 12 16.2 5 20.5Z"/></svg>` : ""}
   </span>`;
 }
 
 export function stationPopupHtml(station, now = Date.now(), historyHtml = null) {
   const temperature = station.waterTemperature;
+  const temperatureAtDepth = station.waterTemperatureAtDepth;
   const current = station.current;
   const details = [station.type, station.owner, station.id].filter(Boolean).join(" · ");
   const temperatureBlock = temperature ? readingHtml({
     label: "Water temperature",
     value: waterTemperatureLabel(temperature.temperatureC),
     note: `Measured ${relativeTimeLabel(temperature.observedAt, now)}`
+  }) : "";
+  const temperatureAtDepthBlock = temperatureAtDepth ? readingHtml({
+    label: Number.isFinite(temperatureAtDepth.depthMeters)
+      ? `Water temperature at ${currentProfileDepthLabel(temperatureAtDepth.depthMeters)}` : "Water temperature at depth",
+    value: waterTemperatureLabel(temperatureAtDepth.temperatureC),
+    note: `${Number.isFinite(temperatureAtDepth.qualityFlag) ? `QARTOD ${temperatureAtDepth.qualityFlag} · ` : ""}Measured ${relativeTimeLabel(temperatureAtDepth.observedAt, now)}`
   }) : "";
   const waves = station.waves;
   const waveDetails = waves ? [
@@ -132,7 +144,7 @@ export function stationPopupHtml(station, now = Date.now(), historyHtml = null) 
   </section>` : "";
   return html`<article class="gl-card">
     <header class="gl-card-head"><strong class="gl-card-title">${station.name}</strong><span class="gl-card-sub">${details}</span></header>
-    ${temperatureBlock}${wavesBlock}${currentBlock}
+    ${temperatureBlock}${temperatureAtDepthBlock}${wavesBlock}${currentBlock}
     <section class="gl-station-history" data-gl-station-history>${historyHtml || html`<span class="gl-reading-label">Past 90 days</span><p class="gl-reading-note">Loading saved readings…</p>`}</section>
     <a class="gl-card-link" href="${station.url}" target="_blank" rel="noopener noreferrer">NOAA station page<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a>
   </article>`;
@@ -140,8 +152,38 @@ export function stationPopupHtml(station, now = Date.now(), historyHtml = null) 
 
 // Join the usual six-hourly station samples, but break when a sample is missing.
 export const STATION_HISTORY_GAP_MS = 7 * 3600 * 1000;
-const SPARK_WIDTH = 248;
-const SPARK_HEIGHT = 52;
+const SPARK_WIDTH = 960;
+const SPARK_HEIGHT = 150;
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function quantile(sorted, fraction) {
+  const position = (sorted.length - 1) * fraction;
+  const lower = Math.floor(position), upper = Math.ceil(position);
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+}
+
+function withoutExtremeOutliers(points) {
+  const ordered = (points || [])
+    .filter((point) => Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]))
+    .sort((a, b) => a[0] - b[0]);
+  if (ordered.length < 5) return ordered;
+  const sorted = ordered.map((point) => point[1]).sort((a, b) => a - b);
+  const centralSpread = quantile(sorted, 0.75) - quantile(sorted, 0.25);
+  return ordered.filter((point, index) => {
+    const neighbors = ordered.slice(Math.max(0, index - 4), Math.min(ordered.length, index + 5))
+      .filter((_, offset) => Math.max(0, index - 4) + offset !== index).map((entry) => entry[1]);
+    if (neighbors.length < 4) return true;
+    const center = median(neighbors);
+    const localMad = median(neighbors.map((value) => Math.abs(value - center)));
+    const noiseFloor = Math.max(centralSpread * 0.02, Math.abs(center) * 1e-8, 1e-9);
+    return Math.abs(point[1] - center) <= Math.max(localMad * 1.4826 * 6, noiseFloor);
+  });
+}
 
 function shortDate(milliseconds) {
   return new Date(milliseconds).toLocaleDateString([], { month: "short", day: "numeric" });
@@ -149,40 +191,81 @@ function shortDate(milliseconds) {
 
 // A small line chart of one station reading over the saved days; `points` are [milliseconds, value], oldest first.
 export function stationSparklineHtml({ label, points, format, selected = null }) {
-  const usable = (points || []).filter(([time, value]) => Number.isFinite(time) && Number.isFinite(value));
+  const usable = withoutExtremeOutliers(points);
   if (usable.length < 2) return "";
   const first = usable[0][0], last = usable[usable.length - 1][0];
   const values = usable.map(([, value]) => value);
   let low = Math.min(...values), high = Math.max(...values);
   if (high - low < 1e-6) { low -= 0.5; high += 0.5; }
-  const span = Math.max(1, last - first), pad = 3;
+  const span = Math.max(1, last - first), pad = 12;
   const x = (time) => ((time - first) / span * SPARK_WIDTH).toFixed(1);
   const y = (value) => (pad + (1 - (value - low) / (high - low)) * (SPARK_HEIGHT - 2 * pad)).toFixed(1);
+  const valueTicks = Array.from({ length: 5 }, (_, index) => high - (high - low) * index / 4);
+  const timeTicks = Array.from({ length: 5 }, (_, index) => first + (last - first) * index / 4);
+  const grid = html`
+    ${valueTicks.map((value) => html`<line class="gl-spark-gridline" x1="0" x2="${SPARK_WIDTH}" y1="${y(value)}" y2="${y(value)}"/>`)}
+    ${timeTicks.map((time) => html`<line class="gl-spark-gridline gl-spark-gridline--vertical" x1="${x(time)}" x2="${x(time)}" y1="${pad}" y2="${SPARK_HEIGHT - pad}"/>`)}
+  `;
   let path = "";
   usable.forEach(([time, value], index) => {
     const joined = index > 0 && time - usable[index - 1][0] <= STATION_HISTORY_GAP_MS;
     path += `${joined ? "L" : "M"}${x(time)} ${y(value)}`;
   });
   const marker = Number.isFinite(selected) && selected >= first && selected <= last
-    ? html`<line class="gl-spark-marker" x1="${x(selected)}" x2="${x(selected)}" y1="0" y2="${SPARK_HEIGHT}"/>` : "";
+    ? html`<line class="gl-spark-marker" x1="${x(selected)}" x2="${x(selected)}" y1="${pad}" y2="${SPARK_HEIGHT - pad}"/>` : "";
   const latest = usable[usable.length - 1][1];
   return html`<div class="gl-spark">
     <div class="gl-spark-head"><span>${label}</span><strong>${format(latest)}</strong></div>
-    <svg viewBox="0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}" preserveAspectRatio="none" role="img" aria-label="${label} from ${shortDate(first)} to ${shortDate(last)}: ${format(low)} to ${format(high)}">${marker}<path d="${path}"/></svg>
-    <div class="gl-spark-axis"><span>${shortDate(first)}</span><span>${format(low)} – ${format(high)}</span><span>${shortDate(last)}</span></div>
+    <div class="gl-spark-detailed">
+      <div class="gl-spark-y-axis" aria-hidden="true">${valueTicks.map((value) => html`<span>${format(value)}</span>`)}</div>
+      <div class="gl-spark-plot">
+        <svg viewBox="0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}" preserveAspectRatio="none" role="img" aria-label="${label} from ${shortDate(first)} to ${shortDate(last)}: ${format(low)} to ${format(high)}">${grid}${marker}<path d="${path}"/></svg>
+        <div class="gl-spark-axis gl-spark-axis--detailed">${timeTicks.map((time) => html`<span>${shortDate(time)}</span>`)}</div>
+        <p class="gl-spark-range">Range: ${format(low)} – ${format(high)}</p>
+      </div>
+    </div>
   </div>`;
 }
 
 // The station's saved readings (``/history/stations/<id>``) as small charts.
 export function stationHistoryHtml(history, selected = null) {
   const series = (entries, pick) => (entries || []).map((entry) => [entry[0] * 1000, pick(entry)]);
+  const reportedSeries = Array.isArray(history?.series) ? history.series : [];
+  const hasReportedWaterTemperature = reportedSeries.some((item) => item.kind === "waterTemperature");
+  const depthReadings = !hasReportedWaterTemperature ? (history?.temperatureAtDepth || []) : [];
+  const depthGroups = new Map();
+  depthReadings.forEach((entry) => {
+    const depth = Number.isFinite(entry[2]) ? entry[2] : null;
+    const key = depth === null ? "unknown" : String(depth);
+    if (!depthGroups.has(key)) depthGroups.set(key, { depth, points: [] });
+    depthGroups.get(key).points.push([entry[0] * 1000, entry[1]]);
+  });
+  const savedDepthCharts = [...depthGroups.values()].map(({ depth, points }) => stationSparklineHtml({
+    label: `Water temperature at depth${depth === null ? "" : ` · ${formatUnitValue(depth, "depth", "m", { decimals: 1 })}`}`,
+    points,
+    format: (value) => waterTemperatureLabel(value),
+    selected
+  }));
+  const reportedCharts = reportedSeries.map((item) => {
+    const points = (item.values || []).map(([epoch, value]) => [epoch * 1000, value]);
+    if (!points.length) return "";
+    const kind = ["waterTemperature", "airTemperature"].includes(item.kind) ? item.kind : null;
+    const format = (value) => kind
+      ? formatUnitValue(value, kind, "C", { decimals: 1 })
+      : `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 })}${item.units ? ` ${item.units}` : ""}`;
+    const depth = Number.isFinite(item.depthMeters)
+      ? ` · ${formatUnitValue(item.depthMeters, "depth", "m", { decimals: 1 })}` : "";
+    return stationSparklineHtml({ label: `${item.label || item.variable || "Measured variable"}${depth}`, points, format, selected });
+  }).filter((chart) => String(chart));
   const charts = [
-    stationSparklineHtml({ label: "Water temperature", points: series(history?.temperature, (entry) => entry[1]), format: waterTemperatureLabel, selected }),
+    ...(hasReportedWaterTemperature ? [] : [stationSparklineHtml({ label: "Water temperature", points: series(history?.temperature, (entry) => entry[1]), format: waterTemperatureLabel, selected })]),
     stationSparklineHtml({ label: "Wave height", points: series(history?.waves, (entry) => entry[1]), format: waveHeightLabel, selected }),
-    stationSparklineHtml({ label: "Current (top reading)", points: series(history?.current, (entry) => entry[1]?.[1]), format: currentSpeedLabel, selected })
+    stationSparklineHtml({ label: "Current (top reading)", points: series(history?.current, (entry) => entry[1]?.[1]), format: currentSpeedLabel, selected }),
+    ...savedDepthCharts,
+    ...reportedCharts
   ].filter((chart) => String(chart));
   if (!charts.length) return html`<span class="gl-reading-label">Past ${history?.days || 90} days</span><p class="gl-reading-note">Not enough saved readings yet.</p>`;
-  return html`<span class="gl-reading-label">Past ${history?.days || 90} days</span>${charts}`;
+  return html`<span class="gl-reading-label">Past ${history?.days || 90} days</span>${history?.seriesStatus?.partial ? html`<p class="gl-reading-note">Some source data could not be loaded; available measurements are shown.</p>` : ""}${charts}`;
 }
 
 // Saved readings per station, kept a few minutes: the popup's content is rebuilt from it when it opens.

@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 
 from backend import logbook_repository, logbook_store
 from backend.backend_config import DEFAULT_LOGBOOK
@@ -287,6 +288,42 @@ class LogbookStoreTests(unittest.TestCase):
             stored = store.read().document
             self.assertTrue(logbook_store.validate_logbook(stored)[0])
             self.assertEqual(1, len(stored["trips"]))
+
+    def test_read_keeps_metadata_and_entries_in_the_same_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "logbook.sqlite3"
+            before = document(trips=[trip(id="before")])
+            after = document(trips=[trip(id="after")])
+            after["settings"]["theme"] = "dark"
+            store = LocalLogbookStore(file)
+            store.write(before, None)
+            original_connect = logbook_repository._connect
+            wrote = False
+
+            class InterleavedConnection(sqlite3.Connection):
+                def execute(connection, query, *args):
+                    nonlocal wrote
+                    if "SELECT collection_name, payload_json" in query and not wrote:
+                        wrote = True
+                        # Another connection represents a concurrent WSGI worker;
+                        # the WAL writer can commit while this reader is active.
+                        with patch.object(logbook_repository, "_connect", original_connect):
+                            store.write(after, None)
+                    return super().execute(query, *args)
+
+            def connect(path):
+                connection = sqlite3.connect(path, factory=InterleavedConnection)
+                connection.row_factory = sqlite3.Row
+                return connection
+
+            with patch.object(logbook_repository, "_connect", connect):
+                loaded, revision = logbook_repository.read_with_revision(file, logbook_store.COLLECTION_KEYS)
+            self.assertTrue(wrote)
+            self.assertEqual(before, loaded)
+            self.assertEqual(1, revision)
+            loaded, revision = logbook_repository.read_with_revision(file, logbook_store.COLLECTION_KEYS)
+            self.assertEqual(after, loaded)
+            self.assertEqual(2, revision)
 
 
 if __name__ == "__main__":

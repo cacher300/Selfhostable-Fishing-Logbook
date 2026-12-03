@@ -718,7 +718,7 @@ export async function deleteRod() {
 export async function deleteCombo() {
   const comboId = getValue("editingComboId");
   const combo = state.rodReelCombos.find((item) => item.id === comboId);
-  if (!combo || !confirm(`Delete ${comboName(comboId) || "this combo"}? Trip gear rows will be kept with their selected rod and reel.`)) return;
+  if (!combo || !confirm(`Delete ${comboName(comboId) || "this combo"}? Trip gear rows will be kept with their selected rod and reel. Saved setup and spread rows using this combo will be removed.`)) return;
   await deleteComboRecord(comboId);
   els.comboDialog.close();
   renderAll();

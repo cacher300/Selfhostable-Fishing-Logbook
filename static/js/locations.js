@@ -12,7 +12,7 @@ import { refreshCatchSpotSelect, updateRowSummary } from "./trip-rows.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
 import { draftRecordForRow, updateTripRow } from "./draft-binding.js";
-import { checkGreatLakesHomePort, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
+import { checkGreatLakesHomePort, greatLakeNameAt, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
 
 
 export const LOCATION_FOCUS_ZOOM = 15;
@@ -21,6 +21,13 @@ let locationManagerResizeObserver = null;
 let locationManagerLastWidth = -1;
 let locationManagerSpanFrame = 0;
 let locationManagerResizeListenerBound = false;
+let locationPickerIsEditingWaterbody = false;
+const GREAT_LAKE_NAME_CANDIDATES = ["Lake Superior", "Lake Michigan", "Lake Huron", "Lake Erie", "Lake Ontario"];
+
+function isGreatLakeNameCandidate(value) {
+  const name = String(value || "").trim().toLowerCase();
+  return !name || GREAT_LAKE_NAME_CANDIDATES.some(lake => lake.toLowerCase().startsWith(name));
+}
 
 function updateLocationManagerCardSpans() {
   const list = els.locationManagerList;
@@ -105,7 +112,7 @@ export function populateLaunchSelect(selectedId = "") {
   const location = state.locations.find((item) => item.id === els.tripLocation.value);
   const selectedLaunch = findLaunchByIdOrName(location, selectedId, selectedId);
   const launches = location?.launches || [];
-  setHtml(els.tripLaunch, html`<option value="">No launch / area selected</option>${joinHtml(launches.map((launch) => (
+  setHtml(els.tripLaunch, html`<option value="">No area selected</option>${joinHtml(launches.map((launch) => (
     html`<option value="${launch.id}" ${launch.id === selectedLaunch?.id ? "selected" : ""}>${launch.name}</option>`
   )), "")}`);
   updateLocationControls();
@@ -199,7 +206,7 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
         <div class="location-manager-title-row">
           <div>
             <strong>${location.name}</strong>
-            <span>${launches.length} ${launches.length === 1 ? "location" : "locations"}</span>
+            <span>${launches.length} ${launches.length === 1 ? "area" : "areas"}</span>
           </div>
         </div>
         <div class="location-manager-actions">
@@ -222,8 +229,8 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
             `;
           }), "")}
         </div>
-      ` : html`<p class="location-manager-empty">No locations yet.</p>`}
-        <button class="button secondary location-manager-add-launch" type="button" data-add-managed-launch="${location.id}">Add location</button>
+      ` : html`<p class="location-manager-empty">No areas yet.</p>`}
+        <button class="button secondary location-manager-add-launch" type="button" data-add-managed-launch="${location.id}">Add area</button>
       </div>
     </article>
   `;
@@ -275,6 +282,10 @@ function locationCoordinatesKey(coordinates) {
 export function setLocationFormCoordinates(coordinates) {
   els.locationLatitude.value = coordinates?.latitude ?? "";
   els.locationLongitude.value = coordinates?.longitude ?? "";
+  if (ui.activeLocationPickerMode !== "launch" && !locationPickerIsEditingWaterbody && isUsableCoordinates(coordinates)) {
+    const detectedLake = greatLakeNameAt(coordinates);
+    if (detectedLake && isGreatLakeNameCandidate(els.locationName.value)) els.locationName.value = detectedLake;
+  }
   if (ui.activeLocationPickerMode !== "launch" && !ui.locationGreatLakesOverrideTouched) {
     if (locationCoordinatesKey(coordinates) !== ui.locationGreatLakesInitialCoordinatesKey) {
       ui.locationGreatLakesSavedOverride = undefined;
@@ -524,7 +535,8 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
   const location = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId);
   const launch = findLaunchByIdOrName(location, ui.activeLocationPickerLaunchId, "");
   const editingLaunch = mode === "launch";
-  els.locationDialogTitle.textContent = editingLaunch ? (launch ? "Edit Launch / Area Fished" : "Add Launch / Area Fished") : (location ? "Edit Location" : "Add Location");
+  locationPickerIsEditingWaterbody = !editingLaunch && Boolean(locationId);
+  els.locationDialogTitle.textContent = editingLaunch ? (launch ? "Edit Area" : "Add Area") : (location ? "Edit Location" : "Add Location");
   els.locationParentRow.classList.toggle("hidden", !editingLaunch);
   ui.locationGreatLakesOverrideTouched = false;
   ui.locationGreatLakesSavedOverride = typeof location?.greatLakesOverride === "boolean"
@@ -538,14 +550,14 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
   }
   els.locationParentName.value = location?.name || "";
   document.querySelector("#locationPickerInstruction").textContent = editingLaunch
-    ? "Press the launch or area fished on the map to place the pin."
+    ? "Press the area on the map to place the pin."
     : "Press the waterbody location on the map to place the pin.";
   els.locationName.placeholder = editingLaunch ? "North Shore Marina or Offshore Shelf" : "Lake Ontario";
   els.locationName.value = editingLaunch ? (launch?.name || "") : (location?.name || "");
   const isEditingExisting = editingLaunch ? Boolean(launch) : Boolean(location);
   if (els.deleteLocationDialogButton) {
     els.deleteLocationDialogButton.classList.toggle("hidden", !isEditingExisting);
-    els.deleteLocationDialogButton.textContent = editingLaunch ? "Delete Launch" : "Delete Waterbody";
+    els.deleteLocationDialogButton.textContent = editingLaunch ? "Delete Area" : "Delete Waterbody";
   }
   const coordinates = editingLaunch ? launch?.coordinates : location?.coordinates;
   els.locationLatitude.value = coordinates?.latitude ?? "";
@@ -587,7 +599,9 @@ export async function saveLocationPin(event) {
       console.error("Could not save location pin.", error);
     }
   } else {
-    const existing = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId)
+    const existing = (locationPickerIsEditingWaterbody
+      ? state.locations.find((item) => item.id === ui.activeLocationPickerLocationId)
+      : undefined)
       || state.locations.find((item) => item.name.toLowerCase() === name.toLowerCase());
     const greatLakesOverride = ui.locationGreatLakesOverrideTouched
       ? Boolean(els.locationGreatLakes?.checked)
@@ -646,10 +660,10 @@ export async function deleteManagedLaunch(locationId, launchId) {
   const location = state.locations.find((item) => item.id === locationId);
   const launch = findLaunchByIdOrName(location, launchId, "");
   if (!location || !launch) return false;
-  if (state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId) { alert("Clear or change the Home Port before deleting this launch."); return false; }
+  if (state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId) { alert("Clear or change the Home Port before deleting this area."); return false; }
   const usedTrips = state.trips.filter((trip) => tripUsesLaunch(trip, location, launch));
   if (usedTrips.length) {
-    alert(`This launch / area fished is used by ${usedTrips.length} saved trip${usedTrips.length === 1 ? "" : "s"}. Edit those trips before deleting it.`);
+    alert(`This area is used by ${usedTrips.length} saved trip${usedTrips.length === 1 ? "" : "s"}. Edit those trips before deleting it.`);
     return false;
   }
   if (!confirm(`Delete ${launch.name}?`)) return false;

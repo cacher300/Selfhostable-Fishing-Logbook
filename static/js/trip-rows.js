@@ -22,6 +22,7 @@ import { catchCurrentDisplayValues, isGreatLakesFishingTrip, loadSavedFishingCon
 import { mountBeadRigEditor, refreshBeadRigEditor } from "./bead-rig-editor.js";
 import { BEAD_RIG_FIELDS, beadRigPatch } from "./bead-rig.js";
 import { renderFloatRigFields } from "./float-rig.js";
+import { leaderStrengthInput, leaderStrengthLabel } from "./leader-strength.js";
 
 const catchFishingRequestIds = new WeakMap();
 
@@ -379,6 +380,7 @@ function hydratedGearRecord(gearItem = {}, { id, rowIndex = 0 } = {}) {
     rigging: gearItem.rigging || "",
     riggingDetails: gearItem.riggingDetails || "",
     leader: gearItem.leader || "",
+    leaderStrengthLb: gearItem.leaderStrengthLb || "",
     tippet: gearItem.tippet || "",
     cheaterLureId: gearItem.cheaterLureId || "",
     flasherId: gearItem.flasherId || ""
@@ -572,6 +574,7 @@ export function addTripGearRow(gearItem = {}) {
   node.querySelector(".trip-gear-rigging").value = draftRecord.rigging || "";
   node.querySelector(".trip-gear-rigging-details").value = draftRecord.riggingDetails || "";
   node.querySelector(".trip-gear-leader").value = draftRecord.leader || "";
+  node.querySelector(".trip-gear-leader-strength").value = draftRecord.leaderStrengthLb || "";
   node.querySelector(".trip-gear-tippet").value = draftRecord.tippet || "";
   renderFloatRigFields(node.querySelector(".float-rig-inputs"), draftRecord.floatRig);
   populateLureSelect(node.querySelector(".trip-gear-cheater-lure"), draftRecord.cheaterLureId || "");
@@ -855,7 +858,7 @@ export function catchRodPickerLabel(record = {}, index = 0, { cheater = false } 
     ? record.cheaterLureId || ""
     : record.lureId || "";
   const lure = lureId.startsWith("__type__:") ? "" : lureName(lureId);
-  return [cheater ? `${identity} — Cheater` : identity, lure].filter(Boolean).join(" / ");
+  return [cheater ? `${identity} — Cheater` : identity, lure, leaderStrengthLabel(leaderStrengthInput(record.leaderStrengthLb))].filter(Boolean).join(" / ");
 }
 
 export function setupLineOptions(draft = ui.tripDraft) {
@@ -947,7 +950,8 @@ export function rodOptionFromGearRecord(record = {}, index = 0) {
   const fallbackLabel = setupLineLabel(record, index);
   const label = [
     comboName(record.comboId || "") || rodName(rodId) || fallbackLabel,
-    lureName(lureId)
+    lureName(lureId),
+    leaderStrengthLabel(leaderStrengthInput(record.leaderStrengthLb))
   ].filter(Boolean).join(" / ");
   return {
     id: record.id || createId(),
@@ -1150,6 +1154,7 @@ export function updateRowSummary(row) {
 
   const pieces = [
     `Rod ${rowNumber(row, ".gear-used-row")}`,
+    leaderStrengthLabel(leaderStrengthInput(gearRecordForRow(row).leaderStrengthLb)),
     gearRecordForRow(row).beadCount ? `${gearRecordForRow(row).beadCount} beads` : "",
     isTrollingTrip() ? setupLineSideLabel(gearRecordForRow(row).side) : "",
     choiceLabel("trollingPresentations", gearRecordForRow(row).presentation) || gearRecordForRow(row).presentation || ""

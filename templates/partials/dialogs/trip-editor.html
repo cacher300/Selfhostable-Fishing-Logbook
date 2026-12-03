@@ -78,10 +78,10 @@
               <datalist id="personOptions"></datalist>
             </div>
             <div class="location-field">
-              <span>Launch / Area Fished</span>
+              <span>Area</span>
               <div class="inline-control-row">
                 <select id="tripLaunch"></select>
-                <button class="icon-button" id="addLaunchButton" type="button" aria-label="Add launch or area fished">+</button>
+                <button class="icon-button" id="addLaunchButton" type="button" aria-label="Add area">+</button>
               </div>
             </div>
             <label>
@@ -197,11 +197,11 @@
           <div class="probe-temperature-content">
             <div class="probe-temperature-actions">
               <button class="button secondary compact-action" type="button" data-choose-probe-profile-location>Choose map point</button>
-              <button class="button secondary compact-action hidden" type="button" data-clear-probe-profile-location>Use launch pin</button>
+              <button class="button secondary compact-action hidden" type="button" data-clear-probe-profile-location>Use area pin</button>
               <button class="button secondary compact-action" type="button" data-import-noaa-probe-profile>Use NOAA profile</button>
               <button class="button secondary compact-action" type="button" data-clear-probe-profile>Clear readings</button>
             </div>
-            <p id="probeProfileSourceNote" class="probe-temperature-source-note">NOAA uses the selected launch / area fished pin by default. If it has no pin, it uses the waterbody pin.</p>
+            <p id="probeProfileSourceNote" class="probe-temperature-source-note">NOAA uses the selected area pin by default. If it has no pin, it uses the waterbody pin.</p>
             <p id="probeProfileImportStatus" class="probe-temperature-import-status" role="status" aria-live="polite"></p>
             <div class="probe-temperature-layout">
             <div class="probe-temperature-editor">
@@ -312,7 +312,7 @@
           </div>
           <label class="wide-label">
             <span>Trip notes</span>
-            <textarea id="tripNotes" rows="4" placeholder="Pattern, timing, launch notes, what you would change next time"></textarea>
+            <textarea id="tripNotes" rows="4" placeholder="Pattern, timing, fishing notes, what you would change next time"></textarea>
           </label>
           <div id="notePhotoGrid" class="note-photo-grid"></div>
         </section>

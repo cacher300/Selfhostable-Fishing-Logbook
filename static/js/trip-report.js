@@ -1,5 +1,6 @@
 import { beadRigDetails } from "./bead-rig.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
+import { leaderStrengthLabel } from "./leader-strength.js";
 import { html, insertHtml, joinHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { storageKey } from "./app-config.js";
@@ -24,7 +25,7 @@ import { reportPersonLink } from "./person-card.js";
 
 export const reportColumnDefinitions = [
   ["number", "#"], ["type", "Record"], ["time", "Time"], ["angler", "Angler"], ["result", "Result"], ["species", "Species"], ["spot", "Spot / Drift"], ["structure", "Structure"], ["size", "Size"],
-  ["waterDepth", "Water depth"], ["depth", "Depth Down"], ["setup", "Line"], ["lure", "Lure"], ["flasher", "Flasher"], ["direction", "Direction"],
+  ["waterDepth", "Water depth"], ["depth", "Depth Down"], ["setup", "Line"], ["leaderStrength", "Leader strength"], ["lure", "Lure"], ["flasher", "Flasher"], ["direction", "Direction"],
   ["gpsSpeed", "GPS Speed"], ["ballSpeed", "Ball Speed"], ["ballTemp", "Ball Temp"], ["flatlineWeight", "Flatline Weight"],
   ["lineBehindBoard", "Line Behind Board"], ["leadcoreColors", "Leadcore Colors"], ["dipseySetting", "Dipsey Setting"],
   ["lineOut", "Line Out"], ["retrieve", "Retrieve"], ["shaker", "Shaker"], ["deepestRigger", "Deepest Rigger"],
@@ -134,6 +135,7 @@ export function reportTimelineRecords(trip) {
       type: type === "lost" ? "Lost fish" : "Catch", personId: item.personId || record.setupLine?.personId,
       angler: reportPersonName(trip, item.personId || record.setupLine?.personId), setup: compactSetupDisplayLabel(record),
       waterDepth: reportDepthValue(record.fowCaught || record.waterDepth), depth: reportDepthDown(record, item), lure, flasher,
+      leaderStrength: leaderStrengthLabel(record.setupLine?.leaderStrengthLb),
       lureId: record.lureId || "", flasherId: record.flasherId || "",
       direction: displayTitleText(record.direction), gpsSpeed: displaySpeedValue(record.gpsSpeed), ballSpeed: displaySpeedValue(record.ballSpeed), ballTemp: displayStoredMeasurement(record.ballTemp, "waterTemperature"),
       flatlineWeight: record.flatlineWeightOz ? `${record.flatlineWeightOz} oz` : "",
@@ -159,7 +161,7 @@ function renderReportFacts(rows) {
 
 function renderReportOverview(trip) {
   const overview = renderReportFacts([
-    ["Launch / area", displayTitleText(trip.launch)],
+    ["Area", displayTitleText(trip.launch)],
     ["Target species", displayTitleText(trip.targetSpecies)],
     ["Method", displayTitleText(trip.method)],
     ["People", joinHtml((trip.people || []).filter(person => person.name).map(person =>
@@ -263,11 +265,11 @@ export function renderReportSetupTable(trip) {
   const rows = trip.gearUsed || [];
   const trolling = isTrollingTripRecord(trip);
   const floatFishing = isFloatFishing(trip.method);
-  const columns = ["#", "Start", "End", "Side", "Line", "Combo", "Rod", "Reel", "Lure", "Bead rig", ...(floatFishing ? ["Float rig"] : []), ...(trolling ? ["Flasher", "Presentation", "Distance Behind", "Dipsey Diver Color", "Leadcore", "Cheater", "Cheater Lure", "Lure Minutes", "Flasher Minutes"] : []), "Change Note"];
+  const columns = ["#", "Start", "End", "Side", "Line", "Combo", "Rod", "Reel", "Leader strength", "Lure", "Bead rig", ...(floatFishing ? ["Float rig"] : []), ...(trolling ? ["Flasher", "Presentation", "Distance Behind", "Dipsey Diver Color", "Leadcore", "Cheater", "Cheater Lure", "Lure Minutes", "Flasher Minutes"] : []), "Change Note"];
   const values = (gearItem, index) => [
     index + 1, gearItem.startTime ? formatTimelineDisplayTime(gearItem.startTime) : "", gearItem.endTime ? formatTimelineDisplayTime(gearItem.endTime) : "",
     setupLineSideLabel(gearItem.side), gearItem.lineLabel, comboName(gearItem.comboId), rodName(gearItem.rodId), reelName(gearItem.reelId),
-    lureName(gearItem.lureId), beadRigDetails(gearItem, lureName).map(([label, value]) => `${label}: ${value}`).join(" · "),
+    leaderStrengthLabel(gearItem.leaderStrengthLb), lureName(gearItem.lureId), beadRigDetails(gearItem, lureName).map(([label, value]) => `${label}: ${value}`).join(" · "),
     ...(floatFishing ? [floatRigDetails(gearItem.floatRig).map(([label, value]) => `${label}: ${value}`).join(" · ")] : []),
     ...(trolling ? [
       flasherName(gearItem.flasherId), presentationLabel(gearItem.presentation), reportDepthValue(gearItem.distanceBehind), gearItem.dipseyDiverColor,
@@ -294,13 +296,19 @@ const liveEventKindLabels = {
 
 export function reportLiveEvents(trip) {
   const minutes = (value) => {
-    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
-    return match ? Number(match[1]) * 60 + Number(match[2]) : Number.POSITIVE_INFINITY;
+    const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(value || ""));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
   };
-  return (Array.isArray(trip?.liveEvents) ? trip.liveEvents : [])
-    .filter((event) => event && typeof event === "object" && (event.title || event.kind))
-    .map((event, index) => ({ event, index }))
-    .sort((a, b) => (minutes(a.event.time) - minutes(b.event.time)) || (a.index - b.index))
+  const events = (Array.isArray(trip?.liveEvents) ? trip.liveEvents : [])
+    .filter((event) => event && typeof event === "object" && (event.title || event.kind));
+  const origin = minutes(events.find((event) => event.kind === "trip-started")?.time)
+    ?? minutes(trip?.launchTime) ?? minutes(trip?.linesSetTime) ?? 0;
+  const elapsed = (value) => {
+    const minute = minutes(value);
+    return minute === null ? Number.POSITIVE_INFINITY : (minute - origin + 1440) % 1440;
+  };
+  return events.map((event, index) => ({ event, index }))
+    .sort((a, b) => (elapsed(a.event.time) - elapsed(b.event.time)) || (a.index - b.index))
     .map(({ event }) => event);
 }
 
@@ -312,7 +320,7 @@ export function renderReportLiveLog(trip) {
     <div class="report-section-title"><h3>Live trip log</h3>${status ? html`<p class="report-live-log-status">${status}</p>` : ""}</div>
     <ol class="report-live-log" aria-label="Events recorded during the live trip">${joinHtml(events.map((event) => {
       const kind = String(event.kind || "");
-      const coordinates = kind === "location-changed" ? "" : reportCoordinates(event);
+      const coordinates = kind === "location-changed" && event.detail ? "" : reportCoordinates(event);
       return html`<li class="report-live-event live-event-${kind}">
         <span class="report-live-event-time">${event.time ? formatTimelineDisplayTime(event.time) : "—"}</span>
         <span class="report-live-event-kind">${liveEventKindLabels[kind] || displayTitleText(kind.replaceAll("-", " ")) || "Event"}</span>

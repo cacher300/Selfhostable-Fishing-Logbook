@@ -5,6 +5,7 @@ import { els } from "./app-elements.js";
 import { isVideoMedia, mediaMarkup, previewImage } from "./app-media.js";
 import { formatDate } from "./dashboard.js";
 import { lureName } from "./gear-core.js";
+import { leaderStrengthLabel } from "./leader-strength.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { parseFirstNumber } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
@@ -282,6 +283,7 @@ export function renderPersonalBestCard(record, { featured = false } = {}) {
           <div><dt>Trip</dt><dd>${tripTitle}</dd></div>
           <div><dt>Location</dt><dd>${record.trip?.location || "Not logged"}</dd></div>
           <div><dt>Lure</dt><dd>${lureName(record.lureId) || "Not logged"}</dd></div>
+          ${record.setupLine?.leaderStrengthLb ? html`<div><dt>Leader strength</dt><dd>${leaderStrengthLabel(record.setupLine.leaderStrengthLb)}</dd></div>` : ""}
         </dl>
         <div class="personal-best-actions">
           <button class="button secondary compact-action" type="button" data-view-trip="${record.trip?.id || ""}">View Trip</button>

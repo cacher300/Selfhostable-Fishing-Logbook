@@ -311,7 +311,7 @@ export function renderFilters() {
   ]);
   const selectedLaunch = els.launchFilter?.value || "";
   if (els.launchFilter) {
-    setHtml(els.launchFilter, html`<option value="">All launches</option>${joinHtml(launchOptions.map((launch) => (
+    setHtml(els.launchFilter, html`<option value="">All areas</option>${joinHtml(launchOptions.map((launch) => (
       html`<option value="${launch}" ${launch === selectedLaunch ? "selected" : ""}>${launch}</option>`
     )), "")}`);
   }
@@ -405,8 +405,8 @@ export function renderStatsMethodFilter() {
     html`<option value="${item}" ${item === activeStatsFilters.location ? "selected" : ""}>${item}</option>`
   )), ""));
 
-  const launches = ["All launches", ...new Set(state.trips.map((trip) => trip.launch).filter(Boolean))];
-  if (!launches.includes(activeStatsFilters.launch)) activeStatsFilters.launch = "All launches";
+  const launches = ["All areas", ...new Set(state.trips.map((trip) => trip.launch).filter(Boolean))];
+  if (!launches.includes(activeStatsFilters.launch)) activeStatsFilters.launch = "All areas";
   setHtml(els.statsLaunchFilter, joinHtml(launches.map((item) => (
     html`<option value="${item}" ${item === activeStatsFilters.launch ? "selected" : ""}>${item}</option>`
   )), ""));

@@ -161,6 +161,8 @@ preferences do not change the float rig's lengths.
 
 Setup rows intentionally do not collect fish-specific speed/depth parameters.
 
+`gearUsed[].leaderStrengthLb` is optional positive decimal text in pounds. Blank or missing means unrecorded. This is the strength of the leader on that rod deployment, and changing fish-weight units does not convert it. Fish follow the setup revision identified by `setupLineId`, including cheater catches on that rod. Basic Stats, Advanced Stats, and Leaderboard compare the logged strengths. Rates use closed rod deployments, including deployments without bites, and fish that can be attributed to that timed effort. Untimed deployments still contribute linked landed and lost fish counts.
+
 ## Experiments
 
 Optional `experiments[]` records hold a stable ID, name, notes, archive status, and at least two named variants.

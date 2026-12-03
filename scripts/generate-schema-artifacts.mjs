@@ -90,6 +90,7 @@ function schemaMessage(item, path) {
     return "contains an unsupported property name";
   }
   if (item.keyword === "pattern") {
+    if (path.endsWith(".leaderStrengthLb")) return "must be a positive decimal in pounds or blank";
     if (path.indexOf("settings.speciesMapColors.") === 0) return "must be a six-digit hex color";
     if (path.endsWith(".filename")) return "must be a filename";
     return "must be a non-empty string";
@@ -157,7 +158,7 @@ function semantic(document) {
     const location = document.locations.find(item => item.id === settings.homePort.locationId);
     const launches = (location?.launches || []).filter(item => item.id === settings.homePort.launchId);
     const launch = launches[0];
-    if (launches.length !== 1 || typeof launch?.name !== "string" || !launch.name.trim() || !checkGreatLakesHomePort(launch.coordinates)) return fail("settings.homePort", "must reference a named saved launch on a Great Lake at least 1 km offshore");
+    if (launches.length !== 1 || typeof launch?.name !== "string" || !launch.name.trim() || !checkGreatLakesHomePort(launch.coordinates)) return fail("settings.homePort", "must reference a named saved area on a Great Lake at least 1 km offshore");
   }
   if (settings.speciesMapColors !== undefined) {
     const names = new Set();
@@ -231,7 +232,7 @@ emit(path.join(desktopGenerated, "logbook-validator.js"), validatorCode);
 emit(path.join(desktopGenerated, "logbook-schema-rules.js"), rulesCode());
 emit(path.join(desktopGenerated, "package.json"), "{\n  \"type\": \"module\"\n}\n");
 if (!desktopOnly) {
-  for (const name of ["measurement-conversion.js", "probe-catch-depths.js", "probe-catch-depths.d.ts", "stats-dimensions.js", "stats-calendar.js", "stats-calendar.d.ts", "stats-workbench-model.js", "stats-workbench-model.d.ts", "experiments-model.js", "experiments-model.d.ts", "people-stats.js", "people-stats.d.ts"]) {
+  for (const name of ["measurement-conversion.js", "probe-catch-depths.js", "probe-catch-depths.d.ts", "stats-dimensions.js", "stats-calendar.js", "stats-calendar.d.ts", "stats-workbench-model.js", "stats-workbench-model.d.ts", "experiments-model.js", "experiments-model.d.ts", "people-stats.js", "people-stats.d.ts", "leader-strength.js", "leader-strength.d.ts"]) {
     const source = await fs.readFile(path.join(root, "static", "js", name), "utf8");
     const file = path.join(mobileGenerated, name);
     sharedFiles.add(file);

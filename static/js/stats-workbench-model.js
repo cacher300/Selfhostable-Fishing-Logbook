@@ -45,7 +45,7 @@ function lastYear(key) {
   const [y, m, d] = key.split("-").map(Number);
   return dateKey(new Date(y - 1, m - 1, Math.min(d, new Date(y - 1, m, 0).getDate())));
 }
-export const filterLabels = { method: "Fishing method", targetSpecies: "Trip target", species: "Catch species", location: "Waterbody", launch: "Launch", person: "Angler", lure: "Lure", lureColor: "Lure color", lureType: "Lure type", flasher: "Flasher", waterClarity: "Water clarity", weather: "Weather", month: "Month", rating: "Trip rating" };
+export const filterLabels = { method: "Fishing method", targetSpecies: "Trip target", species: "Catch species", location: "Waterbody", launch: "Area", person: "Angler", lure: "Lure", lureColor: "Lure color", lureType: "Lure type", flasher: "Flasher", waterClarity: "Water clarity", weather: "Weather", month: "Month", rating: "Trip rating" };
 export function reportForMethod(method) {
   return ({ Trolling:"presentation", Casting:"retrieve", Drifting:"drift", Jigging:"waterColumn", "Fly Fishing":"flyPresentation", "Ice Fishing":"depthDown", "Bait Fishing":"rigging", "Shore Fishing":"structure" })[method] || "lureColor";
 }
@@ -74,7 +74,8 @@ function tripFacts(t, scope, c) {
     return matches(scope.lure, c.label("lures", r.lureId)) && matches(scope.lureType, text(lure?.type))
       && (!valueOf(scope.lureColor) || (!!lure && colorFamilies(lure.color, lure).includes(scope.lureColor)));
   };
-  const recordMatch = r => lureMatch(r) && matches(scope.flasher, c.label("flashers", r.flasherId)) && matches(scope.person, person(t, r.personId, c));
+  const recordMatch = r => lureMatch(r) && matches(scope.flasher, c.label("flashers", r.flasherId)) && matches(scope.person, person(t, r.personId, c))
+    && (!scope.personId || r.personId === scope.personId);
   const lines = [];
   for (const l of rawLines) {
     const span = interval(l.startTime, l.endTime, time.origin);
@@ -88,6 +89,7 @@ function tripFacts(t, scope, c) {
     const e = { ...r, lost, count: catchQuantity(r), minute: r.timeUnknown ? null : clock(r.time),
       possibleSpecies: lost ? r.possibleSpecies || r.species : undefined,
       personId: r.personId || l?.personId, setupLineTarget: cheater ? "cheater" : l || r.setupLineTarget === "main" ? "main" : "",
+      leaderStrengthLb: l?.leaderStrengthLb,
       lureId: trolling && l ? (cheater ? l.cheaterLureId : l.lureId) || r.lureId : r.lureId || l?.lureId,
       flasherId: cheater ? "" : (trolling ? l?.flasherId || r.flasherId : r.flasherId || l?.flasherId),
       presentation: cheater ? "Cheater" : trolling ? l?.presentation || r.presentation : r.presentation || l?.presentation };
@@ -197,6 +199,7 @@ function finish(g, cuts = {}) {
 }
 function legMinutes(l, ids) {
   const duration = l.span ? l.span[1] - l.span[0] : 0;
+  if (ids.includes("leaderStrength")) return duration;
   const lure = Math.max(0, numeric(l.lureMinutes) || duration), flasher = Math.max(0, numeric(l.flasherMinutes) || duration);
   if (ids.some(id => id.startsWith("lureFlasher")) || (ids.some(id => id.startsWith("flasher")) && ids.some(id => id.startsWith("lure")))) return Math.min(lure, flasher);
   if (ids.some(id => id.startsWith("flasher"))) return flasher;
@@ -229,7 +232,8 @@ function reportRows(facts, d, split, c, opts) {
   let overlappingGroups = false;
   const pairEnabled = d.kind === "line" && !isFish && d.id !== "lureColorFamily";
   const matched = opts.matched && pairEnabled;
-  const shareSide = ids.some(id => /^(rod|reel)/.test(id) || ["lineSide","distanceBehind","attachedWeight","dipseyColor","leadcoreUse"].includes(id))
+  const comparesLeaderStrength = ids.includes("leaderStrength");
+  const shareSide = ids.some(id => /^(rod|reel)/.test(id) || ["lineSide","distanceBehind","attachedWeight","dipseyColor","leadcoreUse","leaderStrength"].includes(id))
     && !ids.some(id => /^(lure|flasher|lineTarget|presentation|bead)/.test(id) || ["bladeType","flyCategory"].includes(id));
   function group(name, secondary) {
     const key = pairKey(name, secondary);
@@ -266,6 +270,8 @@ function reportRows(facts, d, split, c, opts) {
     if (!isFish && !isLine && !win) for (const g of get({})) effort(g, t.id, f.hours);
     // Each item is one fishing interval. Counterpart intervals are unioned before
     // intersections so two simultaneously deployed comparison rods don't double our hours.
+    // A scoped cheater can be the only representative of its rod after filtering by lure.
+    const mainLines = isLine && comparesLeaderStrength && shareSide ? new Set(f.lines.filter(l => l.setupLineTarget === "main").map(l => l.id)) : null;
     const legs = isLine ? f.lines.map(l => ({ l, span: l.span, minutes: legMinutes(l, ids), sides: labels(d, t, l, c) })) : [];
     const timedLines = new Map();
     const edges = win && !isFish ? windowEdges(win.id,t) : [];
@@ -282,7 +288,7 @@ function reportRows(facts, d, split, c, opts) {
     if (isLine) {
       for (const {l, span, minutes, sides} of legs) {
         sides.forEach(a => names.add(a));
-        if (shareSide && l.setupLineTarget === "cheater") continue;
+        if (shareSide && l.setupLineTarget === "cheater" && (!mainLines || mainLines.has(l.id))) continue;
         let clips = span ? [span] : [];
         if (matched) {
           if (!opts.a || !opts.b || opts.a === opts.b || f.idle || !span || minutes !== span[1] - span[0]) continue;
@@ -302,7 +308,6 @@ function reportRows(facts, d, split, c, opts) {
         const available = f.lines.filter(l => {
           if (e.setupLineId ? e.setupLineId !== l.id : (!e.lureId || e.lureId !== l.lureId)) return false;
           if (!shareSide && e.setupLineTarget && e.setupLineTarget !== l.setupLineTarget) return false;
-          if (shareSide && l.setupLineTarget === "cheater") return false;
           if (!timedLines.has(l)) return false;
           const spans = timedLines.get(l);
           if (point === null) return !matched && !win && !!e.setupLineId;
@@ -421,6 +426,14 @@ function scopedStats(book, scope, today, includeSeason = false) {
   return { c, facts, seasonFacts, seasonLabels, overview };
 }
 
+const leaderStrengthDimension = catalog.find(report => report.id === "leaderStrength");
+const leaderStrengthReport = (facts, context) => reportRows(facts, leaderStrengthDimension, null, context, { metric:"fish" });
+
+export function leaderStrengthRows(book, scope = {}, personId = "") {
+  const { c, facts } = scopedStats(book, { ...scope, personId }, new Date());
+  return leaderStrengthReport(facts, c).rows;
+}
+
 /** Lookup of the group names each report would list for this scope; scoped trip facts are computed once and shared. */
 export function statsGroupNameLookup(book, scope = {}, today = new Date()) {
   let scoped = null;
@@ -465,7 +478,7 @@ export function buildBasicStats(book, scope = {}, today = new Date()) {
     { id: "timeOfDay", label: "Bites by time of day", events: "bites", read: catalog.find(report => report.id === "timeOfDay").read },
     { id: "method", label: "Fishing methods", read: t => t.method },
     { id: "location", label: "Waterbodies", read: t => waterbody(t, c) },
-    { id: "launch", label: "Launches", read: t => launch(t, c) },
+    { id: "launch", label: "Areas", read: t => launch(t, c) },
     { id: "spot", label: "Spots", events: "bites", sort: "landed", read: catalog.find(report => report.id === "spot").read },
     { id: "drift", label: "Drifts", events: "bites", sort: "landed", read: catalog.find(report => report.id === "drift").read },
     ...trollingDimensions,
@@ -499,6 +512,10 @@ export function buildBasicStats(book, scope = {}, today = new Date()) {
       .sort((a, b) => primary(b) - primary(a) || b.trips - a.trips || a.name.localeCompare(b.name)) };
   });
   const sizes = { longest:null, shortest:null, heaviest:null, lightest:null };
+  breakdowns.push({ id:"leaderStrength", label:"Catch by leader strength", byFish:false,
+    rows:leaderStrengthReport(facts, c).rows.map(({ name, values }) => ({
+      name, fish:values.fish, lost:values.lost, trips:values.trips, hours:values.hours, rate:values.fishPerHour
+    })) });
   const bitesByHour = Array(24).fill(0);
   const speciesWeights = new Map();
   for (const { t, events } of facts) for (const e of events) {
@@ -687,7 +704,7 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
     table("trips","Trips & places","Most productive trips",["Trip","Landed","Hours","Fish / hr"],tripRows,landed,
       row => [row.fish,row.hours,row.rate]),
     tripGroup("location","Trips & places","Waterbody"),
-    tripGroup("launch","Trips & places","Launch"),
+    tripGroup("launch","Trips & places","Area"),
     fishingArea("spot","Spot"),
     fishingArea("drift","Drift"),
     tripGroup("method","Trips & places","Method"),
@@ -695,6 +712,10 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
       row => [row.fish,row.hours,row.rate]),
     table("lureRates","Lures","Top lures by rate",["Lure","Fish / hr","Timed catch","hr"],byRate,row => row.rate,
       row => [row.rate,row.timedFish,row.hours]),
+    ...(model.breakdowns.find(item => item.id === "leaderStrength").rows.length ? [
+      ranked("leaderStrength","Gear & rigs",["Leader","Landed","Lost","Trips","Rod hours","Fish / hr","Landing rate"],bites,
+        row => [row.fish,row.lost,row.trips,row.hours,row.rate,pct(row.fish,bites(row))])
+    ] : []),
     ...[
       ["trollingPresentation","Catch by presentation","Presentation"],
       ["trollingSide","Catch by line side","Line side"],

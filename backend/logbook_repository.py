@@ -118,6 +118,9 @@ def read_with_revision(database_file: Path, collection_keys: tuple[str, ...]) ->
             return None, 0
         with closing(_connect(database_file)) as connection:
             with connection:
+                # SELECT does not begin a transaction in sqlite3's default
+                # mode. Pin metadata, entries, and revision to one WAL snapshot.
+                connection.execute("BEGIN")
                 tables = _schema_tables(connection)
                 if not tables:
                     return None, 0

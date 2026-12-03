@@ -30,3 +30,21 @@ assert.ok(markup.indexOf("Trip started") < markup.indexOf("Trip ended"));
 
 assert.equal(String(renderReportLiveLog({})), "");
 assert.equal(String(renderReportLiveLog({ liveEvents: [] })), "");
+
+const trip = { liveStatus: "completed", liveEvents: [
+  { id: "end", kind: "trip-ended", time: "01:00", title: "Trip ended" },
+  { id: "start", kind: "trip-started", time: "23:00", title: "Trip started" },
+  { id: "fish", kind: "catch", time: "00:15", title: "Trout landed" },
+  { id: "same", kind: "note", time: "00:15", title: "Same minute" },
+  { id: "unknown", kind: "note", title: "No time" }
+] };
+const before = structuredClone(trip);
+assert.deepEqual(reportLiveEvents(trip).map(event => event.id), ["start", "fish", "same", "end", "unknown"]);
+assert.deepEqual(trip, before, "sorting never changes the imported document");
+const overnightMarkup = String(renderReportLiveLog(trip));
+assert.ok(overnightMarkup.indexOf("Trip started") < overnightMarkup.indexOf("Trout landed"));
+assert.ok(overnightMarkup.indexOf("Trout landed") < overnightMarkup.indexOf("Trip ended"));
+assert.match(overnightMarkup, /Recording completed/);
+assert.deepEqual(reportLiveEvents({ launchTime: "22:00", liveEvents: trip.liveEvents.filter(e => e.id !== "start") }).map(e => e.id), ["fish", "same", "end", "unknown"]);
+assert.deepEqual(reportLiveEvents({ liveEvents: [{ kind: "catch", time: "09:00" }, { kind: "note", time: "08:00" }] }).map(e => e.time), ["08:00", "09:00"]);
+assert.equal(String(renderReportLiveLog({})), "");

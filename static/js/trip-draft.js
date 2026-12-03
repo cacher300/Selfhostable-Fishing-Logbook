@@ -9,6 +9,7 @@ import { weatherWindText } from "./location-weather.js";
 
 import { beadRigPatch } from "./bead-rig.js";
 import { isFloatFishing, normalizeFloatRig } from "./float-rig.js";
+import { leaderStrengthInput } from "./leader-strength.js";
 
 const draftSources = new WeakMap();
 const emptyDefaults = new Map([
@@ -52,6 +53,7 @@ const emptyDefaults = new Map([
   ["dipseyDiverColor", ""],
   ["attachedWeightOz", ""],
   ["leader", ""],
+  ["leaderStrengthLb", ""],
   ["tippet", ""],
   ["distanceBehind", ""],
   ["hasLeadcore", false],
@@ -237,6 +239,7 @@ function normalizeSetupLine(line = {}, context = {}) {
     rigging: trimText(line.rigging),
     riggingDetails: trimText(line.riggingDetails),
     leader: flags.flyFishing ? trimText(line.leader) : "",
+    leaderStrengthLb: leaderStrengthInput(line.leaderStrengthLb),
     tippet: flags.flyFishing ? trimText(line.tippet) : "",
     flasherId: flags.trolling ? trimText(line.flasherId) : "",
     presentation: flags.trolling ? presentation : "",
@@ -259,7 +262,7 @@ function setupLineIsNotEmpty(item) {
     item.startTime || item.endTime || item.changeNote || item.lineLabel || item.hasLeadcore || item.experimentAssignments?.length || normalizeFloatRig(item.floatRig)
     || item.comboId || item.rodId || item.reelId || item.lureId || item.rigging || item.riggingDetails
     || item.flasherId || item.lureMinutes || item.flasherMinutes || item.presentation || item.distanceBehind
-    || item.dipseyDiverColor || item.attachedWeightOz || item.hasCheater || item.cheaterLureId
+    || item.dipseyDiverColor || item.attachedWeightOz || item.leaderStrengthLb || item.hasCheater || item.cheaterLureId
   );
 }
 

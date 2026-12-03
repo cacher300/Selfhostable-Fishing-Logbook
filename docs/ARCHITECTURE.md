@@ -71,6 +71,20 @@ The application stores its logbook in `data/logbook.sqlite3`. Top-level collecti
 
 Media files are stored separately by category. Each file may have `<filename>.json` metadata and `_previews/<stem>.jpg`. Archive export includes the v2 logbook and media binaries in one ZIP.
 
+SQLite document reads use an explicit read transaction so metadata, collection
+rows, and the returned revision come from the same snapshot while another worker
+saves. The connection context manager alone does not start a SELECT transaction.
+
+Desktop combo deletion resolves missing rod/reel IDs on historical setup and fish
+records before clearing the combo reference. It removes matching saved setup and
+spread rows, drops empty presets, and clears their defaults in the same commit.
+Other fields and surviving rows retain their additive properties.
+
+The desktop report displays imported mobile live events in trip-relative order,
+including times after midnight. This changes only desktop rendering and deletion
+actions; the canonical v2 document and mobile storage/archive contracts are
+unchanged. Mobile keeps its own native gear-deletion workflow.
+
 ## Request and State Flows
 
 ### Startup and save
@@ -164,6 +178,12 @@ The Rivers data-point toggle (`static/js/rivers.js`, wired in `great-lakes-point
 ### Great Lakes past 90 days
 
 Forecast animation matches a water-temperature background to each current frame by forecast hour rather than by list position. Frame events include the corresponding temperature metadata. Buoys are hidden while animation is active, including when paused, and restored on stop without changing the user's stations setting.
+
+Station markers use the temperature palette when a recent surface or depth water-temperature reading is available. Recent wave/current-only readings use fuchsia; stations without recent supported readings remain gray. Depth readings remain labeled as depth temperatures in the marker and station card.
+
+Station history popups plot the standard surface/depth temperature, wave, and current series plus every numeric GLOS measurement returned in `series[]`. The charts suppress isolated extreme outliers and show five value ticks and five dates on the axes.
+
+Great Lakes Trolling warms station readings and archive series in the background. If `seriesStatus.partial` is true, the history response can include cached readings while an archive is warming or unavailable. The optional station-level `activityStatus` describes all measured variables, and `glos.activityStatus` describes water-temperature reporting.
 
 Playing starts the next image's linear fade immediately, lasts for the entire frame interval, and starts the following fade without a hold. Older images are hidden instantly at the handoff so their cleanup cannot fade the map through. Current particles keep their trails and interpolate the eastward/northward velocity between the adjacent forecast grids. Reduced motion keeps discrete frame steps.
 

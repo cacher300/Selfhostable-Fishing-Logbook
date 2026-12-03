@@ -1,4 +1,5 @@
 import { convertUnitValue } from "./measurement-conversion.js";
+import { leaderStrengthLabel } from "./leader-strength.js";
 
 export const text = value => String(value ?? "").trim();
 const waveChop = value => text(value).replace(/(^|\s)(\S)/gu, (_, space, letter) => space + letter.toLocaleUpperCase());
@@ -202,6 +203,7 @@ function add(group, kind, specs, modes) {
 const trolling = ["Trolling"], depthMethods = ["Trolling", "Jigging", "Drifting", "Ice Fishing", "Casting", "Bait Fishing", "Shore Fishing", "Fly Fishing"];
 const leadcorePresentations = new Set(["outside board", "inside board", "chute rod", "flatline-leadcore", "flatline"]);
 add("Gear & rigs", "line", [
+  ["leaderStrength", "Leader strength", (t, r) => leaderStrengthLabel(r.leaderStrengthLb)],
   ["lure", "Lure head-to-head", (t, r, c) => gear(r, c).name],
   ["lureColor", "Lure color", (t, r, c) => gear(r, c).color],
   ["lureColorFamily", "Color family", (t, r, c) => colorFamilies(gear(r, c).color, gear(r, c))],
@@ -242,7 +244,7 @@ add("Fish & size", "fish", [
 ]);
 add("Fish & size", "trip", [["target", "Target species success", t => t.targetSpecies && t.targetSpecies !== "Anything" ? t.targetSpecies : "", "table"]]);
 add("Water & people", "trip", [
-  ["location", "Waterbody", (t, r, c) => waterbody(t, c)], ["launch", "Launch", (t, r, c) => launch(t, c)],
+  ["location", "Waterbody", (t, r, c) => waterbody(t, c)], ["launch", "Area", (t, r, c) => launch(t, c)],
   ["method", "Fishing method", t => t.method], ["expedition", "Expedition", (t, r, c) => c.label("expeditions", t.expeditionId)],
   ["intent", "Trip intent", t => t.intent], ["rating", "Trip rating", t => ratingName(t.tripRating)], ["tripStructure", "Trip structure", t => t.structureType],
   ["tripFow", "Water depth range fished", t => t.structure]

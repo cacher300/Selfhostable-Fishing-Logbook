@@ -39,7 +39,7 @@ const additiveTrip = {
   pausedAt: "2026-09-12T10:00:00.000Z",
   liveEvents: [{ id: "event-1", kind: "fish", time: "09:00" }],
   mobileOnly: { ok: true },
-  gearUsed: [{ id: "line-1", personId: "person-1", comboId: "combo-1", startTime: "08:00", endTime: "12:00", side: "port", presentation: "Downrigger", lureId: "lure-1", hasCheater: true, cheaterLureId: "lure-soft" }],
+  gearUsed: [{ id: "line-1", personId: "person-1", comboId: "combo-1", startTime: "08:00", endTime: "12:00", side: "port", presentation: "Downrigger", lureId: "lure-1", hasCheater: true, cheaterLureId: "lure-soft", leaderStrengthLb: " 8,5 " }],
   catches: [{ id: "catch-1", quantity: 3, species: "Salmon", setupLineValue: "line-1::cheater", presentation: "Cheater", lureId: "lure-soft", time: "09:10", kept: false, cheaterDepth: "22" }],
   lostFish: [{ id: "lost-1", possibleSpecies: "Trout", setupLineValue: "line-1", presentation: "Downrigger", lureId: "lure-1", time: "09:30", notes: "hit" }]
 };
@@ -54,6 +54,7 @@ assert.deepEqual(trollingTrip.mobileOnly, { ok: true });
 assert.equal(trollingTrip.gearUsed[0].personId, "person-1");
 assert.equal(trollingTrip.gearUsed[0].rodId, "rod-1");
 assert.equal(trollingTrip.gearUsed[0].reelId, "reel-1");
+assert.equal(trollingTrip.gearUsed[0].leaderStrengthLb, "8.5");
 assert.equal(trollingTrip.catches.length, 1);
 assert.equal(trollingTrip.catches[0].quantity, 3);
 assert.equal(trollingTrip.catches[0].setupLineId, "line-1");
@@ -78,6 +79,7 @@ assert.equal(castingTrip.gearUsed[0].side, "");
 assert.equal(castingTrip.gearUsed[0].presentation, "");
 assert.equal(castingTrip.gearUsed[0].flasherId, "");
 assert.equal(castingTrip.gearUsed[0].hasCheater, false);
+assert.equal(castingTrip.gearUsed[0].leaderStrengthLb, "8.5");
 assert.equal(castingTrip.catches[0].presentation, "");
 assert.equal(castingTrip.catches[0].retrieve, "pause");
 assert.equal(castingTrip.catches[0].setupLineTarget, "");

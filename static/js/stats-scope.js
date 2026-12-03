@@ -69,7 +69,7 @@ export function scopedTrips() {
     !window.error && inDateRange(trip.date,window.bounds)
     && (ui.activeStatsMethod === "All methods" || trip.method === ui.activeStatsMethod)
     && (activeStatsFilters.location === "All locations" || trip.location === activeStatsFilters.location)
-    && (activeStatsFilters.launch === "All launches" || trip.launch === activeStatsFilters.launch)
+    && (activeStatsFilters.launch === "All areas" || trip.launch === activeStatsFilters.launch)
     && (activeStatsFilters.waterClarity === "All clarity" || trip.waterClarity === activeStatsFilters.waterClarity)
     && (activeStatsFilters.weather === "All weather" || trip.weather === activeStatsFilters.weather)
     && (activeStatsFilters.month === "All months" || tripMonthName(trip) === activeStatsFilters.month)

@@ -226,6 +226,12 @@ The public Great Lakes API now supplies `GET /api/v1/clarity/niagara` and
 `?time=<ISO timestamp with timezone>`. The full response includes current
 conditions, hourly clarity/wind/wave history and forecast, upper/lower water
 temperatures, and source metadata. The time query returns one hourly reading.
+Trip autofill uses the default Lower Niagara forecast. The website API also
+accepts `reach=upper` for the provisional Upper Niagara estimate.
+Starting in website model v2.21, `modeledWaveHeightMeters` contains NOAA GLWU
+wave height at 42.8601° N, 78.9148° W in the timeline and trip readings.
+The site uses archived NOAA model history and forecasts of up to 48 hours.
+The legacy observation field `waveHeightMeters` is null in v2.21 and later.
 Unavailable hours return `available: false`; stale snapshots return 503.
 Desktop automatically fills an empty Niagara River trip clarity field using
 its date/start time. Manual and saved values are preserved; failed requests
@@ -237,6 +243,8 @@ endpoint must be deployed on that host before this works in released clients.
 ### Optional bead fields in v2 documents
 
 Lures accept optional string `beadMaterial` and `beadFinish`. Setup lines, catches, and lost fish accept optional integer `beadCount` (1–3), string `secondBeadLureId`, `thirdBeadLureId`, `beadAttachment`, `beadToHookDistance`, `beadSpacing`, and `thirdBeadSpacing`. The existing `lureId` is bead 1. Distances include their units as free-form text. These fields round-trip through whole-logbook and Shared Trip archives; the latter includes and remaps all referenced beads and media. No endpoint or archive-version change is required.
+
+Trip setup lines accept optional `leaderStrengthLb`, a positive decimal string such as `"6"` or `"8.5"`. Its unit is always pounds. Older v2 documents may omit the field, and a blank string also means unrecorded. Whole-logbook and Shared Trip archives preserve it with the setup line.
 
 ### Trip weather-front field
 

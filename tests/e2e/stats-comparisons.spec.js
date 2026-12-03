@@ -91,7 +91,12 @@ test.describe("stats comparisons", () => {
     await stubExternalApis(page);
     await page.goto("/stats");
     const trends = page.locator("#statsTimeTrends");
-    await expect(trends.locator("h3")).toHaveText(["Fish / hr over time","Average weight over time","Fishing hours over time","Landed fish over time"]);
+    await expect(trends.locator("h3")).toHaveText([
+      /^Fish \/ hr (over time|to date)$/,
+      /^Average weight (over time|to date)$/,
+      /^(Cumulative fishing hours|Fishing hours) over time$/,
+      /^(Cumulative landed fish|Landed fish) over time$/
+    ]);
     await expect(trends.locator("svg")).toHaveCount(4);
     await expect(trends.locator("figcaption")).toHaveCount(0);
     await expect(trends.locator(".work-line-y-title")).toHaveText(["Fish / hr","Weight (lb)","Hours","Fish"]);

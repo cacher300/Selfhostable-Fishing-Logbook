@@ -450,7 +450,7 @@ export function renderNotePhotos() {
       ${mediaMarkup(photo, "", { download: false })}
       <button class="icon-button remove-note-photo" type="button" aria-label="Remove trip photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       <div class="note-photo-body">
-        <input class="note-photo-caption" type="text" value="${photo.caption || ""}" placeholder="Caption, like fishfinder, launch, rig" />
+        <input class="note-photo-caption" type="text" value="${photo.caption || ""}" placeholder="Caption, like fishfinder, area, rig" />
       </div>
     </article>
   `), ""));

@@ -185,7 +185,7 @@ export function deleteReel(id, modelGroupId = "", nextGroupQuantity = "") {
     ensureArray(draft, "rodReelCombos").forEach((combo) => {
       if (combo.reelId === id) combo.reelId = "";
     });
-    ensureArray(draft, "trips").forEach((trip) => (trip.gearUsed || []).forEach((gearItem) => {
+    ensureArray(draft, "trips").forEach((trip) => [...(trip.gearUsed || []), ...(trip.catches || []), ...(trip.lostFish || [])].forEach((gearItem) => {
       if (gearItem.reelId === id) gearItem.reelId = "";
     }));
   });
@@ -209,10 +209,32 @@ export function deleteRod(id) {
 
 export function deleteCombo(id) {
   return commit((draft) => {
+    const combo = ensureArray(draft, "rodReelCombos").find((item) => item.id === id);
     draft.rodReelCombos = ensureArray(draft, "rodReelCombos").filter((item) => item.id !== id);
-    ensureArray(draft, "trips").forEach((trip) => (trip.gearUsed || []).forEach((gearItem) => {
-      if (gearItem.comboId === id) gearItem.comboId = "";
+    ensureArray(draft, "trips").forEach((trip) => [...(trip.gearUsed || []), ...(trip.catches || []), ...(trip.lostFish || [])].forEach((record) => {
+      if (record.comboId !== id) return;
+      for (const field of ["rodId", "reelId"]) {
+        if (!record[field] && combo?.[field]) record[field] = combo[field];
+      }
+      record.comboId = "";
     }));
+    const settings = draft.settings;
+    for (const [collection, rowsKey] of [["savedSetups", "rows"], ["trollingSpreads", "spread"]]) {
+      if (!Array.isArray(settings?.[collection])) continue;
+      const removedIds = new Set();
+      settings[collection] = settings[collection].filter((setup) => {
+        if (!setup[rowsKey].some((row) => row.comboId === id)) return true;
+        setup[rowsKey] = setup[rowsKey].filter((row) => row.comboId !== id);
+        if (setup[rowsKey].length) return true;
+        removedIds.add(setup.id);
+        return false;
+      });
+      if (collection === "savedSetups") {
+        for (const [method, setupId] of Object.entries(settings.defaultSavedSetupIds || {})) {
+          if (removedIds.has(setupId)) delete settings.defaultSavedSetupIds[method];
+        }
+      } else if (removedIds.has(settings.defaultTrollingSpreadId)) settings.defaultTrollingSpreadId = "";
+    }
   });
 }
 

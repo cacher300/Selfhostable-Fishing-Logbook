@@ -8,6 +8,7 @@ import { renderAll } from "./dashboard.js";
 import { refreshOpenTripSummary } from "./trip-timeline.js";
 import { closeTripDialog, confirmTripSaveWarnings, deleteTripById, mergePeople, setTripSaveFailed, setTripSaveLoading, setValue, showTripFormMessage, validateFloatRigFields, validateTripForm } from "./trip-editor.js";
 import { sourceTripForDraft, tripDraftIsPristine, tripFromDraft } from "./trip-draft.js";
+import { leaderStrengthInput, validLeaderStrength } from "./leader-strength.js";
 
 function weatherRefreshInputsChanged(source, trip) {
   if (!source) return true;
@@ -49,6 +50,11 @@ export async function persistTrip(event, { draft = false } = {}) {
   event.preventDefault();
   if (!draft && !validateTripForm()) return;
   if (!validateFloatRigFields()) return;
+  const invalidLeader = (ui.tripDraft?.gearUsed || []).findIndex(line => !validLeaderStrength(leaderStrengthInput(line.leaderStrengthLb)));
+  if (invalidLeader >= 0) {
+    showTripFormMessage(`Enter a positive leader strength in pounds for Rod ${invalidLeader + 1}, or leave it blank.`);
+    return;
+  }
   if (!draft && !confirmTripSaveWarnings()) return;
   setTripSaveLoading(true, draft ? "draft" : "save");
 

@@ -1,5 +1,6 @@
 import { beadRigDetails } from "./bead-rig.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
+import { leaderStrengthLabel } from "./leader-strength.js";
 import { weatherFrontLabel, weatherFrontValue } from "./weather-front.js";
 import { html, joinHtml } from "./html.js";
 import { state } from "./app-state.js";
@@ -256,6 +257,7 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
     { key: "waterDepth", group: "location", label: "Water depth", value: reportDepthValue(record.fowCaught || record.waterDepth) },
     { key: "depthDown", group: "location", label: "Depth down", value: reportDepthDown(record, catchItem) },
     { key: "rod", group: "tackle", label: "Rod", value: displayTitleText(rodName(record.rodId)) },
+    { key: "leaderStrength", group: "tackle", label: "Leader strength", value: leaderStrengthLabel(record.setupLine?.leaderStrengthLb) },
     { key: "lure", group: "tackle", label: "Lure", value: displayTitleText(lureName(record.lureId)), kind: "lure", lureId: record.lureId },
     ...beadRigDetails(record, lureName).map(([label, value], index) => ({ key: `bead-${index}`, group: "tackle", label, value })),
     ...(isFloatFishing(trip.method) ? floatRigDetails(record.setupLine?.floatRig).map(([label, value], index) => ({ key: `float-${index}`, group: "tackle", label, value })) : []),

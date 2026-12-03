@@ -7,6 +7,7 @@ import { setupLineMinutes } from "./stats-performance.js";
 import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { openInventoryItemInfo } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
+import { leaderStrengthRows } from "./stats-workbench-model.js";
 
 const leaderboardSorts = new Map();
 const defaultLeaderboardSort = { key: "rank", direction: "asc" };
@@ -459,13 +460,14 @@ export function gearPerformanceStats(type, id, trips = state.trips) {
   };
 }
 
-export function renderStatsLeaderboard(trips = state.trips, recordFilter = () => true) {
+export function renderStatsLeaderboard(trips = state.trips, recordFilter = () => true, scope = {}) {
   const rodContainer = document.querySelector("#statsRodLeaderboard");
   const reelContainer = document.querySelector("#statsReelLeaderboard");
   const comboContainer = document.querySelector("#statsComboLeaderboard");
   const lureContainer = document.querySelector("#statsLureLeaderboard");
   const flasherContainer = document.querySelector("#statsFlasherLeaderboard");
   const anglerContainer = document.querySelector("#statsAnglerLeaderboard");
+  const leaderContainer = document.querySelector("#statsLeaderStrengthLeaderboard");
   if (!rodContainer || !reelContainer || !comboContainer || !lureContainer || !flasherContainer || !anglerContainer) return;
   const selectedPerson = activeStatsFilters.person;
   const filterGearLineByPerson = (line, trip) => (
@@ -486,6 +488,14 @@ export function renderStatsLeaderboard(trips = state.trips, recordFilter = () =>
   renderLeaderboardList(lureContainer, lureRows, "gear", "Lure", "No lures in this scope", "Add lures to your setup lines to rank them here.");
   renderLeaderboardList(flasherContainer, flasherRows, "gear", "Flasher", "No flashers in this scope", "Add flashers to your setup lines to rank them here.");
   renderLeaderboardList(anglerContainer, anglerRows, "angler", "Angler", "No attributed anglers in this scope", "Choose an angler on catches and missed fish.");
+  if (leaderContainer) {
+    const rows = leaderStrengthRows(state, scope).map(({ name, values }) => ({
+      name, gearType: "leaderStrength", landed: values.fish, lost: values.lost, trips: values.trips,
+      landingRate: values.landingPercentage ?? 0, fishPerHour: values.fishPerHour,
+      catchShare: values.catchShare ?? 0, catchesPerTrip: values.fishPerTrip ?? 0
+    }));
+    renderLeaderboardList(leaderContainer, rows, "gear", "Leader strength", "No leader strengths in this scope", "Record leader strength on a trip setup to compare results.");
+  }
 }
 
 function leaderboardPersonName(trip, personId) {

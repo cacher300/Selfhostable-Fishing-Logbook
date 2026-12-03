@@ -23,6 +23,35 @@ test("Stats distinguishes zero counts from missing measurements without dash pla
   assert.equal(model.timeline[0].values.fishPerHour,null);
 });
 
+test("leader strength compares linked landed and lost fish over timed rod deployments", () => {
+  const logbook = book(trip("night", {
+    launchTime: "22:00", linesPulledTime: "02:00",
+    gearUsed: [
+      line("first", "a", "22:00", "00:00", { rodId: "rod", leaderStrengthLb: "06.0", hasCheater: true, cheaterLureId: "b" }),
+      line("second", "a", "00:00", "02:00", { rodId: "rod", leaderStrengthLb: "8.5" }),
+      line("quiet", "b", "00:00", "01:00", { leaderStrengthLb: "6" }),
+      line("untimed", "a", "", "", { lureMinutes: 60, leaderStrengthLb: "12" }),
+      line("old", "a", "00:00", "02:00")
+    ],
+    catches: [
+      { setupLineId: "first", setupLineTarget: "cheater", time: "23:30", quantity: 3 },
+      { setupLineId: "untimed", quantity: 2 },
+      { rodId: "rod", time: "00:30", quantity: 10 },
+      { setupLineId: "old", quantity: 5 }
+    ],
+    lostFish: [{ setupLineId: "second", time: "00:30", quantity: 2 }]
+  }));
+  logbook.settings = { units: { fishWeight: "kg" } };
+  const report = run(logbook, "leaderStrength");
+  const rows = Object.fromEntries(report.rows.map(({ name, values }) => [name, [values.fish, values.lost, values.hours, values.fishPerHour]]));
+  assert.deepEqual(rows, { "6 lb": [3, 0, 3, 1], "8.5 lb": [0, 2, 2, 0], "12 lb": [2, 0, null, null] });
+  assert.deepEqual(report.rows.find(row => row.name === "6 lb").tripIds, ["night"]);
+  const byCheaterLure = group(run(logbook, "leaderStrength", {}, { lure: "Spoon B" }), "6 lb");
+  assert.deepEqual([byCheaterLure.fish, byCheaterLure.hours, byCheaterLure.fishPerHour], [3, 3, 1]);
+  const table = basicStatsTables(buildBasicStats(logbook)).find(item => item.id === "leaderStrength");
+  assert.deepEqual(table.rows.find(row => row.name === "8.5 lb").values, ["0", "2", "1", "2", "0", "0%"]);
+});
+
 test("daily trends aggregate timed effort and recorded landed weights within the Stats scope", () => {
   const b = book(
     trip("later",{date:"2026-01-03",hours:2,catches:[]}),

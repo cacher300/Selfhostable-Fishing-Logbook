@@ -152,6 +152,8 @@ def _schema_error_message(error: ValidationError) -> str:
             return "must not contain an empty method"
         return "contains an unsupported property name"
     if error.validator == "pattern":
+        if path.endswith(".leaderStrengthLb"):
+            return "must be a positive decimal in pounds or blank"
         if path.startswith("settings.speciesMapColors."):
             return "must be a six-digit hex color"
         if path.endswith(".filename"):
@@ -425,5 +427,5 @@ def validate_logbook(payload: object) -> tuple[bool, str | None]:
         launches = [item for item in (location or {}).get("launches", []) if item.get("id") == reference["launchId"]]
         launch = launches[0] if len(launches) == 1 else None
         if not launch or not isinstance(launch.get("name"), str) or not launch["name"].strip() or not valid_home_port(launch.get("coordinates")):
-            return _error("settings.homePort", "must reference a named saved launch on a Great Lake at least 1 km offshore")
+            return _error("settings.homePort", "must reference a named saved area on a Great Lake at least 1 km offshore")
     return True, None

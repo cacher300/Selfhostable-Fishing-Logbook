@@ -37,7 +37,7 @@ export const defaultStatsFilters = {
   species: "All species",
   person: "All people",
   location: "All locations",
-  launch: "All launches",
+  launch: "All areas",
   lure: "All lures",
   lureColor: "All lure colors",
   lureType: "All lure types",

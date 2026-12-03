@@ -615,7 +615,53 @@ export const defaultLogbook = {
     "privatePhotoLocations": []
   },
   "people": [],
-  "locations": [],
+  "locations": [
+    {
+      "id": "loc-lake-superior",
+      "name": "Lake Superior",
+      "coordinates": {
+        "latitude": 47.4,
+        "longitude": -87.7
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-michigan",
+      "name": "Lake Michigan",
+      "coordinates": {
+        "latitude": 43.8,
+        "longitude": -86.7
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-huron",
+      "name": "Lake Huron",
+      "coordinates": {
+        "latitude": 44.5,
+        "longitude": -82.8
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-erie",
+      "name": "Lake Erie",
+      "coordinates": {
+        "latitude": 42.2,
+        "longitude": -81.2
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-ontario",
+      "name": "Lake Ontario",
+      "coordinates": {
+        "latitude": 43.7,
+        "longitude": -77.8
+      },
+      "launches": []
+    }
+  ],
   "spots": [],
   "drifts": [
     {
@@ -2490,6 +2536,7 @@ function schemaMessage(item, path) {
     return "contains an unsupported property name";
   }
   if (item.keyword === "pattern") {
+    if (path.endsWith(".leaderStrengthLb")) return "must be a positive decimal in pounds or blank";
     if (path.indexOf("settings.speciesMapColors.") === 0) return "must be a six-digit hex color";
     if (path.endsWith(".filename")) return "must be a filename";
     return "must be a non-empty string";
@@ -2557,7 +2604,7 @@ function semantic(document) {
     const location = document.locations.find(item => item.id === settings.homePort.locationId);
     const launches = (location?.launches || []).filter(item => item.id === settings.homePort.launchId);
     const launch = launches[0];
-    if (launches.length !== 1 || typeof launch?.name !== "string" || !launch.name.trim() || !checkGreatLakesHomePort(launch.coordinates)) return fail("settings.homePort", "must reference a named saved launch on a Great Lake at least 1 km offshore");
+    if (launches.length !== 1 || typeof launch?.name !== "string" || !launch.name.trim() || !checkGreatLakesHomePort(launch.coordinates)) return fail("settings.homePort", "must reference a named saved area on a Great Lake at least 1 km offshore");
   }
   if (settings.speciesMapColors !== undefined) {
     const names = new Set();

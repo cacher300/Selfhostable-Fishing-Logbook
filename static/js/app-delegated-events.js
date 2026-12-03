@@ -530,7 +530,7 @@ export function setup() {
       event.preventDefault();
       event.stopPropagation();
       deleteManagedLaunch(deleteManagedLaunchButton.dataset.locationId, deleteManagedLaunchButton.dataset.deleteManagedLaunch)
-        .catch((error) => alert(error.message || "The launch could not be deleted."));
+        .catch((error) => alert(error.message || "The area could not be deleted."));
     }
   
     const deleteFishingSpotButton = event.target.closest("[data-delete-fishing-spot]");
@@ -894,6 +894,10 @@ export function setup() {
         renderLurePreview(row);
         updateRowSummary(row);
       });
+    }
+    if (event.target.matches(".trip-gear-leader-strength")) {
+      populateSetupLineSelects();
+      populateCatchRodSelects();
     }
     const row = event.target.closest(".catch-row, .gear-used-row");
     if (row) { refreshBeadRigEditor(row); updateRowSummary(row); }

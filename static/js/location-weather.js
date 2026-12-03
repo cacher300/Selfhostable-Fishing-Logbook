@@ -803,7 +803,7 @@ export function weatherCardLocationLabel(weatherData) {
   const launch = els.tripLaunch?.selectedOptions?.[0]?.textContent?.trim();
   const location = els.tripLocation?.selectedOptions?.[0]?.textContent?.trim();
   return weatherData?.source?.name
-    || (!["No launch / area selected", ""].includes(launch) ? launch : "")
+    || (!["No area selected", ""].includes(launch) ? launch : "")
     || (!["Select location", ""].includes(location) ? location : "")
     || "Select location";
 }
@@ -870,7 +870,7 @@ export async function refreshTripWeatherPreview(force = false) {
   if (!trip.date || !source) {
     ui.activeTripWeatherData = null;
     renderWeatherSummary();
-    setWeatherStatus(source ? "Choose a trip date" : "Add a location or launch pin to fetch weather");
+    setWeatherStatus(source ? "Choose a trip date" : "Add an area or waterbody pin to fetch weather");
     return;
   }
   setWeatherStatus("Fetching weather...");

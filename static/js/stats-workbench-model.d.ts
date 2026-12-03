@@ -43,6 +43,7 @@ export function buildCatchList<T extends SourceTrip>(book: {trips: T[]}, scope?:
   fish: {tripId:string; date:string; time:string; species:string; length:number | null; weight:number | null; count:number; released:boolean; lure:string; location:string}[];
   unmeasured: number;
 };
+export function leaderStrengthRows(book: {trips: SourceTrip[]}, scope?: StatsScope, personId?: string): StatsRow[];
 export function basicSizeStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail?: string }[];
 export function basicPatternStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail: string }[];
 export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean, limit?: number, sorts?: Record<string, TableSort>): BasicStatsTable[];

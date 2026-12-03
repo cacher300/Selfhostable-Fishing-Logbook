@@ -47,6 +47,7 @@ const gearBindings = [
   [".trip-gear-rigging", "rigging"],
   [".trip-gear-rigging-details", "riggingDetails"],
   [".trip-gear-leader", "leader"],
+  [".trip-gear-leader-strength", "leaderStrengthLb"],
   [".trip-gear-tippet", "tippet"],
   [".trip-gear-flasher", "flasherId"],
   [".catch-presentation", "presentation"],

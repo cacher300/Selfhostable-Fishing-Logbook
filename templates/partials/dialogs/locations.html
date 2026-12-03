@@ -26,7 +26,7 @@
           <input id="locationLatitude" type="hidden" required />
           <input id="locationLongitude" type="hidden" required />
         </div>
-        <p class="map-pin-instruction" id="locationPickerInstruction">Press the launch or area fished on the map to place the pin.</p>
+        <p class="map-pin-instruction" id="locationPickerInstruction">Press the area on the map to place the pin.</p>
         <div id="locationPickerMap" class="fish-map location-picker-map"></div>
         <div class="dialog-actions">
           <button class="button danger hidden" id="deleteLocationDialogButton" type="button">Delete</button>
@@ -66,7 +66,7 @@
           </div>
           <button class="icon-button" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
-        <p class="map-pin-instruction">Click the map to drop a temporary pin for this NOAA import. Catch markers show past catches and catches from this trip; click a marker to use its exact point. This does not change the trip launch or waterbody pin.</p>
+        <p class="map-pin-instruction">Click the map to drop a temporary pin for this NOAA import. Catch markers show past catches and catches from this trip; click a marker to use its exact point. This does not change the trip area or waterbody pin.</p>
         <p id="probeProfileLocationCoordinates" class="map-pin-instruction probe-profile-location-coordinates" role="status" aria-live="polite"></p>
         <div id="probeProfileLocationMap" class="fish-map location-picker-map" aria-label="Map for selecting a NOAA profile source"></div>
         <div class="probe-profile-map-legend" role="group" aria-label="Catch marker legend">

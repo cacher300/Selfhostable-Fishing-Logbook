@@ -368,7 +368,53 @@
     "privatePhotoLocations": []
   },
   "people": [],
-  "locations": [],
+  "locations": [
+    {
+      "id": "loc-lake-superior",
+      "name": "Lake Superior",
+      "coordinates": {
+        "latitude": 47.4,
+        "longitude": -87.7
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-michigan",
+      "name": "Lake Michigan",
+      "coordinates": {
+        "latitude": 43.8,
+        "longitude": -86.7
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-huron",
+      "name": "Lake Huron",
+      "coordinates": {
+        "latitude": 44.5,
+        "longitude": -82.8
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-erie",
+      "name": "Lake Erie",
+      "coordinates": {
+        "latitude": 42.2,
+        "longitude": -81.2
+      },
+      "launches": []
+    },
+    {
+      "id": "loc-lake-ontario",
+      "name": "Lake Ontario",
+      "coordinates": {
+        "latitude": 43.7,
+        "longitude": -77.8
+      },
+      "launches": []
+    }
+  ],
   "spots": [],
   "drifts": [
     {"id": "niagara-fort-george", "name": "Fort George Drift", "waterbody": "Niagara River", "polygon": [

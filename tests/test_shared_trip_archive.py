@@ -72,11 +72,13 @@ def test_experiment_assignments_are_validated_and_private_to_the_logbook(tmp_pat
     book["trips"][0]["experimentIds"] = ["experiment"]
     line = book["trips"][0]["gearUsed"][0]
     line["experimentAssignments"] = [{"experimentId": "experiment", "variantId": "control"}]
+    line["leaderStrengthLb"] = "8.5"
     assert validate_logbook(book) == (True, None)
     shared = build_shared_logbook(book, "shared-source")
     assert "experiments" not in shared
     assert "experimentIds" not in shared["trips"][0]
     assert "experimentAssignments" not in shared["trips"][0]["gearUsed"][0]
+    assert shared["trips"][0]["gearUsed"][0]["leaderStrengthLb"] == "8.5"
     assert line["experimentAssignments"][0]["variantId"] == "control"
     book["trips"][0]["catches"][0]["photos"] = []
     book["trips"][0]["notePhotos"] = []
@@ -89,7 +91,7 @@ def test_experiment_assignments_are_validated_and_private_to_the_logbook(tmp_pat
     assert exported["experiments"] == book["experiments"]
     assert exported["trips"][0]["experimentIds"] == ["experiment"]
     assert exported["trips"][0]["gearUsed"][0]["experimentAssignments"] == line["experimentAssignments"]
-
+    assert exported["trips"][0]["gearUsed"][0]["leaderStrengthLb"] == "8.5"
     incoming = io.BytesIO()
     with zipfile.ZipFile(incoming, "w") as bundle:
         bundle.writestr("manifest.json", json.dumps({
@@ -100,10 +102,24 @@ def test_experiment_assignments_are_validated_and_private_to_the_logbook(tmp_pat
     assert "experiments" not in imported.logbook
     assert "experimentIds" not in imported.logbook["trips"][0]
     assert "experimentAssignments" not in imported.logbook["trips"][0]["gearUsed"][0]
+    assert imported.logbook["trips"][0]["gearUsed"][0]["leaderStrengthLb"] == "8.5"
     line["experimentAssignments"][0]["variantId"] = "missing"
     valid, error = validate_logbook(book)
     assert not valid
     assert "variantId" in error
+
+
+def test_leader_strength_validation():
+    book = shared_source()
+    line = book["trips"][0]["gearUsed"][0]
+    for value in ("", "6", "8.5", ".5"):
+        line["leaderStrengthLb"] = value
+        assert validate_logbook(book) == (True, None)
+    for value in (8, 0, "0", "0.00", "-6", "6 kg", "6 lb", "1,000", "8\n"):
+        line["leaderStrengthLb"] = value
+        valid, error = validate_logbook(book)
+        assert not valid
+        assert "trips[0].gearUsed[0].leaderStrengthLb" in error
 
 
 def target_logbook(with_overlap: bool = False) -> dict:
