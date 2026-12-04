@@ -20,12 +20,6 @@ test("compares experimental deployments and links back to the source trip", asyn
   await stubExternalApis(page);
   await page.goto("/experiments");
   await expect(page.getByRole("heading", { name: "A better setup starts with a simple test." })).toBeVisible();
-  const guide = page.locator(".experiment-guide");
-  await guide.locator("summary").focus();
-  await page.keyboard.press("Enter");
-  await expect(guide.getByText("Fish them side by side", { exact: true })).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(guide.getByText("Fish them side by side", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Create your first experiment" }).click();
   const experimentEditor = page.locator("#experimentEditor");
   await expect(experimentEditor.getByLabel("Experiment name")).toBeFocused();

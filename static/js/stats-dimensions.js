@@ -171,6 +171,7 @@ export function windowEdges(id, trip) {
   return [...edges].sort((a,b) => a-b);
 }
 function thermocline(t, r, c) {
+  if (t.thermoclineStatus === "none") return "No thermocline";
   const readings = (t.probeTemperatureProfile || []).map(p => [numeric(p.depthFeet), measurement(p.temperature, "waterTemperature", c.units)]).filter(([d, v]) => d !== null && v !== null).sort((a, b) => a[0] - b[0]);
   let gradient = 0, middle = null;
   for (let i = 1; i < readings.length; ++i) {
@@ -291,7 +292,7 @@ add("Conditions", "trip", [
     const seconds = nonnegative(t.weatherData?.daily?.daylightDurationSeconds);
     return seconds === null ? "" : band(seconds / 3600, 2, "h");
   }],
-  ["thermoclineDepth", "Recorded thermocline depth", (t, r, c) => fieldDepth(t.thermoclineDepth, c)]
+  ["thermoclineDepth", "Thermocline depth/status", (t, r, c) => fieldDepth(t.thermoclineDepth, c) || (t.thermoclineStatus === "none" ? "None (API)" : "")]
 ]);
 add("Conditions", "fish", [
   ["biteWeather", "Weather at the bite", (t,r,c) => {

@@ -219,7 +219,6 @@
 .experiment-variant-empty { margin: .875rem 0 0; padding-top: .75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .75rem; line-height: 1.5; }
 .experiment-variant-empty span { display: block; margin-top: .25rem; }
 
-.experiments-editor { border-top: 3px solid var(--green); }
 .experiment-editor-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1.5rem; }
 .experiment-editor-fields { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .experiment-editor-notes { display: grid; gap: .4rem; min-width: 0; }
