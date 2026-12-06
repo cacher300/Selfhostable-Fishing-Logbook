@@ -23,7 +23,7 @@ export const predefinedFieldGroups = [
   { key: "reelStyles", label: "Reel categories" },
   { key: "rodTypes", label: "Rod categories" },
   { key: "lineTypes", label: "Line types" },
-  { key: "flyCategories", label: "Fly categories" },
+  { key: "flyCategories", label: "Fly subtypes" },
   { key: "flyPresentations", label: "Fly presentations" },
   { key: "waterLevels", label: "Water levels" },
   { key: "lureBladeTypes", label: "Lure blade types" },

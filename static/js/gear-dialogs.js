@@ -311,7 +311,8 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   populateOptionSelect(document.querySelector("#lureBeadSize"), [...new Set([...optionLabels("lureBeadSizes"), ...(lure?.beadSize ? [lure.beadSize] : [])])], "Select bead size");
   populateOptionSelect(document.querySelector("#lureMeatRigType"), optionLabels("meatRigTypes"), "Select meat rig type");
   populateOptionSelect(document.querySelector("#lureSoftPlasticType"), [...new Set([...optionLabels("softPlasticTypes"), ...(lure?.softPlasticType ? [lure.softPlasticType] : [])])], "Select soft plastic style");
-  populateOptionSelect(document.querySelector("#flyCategory"), optionLabels("flyCategories"), "Select category");
+  const flySubtypes = [...new Set([...optionLabels("flyCategories"), ...(lure?.flyCategory ? [lure.flyCategory] : [])])];
+  populateOptionSelect(document.querySelector("#flyCategory"), flySubtypes, "Select fly subtype");
   const editing = Boolean(lure);
   createGearDraft(lure, {
     id: lure?.id || createId(),
@@ -394,6 +395,7 @@ export function openLureInfoDialog(lure, pendingRowId = "") {
     ["Bead finish / opacity", hasBeadSize ? lure.beadFinish : ""],
     ["Meat rig type", hasMeatRigType ? lure.meatRigType : ""],
     ["Soft plastic style", hasSoftPlasticType ? lure.softPlasticType : ""],
+    ["Fly subtype", String(lure.type || "").trim().toLowerCase() === "fly" ? lure.flyCategory : ""],
     ["Brand", lure.brand],
     ["Model", lure.model],
     ["Color", lure.color],
@@ -642,7 +644,6 @@ export async function saveLure(event) {
       if (lureIndex >= 0) draft.lures[lureIndex] = lure;
       else draft.lures.push(lure);
       upsertListValueInDraft(draft, "lureTypes", lure.type);
-      upsertListValueInDraft(draft, "flyCategories", lure.flyCategory);
     });
     markMediaEditSessionSaved("lure");
     await cleanupReplacedMedia(existing, lure);

@@ -105,6 +105,28 @@ export function generatedTripTitle(trip, trips = []) {
   return `${labels.join(" ") || "Fishing"} Trip #${number}`;
 }
 
+export function tripTitleWithSpecies(trip, trips = []) {
+  const title = String(trip?.title || "").trim();
+  if (!String(trip?.targetSpecies || "").trim()) return title;
+  const prefix = title.match(/^(.+) Trip #\d+$/i)?.[1]?.toLowerCase();
+  const method = String(trip?.method || "").trim().toLowerCase();
+  if (!title || prefix === "fishing" || (prefix && prefix === method)) {
+    return generatedTripTitle(trip, trips);
+  }
+  return title;
+}
+
+export function isRunningTrip(trip) {
+  if (trip?.liveStatus === "active" || trip?.liveStatus === "paused") return true;
+  if (!trip || trip.liveStatus || trip.linesPulledTime || trip.isDraft) return false;
+  const events = Array.isArray(trip.liveEvents) ? trip.liveEvents : [];
+  return events.some((event) => event?.kind === "trip-started") && !events.some((event) => event?.kind === "trip-ended");
+}
+
+export function tripNeedsReview(trip) {
+  return trip?.reviewPending === true && !isRunningTrip(trip);
+}
+
 /** Throw unless `document` is a valid v2 logbook (shared schema + semantic rules). */
 export function validateState(document) {
   const { valid, error } = validateLogbook(document);

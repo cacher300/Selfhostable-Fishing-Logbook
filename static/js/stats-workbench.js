@@ -3,6 +3,7 @@ import { els } from "./app-elements.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { StatsActivityHeatmap } from "./stats-heatmap.js";
+import { genderComparison } from "./gender-comparison.js";
 import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
 import { syncStatsUrl } from "./app-control-events.js";
@@ -477,7 +478,7 @@ const basicRanking = table => html`
     <div data-basic-table="${table.id}">${basicRankingContents(table, `basic-${table.id}`)}</div>
   </section>`;
 
-function renderBasic(model, hideEmpty) {
+function renderBasic(model, scope, hideEmpty, today) {
   const dialog = document.querySelector(".basic-ranking-dialog");
   if (dialog.open) dialog.close();
   const empty = !model.trips.length;
@@ -486,6 +487,11 @@ function renderBasic(model, hideEmpty) {
     setHtml(grid, shown ? metricCards(metrics) : "");
     grid.closest(".basic-section").hidden = !shown;
   }
+  const genderGrid = byId("basicStatsGender");
+  const genderMetrics = genderComparison(state, scope, model, hideEmpty, today);
+  setHtml(genderGrid, metricCards(genderMetrics));
+  genderGrid.closest(".basic-section").hidden = empty;
+  byId("basicStatsGenderEmpty").hidden = genderMetrics.length > 0;
   if (empty) {
     setHtml(byId("basicStatsBreakdowns"), html`<p class="work-empty" role="status">No completed trips match these filters.</p>`);
     return;
@@ -567,7 +573,7 @@ export function renderAdvancedStats() {
           emptyText:"No recorded values in this scope.", axisLabel:chart.id === "meanWeight" ? `Weight (${chart.unit})` : chart.unit
         })}
       </section>`)));
-    renderBasic(basic, hideEmpty);
+    renderBasic(basic, scope, hideEmpty, today);
   }
   // A typed answer reads the comparison, so it is built while an answer is showing even if Advanced Stats is closed.
   if (!advancedPanel.open && (!extra || extra.total || extra.list)) { finishAsk(basic,scopeKey,hideEmpty); return; }

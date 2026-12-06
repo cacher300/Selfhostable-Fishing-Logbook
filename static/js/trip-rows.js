@@ -1,6 +1,7 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { renderFishExperiments, renderSetupExperiments } from "./experiment-trip.js";
 import { createId, defaultTimeValue } from "./app-defaults.js";
+import { catchGender } from "./catch-gender.js";
 import { state, ui } from "./app-state.js";
 import { automaticSpotId, choiceLabel, optionChoices, optionLabels, spotName, trollingSpreadById } from "./app-normalization.js";
 import { automaticDriftId, driftName } from "./drifts.js";
@@ -445,6 +446,8 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
   populateOptionSelect(node.querySelector(".catch-direction"), optionLabels("trollingDirections"), "Select direction");
   node.querySelector(".catch-species").value = lost ? "" : (draftRecord.species || "");
   node.querySelector(".catch-possible-species").value = draftRecord.possibleSpecies || "";
+  if (lost) node.querySelector(".catch-gender-field").remove();
+  else node.querySelector(".catch-gender").value = catchGender(draftRecord.gender);
   node.querySelector(".catch-details-unknown").checked = Boolean(draftRecord.detailsUnknown);
   // Keep the current `released` field used by stats and reports.
   node.querySelector(".catch-released").checked = Boolean(draftRecord.kept);
@@ -838,6 +841,9 @@ export function fishRecordForRow(row) {
 
 export function setupLineLabel(record = {}, index = 0) {
   const customLabel = String(record.lineLabel || "").trim();
+  if (customLabel && !/^rod\s+\d+$/i.test(customLabel)) return customLabel;
+  const name = comboName(record.comboId) || rodName(record.rodId);
+  if (name) return name;
   if (customLabel) return customLabel;
   return setupLineAutoLabel({
     side: isTrollingTrip() ? record.side || "" : "",
@@ -850,10 +856,13 @@ export function setupLineLabel(record = {}, index = 0) {
 
 export function catchRodPickerLabel(record = {}, index = 0, { cheater = false } = {}) {
   const customLabel = String(record.lineLabel || "").trim();
-  const identity = customLabel || [
+  const name = comboName(record.comboId) || rodName(record.rodId);
+  const line = /^rod\s+\d+$/i.test(customLabel) ? "" : customLabel;
+  const position = line || [
     isTrollingTrip() ? setupLineSideLabel(record.side) : "",
-    isTrollingTrip() ? choiceLabel("trollingPresentations", record.presentation) : `Rod ${index + 1}`
+    isTrollingTrip() ? choiceLabel("trollingPresentations", record.presentation) : ""
   ].filter(Boolean).join(" ");
+  const identity = [...new Set([name, position].filter(Boolean))].join(" · ") || customLabel || `Rod ${index + 1}`;
   const lureId = cheater
     ? record.cheaterLureId || ""
     : record.lureId || "";
@@ -1152,12 +1161,11 @@ export function updateRowSummary(row) {
     return;
   }
 
+  const record = gearRecordForRow(row);
   const pieces = [
-    `Rod ${rowNumber(row, ".gear-used-row")}`,
-    leaderStrengthLabel(leaderStrengthInput(gearRecordForRow(row).leaderStrengthLb)),
-    gearRecordForRow(row).beadCount ? `${gearRecordForRow(row).beadCount} beads` : "",
-    isTrollingTrip() ? setupLineSideLabel(gearRecordForRow(row).side) : "",
-    choiceLabel("trollingPresentations", gearRecordForRow(row).presentation) || gearRecordForRow(row).presentation || ""
+    setupLineLabel(record, rowNumber(row, ".gear-used-row") - 1),
+    leaderStrengthLabel(leaderStrengthInput(record.leaderStrengthLb)),
+    record.beadCount ? `${record.beadCount} beads` : ""
   ].filter(Boolean);
   summary.textContent = pieces.join(" / ");
 }

@@ -109,14 +109,16 @@
               </div>
             </fieldset>
             <div class="trip-basics-water-fields">
-              <label>
-                <span data-unit-label="waterTemperature" data-unit-label-text="Water temperature">Water temperature</span>
-                <input id="waterTemp" type="text" placeholder="54 F" />
-              </label>
-              <label>
-                <span data-unit-label="depth" data-unit-label-text="Thermocline depth">Thermocline depth</span>
-                <input id="tripThermoclineDepth" type="text" inputmode="decimal" />
-              </label>
+              <div class="trip-temperature-depth">
+                <label>
+                  <span data-unit-label="waterTemperature" data-unit-label-text="Water temperature">Water temperature</span>
+                  <input id="waterTemp" type="text" placeholder="54 F" />
+                </label>
+                <label>
+                  <span data-unit-label="depth" data-unit-label-text="Thermocline depth">Thermocline depth</span>
+                  <input id="tripThermoclineDepth" type="text" inputmode="decimal" />
+                </label>
+              </div>
               <label>
                 <span>Water clarity</span>
                 <select id="waterClarity"></select>

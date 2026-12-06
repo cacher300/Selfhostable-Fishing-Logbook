@@ -123,6 +123,18 @@
   gap: 14px;
 }
 
+#tripDialog .trip-temperature-depth {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: inherit;
+}
+
+#tripDialog .trip-temperature-depth > label {
+  width: 100%;
+  min-width: 0;
+}
+
 #tripDialog .trip-date-field-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2338,6 +2350,7 @@
   max-width: none;
 }
 
+#tripDialog .catch-identity-row .catch-gender-field,
 #tripDialog .catch-identity-row .catch-length-field {
   grid-column: span 3;
   min-width: 0;

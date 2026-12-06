@@ -1,4 +1,5 @@
 import { beadRigDetails } from "./bead-rig.js";
+import { catchGender, catchGenderLabels } from "./catch-gender.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
 import { weatherFrontLabel, weatherFrontValue } from "./weather-front.js";
@@ -248,6 +249,7 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
   };
   const rows = [
     { key: "species", group: "overview", label: "Species", value: displayTitleText(record.species || catchItem.species || catchItem.possibleSpecies) },
+    { key: "gender", group: "overview", label: "Gender", value: isLost ? "" : catchGenderLabels[catchGender(catchItem.gender)] },
     { key: "time", group: "overview", label: "Time", value: catchItem.time ? formatDisplayTime(catchItem.time) : "" },
     { key: "angler", group: "overview", label: "Angler", value: reportPersonLink(trip, catchItem.personId || record.setupLine?.personId, reportPersonName(trip, catchItem.personId || record.setupLine?.personId)) },
     { key: "length", group: "overview", label: "Length", value: displayStoredMeasurement(record.length, "fishLength") },

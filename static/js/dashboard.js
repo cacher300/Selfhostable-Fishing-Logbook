@@ -4,7 +4,7 @@ import { sortIndicator } from "./sort-indicator.js";
 import { renderExperiments } from "./experiments.js";
 import { weatherFrontLabel, weatherFrontOptions, weatherFrontValue } from "./weather-front.js";
 import { activeStatsFilters, defaultStatsFilters, state, ui } from "./app-state.js";
-import { locationNames, optionChoices, optionLabels } from "./app-normalization.js";
+import { isRunningTrip, locationNames, optionChoices, optionLabels, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
 import { unitSymbol } from "./app-units.js";
 import { els } from "./app-elements.js";
 import { isVideoMedia, mediaMarkup, previewImage } from "./app-media.js";
@@ -460,7 +460,7 @@ export function filteredTrips() {
 
   const trips = state.trips.filter((trip) => {
     const haystack = [
-      trip.title,
+      tripTitleWithSpecies(trip, state.trips),
       trip.location,
       trip.launch,
       trip.targetSpecies,
@@ -510,7 +510,7 @@ export function textTripSortValue(trip, key) {
   const values = {
     location: trip.location,
     launch: trip.launch,
-    title: trip.title,
+    title: tripTitleWithSpecies(trip, state.trips),
     method: trip.method,
     target: trip.targetSpecies
   };
@@ -606,11 +606,14 @@ export function renderTrips() {
         <button class="location-link" type="button">${trip.location}</button>
         ${trip.launch ? html`<small>${trip.launch}</small>` : ""}
       </span>
-      <span>${trip.title || ""}</span>
+      <span>
+        ${tripNeedsReview(trip) ? html`<span class="trip-review-dot" role="img" aria-label="Needs final review" title="Needs final review"></span>` : ""}
+        ${tripTitleWithSpecies(trip, state.trips)}
+      </span>
       <span class="trip-pill-stack">
         <span class="trip-target-text">${trip.targetSpecies}</span>
         ${tripIntent(trip) === "experimental" ? html`<span class="intent-pill experimental">Experimental</span>` : ""}
-        <span class="rating-pill ${tripRatingClass(tripRatingValue(trip))}">${tripRatingLabel(tripRatingValue(trip))}</span>
+        ${!isRunningTrip(trip) ? html`<span class="rating-pill ${tripRatingClass(tripRatingValue(trip))}">${tripRatingLabel(tripRatingValue(trip))}</span>` : ""}
       </span>
       <span class="method-pill">${trip.method || "Unknown"}</span>
       <span>${trimNumber(tripHours(trip))}</span>

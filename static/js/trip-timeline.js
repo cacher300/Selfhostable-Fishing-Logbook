@@ -1,5 +1,6 @@
 import { html, setHtml } from "./html.js";
 import { state, ui } from "./app-state.js";
+import { tripTitleWithSpecies } from "./app-normalization.js";
 import { els } from "./app-elements.js";
 import { fishCount } from "./dashboard.js";
 import { catchMapRecordsForTrip, destroyCatchDetailLocationMap, renderCatchDetailLocationMap, renderTripSummaryMap } from "./maps.js";
@@ -119,7 +120,7 @@ export function openTripSummary(trip) {
   ui.activeSummaryTripId = trip.id;
   ui.activeReportTimelineFilter = "all";
   ui.activeReportTimelineSort = { key: "time", direction: "asc" };
-  els.tripSummaryTitle.textContent = displayTitleText(trip.title || trip.location || "Trip Summary");
+  els.tripSummaryTitle.textContent = displayTitleText(tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip Summary");
   setHtml(els.tripSummaryBody, renderTripReport(trip));
   els.tripSummaryDialog.showModal();
   if (catchMapRecordsForTrip(trip).length) renderTripSummaryMap(trip);
@@ -134,7 +135,7 @@ export function refreshOpenTripSummary(tripId) {
   ui.tripSummaryMap?.remove();
   ui.tripSummaryMap = null;
   ui.tripSummaryMapMarkers = null;
-  els.tripSummaryTitle.textContent = displayTitleText(trip.title || trip.location || "Trip Summary");
+  els.tripSummaryTitle.textContent = displayTitleText(tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip Summary");
   setHtml(els.tripSummaryBody, renderTripReport(trip));
   if (catchMapRecordsForTrip(trip).length) renderTripSummaryMap(trip);
   return true;

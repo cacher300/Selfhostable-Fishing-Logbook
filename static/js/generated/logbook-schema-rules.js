@@ -386,6 +386,7 @@ export const defaultLogbook = {
   ],
   "flyCategories": [
     "Dry Fly",
+    "Wet Fly",
     "Emerger",
     "Nymph",
     "Streamer",

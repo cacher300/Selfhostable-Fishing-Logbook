@@ -22,6 +22,16 @@
   overflow: hidden;
 }
 
+.trip-review-dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-inline-end: 0.35rem;
+  border-radius: 50%;
+  background: var(--blue);
+  vertical-align: 0.05em;
+}
+
 .trip-table {
   display: grid;
 }

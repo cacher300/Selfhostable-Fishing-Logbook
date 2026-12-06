@@ -1,5 +1,6 @@
 import { convertUnitValue } from "./measurement-conversion.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
+import { catchGender, catchGenderLabels } from "./catch-gender.js";
 
 export const text = value => String(value ?? "").trim();
 const waveChop = value => text(value).replace(/(^|\s)(\S)/gu, (_, space, letter) => space + letter.toLocaleUpperCase());
@@ -33,6 +34,7 @@ const both = (a, b, join = " + ") => a && b ? `${a}${join}${b}` : "";
 export function lureSubtypeField(type) {
   switch (text(type).toLowerCase()) {
     case "soft plastic": return "softPlasticType";
+    case "fly": return "flyCategory";
     case "meat rig": return "meatRigType";
     case "worm harness":
     case "spinnerbait": return "bladeType";
@@ -41,7 +43,7 @@ export function lureSubtypeField(type) {
 }
 export const lureSubtypeValue = lure => text(lure?.[lureSubtypeField(lure?.type)]);
 const lureSubtype = lure => {
-  const subtype = text(lure.softPlasticType || lure.meatRigType || lure.bladeType);
+  const subtype = lureSubtypeValue(lure);
   return subtype ? both(text(lure.type), subtype, " · ") || subtype : "";
 };
 export const ratingName = value => ["", "Bad", "Mediocre", "Good", "Outstanding"][Number(value)] || "";
@@ -236,6 +238,10 @@ add("Lure details", "line", [
 ]);
 add("Fish & size", "fish", [
   ["species", "Species", (t, r) => r.lost ? "" : r.species || "Unidentified"],
+  ["gender", "Gender", (t, r) => {
+    const gender = catchGender(r.gender);
+    return r.lost || gender === "unknown" ? "" : catchGenderLabels[gender];
+  }],
   ["lostSpecies", "Possible species of lost fish", (t, r) => r.lost ? r.possibleSpecies || "Unidentified" : ""],
   ["outcome", "Kept, released and lost", (t, r) => r.lost ? "Lost" : r.released ? "Released" : "Kept"],
   ["sizes", "Size by species", (t, r) => !r.lost && r.species, "table"],
@@ -360,7 +366,7 @@ add("Technique", "line", [
   ["thirdBeadSpacing", "Spacing between beads 2 and 3", (t, r, c) => beads(r, c) >= 3 ? beadDistance(r.thirdBeadSpacing, c) : ""],
   ["beadToHookDistance", "Bead-to-hook distance", (t, r, c) => beads(r, c) ? beadDistance(r.beadToHookDistance, c) : ""]
 ], ["Drifting","Casting","Fly Fishing","Bait Fishing","Shore Fishing","Ice Fishing","Jigging"]);
-add("Technique", "line", [["flyCategory", "Fly category", (t, r, c) => gear(r, c).flyCategory]], ["Fly Fishing"]);
+add("Technique", "line", [["flyCategory", "Fly subtype", (t, r, c) => text(gear(r, c).type).toLowerCase() === "fly" ? lureSubtypeValue(gear(r, c)) : ""]], ["Fly Fishing"]);
 add("Technique", "fish", [["retrieve", "Retrieve at the bite", (t, r) => r.retrieve]], ["Casting"]);
 add("Technique", "fish", [["flyPresentation", "Fly presentation", (t, r) => r.flyPresentation]], ["Fly Fishing"]);
 add("Technique", "trip", [["flyHatch", "Hatch / food activity", t => t.flyHatch], ["waterLevel", "Water level", t => t.waterLevel]], ["Fly Fishing"]);

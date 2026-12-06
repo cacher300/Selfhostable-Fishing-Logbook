@@ -63,6 +63,7 @@ const fishBindings = [
   [".catch-person", "personId"],
   [".catch-species", "species"],
   [".catch-possible-species", "possibleSpecies"],
+  [".catch-gender", "gender"],
   [".catch-released", "kept"],
   [".catch-length", "length"],
   [".catch-weight", "weight"],

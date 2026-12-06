@@ -124,13 +124,15 @@ test.describe("stats comparisons", () => {
       lures:[
         {id:"a",name:"Tail",type:"Soft Plastic",softPlasticType:"Paddle Tail"},
         {id:"b",name:"Tube",type:"Soft Plastic",softPlasticType:"Tube"},
-        {id:"c",name:"Rig",type:"Meat Rig",meatRigType:"Herring"}
+        {id:"c",name:"Rig",type:"Meat Rig",meatRigType:"Herring"},
+        {id:"d",name:"Woolly Bugger",type:"Fly",flyCategory:"Streamer"}
       ],
       trips:[trollingTrip("trip-a","2026-07-01","Clear",[
         {id:"a",lureId:"a",startTime:"08:00",endTime:"12:00"},
         {id:"b",lureId:"b",startTime:"08:00",endTime:"12:00"},
-        {id:"c",lureId:"c",startTime:"08:00",endTime:"12:00"}
-      ],[{setupLineId:"a"},{setupLineId:"b"},{setupLineId:"c"}])]
+        {id:"c",lureId:"c",startTime:"08:00",endTime:"12:00"},
+        {id:"d",lureId:"d",startTime:"08:00",endTime:"12:00"}
+      ],[{setupLineId:"a"},{setupLineId:"b"},{setupLineId:"c"},{setupLineId:"d"}])]
     });
     await resetLogbook(page,document);
     await stubExternalApis(page);
@@ -141,7 +143,7 @@ test.describe("stats comparisons", () => {
     await expect(compare.locator('option[value="lureType"]')).toHaveCount(1);
     await expect(compare.locator('option[value="lureSubtype"]')).toHaveCount(0);
     await expect(select).toHaveValue("");
-    await expect(select.locator("option")).toHaveText(["All lure types","Meat Rig","Soft Plastic"]);
+    await expect(select.locator("option")).toHaveText(["All lure types","Fly","Meat Rig","Soft Plastic"]);
     await select.selectOption("Soft Plastic");
     await expect(compare).toHaveValue("lureType");
     await expect(results).toContainText("Paddle Tail");
@@ -152,6 +154,9 @@ test.describe("stats comparisons", () => {
     await expect(results).toContainText("Paddle Tail");
     await select.selectOption("Meat Rig");
     await expect(results).toContainText("Herring");
+    await select.selectOption("Fly");
+    await expect(results).toContainText("Streamer");
+    await expect(results).not.toContainText("Tube");
     await select.selectOption("");
     await expect(results).toContainText("Soft Plastic");
     await expect(results).toContainText("Meat Rig");

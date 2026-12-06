@@ -350,6 +350,7 @@ function reportRows(facts, d, split, c, opts) {
     && (isFish || d.kind === "profile" || ((r.values.hours || 0) >= (opts.minHours || 0) && (!opts.maxHours || (r.values.hours !== null && r.values.hours <= opts.maxHours)))));
   const columns = d.kind === "profile" ? ["temperature","minTemp","maxTemp","readings","trips"]
     : d.id === "sizes" ? ["medianLength","meanLength","minLength","maxLength","measured","over","under","medianWeight","meanWeight","minWeight","maxWeight","weighed","overWeight","underWeight","fish","trips"]
+    : ids.includes("gender") ? ["fish","catchShare","fishPerTrip","trips","kept","released","releaseRate","medianLength","medianWeight"]
     : isFish ? ["fish","fishPerTrip","lost","strikes","strikesPerTrip","landingPercentage","catchShare","strikeShare","trips", ...(d.id === "species" ? ["kept","released","releaseRate"] : []), "medianLength","medianWeight"]
     : ["fishPerHour","fish","lost","strikes","hours","trips","strikesPerHour","landingPercentage","fishPerTrip",
       ...(isLine ? ["timeShare","catchShare","timedCatchShare","efficiencyIndex","produce", ...(!split && !matched && !opts.a && !opts.b ? ["sole","quiet"] : [])]
@@ -375,6 +376,7 @@ function reportRows(facts, d, split, c, opts) {
     : d.chart === "histogram" ? parseFloat(a.name) - parseFloat(b.name) || a.secondary.localeCompare(b.secondary)
     : (b.values[metric] ?? -Infinity) - (a.values[metric] ?? -Infinity) || a.name.localeCompare(b.name, undefined, { numeric: true }) || a.secondary.localeCompare(b.secondary));
   const productionNotes = [];
+  if (ids.includes("gender")) productionNotes.push("Catch share is calculated from landed fish with a recorded gender.");
   if (ids.some(id => ["gpsSpeed","ballSpeed","directionSpeed","speedDelta"].includes(id))) productionNotes.push("Speed is recorded on individual fish; GPS and ball reports use 0.5-unit bands. Per-trip rates use only trips with a logged event in that band because time at each speed is not recorded.");
   if (ids.includes("deepestRigger")) productionNotes.push("Compares catches marked as the deepest main downrigger with other main downriggers; cheater catches are excluded.");
   const note = d.kind === "profile" ? "Saved probe readings, grouped by depth. Model-imported and manual profiles are included."

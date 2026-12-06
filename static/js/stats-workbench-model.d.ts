@@ -50,7 +50,7 @@ export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean, li
 export function basicTrendCharts(model: BasicStatsModel): {id:string; label:string; unit:string; rows:StatsRow[]}[];
 export function statsGroupNameLookup(book: {trips: SourceTrip[]}, scope?: StatsScope, today?: Date): (reportId: string) => string[];
 export function statsFilterOptions(book: {trips: SourceTrip[]}): Record<FilterKey,string[]>;
-export function statsLureSubtypeTypes(book: {lures?: {type?:string; softPlasticType?:string; meatRigType?:string; bladeType?:string}[]}): string[];
+export function statsLureSubtypeTypes(book: {lures?: {type?:string; softPlasticType?:string; meatRigType?:string; bladeType?:string; flyCategory?:string}[]}): string[];
 export function usedStatsMethods(trips:SourceTrip[]):string[];
 export function statsDateOptions(trips:SourceTrip[]):{id:string;label:string}[];
 export function formatStat(value: number | null | undefined, label?: string): string;

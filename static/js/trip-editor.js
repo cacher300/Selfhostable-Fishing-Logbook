@@ -3,7 +3,7 @@ import { renderWeatherFrontChoice } from "./weather-front.js";
 import { L } from "./vendor.js";
 import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
-import { findLaunchByIdOrName, findLocationByIdOrName, generatedTripTitle, optionLabels } from "./app-normalization.js";
+import { findLaunchByIdOrName, findLocationByIdOrName, isRunningTrip, optionLabels, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
 import { convertUnitValue, explicitMeasurementUnit, unitPreference, unitSymbol } from "./app-units.js";
 import { deleteTrip } from "./actions.js";
 import { els } from "./app-elements.js";
@@ -126,15 +126,16 @@ export function tripDateLabel(value) {
 }
 
 export function updateTripDialogHeader() {
-  const title = ui.tripDraft?.title || (ui.activeTripId ? "Untitled Trip" : "New Trip");
+  const title = tripTitleWithSpecies(ui.tripDraft, state.trips) || (ui.activeTripId ? "Untitled Trip" : "New Trip");
   const date = tripDateLabel(ui.tripDraft?.date || "");
   const locationRecord = ui.tripDraft?.locationId || ui.tripDraft?.location
     ? findLocationByIdOrName(ui.tripDraft?.locationId, ui.tripDraft?.location)
     : null;
-  const location = locationRecord?.name || ui.tripDraft?.location || "";
+  const location = isRunningTrip(ui.tripDraft) ? "" : locationRecord?.name || ui.tripDraft?.location || "";
   els.tripDialogTitle.textContent = title;
   if (els.tripDialogMeta) {
-    els.tripDialogMeta.textContent = [date, location].filter(Boolean).join(" \u2022 ") || "Trip details";
+    const review = tripNeedsReview(ui.tripDraft) ? "Check the trip details before finalizing" : "";
+    els.tripDialogMeta.textContent = [date, location, review].filter(Boolean).join(" \u2022 ") || "Trip details";
   }
 }
 
@@ -225,6 +226,15 @@ export function validateTripForm() {
     });
     return false;
   }
+  if (tripNeedsReview(ui.tripDraft)) {
+    const validTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value || "");
+    if (!validTime(ui.tripDraft.launchTime) && !validTime(ui.tripDraft.linesSetTime)) {
+      missing.push({ field: document.querySelector("#launchTime"), label: "Start time" });
+    }
+    if (!validTime(ui.tripDraft.linesPulledTime)) {
+      missing.push({ field: document.querySelector("#linesPulledTime"), label: "End time" });
+    }
+  }
   if (!missing.length) return true;
 
   showTripValidationDialog({
@@ -309,7 +319,7 @@ export function confirmTripSaveWarnings() {
 }
 
 export function tripDeleteTitle(trip) {
-  return String(trip?.title || generatedTripTitle(trip || {}, state.trips) || trip?.location || "Untitled trip").trim();
+  return tripTitleWithSpecies(trip, state.trips) || trip?.location || "Untitled trip";
 }
 
 export function confirmTripDeletion(trip) {
@@ -403,6 +413,14 @@ export function openTripDialog(trip = null) {
   els.deleteTripButton.classList.toggle("hidden", !trip);
   els.tripSaveBar?.classList.toggle("is-existing-trip", Boolean(trip));
   els.tripForm.reset();
+  const needsReview = tripNeedsReview(trip);
+  [...els.tripForm.querySelectorAll("[data-trip-save]")].forEach((button, index) => {
+    button.textContent = needsReview ? "Finalize trip" : index === 0 ? "Save" : "Save Changes";
+  });
+  els.tripForm.querySelectorAll("[data-trip-draft-save]").forEach((button) => {
+    button.classList.toggle("hidden", needsReview);
+  });
+  els.tripRating?.closest(".trip-rating-control")?.classList.toggle("hidden", isRunningTrip(trip));
   setTripSaveLoading(false);
   clearTripFormMessage();
   setHtml(els.catchRows, html``);
@@ -423,7 +441,7 @@ export function openTripDialog(trip = null) {
   populateLocationSelect(location?.id || "");
   const launch = findLaunchByIdOrName(location, tripDraft.launchId, tripDraft.launch);
   populateLaunchSelect(launch?.id || "");
-  setValue("launchTime", tripDraft.launchTime || "");
+  setValue("launchTime", tripDraft.launchTime || tripDraft.linesSetTime || "");
   setValue("linesPulledTime", tripDraft.linesPulledTime || "");
   setValue("tripThermoclineDepth", tripDraft.thermoclineDepth ?? "");
   setValue("tripIdleTime", tripDraft.idleHours || "");

@@ -62,7 +62,7 @@ test.describe("gear and settings characterization", () => {
       await page.screenshot({ path: test.info().outputPath("soft-plastic-style-filter.png") });
       await page.getByRole("button", { name: "Flashers", exact: true }).click();
       await expect(subtype).toBeHidden();
-      await page.getByRole("button", { name: "Baits", exact: true }).click();
+      await page.getByRole("button", { name: "Lures", exact: true }).click();
       await expect(subtype).toHaveValue("Custom tube");
       await type.selectOption("Spoon");
       await expect(subtype).toBeHidden();
@@ -137,7 +137,7 @@ test.describe("gear and settings characterization", () => {
       await page.getByRole("button", { name: "Flashers", exact: true }).click();
       await expect(lureType).toBeHidden();
       await expect(page.locator("#flasherInventoryTable tbody tr:visible")).toHaveCount(1);
-      await page.getByRole("button", { name: "Baits", exact: true }).click();
+      await page.getByRole("button", { name: "Lures", exact: true }).click();
       await expect(lureType).toHaveValue("Spoon");
       await expect(visibleRows).toHaveCount(1);
       await lureType.selectOption("");
@@ -215,7 +215,7 @@ test.describe("gear and settings characterization", () => {
       notes: "Default port downrigger combo"
     });
 
-    await page.getByRole("button", { name: "Baits", exact: true }).click();
+    await page.getByRole("button", { name: "Lures", exact: true }).click();
     await page.locator(`[data-edit-lure="${saved.lures[0].id}"]`).click();
     await page.locator("#lureName").fill("Renamed Agent Spoon");
     await page.getByRole("button", { name: "Save Lure", exact: true }).click();

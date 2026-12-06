@@ -380,7 +380,7 @@ export function renderFlyInventory() {
     String(fly.quantityAvailable === "" || fly.quantityAvailable === null || fly.quantityAvailable === undefined ? "-" : fly.quantityAvailable),
     html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${fly.id}">Edit</button>`
   ]));
-  renderInventoryTable(els.flyInventoryTable, ["Photo", "Fly", "Fish caught", "Last used", "Category", "Pattern", "Hook size", "Color", "Owned", ""], rows, "No saved flies yet. Add a fly from any category to build your fly box.");
+  renderInventoryTable(els.flyInventoryTable, ["Photo", "Fly", "Fish caught", "Last used", "Fly subtype", "Pattern", "Hook size", "Color", "Owned", ""], rows, "No saved flies yet.");
 }
 
 export function renderFlasherInventory() {

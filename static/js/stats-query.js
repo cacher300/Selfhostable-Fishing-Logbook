@@ -219,7 +219,7 @@ const REPORTS = {
   beadAttachment: "bead attachment",
   beadSpacing: "bead spacing|spacing",
   beadToHookDistance: "bead to hook|hook distance",
-  flyCategory: "fly|flies|fly category|fly type",
+  flyCategory: "fly|flies|fly category|fly type|fly subtype",
   retrieve: "retrieve|retrieval|retrieve speed|how to retrieve",
   flyPresentation: "fly presentation",
   flyHatch: "hatch|food activity|bug activity|insect",

@@ -1,4 +1,5 @@
 ﻿import { createId } from "./app-defaults.js";
+import { catchGender } from "./catch-gender.js";
 import { state } from "./app-state.js";
 import { automaticDriftId } from "./drifts.js";
 import { findLaunchByIdOrName } from "./app-normalization.js";
@@ -287,6 +288,7 @@ function normalizeFish(fish = {}, context = {}) {
     personId: detailsUnknown ? "" : trimText(fish.personId),
     species: lost ? "" : trimText(fish.species),
     possibleSpecies: lost ? trimText(fish.possibleSpecies || fish.species) : "",
+    ...(!lost ? { gender: catchGender(fish.gender) } : {}),
     released: detailsUnknown || lost ? false : (hasOwn(fish, "kept") ? !Boolean(fish.kept) : Boolean(fish.released)),
     length: lost ? "" : trimText(fish.length),
     weight: lost ? "" : trimText(fish.weight),

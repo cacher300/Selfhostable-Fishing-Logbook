@@ -5,7 +5,7 @@ import { html, insertHtml, joinHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { storageKey } from "./app-config.js";
 import { state, ui } from "./app-state.js";
-import { hasFishHawk, spotName } from "./app-normalization.js";
+import { hasFishHawk, isRunningTrip, spotName, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
 import { assignedDriftId, driftName } from "./drifts.js";
 import { displayStoredMeasurement, formatUnitValue } from "./app-units.js";
 import { els } from "./app-elements.js";
@@ -167,7 +167,7 @@ function renderReportOverview(trip) {
     ["People", joinHtml((trip.people || []).filter(person => person.name).map(person =>
       html`${reportPersonLink(trip, person.id, reportPersonName(trip, person.id))}`), ", ")],
     ["Intent", displayTitleText(trip.intent)],
-    ["Rating", trip.tripRating ? html`<span class="rating-pill ${tripRatingClass(trip.tripRating)}">${tripRatingLabel(trip.tripRating)}</span>` : ""]
+    ["Rating", trip.tripRating && !isRunningTrip(trip) ? html`<span class="rating-pill ${tripRatingClass(trip.tripRating)}">${tripRatingLabel(trip.tripRating)}</span>` : ""]
   ]);
   const conditions = renderReportFacts([
     ["Weather", displayTitleText(trip.weather)],
@@ -346,9 +346,11 @@ export function renderTripReport(trip) {
   const end = trip.linesPulledTime ? formatTimelineDisplayTime(trip.linesPulledTime) : "";
   const timeRange = start && end ? `${start} – ${end}` : start || (end && `Ended ${end}`);
   const reportMeta = [formatDate(trip.date), timeRange, displayTitleText(trip.location)].filter(Boolean).join(" · ");
+  const title = tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip report";
+  const editLabel = tripNeedsReview(trip) ? "Review trip" : "Edit trip";
   const mapRecords = catchMapRecordsForTrip(trip);
   return html`<article class="trip-report">
-    <header class="report-header${hero ? " has-hero" : ""}">${hero ? html`<div class="report-header-media" aria-hidden="true">${mediaMarkup(hero, "report-hero-asset", { download: false })}</div>` : ""}<div class="report-header-copy"><p class="report-date">${reportMeta}</p><h3>${displayTitleText(trip.title || trip.location || "Trip report")}</h3><p class="report-subtitle">${[trip.targetSpecies, trip.method].filter(Boolean).map(displayTitleText).join(" · ") || "Fishing trip report"}</p><div class="report-actions"><button class="button primary" type="button" data-report-action="edit">Edit trip</button><button class="button secondary" type="button" data-report-action="share">Share trip</button></div></div></header>
+    <header class="report-header${hero ? " has-hero" : ""}">${hero ? html`<div class="report-header-media" aria-hidden="true">${mediaMarkup(hero, "report-hero-asset", { download: false })}</div>` : ""}<div class="report-header-copy"><p class="report-date">${reportMeta}</p><h3>${displayTitleText(title)}</h3><p class="report-subtitle">${[trip.targetSpecies, trip.method].filter(Boolean).map(displayTitleText).join(" · ") || "Fishing trip report"}</p><div class="report-actions"><button class="button primary" type="button" data-report-action="edit">${editLabel}</button><button class="button secondary" type="button" data-report-action="share">Share trip</button></div></div></header>
     <section class="report-stat-strip">${joinHtml(statCards.map(([label, value]) => html`<div><span>${label}</span><strong>${String(value)}</strong></div>`), "")}</section>
     <section class="report-notes"><h3>Trip notes</h3><p>${trip.notes || "Not logged"}</p></section>
     ${renderReportOverview(trip)}

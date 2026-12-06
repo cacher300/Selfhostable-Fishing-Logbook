@@ -1,5 +1,5 @@
 ﻿import { state, ui } from "./app-state.js";
-import { generatedTripTitle } from "./app-normalization.js";
+import { tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
 import { automaticWeatherFrontPatch, resetAutomaticWeatherFront } from "./weather-front.js";
 import { saveTripRecord, upsertListValueInDraft } from "./actions.js";
 import { cleanupDeletedMedia, markMediaEditSessionSaved, mediaReferenceKeys } from "./app-media.js";
@@ -68,7 +68,14 @@ export async function persistTrip(event, { draft = false } = {}) {
     setValue("tripId", trip.id);
     if (ui.tripDraft) ui.tripDraft.id = trip.id;
     if (draft || (!unchangedEditor && Object.hasOwn(sourceTrip || {}, "isDraft"))) trip.isDraft = draft;
-    if (!pristineDraft && !unchangedEditor) trip.title = trip.title || generatedTripTitle(trip, state.trips);
+    if (!pristineDraft || !draft) {
+      const title = tripTitleWithSpecies(trip, state.trips);
+      if (title) trip.title = title;
+    }
+    if (!draft && tripNeedsReview(sourceTrip)) {
+      trip.reviewPending = false;
+      trip.isDraft = false;
+    }
     // Drafts must persist independently of weather providers. A draft may be
     // incomplete, and waiting on enrichment here can leave the user's work
     // unsaved if the external request is slow or unavailable.

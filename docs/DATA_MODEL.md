@@ -179,11 +179,13 @@ Catch depth uses named fields. A generic `depth` field is not part of v2 because
 
 Landed catches additionally use `species`, `released`, `length`, and `weight`; both landed catches and lost fish can use `manualCoordinates`, `coordinates`, `lockedLocationCoordinates`, `spotId`, `spotAssignmentMode`, `driftId`, `driftAssignmentMode`, `photoLocationId`, `heroPhotoId`, `photos[]`, and optional `weatherData`. Lost fish use `possibleSpecies` and force `released: false` while retaining the shared location and media fields.
 
+Landed catches can store `gender` as `male`, `female`, or `unknown`. Both clients display missing values as Unknown. Basic Stats compares the landed quantities and percentages for Male and Female under the current filters, excluding Unknown from the comparison totals. Advanced Stats offers Gender as a comparison and a split, using the same known-gender catches.
+
 Analytics, trip summary totals, and shared reports honor the optional numeric `quantity`. The desktop form has no quantity input, so it preserves an existing value when editing that fish. Newly created UI records default to one fish.
 
 ## Gear Entities
 
-- Lure: `id`, `name`, `type`, optional `meatRigType` when `type` is `Meat Rig`, optional `softPlasticType` when `type` is `Soft Plastic`, optional `beadSize` when `type` is `Bead`, optional `bladeType` when `type` is `Worm Harness` or `Spinnerbait`, `brand`, `color`, `notes`, media fields. Starter soft-plastic styles cover tail shapes, flukes, worms, grubs, tubes, craws, creatures, and other common bodies. Settings → Categories can edit these subtype lists. These classify the lure itself; setup/catch rigging remains separate.
+- Lure: `id`, `name`, `type`, optional `meatRigType` when `type` is `Meat Rig`, optional `softPlasticType` when `type` is `Soft Plastic`, optional `flyCategory` when `type` is `Fly`, optional `beadSize` when `type` is `Bead`, optional `bladeType` when `type` is `Worm Harness` or `Spinnerbait`, `brand`, `color`, `notes`, media fields. The Fly subtype selector uses `flyCategory` so existing flies participate in the same Stats subtype breakdown as soft plastics. Settings → Categories supports custom subtype values. These classify the lure itself; setup/catch rigging remains separate.
 - Flasher: same core shape as lure.
 - Rod: `id`, `shortName`, `type`, `brand`, `name`, `length`, `power`, `action`, `lureRating`, `purchaseAmount`, `dateBought`, `notes`, media fields.
 - Reel: `id`, `shortName`, `style`, `brand`, `name`, `size`, `weight`, `gearRatio`, `retrieveRate`, `maxDrag`, `monoCapacity`, `braidCapacity`, `purchaseAmount`, `dateBought`, `notes`, media fields, `lineHistory[]`.
