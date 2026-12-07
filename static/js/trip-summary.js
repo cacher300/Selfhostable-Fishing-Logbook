@@ -9,7 +9,7 @@ import { spotName } from "./app-normalization.js";
 import { assignedDriftId, driftName } from "./drifts.js";
 import { displayStoredMeasurement, formatDisplayTime, formatUnitValue } from "./app-units.js";
 import { isVideoMedia, mediaMarkup, originalMediaUrl, previewImage } from "./app-media.js";
-import { barometricTrendLabel, celsiusText, hourlyWindText, timeText, weatherValue, weatherValueWithTrend, weatherWindText } from "./location-weather.js";
+import { barometricTrendLabel, hourlyWindText, timeText, weatherValue, weatherValueWithTrend, weatherWindText } from "./location-weather.js";
 import { fishCount } from "./dashboard.js";
 import { flasherName, gearPhotos, lureName, rodName } from "./gear-core.js";
 import { isTrollingTripRecord, resolveTripLineRecord, setupLineSideLabel } from "./trolling-spread.js";
@@ -244,13 +244,29 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
   const trollingTrip = isTrollingTripRecord(trip);
   const isLost = catchType === "lost";
   const hourlyWeather = catchItem.weatherData?.hourly || {};
+  const tripWeather = tripWeatherSummaryData(trip);
+  const front = weatherFrontValue(trip);
+  const airTemperature = hourlyWeather.temperatureC ?? tripWeather.window.temperatureC;
+  const feelsLike = hourlyWeather.apparentTemperatureC;
+  const cloudCover = hourlyWeather.cloudCoverPercent ?? tripWeather.window.cloudCoverPercent;
+  const wind = hourlyWindText(hourlyWeather) || trip.wind || tripWeather.primaryWindText;
+  const conditionRows = [
+    { key: "weather", group: "conditions", label: "Weather", value: displayTitleText(trip.weather) },
+    { key: "weatherFront", group: "conditions", label: "Weather front", value: front ? weatherFrontLabel(front) : "" },
+    { key: "surfaceWaterTemperature", group: "conditions", label: "Surface water temp", value: displayStoredMeasurement(trip.waterTemp, "waterTemperature") },
+    { key: "airTemperature", group: "conditions", label: "Air temperature", value: airTemperature === null || airTemperature === undefined ? "" : formatUnitValue(airTemperature, "airTemperature", "C") },
+    { key: "feelsLike", group: "conditions", label: "Feels like", value: feelsLike === null || feelsLike === undefined ? "" : formatUnitValue(feelsLike, "airTemperature", "C") },
+    { key: "wind", group: "conditions", label: "Wind", value: wind },
+    { key: "cloudCover", group: "conditions", label: "Cloud cover", value: cloudCover === null || cloudCover === undefined ? "" : `${Math.round(cloudCover)}%` },
+    { key: "waterClarity", group: "conditions", label: "Water clarity", value: trip.waterClarity },
+    { key: "waveHeight", group: "conditions", label: "Wave height", value: displayStoredMeasurement(trip.waveHeight, "waveHeight") },
+    { key: "waterLevel", group: "conditions", label: "Water level", value: trip.waterLevel }
+  ].filter(({ value }) => value !== null && value !== undefined && value !== "");
+  if (!conditionRows.length) conditionRows.push({ key: "conditionsEmpty", group: "conditions", label: "Recorded conditions", value: "No conditions recorded." });
   const formatWeightDetail = (value) => {
     return displayStoredMeasurement(value, "fishWeight");
   };
   const rows = [
-    { key: "species", group: "overview", label: "Species", value: displayTitleText(record.species || catchItem.species || catchItem.possibleSpecies) },
-    { key: "gender", group: "overview", label: "Gender", value: isLost ? "" : catchGenderLabels[catchGender(catchItem.gender)] },
-    { key: "time", group: "overview", label: "Time", value: catchItem.time ? formatDisplayTime(catchItem.time) : "" },
     { key: "angler", group: "overview", label: "Angler", value: reportPersonLink(trip, catchItem.personId || record.setupLine?.personId, reportPersonName(trip, catchItem.personId || record.setupLine?.personId)) },
     { key: "length", group: "overview", label: "Length", value: displayStoredMeasurement(record.length, "fishLength") },
     { key: "weight", group: "overview", label: "Weight", value: formatWeightDetail(record.weight) },
@@ -283,10 +299,7 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
     { key: "lineOut", group: "trolling", label: "Line out", value: reportDepthValue(record.lineOut) },
     { key: "shaker", group: "overview", label: "Shaker", value: trollingTrip ? (record.shaker ? "Yes" : "No") : "" },
     { key: "deepestRigger", group: "presentation", label: "Deepest rigger", value: trollingTrip ? (record.deepestRigger ? "Yes" : "No") : "" },
-    { key: "temperature", group: "conditions", label: "Temperature", value: hourlyWeather.temperatureC === null || hourlyWeather.temperatureC === undefined ? "" : celsiusText(Math.round(hourlyWeather.temperatureC)) },
-    { key: "apparentTemperature", group: "conditions", label: "Feels like", value: hourlyWeather.apparentTemperatureC === null || hourlyWeather.apparentTemperatureC === undefined ? "" : celsiusText(Math.round(hourlyWeather.apparentTemperatureC)) },
-    { key: "wind", group: "conditions", label: "Wind", value: hourlyWindText(hourlyWeather) },
-    { key: "cloudCover", group: "conditions", label: "Cloud cover", value: hourlyWeather.cloudCoverPercent === null || hourlyWeather.cloudCoverPercent === undefined ? "" : `${Math.round(hourlyWeather.cloudCoverPercent)}%` },
+    ...conditionRows,
     { key: "notes", group: "notes", label: "Notes", value: displaySentenceText(catchItem.notes), kind: "notes", wide: true }
   ].filter(({ value }) => value !== null && value !== undefined && value !== "");
   const visibleGroups = CATCH_DETAIL_GROUPS.map((group) => ({
@@ -340,6 +353,8 @@ export function renderCatchDetailPopout(trip, catchItem, index, selectedIndex, c
   const species = displayTitleText(catchItem.species || catchItem.possibleSpecies)
     || `${catchType === "lost" ? "Lost fish" : "Catch"} ${index + 1}`;
   const status = catchType === "lost" ? "Lost" : catchItem.released ? "Released" : "Kept";
+  const gender = catchType === "lost" ? "" : catchGenderLabels[catchGender(catchItem.gender)];
+  const catchTime = catchItem.timeUnknown ? "Time unknown" : catchItem.time ? formatDisplayTime(catchItem.time) || "Time not recorded" : "Time not recorded";
   return html`
     <div class="catch-detail-popout" id="catchDetailPopout" role="dialog" aria-modal="true" aria-labelledby="catchDetailTitle">
       <div class="catch-detail-panel${(catchItem.photos || []).length ? " has-catch-media" : ""}">
@@ -347,8 +362,12 @@ export function renderCatchDetailPopout(trip, catchItem, index, selectedIndex, c
           <div class="catch-detail-heading">
             <p class="eyebrow">Catch details</p>
             <h2 id="catchDetailTitle">${species}</h2>
+            <div class="catch-detail-meta">
+              <span class="report-result result-${status.toLowerCase()}">${status}</span>
+              ${gender ? html`<span class="catch-detail-meta-line">Gender: ${gender}</span>` : ""}
+              <time class="catch-detail-meta-line">${catchTime}</time>
+            </div>
           </div>
-          <span class="report-result result-${status.toLowerCase()}">${status}</span>
           <button class="icon-button catch-detail-close" type="button" data-close-catch-detail aria-label="Close catch details"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         ${renderCatchMediaGallery(catchItem.photos || [], species, {

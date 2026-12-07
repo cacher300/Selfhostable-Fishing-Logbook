@@ -145,7 +145,7 @@ export function setup() {
       return;
     }
   
-    const catchLocationScopeButton = event.target.closest("[data-catch-location-scope]");
+    const catchLocationScopeButton = event.target.closest("button[data-catch-location-scope]");
     if (catchLocationScopeButton) {
       event.preventDefault();
       event.stopPropagation();
