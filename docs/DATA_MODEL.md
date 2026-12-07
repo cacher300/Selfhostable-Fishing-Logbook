@@ -116,6 +116,11 @@ Coordinates must be within latitude/longitude bounds and cannot be `(0,0)`. A pe
 
 The optional greatLakesOverride field is a manual yes/no correction. When unset, the app checks whether the waterbody map pin falls inside one of the five Great Lakes using bundled simplified outlines. Both waterbody editors fill the checkbox from the pin and let the user correct it. Launch pins do not determine Great Lakes membership; small islands and shoreline-edge positions may need the checkbox correction.
 
+When coordinate detection identifies a Great Lake waterbody, both clients
+default its editable `waterbodyType` to `lake`. Typing a whole-word `lake`,
+`pond`, or `river` in the waterbody name also selects that type. A type chosen
+by the user during the current editing session takes precedence.
+
 ## Fishing Spot
 
 A spot is `{ id, name, lake?, coordinates, radiusMeters, boundaryType?, polygon? }`. The optional `lake` is a descriptive lake or waterbody label; names and IDs are unique, coordinates are required, and radius is stored in meters from 25 through 500. A missing `boundaryType` or `circle` uses the radius circle. `boundaryType: "polygon"` uses at least three valid, distinct, non-crossing vertices in `polygon`; `coordinates` remains the boundary's saved anchor and `radiusMeters` remains required for v2 compatibility. Spots remain global geographic areas rather than children of waterbodies.

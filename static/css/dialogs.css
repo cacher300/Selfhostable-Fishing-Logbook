@@ -296,7 +296,7 @@
 .location-name-row {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 310px) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: end;
   gap: 12px;
 }

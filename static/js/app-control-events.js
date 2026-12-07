@@ -3,9 +3,9 @@ import { activePersonalBestsFilters, activeStatsFilters, returnToTripDialog, sav
 import { addListValue } from "./actions.js";
 import { els } from "./app-elements.js";
 import { canonicalMediaRef, finishMediaEditSession } from "./app-media.js";
-import { clearActiveCatchLocation, deleteActiveLocationFromDialog, handleLocationManagerDragEnd, handleLocationManagerDragOver, handleLocationManagerDragStart, handleLocationManagerDrop, openLocationDialog, renderLocationManager, saveCatchLocationFromPicker, saveLocationPin } from "./locations.js";
+import { autofillWaterbodyTypeFromName, clearActiveCatchLocation, deleteActiveLocationFromDialog, handleLocationManagerDragEnd, handleLocationManagerDragOver, handleLocationManagerDragStart, handleLocationManagerDrop, openLocationDialog, renderLocationManager, saveCatchLocationFromPicker, saveLocationPin } from "./locations.js";
 import { markTripWaterClarityManual, markTripWaterTemperatureManual, resyncTripWeather } from "./location-weather.js";
-import { exportArchive, importArchive, scheduleSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
+import { exportArchive, importArchive, importArchiveFromUrl, scheduleSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
 import { addTrollingSpread, addTrollingSpreadRowToCard, cancelTrollingSpreadDraft, deleteTrollingSpread, editTrollingSpread, finishTrollingSpreadEdit, refreshTrollingSpreadCardPreview, saveDefaultHomeLake, saveDefaultPeople, saveDefaultTrollingSpreadId, saveFishHawkPreference, saveSpeciesMapColors, saveThemePreference, saveTimeFormatPreference, saveUnitSettings, scheduleTrollingSpreadAutosave, setSettingsTab, setTrollingSpreadSettingsMessage, syncSpeciesMapColorPreview, syncTrollingSpreadRowFields } from "./settings.js";
 import { openSavedSetupPicker } from "./saved-setups.js";
 import { cancelChopRangeEditing, filterPredefinedFieldSettings, savePredefinedFieldSettings, syncPredefinedDeleteControls, syncPredefinedFieldSummary, toggleChopRangeEditing } from "./settings-fields.js";
@@ -246,6 +246,10 @@ export function setup() {
   });
 
   els.locationForm.addEventListener("submit", saveLocationPin);
+  els.locationName?.addEventListener("input", () => autofillWaterbodyTypeFromName(els.locationName.value));
+  document.querySelector("#locationWaterbodyType")?.addEventListener("change", () => {
+    ui.locationWaterbodyTypeTouched = true;
+  });
   els.locationGreatLakes?.addEventListener("change", () => {
     if (ui.activeLocationPickerMode !== "launch") ui.locationGreatLakesOverrideTouched = true;
   });
@@ -303,6 +307,16 @@ export function setup() {
   els.importDatabaseButton?.addEventListener("click", () => els.importDatabaseInput?.click());
 
   els.importDatabaseInput?.addEventListener("change", importArchive);
+
+  els.importDatabaseUrlButton?.addEventListener("click", () => {
+    els.importArchiveUrlDialog?.showModal();
+    requestAnimationFrame(() => els.importArchiveUrlInput?.focus());
+  });
+
+  els.importArchiveUrlForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void importArchiveFromUrl(els.importArchiveUrlInput?.value || "");
+  });
 
   els.photoQueueInput.addEventListener("change", addPhotosToQueue);
 

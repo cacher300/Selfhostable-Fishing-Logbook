@@ -10,6 +10,7 @@ import { protectedFetch } from "./app-config.js";
 import { logbookRevision } from "./app-state.js";
 import { exclusive, replaceState } from "./store.js";
 import { renderAll } from "./dashboard.js";
+import QRCode from "qrcode";
 
 const POLL_MS = 1500;
 
@@ -23,7 +24,7 @@ const PHASES = {
 };
 
 const CONFLICT_KINDS = {
-  "edited-both": "Changed on this computer and on another device.",
+  "edited-both": "Changed on both devices.",
   "deleted-here": "Deleted on this computer but changed on another device, so it was kept.",
   "deleted-elsewhere": "Deleted on another device but changed on this computer, so it was kept.",
 };
@@ -34,6 +35,7 @@ let seenSyncAt = null;
 let pollTimer = 0;
 let actionInProgress = false;
 let pairing = null;
+let pairingQr = "";
 let pairingTimer = 0;
 
 async function syncRequest(url, { method = "GET", body } = {}) {
@@ -87,6 +89,38 @@ export function syncResultText(result) {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${result.pendingTransfers ? ` ${PENDING_TEXT}` : ""}`;
 }
 
+function syncChangeText(change) {
+  if (change.action === "added") return `Added ${change.record}`;
+  if (change.action === "removed") return `Removed ${change.record}`;
+  if (change.action === "reordered") return `Reordered ${change.record}: ${(change.fields || []).join("; ")}`;
+  return `Updated ${change.record}: ${(change.fields || []).join("; ")}`;
+}
+
+function syncChangeGroup(title, changes) {
+  return html`<div><strong>${title} (${changes.length} entries)</strong>${changes.length
+    ? html`<ul class="logbook-sync-change-list">${joinHtml(changes.map(change => html`<li>${syncChangeText(change)}</li>`))}</ul>`
+    : html`<p>No logbook changes.</p>`}</div>`;
+}
+
+function syncMediaGroup(title, count, files) {
+  return html`<div><strong>${title} (${count})</strong>${files?.length
+    ? html`<ul class="logbook-sync-change-list">${joinHtml(files.map(file => html`<li>${file}</li>`))}</ul>`
+    : html`<p>${count ? "File names are unavailable for this sync." : "No files transferred."}</p>`}</div>`;
+}
+
+function changeSummaryHtml(result) {
+  if (!result) return "";
+  const { sent = [], received = [] } = result.changeSummary || {};
+  return html`<div class="logbook-sync-change-summary">
+    <strong>Latest sync change summary</strong>
+    ${result.waiting ? html`<p>Waiting for another device to share its latest copy. Any work completed before waiting is listed below.</p>` : !result.changeSummary ? html`<p>Detailed changes will appear after the next sync.</p>` : ""}
+    ${syncMediaGroup("Photos/videos sent", Number(result.uploadedMedia || 0), result.uploadedFiles)}
+    ${syncMediaGroup("Photos/videos received", Number(result.downloadedMedia || 0), result.downloadedFiles)}
+    ${!result.changeSummary ? "" : syncChangeGroup("Sent to the shared logbook", sent)}
+    ${!result.changeSummary ? "" : syncChangeGroup("Applied to this computer", received)}
+  </div>`;
+}
+
 function joinNames(names) {
   if (names.length <= 1) return names[0] || "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -94,7 +128,7 @@ function joinNames(names) {
 
 export function syncWaitingText(names) {
   const who = names?.length ? joinNames(names) : "your other device";
-  return `Waiting for ${who} to share the latest changes. The website keeps changes for about a day, so choose Sync now in Logbook Sync on ${who} to send them again, then Sync now here. Changes made here are kept and will sync then.`;
+  return `Waiting for ${who} to sync first. Click Sync now on ${who}, then here. Changes here stay saved and will sync too. Online changes are kept for about a day.`;
 }
 
 export function conflictValueText(conflict, side) {
@@ -134,6 +168,7 @@ function summaryHtml(current) {
   if (messages.length) {
     rows.push(html`<ul class="logbook-sync-messages">${joinHtml(messages.map((message) => html`<li>${message}</li>`))}</ul>`);
   }
+  rows.push(changeSummaryHtml(current.lastResult));
   return joinHtml(rows);
 }
 
@@ -164,14 +199,14 @@ function conflictsHtml(conflicts) {
   return html`
     <div class="logbook-sync-conflicts-header">
       <strong>${plural(conflicts.length, "change")} to review</strong>
-      <span>Both versions were changed. Sync kept one; you can switch to the other.</span>
+      <span>Choose the version you want to keep.</span>
       ${conflicts.length > 1 ? html`<button class="button secondary" type="button" data-sync-dismiss-all>Accept all</button>` : ""}
     </div>
     ${joinHtml([...conflicts].reverse().map(conflictHtml))}
   `;
 }
 
-function devicesHtml(payload) {
+function devicesHtml(payload, actionsDisabled = false) {
   const devices = payload?.devices || [];
   if (!devices.length) return html`<p>No devices.</p>`;
   const usage = payload.usage || {};
@@ -188,7 +223,7 @@ function devicesHtml(payload) {
             <strong>${device.name}${device.current ? " (this computer)" : ""}</strong>
             <span>${device.platform}${device.lastSeenAt ? ` · last seen ${formatWhen(device.lastSeenAt)}` : ""}${device.upToDate === false ? " · has not received the latest changes" : ""}</span>
           </div>
-          ${device.current ? "" : html`<button class="button secondary" type="button" data-sync-remove-device="${device.id}" data-sync-device-name="${device.name}">Remove</button>`}
+          ${device.current ? "" : html`<button class="button secondary" type="button" data-sync-remove-device="${device.id}" data-sync-device-name="${device.name}" ${actionsDisabled ? "disabled" : ""}>Remove</button>`}
         </li>
       `))}
     </ul>
@@ -200,22 +235,39 @@ function renderPairing() {
   if (!syncEls.pairing) return;
   if (!pairing) {
     syncEls.pairing.hidden = true;
+    pairingQr = "";
+    syncEls.pairing.dataset.pairingCode = "";
     setHtml(syncEls.pairing, "");
     return;
   }
   const remaining = Math.max(0, Math.round((new Date(pairing.expiresAt).getTime() - Date.now()) / 1000));
   if (!remaining) {
     pairing = null;
+    pairingQr = "";
     clearInterval(pairingTimer);
     renderPairing();
     return;
   }
   syncEls.pairing.hidden = false;
+  const expiryText = `Expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}.`;
+  const existingExpiry = syncEls.pairing.querySelector("[data-pairing-expires]");
+  if (syncEls.pairing.dataset.pairingCode === pairing.code && existingExpiry) {
+    existingExpiry.textContent = expiryText;
+    return;
+  }
   setHtml(syncEls.pairing, html`
-    <p>On your phone or other computer, open Logbook Sync, choose Join, and enter this code:</p>
-    <output class="logbook-sync-code" aria-label="Pairing code">${pairing.code}</output>
-    <span>Expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}. It can be used once. After the other device has joined, choose Sync now here to send it your photos and receive its changes, then Sync now on that device.</span>
+    <p>On Mobile, tap Scan QR code. On Desktop, enter the code:</p>
+    <div class="logbook-sync-pairing-methods">
+      <div class="logbook-sync-pairing-code">
+        <span>Pairing code</span>
+        <output class="logbook-sync-code" aria-label="Pairing code">${pairing.code}</output>
+      </div>
+      ${pairingQr ? html`<img class="logbook-sync-pairing-qr" src="${pairingQr}" alt="QR code for pairing code" />` : ""}
+    </div>
+    <span><span data-pairing-expires>${expiryText}</span> Use it once.</span>
+    <span>After it joins, click Sync now here, then on the new device.</span>
   `);
+  syncEls.pairing.dataset.pairingCode = pairing.code;
 }
 
 function render() {
@@ -231,12 +283,15 @@ function render() {
   setHtml(syncEls.summary, summaryHtml(current));
   setHtml(syncEls.conflicts, conflictsHtml(current.conflicts));
   const busy = Boolean(current.running);
-  syncEls.syncNowButton.disabled = busy || actionInProgress;
+  const actionsDisabled = busy || actionInProgress;
+  syncEls.syncNowButton.disabled = actionsDisabled;
   syncEls.syncNowButton.classList.toggle("is-loading", busy);
   syncEls.syncNowButton.setAttribute("aria-busy", String(busy));
-  for (const button of [syncEls.useRemoteButton, syncEls.useLocalButton]) {
-    if (button) button.disabled = busy || actionInProgress;
+  for (const button of [syncEls.pairButton, syncEls.disconnectButton, syncEls.useRemoteButton, syncEls.useLocalButton]) {
+    if (button) button.disabled = actionsDisabled;
   }
+  syncEls.conflicts?.querySelectorAll("button").forEach(button => { button.disabled = actionsDisabled; });
+  syncEls.devices?.querySelectorAll("[data-sync-remove-device]").forEach(button => { button.disabled = actionsDisabled; });
 }
 
 async function refreshLogbook() {
@@ -312,14 +367,14 @@ async function createVault() {
   await runAction(async () => {
     setSyncMessage("Creating your synced logbook…");
     await applyStatus(await syncRequest("/api/sync/create", { method: "POST", body: { deviceName: deviceName() } }));
-    setSyncMessage("Your synced logbook is ready. Choose Add a device to connect your phone or another computer.", "success");
+    setSyncMessage("Sync is ready. Click Add a device to connect another device.", "success");
   }, syncEls.createButton);
 }
 
 async function joinVault() {
   const code = syncEls.codeInput?.value.trim() || "";
   if (!code) {
-    setSyncMessage("Enter the pairing code shown on your other device.", "error");
+    setSyncMessage("Enter the code shown on your other device.", "error");
     syncEls.codeInput?.focus();
     return;
   }
@@ -329,13 +384,21 @@ async function joinVault() {
     setSyncMessage("Joining…");
     await applyStatus(await syncRequest("/api/sync/pair", { method: "POST", body: { code, deviceName: deviceName(), strategy } }));
     if (syncEls.codeInput) syncEls.codeInput.value = "";
-    setSyncMessage("Connected. Your logbooks are syncing now; after this, choose Sync now whenever you want to sync.", "success");
+    setSyncMessage("Connected. Click Sync now on both devices to share changes.", "success");
   }, syncEls.joinButton);
 }
 
 async function showPairingCode() {
   await runAction(async () => {
     pairing = await syncRequest("/api/sync/pairing-code", { method: "POST", body: {} });
+    pairingQr = "";
+    try {
+      const svg = await QRCode.toString(pairing.code, { type: "svg", errorCorrectionLevel: "M", margin: 3, width: 192 });
+      pairingQr = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    } catch (error) {
+      pairingQr = "";
+      console.error("Pairing QR code could not be generated", error);
+    }
     // Creating the code started a sync on the server that shares this
     // computer's copy with the joining device.
     clearInterval(pairingTimer);
@@ -350,7 +413,7 @@ async function loadDevices() {
   if (!syncEls.devices || !syncStatus?.connected) return;
   setHtml(syncEls.devices, html`<p>Loading devices…</p>`);
   try {
-    setHtml(syncEls.devices, devicesHtml(await syncRequest("/api/sync/devices")));
+    setHtml(syncEls.devices, devicesHtml(await syncRequest("/api/sync/devices"), Boolean(syncStatus?.running) || actionInProgress));
   } catch (error) {
     setHtml(syncEls.devices, html`<p class="logbook-sync-error">${error.message}</p>`);
   }
@@ -370,6 +433,7 @@ async function disconnect() {
   await runAction(async () => {
     const result = await syncRequest("/api/sync/disconnect", { method: "POST", body: {} });
     pairing = null;
+    pairingQr = "";
     clearInterval(pairingTimer);
     renderPairing();
     await applyStatus(result);
@@ -396,7 +460,7 @@ async function resolveConflict(conflictId) {
   await runAction(async () => {
     await applyStatus(await syncRequest("/api/sync/conflicts/resolve", { method: "POST", body: { id: conflictId } }));
     await refreshLogbook();
-    setSyncMessage("Switched to the other version.", "success");
+    setSyncMessage("Choice saved and syncing now. Tap Sync now on your other devices to receive it.", "success");
   });
 }
 

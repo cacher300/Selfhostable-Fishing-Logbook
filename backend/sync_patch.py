@@ -22,6 +22,7 @@ and must produce the same digests; change both together.
 from __future__ import annotations
 
 import json
+import re
 import zlib
 from copy import deepcopy
 from typing import Any
@@ -29,6 +30,7 @@ from typing import Any
 from .sync_merge import _is_id_list, json_equal
 
 SAFE_INTEGER = 2**53
+MISSING = object()
 
 
 class PatchError(ValueError):
@@ -42,6 +44,121 @@ def diff(old: dict, new: dict) -> list[dict]:
     changes: list[dict] = []
     _diff(old, new, [], changes)
     return changes
+
+
+_RECORD_NAMES = {
+    "trips": "Trip", "catches": "Catch", "lostFish": "Lost fish", "gearUsed": "Setup line",
+    "expeditions": "Expedition", "spots": "Fishing spot", "drifts": "Drift", "locations": "Waterbody",
+    "launches": "Launch", "people": "Person", "lures": "Lure", "flashers": "Flasher", "reels": "Reel",
+    "rods": "Rod", "rodReelCombos": "Rod/reel combo", "experiments": "Experiment", "variants": "Variant",
+    "mediaInbox": "Queued item",
+}
+_COLLECTION_PLURALS = {
+    "trips": "Trips", "catches": "Catches", "lostFish": "Lost fish", "gearUsed": "Setup lines",
+    "expeditions": "Expeditions", "spots": "Fishing spots", "drifts": "Drifts", "locations": "Waterbodies",
+    "launches": "Launches", "people": "People", "lures": "Lures", "flashers": "Flashers", "reels": "Reels",
+    "rods": "Rods", "rodReelCombos": "Rod/reel combos", "experiments": "Experiments", "variants": "Variants",
+    "mediaInbox": "Queued items",
+}
+_LABEL_FIELDS = ("title", "name", "species", "lineLabel", "label", "text", "date", "startDate")
+
+
+def _at_path(document: Any, path: list) -> Any:
+    value = document
+    for segment in path:
+        if isinstance(segment, str):
+            if not isinstance(value, dict) or segment not in value:
+                return MISSING
+            value = value[segment]
+        else:
+            item_id = segment.get("id") if isinstance(segment, dict) else None
+            if not isinstance(value, list) or not isinstance(item_id, str):
+                return MISSING
+            value = next((item for item in value if isinstance(item, dict) and item.get("id") == item_id), MISSING)
+            if value is MISSING:
+                return MISSING
+    return value
+
+
+def _humanize(value: str) -> str:
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", value).replace("_", " ")
+
+
+def _record_label(collection: str, item: Any, fallback_id: str = "") -> str:
+    name = next((item.get(field) for field in _LABEL_FIELDS if isinstance(item, dict) and isinstance(item.get(field), str) and item[field].strip()), None)
+    noun = _RECORD_NAMES.get(collection, _humanize(collection or "Record"))
+    return f"{noun} “{(name or fallback_id[:8]).strip()[:60]}”"
+
+
+def _entity_labels(path: list, before: dict, after: dict) -> list[str]:
+    labels: list[str] = []
+    prefix: list = []
+    collection = ""
+    for segment in path:
+        if isinstance(segment, str):
+            collection = segment
+        else:
+            item = _at_path(before, [*prefix, segment])
+            if item is MISSING:
+                item = _at_path(after, [*prefix, segment])
+            labels.append(_record_label(collection, item, segment.get("id", "")))
+            collection = ""
+        prefix.append(segment)
+    return labels
+
+
+def _display_value(value: Any) -> str:
+    if value is MISSING:
+        return "not set"
+    if value is None:
+        return "empty"
+    if isinstance(value, str):
+        return f"“{value[:97] + '…' if len(value) > 100 else value}”"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded) <= 100:
+        return encoded
+    return f"{len(value)} items" if isinstance(value, list) else "updated object"
+
+
+def summarize_changes(before: dict, after: dict) -> list[dict]:
+    """Summarize changed records and fields for a completed sync result."""
+    groups: dict[tuple[str, str], dict] = {}
+    for change in diff(before, after):
+        path = change["path"]
+        last = path[-1]
+        is_entity = isinstance(last, dict)
+        action = "reordered" if change["op"] == "order" else "removed" if change["op"] == "remove" and is_entity else "added" if change["op"] == "set" and is_entity else "updated"
+        labels = _entity_labels(path, before, after)
+        collection = last if isinstance(last, str) else "records"
+        if labels:
+            record = " › ".join(labels)
+        elif action == "reordered":
+            record = _COLLECTION_PLURALS.get(collection, f"{_humanize(collection)} order")
+        else:
+            record = "Settings" if path[0] == "settings" else "Logbook"
+        fields: list[str] = []
+        if action == "reordered":
+            def names(value: Any) -> str:
+                return ", ".join(_record_label(collection, item, str(item.get("id", "")) if isinstance(item, dict) else "") for item in value) if isinstance(value, list) else "none"
+
+            fields.append(f"order: {names(_at_path(before, path))} → {names(_at_path(after, path))}")
+        elif action == "updated":
+            last_entity = max((index for index, segment in enumerate(path) if isinstance(segment, dict)), default=-1)
+            field_segments = [segment for segment in path[last_entity + 1:] if isinstance(segment, str)]
+            if path[0] == "settings" and not labels:
+                field_segments = field_segments[1:]
+            field = " › ".join(_humanize(item) for item in field_segments) or " › ".join(_humanize(item) for item in path if isinstance(item, str))
+            fields.append(f"{field}: {_display_value(_at_path(before, path))} → {_display_value(_at_path(after, path))}")
+        key = (action, record)
+        if key in groups:
+            groups[key]["fields"].extend(fields)
+        else:
+            groups[key] = {"record": record, "action": action, "fields": fields}
+    return list(groups.values())
 
 
 def _diff(old: Any, new: Any, path: list, changes: list[dict]) -> None:

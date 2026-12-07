@@ -153,24 +153,21 @@ export async function exportArchive() {
   }
 }
 
-export async function importArchive(event) {
-  const input = event.target;
-  const archive = input.files?.[0];
-  input.value = "";
-  if (!archive) return;
-  if (!confirm("Importing an archive replaces the current logbook data and uploaded media. Continue?")) return;
-
-  const button = els.importDatabaseButton;
+async function runArchiveImport(loadArchive) {
   if (databaseImportInProgress) return;
+  const buttons = [els.importDatabaseButton, els.importDatabaseUrlButton].filter(Boolean);
+  let importedSuccessfully = false;
   databaseImportInProgress = true;
-  if (button) button.disabled = true;
-  if (button) {
+  for (const button of buttons) {
+    button.disabled = true;
     button.classList.add("is-loading");
     button.setAttribute("aria-busy", "true");
   }
-  setDatabaseBackupStatus("Importing database and media archive...");
   try {
     if (location.protocol === "file:") throw new Error("Archive import requires the app server to be running.");
+    const archive = await loadArchive();
+    if (!archive) return;
+    setDatabaseBackupStatus("Importing database and media archive...");
     const formData = new FormData();
     formData.append("archive", archive);
     const response = await protectedFetch("/api/archive", { method: "POST", body: formData });
@@ -181,16 +178,59 @@ export async function importArchive(event) {
     replaceState(await refreshed.json(), { revision: refreshed.headers.get("ETag") || "" });
     renderAll();
     setDatabaseBackupStatus("Database and media archive imported.");
+    importedSuccessfully = true;
   } catch (error) {
     console.error("Database import failed", error);
     setDatabaseBackupStatus(error.message || "Database import failed.");
     alert(error.message || "Database import failed.");
   } finally {
     databaseImportInProgress = false;
-    if (button) {
+    for (const button of buttons) {
       button.disabled = false;
       button.classList.remove("is-loading");
       button.setAttribute("aria-busy", "false");
     }
   }
+  return importedSuccessfully;
+}
+
+export async function importArchive(event) {
+  const input = event.target;
+  const archive = input.files?.[0];
+  input.value = "";
+  if (!archive || databaseImportInProgress) return;
+  if (!confirm("Importing an archive replaces the current logbook data and uploaded media. Continue?")) return;
+  return runArchiveImport(async () => archive);
+}
+
+export async function importArchiveFromUrl(value) {
+  if (databaseImportInProgress) return;
+  let url;
+  try {
+    url = new URL(value.trim());
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) {
+      throw new Error("Use a direct HTTP or HTTPS link to a logbook backup.");
+    }
+  } catch (error) {
+    const message = error instanceof Error && error.message.startsWith("Use a direct")
+      ? error.message
+      : "Enter a valid direct link to a logbook backup.";
+    alert(message);
+    return;
+  }
+
+  if (!confirm("Importing an archive replaces the current logbook data and uploaded media. Continue?")) return;
+  els.importArchiveUrlDialog?.close();
+  const imported = await runArchiveImport(async () => {
+    setDatabaseBackupStatus("Downloading logbook archive...");
+    let response;
+    try { response = await fetch(url.href, { credentials: url.origin === location.origin ? "same-origin" : "omit" }); }
+    catch { throw new Error("Could not access this link. Use a direct URL whose host allows browser access."); }
+    if (!response.ok) throw new Error(`Could not download the archive (HTTP ${response.status}).`);
+    const archive = await response.blob();
+    if (!archive.size) throw new Error("The URL returned an empty file.");
+    return new File([archive], "fishing-logbook-import.logbook", { type: archive.type || "application/zip" });
+  });
+  if (imported && els.importArchiveUrlInput) els.importArchiveUrlInput.value = "";
+  return imported;
 }

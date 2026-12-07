@@ -46,13 +46,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from .backend_config import PREVIEW_DIRNAME, UPLOAD_CATEGORIES
+from .backend_config import DEFAULT_LOGBOOK, PREVIEW_DIRNAME, UPLOAD_CATEGORIES
 from .logbook_store import LogbookStorageError, validate_logbook
 from .media_service import referenced_uploads, scrub_private_photo_metadata
 from .shared_trip_archive import ArchiveMedia
 from .storage import RevisionConflict, Storage
 from .sync_client import StaleRevision, SyncClient, SyncRemoteError, Transport, json_bytes, urllib_transport
-from .sync_patch import PatchError, apply_changes, diff, digest
+from .sync_patch import PatchError, apply_changes, diff, digest, summarize_changes
 from .sync_merge import (
     MAX_CONFLICTS,
     SyncMergeError,
@@ -134,6 +134,42 @@ def _remote_document(fetched: dict, base: tuple[int, dict] | None) -> tuple[dict
     if expected_digest is not None and digest(start) != expected_digest:
         raise PatchError("The synced logbook changes led to a different logbook than on the other device.")
     return start, download
+
+
+def _combine_change_entries(*groups: list[dict]) -> list[dict]:
+    combined: dict[tuple[str, str], dict] = {}
+    for entry in (item for group in groups for item in group):
+        key = (str(entry.get("action")), str(entry.get("record")))
+        if key in combined:
+            fields = combined[key]["fields"]
+            fields.extend(field for field in entry.get("fields", []) if field not in fields)
+        else:
+            combined[key] = {**entry, "fields": list(entry.get("fields") or [])}
+    return list(combined.values())
+
+
+def _combine_sync_passes(first: dict, second: dict) -> dict:
+    uploaded_files = sorted(set(first.get("uploadedFiles") or []) | set(second.get("uploadedFiles") or []))
+    downloaded_files = sorted(set(first.get("downloadedFiles") or []) | set(second.get("downloadedFiles") or []))
+    first_summary = first.get("changeSummary") or {}
+    second_summary = second.get("changeSummary") or {}
+    return {
+        **second,
+        "pushed": bool(first.get("pushed") or second.get("pushed")),
+        "pulled": bool(first.get("pulled") or second.get("pulled")),
+        "changed": bool(first.get("changed") or second.get("changed")),
+        "uploadedMedia": len(uploaded_files) or int(first.get("uploadedMedia") or 0) + int(second.get("uploadedMedia") or 0),
+        "downloadedMedia": len(downloaded_files) or int(first.get("downloadedMedia") or 0) + int(second.get("downloadedMedia") or 0),
+        "conflicts": int(first.get("conflicts") or 0) + int(second.get("conflicts") or 0),
+        "upload": second.get("upload") or first.get("upload"),
+        "download": second.get("download") or first.get("download"),
+        "uploadedFiles": uploaded_files,
+        "downloadedFiles": downloaded_files,
+        "changeSummary": {
+            "sent": _combine_change_entries(first_summary.get("sent", []), second_summary.get("sent", [])),
+            "received": _combine_change_entries(first_summary.get("received", []), second_summary.get("received", [])),
+        },
+    }
 
 
 def default_device_name() -> str:
@@ -511,7 +547,8 @@ class LogbookSyncService:
         if for_pairing and result.get("download"):
             # The website only asks a computer that already had the latest revision to share
             # its copy, so after catching up, sync once more to leave one for the joining device.
-            result = self._run_locked(strategy)
+            result = _combine_sync_passes(result, self._run_locked(strategy))
+            self._update_state(lambda state: state.update(lastResult=result) if state.get("token") else None)
         return result
 
     def _activity(self, phase: str, **details: Any) -> None:
@@ -584,6 +621,7 @@ class LogbookSyncService:
         others = any(isinstance(item, dict) and not item.get("current") for item in vault.get("devices") or [])
         uploads = _Uploads(int(limits.get("maxMediaBytes") or 0))
         downloaded = 0
+        downloaded_files: list[str] = []
         # Set when the changes from the website did not fit this computer's copy: download a full copy instead.
         full_copy = False
         for _attempt in range(MAX_ATTEMPTS):
@@ -711,6 +749,7 @@ class LogbookSyncService:
                     # the old base so neither change is lost.
                     continue
                 downloaded += len(media)
+                downloaded_files.extend(f"{item.category}/{item.filename}" for item in media)
             self._write_base(revision, merged)
             saved = present | {(item.category, item.filename) for item in media}
             received = sorted((held - uploads.sent) & saved)
@@ -734,6 +773,12 @@ class LogbookSyncService:
                 "waitingFor": [],
                 # Sync again soon: media are still on their way, or a device is waiting for this computer.
                 "pendingTransfers": bool(missing) or uploads.blocked or share,
+                "uploadedFiles": [f"{category}/{filename}" for category, filename in sorted(uploads.sent)],
+                "downloadedFiles": sorted(downloaded_files),
+                "changeSummary": {
+                    "sent": summarize_changes(remote if remote is not None else DEFAULT_LOGBOOK, merged),
+                    "received": summarize_changes(local, merged),
+                },
                 "missingMedia": sorted([list(key) for key in missing]),
                 "acked": acked,
                 "upload": upload,
@@ -770,6 +815,9 @@ class LogbookSyncService:
             "waiting": True,
             "waitingFor": waiting_for,
             "pendingTransfers": True,
+            "uploadedFiles": [f"{category}/{filename}" for category, filename in sorted(uploads.sent)],
+            "downloadedFiles": [],
+            "changeSummary": {"sent": [], "received": []},
             "missingMedia": sorted([list(key) for key in pending_media]),
         }
         return result, [], [], warnings

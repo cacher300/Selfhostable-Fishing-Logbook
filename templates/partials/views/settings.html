@@ -83,6 +83,7 @@
                 <div class="settings-row database-backup-actions">
                   <button class="button secondary" id="exportDatabaseButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span>Export .logbook</span></button>
                   <button class="button secondary" id="importDatabaseButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span>Import .logbook</span></button>
+                  <button class="button secondary" id="importDatabaseUrlButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span>Import from URL</span></button>
                   <input class="visually-hidden" id="importDatabaseInput" type="file" accept=".logbook,.zip,application/zip" />
                   <span class="database-backup-status" id="databaseBackupStatus" role="status" aria-live="polite"></span>
                 </div>
@@ -90,7 +91,7 @@
               <section class="settings-section logbook-sync-section" aria-labelledby="logbookSyncSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="logbookSyncSettingsHeading">Logbook Sync</h4>
-                  <p>Keep this logbook the same on your computers and the Fishing Logbook mobile app through greatlakestrolling.com. Photos and videos sync too. Nothing syncs on its own: choose Sync now on each device when you want to send and receive changes. The website only passes changes along and deletes them once your other devices have them, or after a day at most; a device that missed them gets them after a device that has them chooses Sync now again.</p>
+                  <p>Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now first on the device where you made it, then on the other device.</p>
                 </div>
                 <div class="logbook-sync">
                   <div class="logbook-sync-setup" id="logbookSyncSetup" hidden>
@@ -101,7 +102,7 @@
                     <div class="logbook-sync-choice">
                       <div>
                         <strong>New synced logbook</strong>
-                        <span>Start syncing this computer's logbook, then add your phone or other computers with a pairing code.</span>
+                        <span>Click Start syncing here. Then connect your other devices.</span>
                       </div>
                       <div class="settings-row database-backup-actions">
                         <button class="button secondary" id="logbookSyncCreateButton" type="button">Start syncing</button>
@@ -110,7 +111,7 @@
                     <div class="logbook-sync-choice">
                       <div>
                         <strong>Join a synced logbook</strong>
-                        <span>On a device that already syncs, choose Add a device and enter the code here.</span>
+                        <span>On the device already syncing, click Add a device. Then enter its code here.</span>
                       </div>
                       <label class="settings-control">
                         <span>Pairing code</span>

@@ -99,6 +99,7 @@ ui.activeLocationPickerLaunchId = "";
 ui.locationGreatLakesOverrideTouched = false;
 ui.locationGreatLakesSavedOverride = undefined;
 ui.locationGreatLakesInitialCoordinatesKey = "";
+ui.locationWaterbodyTypeTouched = false;
 ui.activeTripWeatherData = null;
 ui.activeTripWeatherKey = "";
 ui.weatherPreviewTimer = null;

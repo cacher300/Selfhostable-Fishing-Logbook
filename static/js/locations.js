@@ -31,6 +31,14 @@ function isGreatLakeNameCandidate(value) {
   return !name || GREAT_LAKE_NAME_CANDIDATES.some(lake => lake.toLowerCase().startsWith(name));
 }
 
+export function autofillWaterbodyTypeFromName(value) {
+  if (ui.activeLocationPickerMode === "launch" || ui.locationWaterbodyTypeTouched) return;
+  const matches = String(value || "").match(/\b(lake|pond|river)\b/gi);
+  const inferredType = matches?.[matches.length - 1]?.toLowerCase();
+  const typeSelect = document.querySelector("#locationWaterbodyType");
+  if (inferredType && typeSelect) typeSelect.value = inferredType;
+}
+
 function updateLocationManagerCardSpans() {
   const list = els.locationManagerList;
   if (!list) return;
@@ -285,9 +293,16 @@ function locationCoordinatesKey(coordinates) {
 export function setLocationFormCoordinates(coordinates) {
   els.locationLatitude.value = coordinates?.latitude ?? "";
   els.locationLongitude.value = coordinates?.longitude ?? "";
-  if (ui.activeLocationPickerMode !== "launch" && !ui.activeLocationPickerLocationId && isUsableCoordinates(coordinates)) {
+  if (ui.activeLocationPickerMode !== "launch" && isUsableCoordinates(coordinates)) {
     const detectedLake = greatLakeNameAt(coordinates);
-    if (detectedLake && isGreatLakeNameCandidate(els.locationName.value)) els.locationName.value = detectedLake;
+    if (detectedLake) {
+      if (!ui.locationWaterbodyTypeTouched) {
+        document.querySelector("#locationWaterbodyType").value = "lake";
+      }
+      if (!ui.activeLocationPickerLocationId && isGreatLakeNameCandidate(els.locationName.value)) {
+        els.locationName.value = detectedLake;
+      }
+    }
   }
   if (ui.activeLocationPickerMode !== "launch" && !ui.locationGreatLakesOverrideTouched) {
     if (locationCoordinatesKey(coordinates) !== ui.locationGreatLakesInitialCoordinatesKey) {
@@ -548,6 +563,7 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
     typeSelect.value = type;
   }
   ui.locationGreatLakesOverrideTouched = false;
+  ui.locationWaterbodyTypeTouched = false;
   ui.locationGreatLakesSavedOverride = typeof location?.greatLakesOverride === "boolean"
     ? location.greatLakesOverride
     : undefined;

@@ -1313,6 +1313,20 @@
   gap: 8px;
 }
 
+.logbook-sync-change-summary,
+.logbook-sync-change-summary > div {
+  display: grid;
+  gap: 6px;
+}
+
+.logbook-sync-change-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .logbook-sync p,
 .logbook-sync-messages {
   margin: 0;
@@ -1353,6 +1367,31 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   user-select: all;
+}
+
+.logbook-sync-pairing-methods {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.logbook-sync-pairing-code {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.logbook-sync-pairing-qr {
+  display: block;
+  flex: 0 0 176px;
+  width: 176px;
+  height: 176px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
 }
 
 .logbook-sync-conflicts {
