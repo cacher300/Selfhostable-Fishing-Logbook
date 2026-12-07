@@ -39,6 +39,21 @@ assert.equal(bead.spoonSize, "");
 assert.match(bead.name, /10mm/);
 assert.equal(lureFromDraft({ type: "Spoon", beadSize: "10mm" }).beadSize, "");
 
+assert.deepEqual(lureFromDraft({ id: "live", type: "Live Bait", name: " Emerald Shiner ", brand: "Unsaved", glow: true }),
+  { id: "live", type: "Live Bait", name: "Emerald Shiner" });
+assert.throws(() => lureFromDraft({ type: "Dead Bait", name: "  " }), /Enter the bait species/);
+const priorBait = { id: "dead", type: "Dead Bait", name: "Shiner", sourceNote: "Keep imported fields" };
+assert.deepEqual(lureFromDraft({ ...priorBait, name: "Emerald Shiner" }, { existing: priorBait }),
+  { ...priorBait, name: "Emerald Shiner" });
+
+const roeBag = { id: "roe", type: "Roe Bag", name: "Rainbow Trout", color: "Pink", roeBagStyle: "Floating", roeBagSize: "Small" };
+assert.deepEqual(lureFromDraft({ ...roeBag, name: " Rainbow Trout ", brand: "Unsaved", glow: true }), roeBag);
+assert.deepEqual(lureFromDraft({ ...roeBag, roeBagStyle: "Standard", roeBagSize: "Large" }, { existing: { ...roeBag, sourceNote: "Preserved" } }),
+  { ...roeBag, roeBagStyle: "Standard", roeBagSize: "Large", sourceNote: "Preserved" });
+assert.throws(() => lureFromDraft({ ...roeBag, name: "" }), /Enter the bait species/);
+assert.throws(() => lureFromDraft({ ...roeBag, roeBagStyle: "Sinking" }), /Floating or Standard/);
+assert.throws(() => lureFromDraft({ ...roeBag, roeBagSize: "Huge" }), /Small, Medium, or Large/);
+
 const flyRod = rodFromDraft({ type: "Fly", flyWeight: "8", pieces: "4", shortName: "  8wt  " });
 assert.equal(flyRod.shortName, "8wt");
 assert.equal(flyRod.flyWeight, "8");

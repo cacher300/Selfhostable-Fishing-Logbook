@@ -18,7 +18,7 @@ import { addCatchRow, addLostFishRow, addTripGearRow, expandAndRevealTripRow, im
 import { deleteActiveTrip, saveTrip, saveTripAsDraft } from "./trip-save.js";
 import { autofillCatchesFromPhotoQueue } from "./photo-queue-autofill.js";
 import { renderLurePreview, restoreTripDialogAfterInlineGear } from "./gear-pickers.js";
-import { deleteCombo, deleteFlasher, deleteLure, deleteReel, deleteRod, openComboDialog, openFlasherDialog, openLureDialog, openReelDialog, openRodDialog, saveCombo, saveFlasher, saveLure, saveReel, saveRod, updateFlyGearVisibility, updateLureDivingDepthField, updateMonoBackingVisibility } from "./gear-dialogs.js";
+import { deleteCombo, deleteFlasher, deleteLure, deleteReel, deleteRod, openComboDialog, openFlasherDialog, openLureDialog, openReelDialog, openRodDialog, saveCombo, saveFlasher, saveLure, saveReel, saveRod, updateFlyGearVisibility, updateLureFields, updateMonoBackingVisibility } from "./gear-dialogs.js";
 import { clearGearFilter, closeGearFilterSuggestions, openGearFilterSuggestions, updateGearFilter, updateGearLureTypeFilter, updateGearLureSubtypeFilter } from "./gear-inventory.js";
 import { renderFishMap, renderTripSummaryMap, saveMapBathymetryPreference, syncMapPageBathymetryOverlay, syncMapPageChartOverlay } from "./maps.js";
 import { openTripShareStudio } from "./trip-sharing.js";
@@ -322,7 +322,7 @@ export function setup() {
 
   els.lureForm.addEventListener("submit", saveLure);
 
-  document.querySelector("#lureType").addEventListener("change", updateLureDivingDepthField);
+  document.querySelector("#lureType").addEventListener("change", updateLureFields);
 
   document.querySelector("#rodType").addEventListener("change", updateFlyGearVisibility);
 

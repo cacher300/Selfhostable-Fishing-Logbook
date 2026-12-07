@@ -7,6 +7,7 @@ import { comboName, gearDisplayName, gearPhotos } from "./gear-core.js";
 import { rodTypeMatchesMethod } from "./rod-method.js";
 import { openLurePicker } from "./lure-picker.js";
 import { isFlyFishingTrip } from "./form-utils.js";
+import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
 
 const RIGGING_DETAILS_LABELS = new Map([
   ["jighead", "Jighead weight"],
@@ -57,7 +58,8 @@ export function renderLurePreview(row) {
     return;
   }
   const image = gearPhotos(lure).length ? mediaMarkup(gearPhotos(lure)[0], "", { download: false }) : "";
-  const details = [lure.type, lure.brand, lure.color].filter(Boolean).join(" / ");
+  const details = isRoeBag(lure.type) ? [lure.type, lure.color, lure.roeBagStyle, lure.roeBagSize].filter(Boolean).join(" / ")
+    : isBaitLureType(lure.type) ? lure.type : [lure.type, lure.brand, lure.color].filter(Boolean).join(" / ");
   setHtml(preview, html`
     <button class="lure-preview-card" type="button" data-preview-lure-id="${lure.id}" aria-label="Open preview for ${lure.name || "lure"}">
       ${image}
@@ -150,7 +152,8 @@ export function savedLureTypes(select) {
 }
 
 export function gearPickerLabel(item, fallback) {
-  return [item?.name || fallback, item?.color].filter(Boolean).join(" - ");
+  if (isRoeBag(item?.type)) return lureNameWithBaitType(item) || fallback;
+  return [item?.name || fallback, isBaitLureType(item?.type) ? "" : item?.color].filter(Boolean).join(" - ");
 }
 
 function gearPickerMedia(source, type) {
@@ -217,7 +220,7 @@ export function renderGearPicker(select, type) {
       ${pickerMedia && !hasPhoto ? html`<span class="gear-picker-trigger-media">${pickerMedia}</span>` : ""}
       <span class="gear-picker-trigger-copy">
         <strong>${selected ? gearPickerLabel(selected, placeholder) : placeholder}</strong>
-        ${selected ? html`<small>${[selected.type, selected.brand].filter(Boolean).join(" / ") || "Saved gear"}</small>` : ""}
+        ${selected ? html`<small>${[selected.type, isBaitLureType(selected.type) ? "" : selected.brand].filter(Boolean).join(" / ") || "Saved gear"}</small>` : ""}
       </span>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
     `);
@@ -267,7 +270,7 @@ export function enhanceGearSelect(select, type) {
 
 export function populateLureSelect(select, selectedId = "") {
   setHtml(select, html`<option value="">Select lure</option>${joinHtml(luresForPicker(select).map((lure) => {
-    const label = [lure.name, lure.color].filter(Boolean).join(" - ");
+    const label = isBaitLureType(lure.type) ? lureNameWithBaitType(lure) : [lure.name, lure.color].filter(Boolean).join(" - ");
     return html`<option value="${lure.id}" ${lure.id === selectedId ? "selected" : ""}>${label}</option>`;
   }), "")}`);
   enhanceGearSelect(select, "lure");

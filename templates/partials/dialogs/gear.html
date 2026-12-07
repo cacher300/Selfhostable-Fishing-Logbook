@@ -113,13 +113,22 @@
         <input type="hidden" id="editingLureId" />
         <div class="form-grid one-column">
           <label>
-            <span>Lure name (leave blank for autoname)</span>
-            <input id="lureName" type="text" placeholder="Blue/Silver Little Cleo" />
-          </label>
-          <label>
             <span>Type</span>
             <select id="lureType"></select>
           </label>
+          <label>
+            <span id="lureNameLabel">Lure name (leave blank for autoname)</span>
+            <input id="lureName" type="text" placeholder="Blue/Silver Little Cleo" />
+          </label>
+          <label id="lureColorField">
+            <span>Color</span>
+            <input id="lureColor" type="text" placeholder="Blue/Silver" />
+          </label>
+          <fieldset id="lureRoeBagFields" class="form-grid one-column hidden" disabled>
+            <label><span>Style</span><select id="lureRoeBagStyle"><option value="">Select style</option><option>Floating</option><option>Standard</option></select></label>
+            <label><span>Size</span><select id="lureRoeBagSize"><option value="">Select size</option><option>Small</option><option>Medium</option><option>Large</option></select></label>
+          </fieldset>
+        <fieldset id="lureTackleFields" class="form-grid one-column">
           <label id="lureDivingDepthField" class="hidden">
             <span>Diving depth</span>
             <input id="lureDivingDepth" type="text" placeholder="8–12 ft" />
@@ -158,10 +167,6 @@
             <input id="lureModel" type="text" placeholder="Model name" />
           </label>
           <label>
-            <span>Color</span>
-            <input id="lureColor" type="text" placeholder="Blue/Silver" />
-          </label>
-          <label>
             <span>Lure weight</span>
             <input id="lureWeight" type="text" placeholder="1/2 oz" />
           </label>
@@ -184,6 +189,7 @@
             <span>Notes</span>
             <textarea id="lureNotes" rows="3"></textarea>
           </label>
+        </fieldset>
         </div>
         <div class="dialog-actions end-only">
           <button class="button danger hidden" id="deleteLureButton" type="button">Delete</button>

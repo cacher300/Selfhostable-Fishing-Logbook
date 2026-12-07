@@ -159,6 +159,46 @@ test("lure type comparisons optionally drill into a selected type's recorded sub
   assert.ok(!drill.splits.some(split => split.id === "lureSubtype"));
 });
 
+test("roe bags compare species, colors, styles and sizes without reporting unrelated tackle fields", () => {
+  const b = book(trip("roe-trip", {
+    gearUsed: [line("a", "a", "07:00", "09:00"), line("b", "b", "07:00", "09:00")],
+    catches: [{ setupLineId: "a", quantity: 3 }, { setupLineId: "b" }],
+  }));
+  b.lures = [
+    { id: "a", name: "Trout", type: "Roe Bag", color: "Pink", roeBagStyle: "Floating", roeBagSize: "Small", brand: "Stale", glow: true },
+    { id: "b", name: "Salmon", type: "Roe Bag", color: "Orange", roeBagStyle: "Standard", roeBagSize: "Large" },
+  ];
+  const rows = (report, opts, scope) => run(b, report, opts, scope).rows.map(r => [r.name, r.values.fish]).sort();
+  assert.deepEqual(rows("lureType", { lureSubtypeType: "Roe Bag" }), [["Salmon", 1], ["Trout", 3]]);
+  assert.deepEqual(rows("lureColor"), [["Orange", 1], ["Pink", 3]]);
+  assert.deepEqual(rows("roeBagStyle"), [["Floating", 3], ["Standard", 1]]);
+  assert.deepEqual(rows("lureSize"), [["Large Roe Bag", 1], ["Small Roe Bag", 3]]);
+  assert.deepEqual(rows("lureBrand"), []);
+  assert.deepEqual(rows("lureGlow"), []);
+  assert.deepEqual(rows("lureType", {}, { lureColor: "Pink" }), [["Roe Bag", 3]]);
+});
+
+test("bait uses species breakdowns within each type without merging matching names or reporting tackle specs", () => {
+  const b = book(trip("bait-trip", {
+    gearUsed: [line("live", "live", "07:00", "09:00"), line("dead", "dead", "07:00", "09:00"), line("worm", "worm", "07:00", "09:00")],
+    catches: [{ setupLineId: "live", quantity: 3 }, { setupLineId: "dead", quantity: 2 }, { setupLineId: "worm" }],
+  }));
+  b.lures = [
+    { id: "live", name: "Minnow", type: "Live Bait", weight: "1 oz", color: "Gold", glow: true },
+    { id: "dead", name: "Minnow", type: "Dead Bait" },
+    { id: "worm", name: "Nightcrawler", type: "Live Bait" },
+  ];
+  assert.deepEqual(statsLureSubtypeTypes(b), ["Dead Bait", "Live Bait"]);
+  const rows = (report, opts, scope) => run(b, report, opts, scope).rows.map(r => [r.name, r.values.fish]).sort();
+  assert.deepEqual(rows("lureType"), [["Dead Bait", 2], ["Live Bait", 4]]);
+  assert.deepEqual(rows("lureType", { lureSubtypeType: "Live Bait" }), [["Minnow", 3], ["Nightcrawler", 1]]);
+  assert.deepEqual(rows("lureType", { lureSubtypeType: "Dead Bait" }), [["Minnow", 2]]);
+  assert.deepEqual(statsFilterOptions(b).lure, ["Minnow (Dead Bait)", "Minnow (Live Bait)", "Nightcrawler (Live Bait)"]);
+  assert.deepEqual(rows("lure", {}, { lure: "Minnow (Dead Bait)" }), [["Minnow (Dead Bait)", 2]]);
+  assert.deepEqual(rows("lureWeight"), []);
+  assert.deepEqual(rows("lureGlow"), []);
+});
+
 test("Weather labels are consistent across filters and reports", () => {
   const basic = buildBasicStats(book(trip("weather",{weather:"Rain"})),{},today);
   assert.equal(filterLabels.weather,"Weather");

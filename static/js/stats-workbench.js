@@ -3,6 +3,7 @@ import { els } from "./app-elements.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { StatsActivityHeatmap } from "./stats-heatmap.js";
+import { isBaitLureType } from "./bait-lures.js";
 import { genderComparison } from "./gender-comparison.js";
 import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
@@ -650,7 +651,9 @@ function renderComparison(m, hideEmpty) {
   currentPie = selectedView === "pie" && m.compareOptions.length ? pieData : null;
   const formats = chartNames;
   setHtml(byId("workViews"),joinHtml(views.map(v => tab(formats[v],v,selectedView === v,"view"))));
-  byId("workReportTitle").textContent = m.active.id === "lureType" && ui.activeStatsLureSubtypeType ? `${ui.activeStatsLureSubtypeType} subtypes` : m.active.label;
+  const subtypeType = ui.activeStatsLureSubtypeType;
+  byId("workReportTitle").textContent = m.active.id === "lureType" && subtypeType
+    ? `${subtypeType} ${isBaitLureType(subtypeType) ? "species" : "subtypes"}` : m.active.label;
   byId("statsCompareNote").textContent = m.note;
   byId("statsCompareNote").hidden = !m.note;
   const rows = comparisonRows(m,hideEmpty);

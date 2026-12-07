@@ -1,6 +1,7 @@
 import { catalog, clock, colorFamilies, contextFor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, waterbodyTypeLabel, windowEdges } from "./stats-dimensions.js";
 import { convertUnitValue } from "./measurement-conversion.js";
 import { calendarDate, dateKey, datePresets, hourLabel, inDateRange, monthName, shortDate, statsDateWindow, statsMonthNames, weekdayName } from "./stats-calendar.js";
+import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
 
 const options = values => [...new Set(values.map(text).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 export const statsLureSubtypeTypes = book => options((book.lures || []).filter(lure => lureSubtypeValue(lure)).map(lure => lure.type));
@@ -51,15 +52,16 @@ export function reportForMethod(method) {
 }
 export function statsFilterOptions(book) {
   const ts = book.trips || [], c = contextFor(book);
+  const lures = book.lures || [];
   return {
     method: usedStatsMethods(ts),
     targetSpecies: options([...(book.species || []), ...ts.map(t => t.targetSpecies)]),
     species: options([...(book.species || []), ...ts.flatMap(t => [...(t.catches || []).map(r => r.species), ...(t.lostFish || []).map(r => r.possibleSpecies || r.species)])]).filter(x => x !== "Anything"),
     location: options([...(book.locations || []).map(l => l.name), ...ts.map(t => waterbody(t, c))]),
     launch: options(ts.map(t => launch(t, c))), person: options([...(book.people || []), ...ts.flatMap(t => t.people || [])].map(p => p.name)),
-    lure: options((book.lures || []).map(l => l.name)), flasher: options((book.flashers || []).map(l => l.name)),
-    lureColor: options((book.lures || []).flatMap(l => colorFamilies(l.color, l))).filter(x => x !== "Other"),
-    lureType: options((book.lures || []).map(l => l.type)),
+    lure: options(lures.map(lureNameWithBaitType)), flasher: options((book.flashers || []).map(l => l.name)),
+    lureColor: options(lures.filter(l => !isBaitLureType(l.type) || isRoeBag(l.type)).flatMap(l => colorFamilies(l.color, l))).filter(x => x !== "Other"),
+    lureType: options(lures.map(l => l.type)),
     waterClarity: options([...(book.waterClarities || []).map(choice), ...ts.map(t => t.waterClarity)]),
     weather: options([...(book.weatherTypes || []).map(choice), ...ts.map(t => t.weather)]),
     month: [...statsMonthNames], rating: ["Bad", "Mediocre", "Good", "Outstanding"]

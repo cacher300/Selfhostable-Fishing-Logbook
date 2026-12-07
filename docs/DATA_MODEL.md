@@ -207,6 +207,10 @@ Reels may contain multiple line-history records. The desktop reel editor edits t
 
 Gear media is stored in `media[]`; `heroMediaId` selects a featured item.
 
+Live Bait and Dead Bait use the same `lures[]` records and `lureId` references as other lures. The Species field is stored in `name` so existing archives and pickers can read it. The bait editor needs only type and species. Stats separates live and dead bait even when they share a species; in Advanced Stats, choose **Lure type** and select either bait type under **Show subtypes for** to compare species within that type.
+
+Roe Bag also stores species in `name`, with `color`, optional `roeBagStyle` (Floating or Standard), and optional `roeBagSize` (Small, Medium, or Large). Both clients expose only these details. Stats supports its species breakdown, color, lure size, and Roe bag style comparisons. Blank style/size means unrecorded; existing v2 archives remain valid.
+
 ## Media Reference and Sidecar
 
 Embedded media references use `id`, `category`, and `filename`, with optional `name`, `caption`, `mediaType`, `mimeType`, `previewFilename`, `coordinates`, and `captureTime`. The sidecar stores upload metadata. Runtime URLs are derived from the category and filename and are not saved in the logbook.

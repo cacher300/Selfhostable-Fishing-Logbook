@@ -6,6 +6,7 @@ import { isVideoMedia, mediaMarkup, mediaReferenceKey, originalMediaUrl } from "
 import { fishCount } from "./dashboard.js";
 import { getValue } from "./trip-editor.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
+import { lureNameWithBaitType } from "./bait-lures.js";
 
 
 export function gearPhotos(item) {
@@ -98,7 +99,7 @@ export function comboName(id) {
 
 export function lureName(id) {
   if (!id) return "";
-  return state.lures.find((lure) => lure.id === id)?.name || "";
+  return lureNameWithBaitType(state.lures.find((lure) => lure.id === id));
 }
 
 export function flasherName(id) {

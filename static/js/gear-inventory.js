@@ -9,6 +9,7 @@ import { activeLineEntry, comboName, gearDisplayName, gearPhotos, lineSummary, r
 import { isFlyLure, savedLureTypes } from "./gear-pickers.js";
 import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { gearPerformanceStats } from "./leaderboard.js";
+import { isBaitLureType, isRoeBag } from "./bait-lures.js";
 
 export function renderInventoryTable(container, headers, rows, emptyText) {
   if (!container) return;
@@ -353,15 +354,16 @@ export function renderLineTracker() {
 
 export function renderBaitInventory() {
   const rows = state.lures.filter((lure) => !isFlyLure(lure)).map((lure) => {
+    const bait = isBaitLureType(lure.type);
     return inventoryRow("lure", lure, [
       inventoryThumb(lure),
       html`<button class="inventory-gear-preview-link" type="button" data-inventory-lure-id="${lure.id}" aria-label="Open preview for ${lure.name || "lure"}">${lure.name || "-"}</button>`,
       ...gearUsageCells("lure", lure.id),
-      String(lure.type || "-"),
-      String(lure.brand || "-"),
-      String(lure.model || "-"),
-      String(lure.color || "-"),
-      String(lure.quantityAvailable === "" || lure.quantityAvailable === null || lure.quantityAvailable === undefined ? "-" : lure.quantityAvailable),
+      [lure.type, ...(isRoeBag(lure.type) ? [lure.roeBagStyle, lure.roeBagSize] : [])].filter(Boolean).join(" / ") || "-",
+      String(!bait && lure.brand || "-"),
+      String(!bait && lure.model || "-"),
+      String((!bait || isRoeBag(lure.type)) && lure.color || "-"),
+      String(bait || lure.quantityAvailable === "" || lure.quantityAvailable === null || lure.quantityAvailable === undefined ? "-" : lure.quantityAvailable),
       html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${lure.id}">Edit</button>`
     ]);
   });

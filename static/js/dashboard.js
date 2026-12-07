@@ -14,6 +14,7 @@ import { populateTripExpeditionSelect, renderExpeditions } from "./expeditions.j
 import { mergePeople, tripIntent, tripRatingClass, tripRatingLabel, tripRatingValue } from "./trip-editor.js";
 import { updateAllRowSummaries } from "./trip-rows.js";
 import { flasherName, lureName } from "./gear-core.js";
+import { lureNameWithBaitType, lureTypeChoices } from "./bait-lures.js";
 import { renderGearLibrary } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { statsMonthNames } from "./stats-calendar.js";
@@ -411,7 +412,7 @@ export function renderStatsMethodFilter() {
     html`<option value="${item}" ${item === activeStatsFilters.launch ? "selected" : ""}>${item}</option>`
   )), ""));
 
-  const lures = ["All lures", ...state.lures.map((lure) => lure.name).filter(Boolean)];
+  const lures = ["All lures", ...state.lures.map(lureNameWithBaitType).filter(Boolean)];
   if (!lures.includes(activeStatsFilters.lure)) activeStatsFilters.lure = "All lures";
   setHtml(els.statsLureFilter, joinHtml(lures.map((item) => (
     html`<option value="${item}" ${item === activeStatsFilters.lure ? "selected" : ""}>${item}</option>`
@@ -636,7 +637,7 @@ export function renderSelectOptions() {
   populateOptionSelect(document.querySelector("#method"), methods, "Select method");
   populateOptionSelect(document.querySelector("#waterClarity"), optionLabels("waterClarities"), "Select water clarity");
   populateOptionSelect(document.querySelector("#weather"), optionLabels("weatherTypes"), "Select weather");
-  populateOptionSelect(document.querySelector("#lureType"), state.lureTypes, "Select lure type");
+  populateOptionSelect(document.querySelector("#lureType"), lureTypeChoices(state.lureTypes), "Select lure type");
   populateOptionSelect(document.querySelector("#flasherType"), state.flasherTypes, "Select flasher type");
   populateOptionSelect(document.querySelector("#lureBladeType"), optionLabels("lureBladeTypes"), "Select blade type");
   populateOptionSelect(document.querySelector("#lureSpoonSize"), optionLabels("lureSpoonSizes"), "Select spoon size");

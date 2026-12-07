@@ -6,6 +6,7 @@ import { resolveTripLineRecord } from "./trolling-spread.js";
 import { personName } from "./stats.js";
 import { inDateRange, statsDateWindow } from "./stats-calendar.js";
 import { colorFamilies } from "./stats-dimensions.js";
+import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
 
 const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat(undefined, { month: "long" });
 
@@ -36,8 +37,8 @@ export function tripHasPerson(trip, person) {
 
 function lureMatchesStatsFilters(lureId) {
   const lure = lureId ? state.lures.find((item) => item.id === lureId) : null;
-  return (activeStatsFilters.lure === "All lures" || lure?.name === activeStatsFilters.lure)
-    && (!activeStatsFilters.lureColor || activeStatsFilters.lureColor.startsWith("All ") || (!!lure && colorFamilies(lure.color, lure).includes(activeStatsFilters.lureColor)))
+  return (activeStatsFilters.lure === "All lures" || lureNameWithBaitType(lure) === activeStatsFilters.lure)
+    && (!activeStatsFilters.lureColor || activeStatsFilters.lureColor.startsWith("All ") || (!!lure && (!isBaitLureType(lure.type) || isRoeBag(lure.type)) && colorFamilies(lure.color, lure).includes(activeStatsFilters.lureColor)))
     && (!activeStatsFilters.lureType || activeStatsFilters.lureType.startsWith("All ") || lure?.type === activeStatsFilters.lureType);
 }
 

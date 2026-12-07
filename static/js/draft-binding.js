@@ -414,6 +414,7 @@ export function handleTripDraftControlEvent(event) {
 const gearBindingsById = new Map([
   ["lureName", "name"], ["lureType", "type"], ["lureDivingDepth", "divingDepth"], ["lureBladeType", "bladeType"],
   ["lureSpoonSize", "spoonSize"], ["lureBeadSize", "beadSize"], ["lureBeadMaterial", "beadMaterial"], ["lureBeadFinish", "beadFinish"], ["lureMeatRigType", "meatRigType"], ["lureSoftPlasticType", "softPlasticType"],
+  ["lureRoeBagStyle", "roeBagStyle"], ["lureRoeBagSize", "roeBagSize"],
   ["flyCategory", "flyCategory"], ["flyPattern", "flyPattern"], ["flyHookSize", "flyHookSize"], ["lureBrand", "brand"],
   ["lureModel", "model"], ["lureColor", "color"], ["lureWeight", "weight"], ["lureQuantityAvailable", "quantityAvailable"],
   ["lureGlow", "glow"], ["lureNotes", "notes"],

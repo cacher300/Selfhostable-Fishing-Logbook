@@ -387,6 +387,14 @@
         "softPlasticType": {
           "type": "string"
         },
+        "roeBagStyle": {
+          "type": "string",
+          "enum": ["", "Floating", "Standard"]
+        },
+        "roeBagSize": {
+          "type": "string",
+          "enum": ["", "Small", "Medium", "Large"]
+        },
         "beadSize": {
           "type": "string"
         },

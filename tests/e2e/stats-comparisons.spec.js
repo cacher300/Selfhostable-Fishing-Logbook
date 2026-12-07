@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, resetLogbook, stubExternalApis } = require("./helpers");
+const { freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
 
 function trollingTrip(id, date, clarity, lines, catches, lostFish = []) {
   return {
@@ -160,6 +160,87 @@ test.describe("stats comparisons", () => {
     await select.selectOption("");
     await expect(results).toContainText("Soft Plastic");
     await expect(results).toContainText("Meat Rig");
+  });
+
+  test("older logbooks can save species-only live and dead bait and compare them in Stats", async ({ page }) => {
+    await resetLogbook(page, await freshLogbook(page, { lureTypes: ["Spoon"] }));
+    await stubExternalApis(page);
+    await page.goto("/gear");
+    const dialog = page.locator("#lureDialog");
+    const type = dialog.getByRole("combobox", { name: "Type", exact: true });
+    const species = dialog.getByLabel("Species", { exact: true });
+    const add = page.getByRole("button", { name: "New Lure", exact: true });
+    const save = dialog.getByRole("button", { name: "Save Lure" });
+    await add.click();
+    await dialog.getByLabel("Brand", { exact: true }).fill("Unsaved label");
+    await type.selectOption("Live Bait");
+    await expect(species).toBeVisible();
+    await expect(dialog.getByLabel("Brand", { exact: true })).toBeHidden();
+    await expect(dialog.getByLabel("Lure image")).toBeHidden();
+    await expect(dialog.getByRole("textbox")).toHaveCount(1);
+    await expect(species).toHaveJSProperty("required", true);
+    await species.fill("Emerald Shiner");
+    await save.click();
+    await expect(dialog).toBeHidden();
+    await add.click();
+    await type.selectOption("Dead Bait");
+    await species.fill("Alewife");
+    await save.click();
+    await expect(dialog).toBeHidden();
+    const book = await readLogbook(page);
+    const [live, dead] = book.lures;
+    expect(live).toEqual({ id: live.id, type: "Live Bait", name: "Emerald Shiner" });
+    expect(dead).toEqual({ id: dead.id, type: "Dead Bait", name: "Alewife" });
+
+    await resetLogbook(page, { ...book, trips: [trollingTrip("bait-trip", "2025-07-01", "Clear", [
+      { id: "live-line", lureId: live.id, startTime: "08:00", endTime: "12:00" },
+      { id: "dead-line", lureId: dead.id, startTime: "08:00", endTime: "12:00" },
+    ], [{ id: "first", setupLineId: "live-line", quantity: 3 }, { id: "second", setupLineId: "dead-line" }])] });
+    await page.goto("/stats?tab=advanced&compare=lureType");
+    const results = page.locator("#comparisonBuilderTable");
+    await expect(results).toContainText("Live Bait");
+    await expect(results).toContainText("Dead Bait");
+    const breakdown = page.getByLabel("Show subtypes for");
+    await breakdown.selectOption("Live Bait");
+    await expect(page.locator("#workReportTitle")).toHaveText("Live Bait species");
+    await expect(results).toContainText("Emerald Shiner");
+    await expect(results).not.toContainText("Alewife");
+    await breakdown.selectOption("Dead Bait");
+    await expect(page.locator("#workReportTitle")).toHaveText("Dead Bait species");
+    await expect(results).toContainText("Alewife");
+    await expect(results).not.toContainText("Emerald Shiner");
+  });
+
+  test("roe bags save only their four details and compare species, style and size", async ({ page }) => {
+    await resetLogbook(page, await freshLogbook(page, { lureTypes: ["Spoon"] }));
+    await stubExternalApis(page);
+    await page.goto("/gear");
+    const dialog = page.locator("#lureDialog");
+    await page.getByRole("button", { name: "New Lure", exact: true }).click();
+    await dialog.getByRole("combobox", { name: "Type", exact: true }).selectOption("Roe Bag");
+    await expect(dialog.getByRole("textbox")).toHaveCount(2);
+    await expect(dialog.getByRole("combobox", { name: "Style", exact: true }).locator("option")).toHaveText(["Select style", "Floating", "Standard"]);
+    await expect(dialog.getByRole("combobox", { name: "Size", exact: true }).locator("option")).toHaveText(["Select size", "Small", "Medium", "Large"]);
+    await dialog.getByRole("textbox", { name: "Species", exact: true }).fill("Rainbow Trout");
+    await dialog.getByRole("textbox", { name: "Color", exact: true }).fill("Pink");
+    await dialog.getByRole("combobox", { name: "Style", exact: true }).selectOption("Floating");
+    await dialog.getByRole("combobox", { name: "Size", exact: true }).selectOption("Small");
+    await dialog.getByRole("button", { name: "Save Lure", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const book = await readLogbook(page);
+    const [roe] = book.lures;
+    expect(roe).toEqual({ id: roe.id, type: "Roe Bag", name: "Rainbow Trout", color: "Pink", roeBagStyle: "Floating", roeBagSize: "Small" });
+    await resetLogbook(page, { ...book, trips: [trollingTrip("roe-trip", "2025-07-01", "Clear", [
+      { id: "roe-line", lureId: roe.id, startTime: "08:00", endTime: "12:00" }
+    ], [{ id: "fish", setupLineId: "roe-line", quantity: 3 }])] });
+    await page.goto("/stats?tab=advanced&compare=lureType");
+    await page.getByLabel("Show subtypes for").selectOption("Roe Bag");
+    await expect(page.locator("#workReportTitle")).toHaveText("Roe Bag species");
+    await expect(page.locator("#comparisonBuilderTable")).toContainText("Rainbow Trout");
+    await page.locator("#statsCompareBySelect").selectOption("roeBagStyle");
+    await expect(page.locator("#comparisonBuilderTable")).toContainText("Floating");
+    await page.locator("#statsCompareBySelect").selectOption("lureSize");
+    await expect(page.locator("#comparisonBuilderTable")).toContainText("Small Roe Bag");
   });
 
   test("comparison controls align when help text wraps", async ({ page }) => {

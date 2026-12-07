@@ -240,7 +240,7 @@ if (!desktopOnly) {
       ['tripGroup("launch","Trips & places","Area")', 'tripGroup("launch","Trips & places","Launch")'],
     ],
   };
-  for (const name of ["catch-gender.js", "measurement-conversion.js", "probe-catch-depths.js", "probe-catch-depths.d.ts", "stats-dimensions.js", "stats-dimensions.d.ts", "stats-calendar.js", "stats-calendar.d.ts", "stats-workbench-model.js", "stats-workbench-model.d.ts", "experiments-model.js", "experiments-model.d.ts", "people-stats.js", "people-stats.d.ts", "leader-strength.js", "leader-strength.d.ts", "waterbody-types.js", "waterbody-types.d.ts"]) {
+  for (const name of ["bait-lures.js", "bait-lures.d.ts", "catch-gender.js", "measurement-conversion.js", "probe-catch-depths.js", "probe-catch-depths.d.ts", "stats-dimensions.js", "stats-dimensions.d.ts", "stats-calendar.js", "stats-calendar.d.ts", "stats-workbench-model.js", "stats-workbench-model.d.ts", "experiments-model.js", "experiments-model.d.ts", "people-stats.js", "people-stats.d.ts", "leader-strength.js", "leader-strength.d.ts", "waterbody-types.js", "waterbody-types.d.ts"]) {
     let source = await fs.readFile(path.join(root, "static", "js", name), "utf8");
     for (const [desktopLabel, mobileLabel] of mobileLaunchLabels[name] || []) {
       source = source.replace(desktopLabel, mobileLabel);

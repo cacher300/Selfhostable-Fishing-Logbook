@@ -2,6 +2,7 @@ import { convertUnitValue } from "./measurement-conversion.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
 import { catchGender, catchGenderLabels } from "./catch-gender.js";
 import { waterbodyTypes } from "./waterbody-types.js";
+import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
 
 export const text = value => String(value ?? "").trim();
 const waveChop = value => text(value).replace(/(^|\s)(\S)/gu, (_, space, letter) => space + letter.toLocaleUpperCase());
@@ -33,6 +34,7 @@ function band(value, step, unit) {
 }
 const both = (a, b, join = " + ") => a && b ? `${a}${join}${b}` : "";
 export function lureSubtypeField(type) {
+  if (isBaitLureType(type)) return "name";
   switch (text(type).toLowerCase()) {
     case "soft plastic": return "softPlasticType";
     case "fly": return "flyCategory";
@@ -51,6 +53,11 @@ export const ratingName = value => ["", "Bad", "Mediocre", "Good", "Outstanding"
 export const contextFor = book => {
   const byId = items => new Map((items || []).map(item => [item.id, item]));
   const maps = Object.fromEntries(["lures", "flashers", "expeditions", "spots", "drifts", "people", "rods", "reels", "rodReelCombos", "locations"].map(key => [key, byId(book[key])]));
+  // A lure converted to bait may retain tackle metadata for a later edit.
+  for (const [id, lure] of maps.lures) if (isBaitLureType(lure.type)) maps.lures.set(id, {
+    id, type: lure.type, name: lure.name,
+    ...(isRoeBag(lure.type) ? { color: lure.color, roeBagStyle: lure.roeBagStyle, roeBagSize: lure.roeBagSize } : {})
+  });
   const locationsByName = new Map();
   for (const location of book.locations || []) {
     const name = text(location.name).toLowerCase();
@@ -60,6 +67,7 @@ export const contextFor = book => {
   const label = (key,id) => {
     const item = maps[key]?.get(id);
     if (!item) return "";
+    if (key === "lures") return lureNameWithBaitType(item);
     if (key === "rods" || key === "reels") return equipment(item);
     if (key === "rodReelCombos") {
       const reel = maps.reels.get(item.reelId);
@@ -229,14 +237,15 @@ const trolling = ["Trolling"], depthMethods = ["Trolling", "Jigging", "Drifting"
 const leadcorePresentations = new Set(["outside board", "inside board", "chute rod", "flatline-leadcore", "flatline"]);
 add("Gear & rigs", "line", [
   ["leaderStrength", "Leader strength", (t, r) => leaderStrengthLabel(r.leaderStrengthLb)],
-  ["lure", "Lure head-to-head", (t, r, c) => gear(r, c).name],
+  ["lure", "Lure head-to-head", (t, r, c) => c.label("lures", r.lureId)],
   ["lureColor", "Lure color", (t, r, c) => gear(r, c).color],
   ["lureColorFamily", "Color family", (t, r, c) => colorFamilies(gear(r, c).color, gear(r, c))],
   ["lureType", "Lure type", (t, r, c) => gear(r, c).type],
   ["lureSubtype", "Lure subtype", (t, r, c) => lureSubtype(gear(r, c))],
-  ["lureSize", "Lure size", (t, r, c) => { const l = gear(r, c); return both(l.spoonSize || l.beadSize || l.weight, l.type || "lure", " "); }],
+  ["lureSize", "Lure size", (t, r, c) => { const l = gear(r, c); return both(l.roeBagSize || l.spoonSize || l.beadSize || l.weight, l.type || "lure", " "); }],
+  ["roeBagStyle", "Roe bag style", (t, r, c) => { const l = gear(r, c); return isRoeBag(l.type) ? l.roeBagStyle : ""; }],
   ["lureWeight", "Lure weight", (t, r, c) => tackleWeight(gear(r, c).weight)],
-  ["lureGlow", "Glow vs. non-glow", (t, r, c) => { const l = gear(r, c); return !l.id ? "" : l.glow || /glow|lumi/i.test(l.color) ? "Glow" : "Non-glow"; }],
+  ["lureGlow", "Glow vs. non-glow", (t, r, c) => { const l = gear(r, c); return !l.id || isBaitLureType(l.type) ? "" : l.glow || /glow|lumi/i.test(l.color) ? "Glow" : "Non-glow"; }],
   ["lureBrand", "Brand", (t, r, c) => gear(r, c).brand], ["bladeType", "Blade type", (t, r, c) => gear(r, c).bladeType],
   ["rigging", "Rigging", (t, r) => r.rigging], ["rod", "Rod / combo", (t, r, c) => c.label("rodReelCombos", r.comboId) || c.label("rods", r.rodId)],
   ["rodType", "Rod type", (t, r, c) => rod(r, c)?.type], ["rodPower", "Rod power", (t, r, c) => rod(r, c)?.power],

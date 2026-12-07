@@ -14,6 +14,7 @@ import { activeLineEntry, baitStats, comboName, duplicateMatchesSource, gearDisp
 import { populateFlasherSelect, populateLureSelect, populateReelSelect, populateRodSelect, prepareInlineGearDialog, renderFlasherPreview, renderLurePreview } from "./gear-pickers.js";
 import { comboFromDraft, flasherFromDraft, lureFromDraft, reelFromDraft, rodFromDraft } from "./gear-draft.js";
 import { applyGearDraftBindings, createGearDraft, setGearDraftContext, updateGearLineEntry } from "./draft-binding.js";
+import { isBaitLureType, isRoeBag, lureTypeChoices } from "./bait-lures.js";
 
 
 export function renderLineRows(lines = []) {
@@ -305,7 +306,7 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   els.lureForm.reset();
   ui.pendingLureImage = null;
   renderQueuedGearImage("lure");
-  populateOptionSelect(document.querySelector("#lureType"), state.lureTypes, "Select lure type");
+  populateOptionSelect(document.querySelector("#lureType"), lureTypeChoices(state.lureTypes, lure?.type || initialType), "Select lure type");
   populateOptionSelect(document.querySelector("#lureBladeType"), optionLabels("lureBladeTypes"), "Select blade type");
   populateOptionSelect(document.querySelector("#lureSpoonSize"), optionLabels("lureSpoonSizes"), "Select spoon size");
   populateOptionSelect(document.querySelector("#lureBeadSize"), [...new Set([...optionLabels("lureBeadSizes"), ...(lure?.beadSize ? [lure.beadSize] : [])])], "Select bead size");
@@ -326,6 +327,8 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
     beadFinish: lure?.beadFinish || "",
     meatRigType: lure?.meatRigType || "",
     softPlasticType: lure?.softPlasticType || "",
+    roeBagStyle: lure?.roeBagStyle || "",
+    roeBagSize: lure?.roeBagSize || "",
     flyCategory: lure?.flyCategory || "",
     flyPattern: lure?.flyPattern || "",
     flyHookSize: lure?.flyHookSize || "",
@@ -353,10 +356,12 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   setValue("lureBeadFinish", lure?.beadFinish || "");
   setValue("lureMeatRigType", lure?.meatRigType || "");
   setValue("lureSoftPlasticType", lure?.softPlasticType || "");
+  setValue("lureRoeBagStyle", lure?.roeBagStyle || "");
+  setValue("lureRoeBagSize", lure?.roeBagSize || "");
   setValue("flyCategory", lure?.flyCategory || "");
   setValue("flyPattern", lure?.flyPattern || "");
   setValue("flyHookSize", lure?.flyHookSize || "");
-  updateLureDivingDepthField();
+  updateLureFields();
   setValue("lureBrand", lure?.brand || "");
   setValue("lureModel", lure?.model || "");
   setValue("lureColor", lure?.color || "");
@@ -379,14 +384,14 @@ export function openLureInfoDialog(lure, pendingRowId = "") {
   if (!lure) return;
   prepareInlineGearDialog("lureInfo", pendingRowId);
   const stats = baitStats("lure", lure.id);
+  const bait = isBaitLureType(lure.type);
   const hasDivingDepth = ["crankbait", "jerkbait"].includes(lure.type?.toLowerCase());
   const hasBladeType = isBladeLureType(lure.type);
   const hasSpoonSize = isSpoonType(lure.type);
   const hasBeadSize = isBeadType(lure.type);
   const hasMeatRigType = isMeatRigType(lure.type);
   const hasSoftPlasticType = isSoftPlasticType(lure.type);
-  const details = [
-    ["Type", lure.type],
+  const tackleDetails = [
     ["Diving depth", hasDivingDepth ? lure.divingDepth : ""],
     ["Blade type", hasBladeType ? lure.bladeType : ""],
     ["Spoon size", hasSpoonSize ? lure.spoonSize : ""],
@@ -401,7 +406,11 @@ export function openLureInfoDialog(lure, pendingRowId = "") {
     ["Color", lure.color],
     ["Lure weight", lure.weight],
     ["Quantity owned", lure.quantityAvailable],
-    ["Glow", lure.glow ? "Yes" : "No"],
+    ["Glow", lure.glow ? "Yes" : "No"]
+  ];
+  const details = [
+    ["Type", lure.type],
+    ...(isRoeBag(lure.type) ? [["Color", lure.color], ["Style", lure.roeBagStyle], ["Size", lure.roeBagSize]] : bait ? [] : tackleDetails),
     ["Fish lost", stats.lost],
     ["Trips used", stats.trips],
     ["Last used", stats.lastUsed]
@@ -415,13 +424,27 @@ export function openLureInfoDialog(lure, pendingRowId = "") {
         <div><dt>${label}</dt><dd>${String(value)}</dd></div>
       `), "")}
     </dl>
-    ${lure.notes ? html`<div class="lure-info-notes"><strong>Notes</strong><p>${lure.notes}</p></div>` : ""}
+    ${!bait && lure.notes ? html`<div class="lure-info-notes"><strong>Notes</strong><p>${lure.notes}</p></div>` : ""}
   `);
   els.lureInfoDialog.showModal();
 }
 
-export function updateLureDivingDepthField() {
+export function updateLureFields() {
   const lureType = getValue("lureType");
+  const bait = isBaitLureType(lureType);
+  const roeBag = isRoeBag(lureType);
+  const roeFields = document.querySelector("#lureRoeBagFields");
+  roeFields.classList.toggle("hidden", !roeBag);
+  roeFields.disabled = !roeBag;
+  document.querySelector("#lureColorField").classList.toggle("hidden", bait && !roeBag);
+  document.querySelector("#lureColor").disabled = bait && !roeBag;
+  const tackleFields = document.querySelector("#lureTackleFields");
+  const name = document.querySelector("#lureName");
+  tackleFields.classList.toggle("hidden", bait);
+  tackleFields.disabled = bait;
+  document.querySelector("#lureNameLabel").textContent = bait ? "Species" : "Lure name (leave blank for autoname)";
+  name.placeholder = bait ? "e.g. Emerald Shiner" : "Blue/Silver Little Cleo";
+  name.required = bait;
   const hasDivingDepth = ["crankbait", "jerkbait"].includes(lureType.toLowerCase());
   const fly = lureType.toLowerCase() === "fly";
   document.querySelector("#lureDivingDepthField").classList.toggle("hidden", !hasDivingDepth);
@@ -634,7 +657,7 @@ export async function saveLure(event) {
     const context = gearDraftContext();
     const editingId = context.editingId || "";
     const existing = state.lures.find((item) => item.id === editingId);
-    await appendUploadedGearMedia("lure", "lures");
+    if (!isBaitLureType(ui.gearDraft?.type)) await appendUploadedGearMedia("lure", "lures");
     const lure = lureFromDraft({
       ...(ui.gearDraft || {}),
       id: editingId || ui.gearDraft?.id || ""

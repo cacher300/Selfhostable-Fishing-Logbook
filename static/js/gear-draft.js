@@ -1,5 +1,6 @@
 ﻿import { createId } from "./app-defaults.js";
 import { activeLineEntry, generatedLureName, increasedQuantity, mergeLineHistory } from "./gear-core.js";
+import { baitLureRecord, isBaitLureType } from "./bait-lures.js";
 
 const text = (value) => String(value ?? "").trim();
 const lower = (value) => text(value).toLowerCase();
@@ -138,10 +139,12 @@ function lineHistoryFromDraft(lines = [], existingEntries = []) {
 export function lureFromDraft(draft = {}, context = {}) {
   const existing = context.existing || null;
   const type = text(draft.type);
+  const id = text(draft.id) || text(context.editingId) || createId();
+  if (isBaitLureType(type)) return baitLureRecord({ ...draft, id, type }, existing);
   const lure = {
     ...(existing || {}),
     ...draft,
-    id: text(draft.id) || text(context.editingId) || createId(),
+    id,
     name: text(draft.name),
     type,
     divingDepth: ["crankbait", "jerkbait"].includes(lower(type)) ? text(draft.divingDepth) : "",
