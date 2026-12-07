@@ -140,6 +140,28 @@ class SyncClient:
             "POST", "/pairings/claim", json_body={"code": code, "deviceName": device_name, "platform": platform}, ok=(201,)
         )
 
+    def create_account_vault(self, device_name: str, platform: str = "desktop") -> dict:
+        return self._json(
+            "POST", "/accounts/vaults", json_body={"deviceName": device_name, "platform": platform}, ok=(201,)
+        )
+
+    def connect_account_device(self, device_name: str, platform: str = "desktop") -> dict:
+        return self._json(
+            "POST", "/accounts/devices", json_body={"deviceName": device_name, "platform": platform}, ok=(201,)
+        )
+
+    def claim_account_pairing(self, code: str, device_name: str, platform: str = "desktop") -> dict:
+        return self._json(
+            "POST", "/accounts/pairings/claim",
+            json_body={"code": code, "deviceName": device_name, "platform": platform}, ok=(201,)
+        )
+
+    def claim_legacy_vault(self, device_token: str) -> dict:
+        return self._json(
+            "POST", "/accounts/vault/claim", json_body={"confirm": True},
+            headers={"X-Sync-Device": device_token},
+        )
+
     def status(self) -> dict:
         return self._json("GET", "/status")
 

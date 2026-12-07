@@ -37,6 +37,10 @@ let actionInProgress = false;
 let pairing = null;
 let pairingQr = "";
 let pairingTimer = 0;
+let accountFlow = null;
+let accountPollTimer = 0;
+let accountStatus = null;
+let accountMessage = "";
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -273,6 +277,7 @@ function renderPairing() {
 function render() {
   const current = syncStatus;
   if (!syncEls.setup || !current) return;
+  renderAccount();
   const connected = Boolean(current.connected);
   syncEls.setup.hidden = connected;
   syncEls.connected.hidden = !connected;
@@ -292,6 +297,123 @@ function render() {
   }
   syncEls.conflicts?.querySelectorAll("button").forEach(button => { button.disabled = actionsDisabled; });
   syncEls.devices?.querySelectorAll("[data-sync-remove-device]").forEach(button => { button.disabled = actionsDisabled; });
+}
+
+function renderAccount() {
+  const signedIn = Boolean(accountStatus?.signedIn);
+  const connected = Boolean(syncStatus?.connected);
+  if (syncEls.accountStatus) {
+    syncEls.accountStatus.textContent = accountMessage || (signedIn
+      ? `Signed in${accountStatus.account?.username ? ` as ${accountStatus.account.username}` : ""}. Local logbook data stays here until you connect it.`
+      : accountStatus?.message || "Not signed in. Your local logbook remains available.");
+  }
+  if (syncEls.accountSignInButton) syncEls.accountSignInButton.hidden = signedIn;
+  if (syncEls.accountSignOutButton) syncEls.accountSignOutButton.hidden = !signedIn;
+  if (syncEls.accountConnectButton) syncEls.accountConnectButton.hidden = !signedIn || connected;
+  if (syncEls.accountClaimButton) syncEls.accountClaimButton.hidden = !signedIn || !connected || Boolean(syncStatus?.accountOwned);
+  if (syncEls.accountVerification) {
+    syncEls.accountVerification.hidden = !accountFlow;
+    if (accountFlow) {
+      setHtml(syncEls.accountVerification, html`
+        <p>Open the Great Lakes Trolling sign-in page and approve this computer. The code expires in ${Math.max(0, Math.ceil((accountFlow.expiresAt - Date.now()) / 1000))} seconds.</p>
+        <p>Code: <strong>${accountFlow.userCode}</strong></p>
+        <a href="${accountFlow.verificationUrl}" target="_blank" rel="noopener noreferrer">Open sign-in page</a>
+      `);
+    }
+  }
+}
+
+async function loadAccountStatus() {
+  try {
+    accountStatus = await syncRequest("/api/sync/account");
+    accountMessage = accountStatus.message || "";
+  } catch (error) {
+    accountStatus = { signedIn: false };
+    accountMessage = `Account status is unavailable: ${error.message}`;
+  }
+  render();
+}
+
+async function pollAccountSignin() {
+  if (!accountFlow) return;
+  if (Date.now() >= accountFlow.expiresAt) {
+    accountFlow = null;
+    accountMessage = "The sign-in request expired. Start again to sign in.";
+    render();
+    return;
+  }
+  try {
+    const result = await syncRequest("/api/sync/account/device-token", {
+      method: "POST",
+      body: { deviceCode: accountFlow.deviceCode },
+    });
+    if (result.status === "authorization_pending") {
+      accountPollTimer = setTimeout(pollAccountSignin, accountFlow.interval * 1000);
+      return;
+    }
+    accountFlow = null;
+    clearTimeout(accountPollTimer);
+    accountStatus = { signedIn: true, account: result.account };
+    accountMessage = `Signed in${result.account?.username ? ` as ${result.account.username}` : ""}. No local logbook data was uploaded.`;
+  } catch (error) {
+    accountFlow = null;
+    clearTimeout(accountPollTimer);
+    accountMessage = error.message || "Account sign-in failed.";
+  }
+  render();
+}
+
+async function startAccountSignin() {
+  await runAction(async () => {
+    const flow = await syncRequest("/api/sync/account/device-authorization", { method: "POST", body: {} });
+    const verification = new URL(flow.verificationUri, syncStatus?.serverUrl || location.origin);
+    verification.searchParams.set("user_code", flow.userCode);
+    accountFlow = {
+      deviceCode: flow.deviceCode,
+      userCode: flow.userCode,
+      verificationUrl: verification.toString(),
+      interval: Number(flow.interval) || 5,
+      expiresAt: Date.now() + Number(flow.expiresIn || 600) * 1000,
+    };
+    accountMessage = "Waiting for approval in the sign-in page.";
+    render();
+    accountPollTimer = setTimeout(pollAccountSignin, accountFlow.interval * 1000);
+  }, syncEls.accountSignInButton);
+}
+
+async function connectAccountLogbook() {
+  if (!confirm("Connect this computer's local logbook to the signed-in account? This may upload or merge records and photos. The sync relay is temporary storage, not a backup.")) return;
+  const strategy = document.querySelector("input[name='logbookSyncJoinStrategy']:checked")?.value || "merge";
+  await runAction(async () => {
+    const result = await syncRequest("/api/sync/account/connect", {
+      method: "POST",
+      body: { deviceName: deviceName(), strategy },
+    });
+    accountMessage = result.createdVault
+      ? "Account logbook created; this computer's local data is being uploaded."
+      : "Connected to the account logbook. Review the sync result before connecting other devices.";
+    await applyStatus(result);
+  }, syncEls.accountConnectButton);
+}
+
+async function claimLegacyLogbook() {
+  if (!confirm("Assign this existing synced logbook to your account? This is permanent. Its revision and local data remain intact.")) return;
+  await runAction(async () => {
+    await syncRequest("/api/sync/account/claim", { method: "POST", body: {} });
+    accountMessage = "This synced logbook is now owned by your account.";
+    await loadStatus();
+  }, syncEls.accountClaimButton);
+}
+
+async function signOutAccount() {
+  if (!confirm("Sign out and disconnect this computer from sync? Local logbook data will remain on this computer.")) return;
+  await runAction(async () => {
+    const result = await syncRequest("/api/sync/account/logout", { method: "POST", body: {} });
+    accountStatus = { signedIn: false };
+    accountMessage = result.warning || "Signed out. Local logbook data remains saved.";
+    await loadStatus();
+    render();
+  }, syncEls.accountSignOutButton);
 }
 
 async function refreshLogbook() {
@@ -364,6 +486,7 @@ function deviceName() {
 }
 
 async function createVault() {
+  if (!confirm("Start syncing this computer's local logbook and photos to the sync relay? The relay is temporary storage, not a backup.")) return;
   await runAction(async () => {
     setSyncMessage("Creating your synced logbook…");
     await applyStatus(await syncRequest("/api/sync/create", { method: "POST", body: { deviceName: deviceName() } }));
@@ -379,7 +502,10 @@ async function joinVault() {
     return;
   }
   const strategy = document.querySelector("input[name='logbookSyncJoinStrategy']:checked")?.value || "merge";
-  if (strategy === "use-remote" && !confirm("Replace this computer's logbook with the synced logbook? Records only on this computer will be removed.")) return;
+  const prompt = strategy === "use-remote"
+    ? "Replace this computer's logbook with the synced logbook? Records only on this computer will be removed."
+    : "Merge this computer's local logbook with the synced logbook? Records and photos may be transferred.";
+  if (!confirm(prompt)) return;
   await runAction(async () => {
     setSyncMessage("Joining…");
     await applyStatus(await syncRequest("/api/sync/pair", { method: "POST", body: { code, deviceName: deviceName(), strategy } }));
@@ -485,8 +611,18 @@ export function setup() {
     useRemoteButton: document.querySelector("#logbookSyncUseRemoteButton"),
     useLocalButton: document.querySelector("#logbookSyncUseLocalButton"),
     status: document.querySelector("#logbookSyncStatus"),
+    accountStatus: document.querySelector("#logbookAccountStatus"),
+    accountSignInButton: document.querySelector("#logbookAccountSignInButton"),
+    accountSignOutButton: document.querySelector("#logbookAccountSignOutButton"),
+    accountConnectButton: document.querySelector("#logbookAccountConnectButton"),
+    accountClaimButton: document.querySelector("#logbookAccountClaimButton"),
+    accountVerification: document.querySelector("#logbookAccountVerification"),
   });
 
+  syncEls.accountSignInButton?.addEventListener("click", startAccountSignin);
+  syncEls.accountSignOutButton?.addEventListener("click", signOutAccount);
+  syncEls.accountConnectButton?.addEventListener("click", connectAccountLogbook);
+  syncEls.accountClaimButton?.addEventListener("click", claimLegacyLogbook);
   syncEls.createButton?.addEventListener("click", createVault);
   syncEls.joinButton?.addEventListener("click", joinVault);
   syncEls.codeInput?.addEventListener("keydown", (event) => {
@@ -517,4 +653,5 @@ export function setup() {
     if (document.visibilityState === "visible" && syncStatus?.connected) loadStatus();
   });
   loadStatus();
+  loadAccountStatus();
 }

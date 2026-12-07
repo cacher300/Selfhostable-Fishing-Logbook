@@ -91,6 +91,7 @@ PUBLIC_STATE_KEYS = (
     "notes",
     "warnings",
     "waitingFor",
+    "accountOwned",
 )
 
 
@@ -313,6 +314,7 @@ class LogbookSyncService:
         self.validate = validate
         self._state_path = self.directory / "state.json"
         self._base_path = self.directory / "base.json.gz"
+        self._account_token_path = self.directory / "account-token"
         self._sync_lock = _FileLock(self.directory / "sync.lock")
         self._state_lock = _FileLock(self.directory / "state.lock")
         self._state_thread_lock = threading.Lock()
@@ -356,6 +358,105 @@ class LogbookSyncService:
     def _write_base(self, revision: int, document: dict) -> None:
         _atomic_write(self._base_path, gzip.compress(json_bytes({"revision": revision, "document": document}), 6))
 
+    def _account_token(self) -> str:
+        try:
+            return self._account_token_path.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return ""
+
+    def _write_account_token(self, token: str | None) -> None:
+        if token:
+            _atomic_write(self._account_token_path, token.encode("utf-8"))
+        else:
+            self._account_token_path.unlink(missing_ok=True)
+
+    def _account_request(self, method: str, path: str, *, token: str = "", body: dict | None = None) -> dict:
+        headers = {"Accept": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        payload = json_bytes(body) if body is not None else None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+        status, _response_headers, content = self.transport(
+            method, f"{self.server_url}/api/v1/account{path}", headers, payload
+        )
+        try:
+            result = json.loads(content or b"{}")
+        except (ValueError, UnicodeDecodeError) as error:
+            raise SyncRemoteError(502, "The account service sent an unreadable response.") from error
+        if not isinstance(result, dict):
+            raise SyncRemoteError(502, "The account service sent an unreadable response.")
+        if status not in {200, 201, 202}:
+            raise SyncRemoteError(status, str(result.get("error") or f"The account service returned HTTP {status}."), result)
+        return result
+
+    def account_status(self) -> dict:
+        token = self._account_token()
+        if not token:
+            return {"signedIn": False}
+        try:
+            profile = self._account_request("GET", "/me", token=token)
+        except SyncRemoteError as error:
+            if error.status == 401:
+                self._write_account_token(None)
+                return {"signedIn": False, "message": "Your account session expired. Sign in again."}
+            raise
+        return {"signedIn": True, "account": profile}
+
+    def begin_account_signin(self) -> dict:
+        return self._account_request("POST", "/device-authorization", body={})
+
+    def poll_account_signin(self, device_code: str) -> dict:
+        result = self._account_request("POST", "/device-token", body={"deviceCode": device_code})
+        if result.get("status") != "authorized":
+            if result.get("status") == "access_denied":
+                raise SyncRemoteError(403, "Account sign-in was denied.")
+            return result
+        token = result.get("accessToken")
+        if not isinstance(token, str) or not token:
+            raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
+        profile = self._account_request("GET", "/me", token=token)
+        self._write_account_token(token)
+        return {"status": "authorized", "account": profile}
+
+    def connect_account_device(self, device_name: str, strategy: str) -> dict:
+        if strategy not in {"merge", "use-remote"}:
+            raise SyncError("Choose whether to merge or replace this computer's logbook.")
+        self._require_disconnected()
+        token = self._account_token()
+        if not token:
+            raise SyncError("Sign in to your account before connecting this computer.", 401)
+        credentials = SyncClient(self.server_url, token, self.transport).connect_account_device(
+            device_name.strip() or default_device_name()
+        )
+        created_vault = credentials.get("createdVault") is True
+        self._save_credentials(credentials, "use-local" if created_vault else strategy, account_owned=True)
+        return {"createdVault": created_vault}
+
+    def claim_legacy_vault_to_account(self) -> dict:
+        state = self._connected_state()
+        token = self._account_token()
+        if not token:
+            raise SyncError("Sign in to your account before assigning this synced logbook.", 401)
+        result = SyncClient(self.server_url, token, self.transport).claim_legacy_vault(str(state["token"]))
+        self._update_state(lambda current: {**current, "accountOwned": True})
+        return result
+
+    def sign_out_account(self) -> dict:
+        token = self._account_token()
+        warning = None
+        if self._read_state().get("token"):
+            result = self.disconnect()
+            warning = result.get("warning")
+        if token:
+            try:
+                self._account_request("POST", "/logout", token=token, body={})
+            except SyncRemoteError as error:
+                if error.status not in {401, 404}:
+                    warning = warning or "The local session was cleared, but the account service could not be notified."
+        self._write_account_token(None)
+        return {"signedOut": True, "warning": warning}
+
     def _clear(self) -> None:
         self._base_path.unlink(missing_ok=True)
         self._update_state(lambda _state: {})
@@ -398,7 +499,7 @@ class LogbookSyncService:
 
     # Connection -------------------------------------------------------------------
 
-    def _save_credentials(self, credentials: dict, strategy: str) -> None:
+    def _save_credentials(self, credentials: dict, strategy: str, *, account_owned: bool = False) -> None:
         self._base_path.unlink(missing_ok=True)
         self._update_state(lambda _state: {
             "serverUrl": self.server_url,
@@ -406,6 +507,7 @@ class LogbookSyncService:
             "deviceId": credentials["deviceId"],
             "deviceName": credentials["deviceName"],
             "token": credentials["token"],
+            "accountOwned": account_owned,
             "connectedAt": _now_iso(),
             "pendingStrategy": strategy,
             "conflicts": [],
@@ -420,8 +522,11 @@ class LogbookSyncService:
     def create_vault(self, device_name: str) -> dict:
         """Start a new synced logbook from this computer's logbook."""
         self._require_disconnected()
-        credentials = SyncClient(self.server_url, transport=self.transport).create_vault(device_name.strip() or default_device_name())
-        self._save_credentials(credentials, "use-local")
+        account_token = self._account_token()
+        client = SyncClient(self.server_url, account_token, self.transport)
+        name = device_name.strip() or default_device_name()
+        credentials = client.create_account_vault(name) if account_token else client.create_vault(name)
+        self._save_credentials(credentials, "use-local", account_owned=bool(account_token))
         return self.status()
 
     def join_vault(self, code: str, device_name: str, strategy: str) -> dict:
@@ -429,10 +534,11 @@ class LogbookSyncService:
         if strategy not in {"merge", "use-remote"}:
             raise SyncError("Choose whether to merge or replace this computer's logbook.")
         self._require_disconnected()
-        credentials = SyncClient(self.server_url, transport=self.transport).claim_pairing(
-            code, device_name.strip() or default_device_name()
-        )
-        self._save_credentials(credentials, strategy)
+        account_token = self._account_token()
+        client = SyncClient(self.server_url, account_token, self.transport)
+        name = device_name.strip() or default_device_name()
+        credentials = client.claim_account_pairing(code, name) if account_token else client.claim_pairing(code, name)
+        self._save_credentials(credentials, strategy, account_owned=bool(account_token))
         return self.status()
 
     def create_pairing_code(self) -> dict:

@@ -40,6 +40,8 @@ def sync_merge_error(exception: SyncMergeError) -> tuple[Response, int]:
 def sync_remote_error(exception: SyncRemoteError) -> tuple[Response, int]:
     if exception.status == 0:
         return jsonify({"error": str(exception), "offline": True}), 503
+    if request.path.startswith("/api/sync/account/"):
+        return jsonify({"error": str(exception)}), exception.status
     if exception.status == 401:
         return jsonify({
             "error": "This computer's sync access was removed. Disconnect, then connect again with a new pairing code.",
@@ -54,6 +56,45 @@ def sync_remote_error(exception: SyncRemoteError) -> tuple[Response, int]:
 @blueprint.get("/api/sync")
 def sync_status() -> Response:
     return jsonify(_service().status())
+
+
+@blueprint.get("/api/sync/account")
+def account_status() -> Response:
+    return jsonify(_service().account_status())
+
+
+@blueprint.post("/api/sync/account/device-authorization")
+def begin_account_signin() -> tuple[Response, int]:
+    return jsonify(_service().begin_account_signin()), 201
+
+
+@blueprint.post("/api/sync/account/device-token")
+def poll_account_signin() -> Response:
+    payload = _body()
+    code = _text(payload, "deviceCode", 128)
+    if not code:
+        return jsonify({"error": "The account sign-in request is invalid or expired."}), 400
+    return jsonify(_service().poll_account_signin(code))
+
+
+@blueprint.post("/api/sync/account/connect")
+def connect_account_device() -> tuple[Response, int]:
+    payload = _body()
+    strategy = _text(payload, "strategy", 16) or "merge"
+    service = _service()
+    result = service.connect_account_device(_text(payload, "deviceName"), strategy)
+    sync_strategy = "use-local" if result["createdVault"] else strategy
+    return jsonify({**service.start(sync_strategy, app=current_app._get_current_object()), **result}), 202
+
+
+@blueprint.post("/api/sync/account/claim")
+def claim_legacy_vault_to_account() -> Response:
+    return jsonify(_service().claim_legacy_vault_to_account())
+
+
+@blueprint.post("/api/sync/account/logout")
+def sign_out_account() -> Response:
+    return jsonify(_service().sign_out_account())
 
 
 @blueprint.post("/api/sync/create")

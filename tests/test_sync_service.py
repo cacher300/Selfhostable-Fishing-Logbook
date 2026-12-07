@@ -796,3 +796,62 @@ def test_sync_routes_require_csrf_hide_the_token_and_sync_in_the_background(tmp_
     assert [item["name"] for item in devices] == ["Office"]
     again = fish.client.post("/api/sync/create", json={}, headers={"X-CSRF-Token": token})
     assert again.status_code == 409
+
+
+def test_account_device_authorization_keeps_the_access_token_server_side(tmp_path: Path) -> None:
+    calls: list[tuple[str, str, dict[str, str]]] = []
+
+    def account_transport(method: str, url: str, headers: dict[str, str], body: bytes | None):
+        path = urlsplit(url).path
+        payload = json.loads(body) if body else {}
+        calls.append((method, path, headers))
+        if path == "/api/v1/account/device-authorization":
+            return _json(201, {
+                "deviceCode": "high-entropy-device-code",
+                "userCode": "ABCD-EFGH",
+                "verificationUri": "https://signin.example/account/device",
+                "expiresIn": 600,
+                "interval": 5,
+            })
+        if path == "/api/v1/account/device-token":
+            assert payload["deviceCode"] == "high-entropy-device-code"
+            return _json(200, {"status": "authorized", "accessToken": "opaque-account-token"})
+        if path == "/api/v1/account/me":
+            assert headers.get("Authorization") == "Bearer opaque-account-token"
+            return _json(200, {"accountId": "provider|angler", "username": "LakeAngler", "needsUsername": False})
+        if path == "/api/v1/sync/accounts/devices":
+            assert headers.get("Authorization") == "Bearer opaque-account-token"
+            return _json(201, {
+                "vaultId": "account-vault",
+                "deviceId": "desktop-device",
+                "deviceName": "Office",
+                "token": "sync-device-token",
+                "createdVault": True,
+            })
+        if path == "/api/v1/sync/devices/desktop-device":
+            assert method == "DELETE"
+            return _json(200, {"revoked": True})
+        if path == "/api/v1/account/logout":
+            assert headers.get("Authorization") == "Bearer opaque-account-token"
+            return _json(200, {"revoked": "current"})
+        raise AssertionError(f"Unexpected account request: {method} {path}")
+
+    fish = make_app(tmp_path / "account-desktop")
+    service = LogbookSyncService(fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL, transport=account_transport)
+
+    flow = service.begin_account_signin()
+    assert flow["userCode"] == "ABCD-EFGH"
+    approved = service.poll_account_signin(flow["deviceCode"])
+    assert approved["status"] == "authorized"
+    assert "accessToken" not in approved
+    assert service.account_status()["account"]["username"] == "LakeAngler"
+
+    assert service.connect_account_device("Office", "merge")["createdVault"] is True
+    assert service.status()["accountOwned"] is True
+    assert "opaque-account-token" not in json.dumps(service.status())
+    assert (service.directory / "account-token").read_text(encoding="utf-8") == "opaque-account-token"
+
+    assert service.sign_out_account()["signedOut"] is True
+    assert service.status()["connected"] is False
+    assert service.account_status()["signedIn"] is False
+    assert not (service.directory / "account-token").exists()

@@ -88,6 +88,20 @@
                   <span class="database-backup-status" id="databaseBackupStatus" role="status" aria-live="polite"></span>
                 </div>
               </section>
+              <section class="settings-section" aria-labelledby="accountSettingsHeading">
+                <div class="settings-section-copy">
+                  <h4 id="accountSettingsHeading">Account</h4>
+                  <p>Sign-in is optional. Your local logbook remains on this computer unless you explicitly connect it to an account-owned synced logbook.</p>
+                </div>
+                <div class="settings-row database-backup-actions">
+                  <span id="logbookAccountStatus" role="status" aria-live="polite">Checking account…</span>
+                  <button class="button secondary" id="logbookAccountSignInButton" type="button">Sign in</button>
+                  <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden>Connect account logbook</button>
+                  <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden>Assign synced logbook to account</button>
+                  <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden>Sign out</button>
+                </div>
+                <div class="logbook-sync-pairing" id="logbookAccountVerification" hidden></div>
+              </section>
               <section class="settings-section logbook-sync-section" aria-labelledby="logbookSyncSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="logbookSyncSettingsHeading">Logbook Sync</h4>
