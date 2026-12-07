@@ -23,6 +23,13 @@ and warns when JS/CSS sources are newer than the last build. It does not silentl
 (`.venv\Scripts\python.exe server.py`) and build the frontend first; the server no
 longer re-launches itself inside the virtual environment.
 
+### Optional Windows packaging
+
+Self-hosted startup remains `server.py` / `scripts/run-local.ps1`. To build the
+same app as a Windows executable, use `scripts/build-windows.ps1`; it has a
+separate environment and does not add native GUI dependencies to the server.
+See [Windows distribution](WINDOWS_APP.md) for prerequisites and data boundaries.
+
 ### Frontend build
 
 The browser code is ES modules under `static/js/` (entry `static/js/main.js`) and

@@ -73,6 +73,23 @@ build_frontend:
       - standalone.html
     expire_in: 1 day
 
+# Optional distribution; the self-hosted Linux pipeline remains the default.
+# Register a Windows shell runner with this tag to enable the download artifact.
+build_windows_executable:
+  stage: build
+  tags:
+    - windows
+  needs: []
+  when: manual
+  allow_failure: true
+  script:
+    - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1
+  artifacts:
+    paths:
+      - dist/windows/FishingLogbook.exe
+      - dist/windows/FishingLogbook.exe.sha256
+    expire_in: 30 days
+
 browser_smoke_tests:
   stage: smoke_test
   image: python:3.13
