@@ -99,12 +99,18 @@ reshape imported records or change the v2 archive/schema boundary.
 {
   "id": "loc-lake-ontario",
   "name": "Lake Ontario",
+  "waterbodyType": "lake",
   "coordinates": { "latitude": 43.2, "longitude": -79.5 },
   "launches": [
     { "id": "...", "name": "Launch name", "coordinates": { "latitude": 43.2, "longitude": -79.5 } }
   ]
 }
 ```
+
+Saved waterbodies may have a `waterbodyType` of `lake`, `pond`, or `river`.
+Existing records can omit it. Basic Stats compares classified trips by looking up
+their saved waterbody by ID, then by name for older records. River trips show
+`None` for thermocline and exclude trip-level FOW range from calculations.
 
 Coordinates must be within latitude/longitude bounds and cannot be `(0,0)`. A person is `{ id, name, photo? }`; `photo` is an optional image media reference in the `people` upload category. Trips reference the top-level people library by ID.
 

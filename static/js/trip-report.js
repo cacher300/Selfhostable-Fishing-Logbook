@@ -5,7 +5,7 @@ import { html, insertHtml, joinHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { storageKey } from "./app-config.js";
 import { state, ui } from "./app-state.js";
-import { hasFishHawk, isRunningTrip, spotName, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
+import { findLocationByIdOrName, hasFishHawk, isRunningTrip, spotName, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
 import { assignedDriftId, driftName } from "./drifts.js";
 import { displayStoredMeasurement, formatUnitValue } from "./app-units.js";
 import { els } from "./app-elements.js";
@@ -160,6 +160,10 @@ function renderReportFacts(rows) {
 }
 
 function renderReportOverview(trip) {
+  const river = findLocationByIdOrName(trip.locationId, trip.location)?.waterbodyType === "river";
+  const thermocline = String(trip.thermoclineDepth ?? "").trim();
+  const thermoclineValue = river || /^none$/i.test(thermocline) ? "None"
+    : displayStoredMeasurement(thermocline, "depth") || (trip.thermoclineStatus === "none" ? "None" : "");
   const overview = renderReportFacts([
     ["Area", displayTitleText(trip.launch)],
     ["Target species", displayTitleText(trip.targetSpecies)],
@@ -174,9 +178,9 @@ function renderReportOverview(trip) {
     ["Wind", trip.wind],
     ["Waves / chop", formatWaveHeightChopLine(trip, trip.weatherData)],
     ["Water temperature", displayStoredMeasurement(trip.waterTemp, "waterTemperature")],
-    ["Thermocline depth", displayStoredMeasurement(trip.thermoclineDepth, "depth")],
+    ["Thermocline depth", thermoclineValue],
     ["Water clarity", displayTitleText(trip.waterClarity)],
-    ["FOW range", displayStoredMeasurement(trip.structure, "depth")],
+    ["FOW range", river ? "" : displayStoredMeasurement(trip.structure, "depth")],
     ["Structure", displayTitleText(trip.structureType)]
   ]);
   const weather = renderReportFacts(reportAdditionalConditionRows(trip));

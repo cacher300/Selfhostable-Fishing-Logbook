@@ -1,6 +1,7 @@
 import { convertUnitValue } from "./measurement-conversion.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
 import { catchGender, catchGenderLabels } from "./catch-gender.js";
+import { waterbodyTypes } from "./waterbody-types.js";
 
 export const text = value => String(value ?? "").trim();
 const waveChop = value => text(value).replace(/(^|\s)(\S)/gu, (_, space, letter) => space + letter.toLocaleUpperCase());
@@ -50,6 +51,11 @@ export const ratingName = value => ["", "Bad", "Mediocre", "Good", "Outstanding"
 export const contextFor = book => {
   const byId = items => new Map((items || []).map(item => [item.id, item]));
   const maps = Object.fromEntries(["lures", "flashers", "expeditions", "spots", "drifts", "people", "rods", "reels", "rodReelCombos", "locations"].map(key => [key, byId(book[key])]));
+  const locationsByName = new Map();
+  for (const location of book.locations || []) {
+    const name = text(location.name).toLowerCase();
+    if (name && !locationsByName.has(name)) locationsByName.set(name, location);
+  }
   const equipment = item => [item?.brand,item?.name].filter(Boolean).join(" ") || item?.shortName || "";
   const label = (key,id) => {
     const item = maps[key]?.get(id);
@@ -61,9 +67,11 @@ export const contextFor = book => {
     }
     return item.name || "";
   };
-  return { maps, units: { ...defaultUnits, ...book.settings?.units }, label };
+  return { maps, locationsByName, units: { ...defaultUnits, ...book.settings?.units }, label };
 };
 export const waterbody = (t, c) => text(t.location) || c.label("locations", t.locationId);
+export const waterbodyType = (t, c) => (c.maps.locations.get(t.locationId) || c.locationsByName.get(text(t.location).toLowerCase()))?.waterbodyType;
+export const waterbodyTypeLabel = (t, c) => waterbodyTypes[waterbodyType(t, c)] || "";
 export const launch = (t, c) => text(t.launch) || c.maps.locations.get(t.locationId)?.launches?.find(l => l.id === t.launchId)?.name || "";
 export const person = (t, id, c) => (t.people || []).find(p => p.id === id)?.name || c.label("people", id);
 const gear = (r, c) => c.maps.lures.get(r.lureId) || {};
@@ -172,18 +180,32 @@ export function windowEdges(id, trip) {
   }
   return [...edges].sort((a,b) => a-b);
 }
-function thermocline(t, r, c) {
-  if (t.thermoclineStatus === "none") return "No thermocline";
+const recordedThermoclineDepth = (t, c) => waterbodyType(t, c) === "river" ? null : measurement(t.thermoclineDepth, "depth", c.units);
+const noThermocline = (t, c) => waterbodyType(t, c) === "river" || t.thermoclineStatus === "none" || /^none$/i.test(text(t.thermoclineDepth));
+
+function estimatedThermoclineFeet(t, c) {
   const readings = (t.probeTemperatureProfile || []).map(p => [numeric(p.depthFeet), measurement(p.temperature, "waterTemperature", c.units)]).filter(([d, v]) => d !== null && v !== null).sort((a, b) => a[0] - b[0]);
   let gradient = 0, middle = null;
   for (let i = 1; i < readings.length; ++i) {
     const [d, v] = readings[i], [prev, p] = readings[i - 1];
     if (d > prev && (p - v) / (d - prev) > gradient) { gradient = (p - v) / (d - prev); middle = (prev + d) / 2; }
   }
+  return middle;
+}
+
+export function thermoclinePosition(t, r, c) {
+  const recorded = recordedThermoclineDepth(t, c);
+  if (recorded === null && noThermocline(t, c)) return "None";
+  const middle = recorded === null ? estimatedThermoclineFeet(t, c) : convertUnitValue(recorded, c.units.depth, "ft");
   const down = depth(r, c);
   if (middle === null || down === null) return "";
   const feet = convertUnitValue(down, c.units.depth, "ft");
-  return feet < middle - 10 ? "Above" : feet > middle + 10 ? "Below" : `Within ${rounded(convertUnitValue(10,"ft",c.units.depth))} ${c.units.depth}`;
+  return feet < middle - 10 ? "Above" : feet > middle + 10 ? "Below" : "Within";
+}
+
+function thermocline(t, r, c) {
+  const position = thermoclinePosition(t, r, c);
+  return position === "Within" ? `Within ${rounded(convertUnitValue(10,"ft",c.units.depth))} ${c.units.depth}` : position;
 }
 const FRONT = { "pre-front": "Pre-front", "during-front": "During front", "post-front": "Post-front", "no-front": "No front" };
 const COLORS = [
@@ -254,7 +276,7 @@ add("Water & people", "trip", [
   ["location", "Waterbody", (t, r, c) => waterbody(t, c)], ["launch", "Area", (t, r, c) => launch(t, c)],
   ["method", "Fishing method", t => t.method], ["expedition", "Expedition", (t, r, c) => c.label("expeditions", t.expeditionId)],
   ["intent", "Trip intent", t => t.intent], ["rating", "Trip rating", t => ratingName(t.tripRating)], ["tripStructure", "Trip structure", t => t.structureType],
-  ["tripFow", "Water depth range fished", t => t.structure]
+  ["tripFow", "Water depth range fished", (t, r, c) => waterbodyType(t, c) === "river" ? "" : t.structure]
 ]);
 add("Water & people", "fish", [["spot", "Named spot", (t, r, c) => c.label("spots", r.spotId)], ["angler", "Angler on shared trips", (t, r, c) => person(t, r.personId, c), "table"], ["structure", "Structure at the bite", (t, r) => r.structureType]]);
 add("Timing", "window", [
@@ -298,7 +320,7 @@ add("Conditions", "trip", [
     const seconds = nonnegative(t.weatherData?.daily?.daylightDurationSeconds);
     return seconds === null ? "" : band(seconds / 3600, 2, "h");
   }],
-  ["thermoclineDepth", "Thermocline depth/status", (t, r, c) => fieldDepth(t.thermoclineDepth, c) || (t.thermoclineStatus === "none" ? "None (API)" : "")]
+  ["thermoclineDepth", "Thermocline depth/status", (t, r, c) => depthBand(recordedThermoclineDepth(t, c), c) || (noThermocline(t, c) ? "None" : "")]
 ]);
 add("Conditions", "fish", [
   ["biteWeather", "Weather at the bite", (t,r,c) => {
@@ -353,7 +375,7 @@ add("At the bite", "fish", [
   ["estimatedLureDepth", "Estimated lure depth", (t, r, c) => fieldDepth(r.estimatedLureDepth || r.estimatedDepth, c)],
   ["shaker", "Shaker share", (t, r) => !r.lost ? r.shaker ? "Shaker" : "Not marked shaker" : ""]
 ], trolling);
-add("At the bite", "fish", [["thermocline", "Position vs. estimated thermocline", thermocline]], ["Trolling", "Jigging"]);
+add("At the bite", "fish", [["thermocline", "Position vs. thermocline", thermocline]], ["Trolling", "Jigging"]);
 add("At the bite", "profile", [["probe", "Probe temperature profile", (t, r) => r.label, "line"]], ["Trolling", "Jigging"]);
 add("Technique", "fish", [["drift", "Named drift", (t, r, c) => c.label("drifts", r.driftId)]], ["Drifting"]);
 add("Technique", "line", [
@@ -377,7 +399,7 @@ const AMOUNTS = {
   ballDepth: field("ballDepth", "depth"), cheaterDepth: field("cheaterDepth", "depth"), lineOut: field("lineOut", "depth"),
   lineBehindBoard: field("lineBehindBoard", "depth"), distanceBehind: field("distanceBehind", "depth"),
   estimatedLureDepth: ["depth", (t, r, c) => measurement(r.estimatedLureDepth || r.estimatedDepth, "depth", c.units)],
-  thermoclineDepth: ["depth", (t, r, c) => measurement(t.thermoclineDepth, "depth", c.units)], waveHeight: ["waveHeight", (t, r, c) => waveValue(t, c)],
+  thermoclineDepth: ["depth", (t, r, c) => recordedThermoclineDepth(t, c)], waveHeight: ["waveHeight", (t, r, c) => waveValue(t, c)],
   gpsSpeed: field("gpsSpeed", "speed"), ballSpeed: field("ballSpeed", "speed"),
   windSpeed: ["windSpeed", (t, r, c) => weatherValue(t, c, "windSpeedMph", "windSpeed", "mph")], windGust: ["windSpeed", (t, r, c) => weatherValue(t, c, "windGustMph", "windSpeed", "mph")],
   waterTemp: ["waterTemperature", (t, r, c) => measurement(t.waterTemp, "waterTemperature", c.units)], ballTemp: field("ballTemp", "waterTemperature"),

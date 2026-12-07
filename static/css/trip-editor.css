@@ -135,6 +135,10 @@
   min-width: 0;
 }
 
+#tripDialog.is-river-trip :is(.thermocline-depth-field, .fow-range-field) {
+  display: none;
+}
+
 #tripDialog .trip-date-field-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -785,18 +789,6 @@
 #tripDialog .gear-rigging-control > .gear-rigging-field {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-#tripDialog .catch-rigging-control > .add-rigging-inline {
-  flex: 0 0 82px;
-  width: 82px;
-  min-width: 82px;
-  height: 42px;
-  min-height: 42px;
-  padding: 6px;
-  font-size: 12px;
-  line-height: 1.1;
-  white-space: normal;
 }
 
 #tripDialog .gear-rigging-control > .add-rigging-inline {
@@ -2504,11 +2496,6 @@
 
   #tripDialog .catch-equipment-grid :is(.catch-rigging, .catch-rigging-details) {
     height: 58px;
-  }
-
-  #tripDialog .catch-rigging-control > .add-rigging-inline {
-    height: 58px;
-    min-height: 58px;
   }
 
   #tripDialog .catch-equipment-grid .catch-rigging {

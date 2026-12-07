@@ -444,6 +444,7 @@ export function openTripDialog(trip = null) {
   setValue("launchTime", tripDraft.launchTime || tripDraft.linesSetTime || "");
   setValue("linesPulledTime", tripDraft.linesPulledTime || "");
   setValue("tripThermoclineDepth", tripDraft.thermoclineDepth ?? "");
+  document.querySelector("#tripThermoclineDepth").placeholder = tripDraft.thermoclineStatus === "none" ? "None" : "";
   setValue("tripIdleTime", tripDraft.idleHours || "");
   setValue("targetSpecies", tripDraft.targetSpecies || "");
   setValue("method", tripDraft.method || "");

@@ -302,6 +302,12 @@ function syncDerivedRecordFields(record, path, control) {
 
 function syncRootDerivedFields(path, changed = true) {
   if (!ui.tripDraft) return;
+  if (changed && ui.tripDraft.thermoclineStatus === "none" && ["thermoclineDepth", "date", "locationId", "launchId", "launchTime"].includes(path)) {
+    delete ui.tripDraft.thermoclineStatus;
+    delete ui.tripDraft.thermoclineStatusContext;
+    const thermoclineField = document.querySelector("#tripThermoclineDepth");
+    if (thermoclineField) thermoclineField.placeholder = "";
+  }
   if (changed && ["date", "locationId", "launchId", "launchTime", "linesPulledTime"].includes(path)) {
     Object.assign(ui.tripDraft, resetAutomaticWeatherFront(ui.tripDraft));
     if (ui.activeTripWeatherData) ui.activeTripWeatherData = { ...ui.activeTripWeatherData, frontAssessment: undefined };

@@ -7,6 +7,7 @@ import { StatsAnalytics } from "./stats-analytics.js";
 import { scopedTripFish } from "./stats-scope.js";
 import { calculateMinutes, formatPercent, parseFirstNumber, timeBucket } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
+import { contextFor, thermoclinePosition } from "./stats-dimensions.js";
 
 
 export function weatherNumber(record, key, source = "tripWindow") {
@@ -687,17 +688,17 @@ export function summarizeProbeProfiles(trips) {
 }
 
 export function summarizeThermoclinePosition(records) {
+  const context = contextFor(state);
+  const labels = { Above: "Above thermocline", Within: "At thermocline", Below: "Below thermocline", None: "None" };
   const groups = new Map([
     ["Above thermocline", { fish: 0, trips: new Set() }],
     ["At thermocline", { fish: 0, trips: new Set() }],
-    ["Below thermocline", { fish: 0, trips: new Set() }]
+    ["Below thermocline", { fish: 0, trips: new Set() }],
+    ["None", { fish: 0, trips: new Set() }]
   ]);
   records.forEach((record) => {
-    const thermocline = tripThermoclineDepth(record.trip);
-    const fishDepth = saneStatsNumber(record.depthDown || record.estimatedDepth, { min: 0, max: 1000 });
-    if (thermocline === null || fishDepth === null) return;
-    const label = fishDepth < thermocline - 10 ? "Above thermocline" : fishDepth > thermocline + 10 ? "Below thermocline" : "At thermocline";
-    const current = groups.get(label);
+    const current = groups.get(labels[thermoclinePosition(record.trip, record, context)]);
+    if (!current) return;
     current.fish += fishCount(record);
     current.trips.add(record.trip.id);
   });

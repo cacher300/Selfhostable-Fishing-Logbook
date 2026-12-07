@@ -454,6 +454,9 @@
         "greatLakesOverride": {
           "type": "boolean"
         },
+        "waterbodyType": {
+          "enum": ["lake", "pond", "river"]
+        },
         "launches": {
           "type": "array",
           "items": {

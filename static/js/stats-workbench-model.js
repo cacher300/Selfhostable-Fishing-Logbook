@@ -1,4 +1,4 @@
-import { catalog, clock, colorFamilies, contextFor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, windowEdges } from "./stats-dimensions.js";
+import { catalog, clock, colorFamilies, contextFor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, waterbodyTypeLabel, windowEdges } from "./stats-dimensions.js";
 import { convertUnitValue } from "./measurement-conversion.js";
 import { calendarDate, dateKey, datePresets, hourLabel, inDateRange, monthName, shortDate, statsDateWindow, statsMonthNames, weekdayName } from "./stats-calendar.js";
 
@@ -480,6 +480,7 @@ export function buildBasicStats(book, scope = {}, today = new Date()) {
     { id: "timeOfDay", label: "Bites by time of day", events: "bites", read: catalog.find(report => report.id === "timeOfDay").read },
     { id: "method", label: "Fishing methods", read: t => t.method },
     { id: "location", label: "Waterbodies", read: t => waterbody(t, c) },
+    { id: "waterbodyType", label: "Catch by waterbody type", read: t => waterbodyTypeLabel(t, c) },
     { id: "launch", label: "Areas", read: t => launch(t, c) },
     { id: "spot", label: "Spots", events: "bites", sort: "landed", read: catalog.find(report => report.id === "spot").read },
     { id: "drift", label: "Drifts", events: "bites", sort: "landed", read: catalog.find(report => report.id === "drift").read },
@@ -688,6 +689,7 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
   const weightsBy = key => [...model.speciesWeights]
     .sort((a,b) => b[key] - a[key] || b.weighed - a.weighed || a.name.localeCompare(b.name));
   const weightUnit = model.units.fishWeight;
+  const waterbodyRows = model.breakdowns.find(item => item.id === "waterbodyType")?.rows || [];
   const tables = [
     ranked("species","Fish & bites",["Species","Landed","Trips","Share"],landed,
       row => [row.fish,row.trips,pct(row.fish,model.totals.fish)]),
@@ -706,6 +708,10 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
     table("trips","Trips & places","Most productive trips",["Trip","Landed","Hours","Fish / hr"],tripRows,landed,
       row => [row.fish,row.hours,row.rate]),
     tripGroup("location","Trips & places","Waterbody"),
+    ...(waterbodyRows.length ? [
+      table("waterbodyType","Trips & places","Catch by waterbody type",["Type","Landed","Trips","Fish / hr"],waterbodyRows,landed,
+        row => [row.fish,row.trips,row.rate])
+    ] : []),
     tripGroup("launch","Trips & places","Area"),
     fishingArea("spot","Spot"),
     fishingArea("drift","Drift"),

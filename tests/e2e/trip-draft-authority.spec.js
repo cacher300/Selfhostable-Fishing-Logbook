@@ -63,6 +63,51 @@ test.describe("trip draft is the editor authority", () => {
     await resetLogbook(page, await freshLogbook(page));
   });
 
+  test("river waterbodies hide trip depth fields and appear in Basic Stats", async ({ page }) => {
+    const lake = { ...seededLocation(), waterbodyType: "lake" };
+    const pond = { id: "pond", name: "Test Pond", waterbodyType: "pond", coordinates: { latitude: 42, longitude: -82 } };
+    await resetWith(page, { locations: [lake, pond], trips: [lake, pond].map(location => ({
+      id: `trip-${location.id}`, date: "2026-09-15", title: `Trip to ${location.name}`,
+      location: location.name, locationId: location.id, method: "Casting", hours: 2, gearUsed: [],
+      catches: [{ id: `fish-${location.id}`, species: "Walleye", quantity: 3 }], lostFish: []
+    })) });
+    await page.goto("/trips", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "New Trip", exact: true }).click();
+    await fillBasics(page, { title: "River trip" });
+    const editor = page.locator("#tripDialog");
+    const depth = editor.getByLabel(/Thermocline depth/);
+    const fow = editor.getByLabel(/FOW range/);
+    await expect(depth).toBeVisible();
+    await expect(fow).toBeVisible();
+
+    await page.getByRole("button", { name: "Add location", exact: true }).click();
+    const picker = page.locator("#locationDialog");
+    await picker.locator("#locationPickerMap").click({ position: { x: 170, y: 110 } });
+    await picker.getByRole("textbox", { name: "Name", exact: true }).fill("Test River");
+    const type = picker.getByLabel("Waterbody type");
+    await expect(type.locator("option")).toHaveText(["Lake", "Pond", "River"]);
+    await type.selectOption("river");
+    await picker.getByRole("button", { name: "Save Pin" }).click();
+    await expect(picker).toBeHidden();
+    await expect(editor.locator("#tripLocation")).toHaveValue("loc-test-river");
+    await expect(depth).toBeHidden();
+    await expect(fow).toBeHidden();
+    await editor.locator("#tripLocation").selectOption("pond");
+    await expect(depth).toBeVisible();
+    await expect(fow).toBeVisible();
+    await editor.locator("#tripLocation").selectOption("loc-test-river");
+    await saveTrip(page);
+
+    const saved = await readLogbook(page);
+    expect(saved.locations.find(location => location.id === "loc-test-river")?.waterbodyType).toBe("river");
+    expect(saved.trips.find(trip => trip.title === "River trip")?.locationId).toBe("loc-test-river");
+    await page.goto("/stats", { waitUntil: "domcontentloaded" });
+    await page.locator("#basicStatsPanel > summary").click();
+    const comparison = page.locator('[data-basic-table="waterbodyType"]');
+    await expect(page.getByRole("heading", { name: "Catch by waterbody type" })).toBeVisible();
+    for (const name of ["Lake", "Pond", "River"]) await expect(comparison.getByText(name, { exact: true })).toBeVisible();
+  });
+
   test("adding a waterbody and area leaves existing pins intact and saves both selections", async ({ page }) => {
     await resetWith(page);
     await page.goto("/trips", { waitUntil: "domcontentloaded" });

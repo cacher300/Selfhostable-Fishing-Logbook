@@ -219,6 +219,7 @@
 .experiment-variant-empty { margin: .875rem 0 0; padding-top: .75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .75rem; line-height: 1.5; }
 .experiment-variant-empty span { display: block; margin-top: .25rem; }
 
+.experiments-editor { border-top: 3px solid var(--green); }
 .experiment-editor-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1.5rem; }
 .experiment-editor-fields { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .experiment-editor-notes { display: grid; gap: .4rem; min-width: 0; }
@@ -304,10 +305,11 @@
 
 .trip-experiment-field { display: grid; align-content: start; gap: 5px; }
 .trip-experiment-field > span { color: var(--muted); font-size: .85rem; font-weight: 700; }
-.trip-experiment-field small { color: var(--muted); line-height: 1.35; }
-#tripExperiment { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
-#tripExperiment summary { min-height: 38px; padding: .55rem .75rem; cursor: pointer; overflow-wrap: anywhere; }
-#tripExperimentChoices { display: grid; gap: .35rem; padding: .5rem .75rem; border-top: 1px solid var(--line); }
+#tripExperiment { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--text); }
+#tripExperiment > summary { min-height: 38px; padding: 0 38px 0 .75rem; display: flex; align-items: center; cursor: pointer; overflow-wrap: anywhere; list-style: none; color: var(--text); font-weight: 700; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 15px, calc(100% - 12px) 15px; background-repeat: no-repeat; background-size: 6px 6px, 6px 6px; }
+#tripExperiment > summary::-webkit-details-marker { display: none; }
+#tripExperiment > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+#tripExperimentChoices { display: grid; gap: .35rem; padding: .5rem .75rem; border-top: 1px solid var(--line); background: var(--panel); }
 #tripDialog #tripExperimentChoices label { display: flex; align-items: center; gap: .5rem; color: var(--text); overflow-wrap: anywhere; }
 #tripExperimentChoices input[type="checkbox"] {
   flex: none;

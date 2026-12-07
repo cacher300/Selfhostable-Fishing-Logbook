@@ -15,6 +15,7 @@ import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
 import { draftRecordForRow, updateTripField, updateTripRow } from "./draft-binding.js";
 import { markTripFormChanged, refreshTripEnvironmentalConditions } from "./trip-editor.js";
 import { checkGreatLakesHomePort, greatLakeNameAt, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
+import { waterbodyTypes } from "./waterbody-types.js";
 
 
 export const LOCATION_FOCUS_ZOOM = 15;
@@ -122,6 +123,7 @@ export function populateLaunchSelect(selectedId = "") {
 export function updateLocationControls() {
   const location = state.locations.find((item) => item.id === els.tripLocation?.value);
   if (els.addLaunchButton) els.addLaunchButton.disabled = !location;
+  els.tripDialog?.classList.toggle("is-river-trip", location?.waterbodyType === "river");
   scheduleTripWeatherPreview();
 }
 
@@ -207,7 +209,7 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
         <div class="location-manager-title-row">
           <div>
             <strong>${location.name}</strong>
-            <span>${launches.length} ${launches.length === 1 ? "area" : "areas"}</span>
+            <span>${[waterbodyTypes[location.waterbodyType], `${launches.length} ${launches.length === 1 ? "area" : "areas"}`].filter(Boolean).join(" · ")}</span>
           </div>
         </div>
         <div class="location-manager-actions">
@@ -538,6 +540,13 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
   const editingLaunch = mode === "launch";
   els.locationDialogTitle.textContent = editingLaunch ? (launch ? "Edit Area" : "Add Area") : (location ? "Edit Location" : "Add Location");
   els.locationParentRow.classList.toggle("hidden", !editingLaunch);
+  document.querySelector("#locationWaterbodyTypeField").classList.toggle("hidden", editingLaunch);
+  const typeSelect = document.querySelector("#locationWaterbodyType");
+  if (!editingLaunch) {
+    const type = location ? location.waterbodyType || "" : "lake";
+    setHtml(typeSelect, html`${type ? "" : html`<option value="" disabled>Select type</option>`}${joinHtml(Object.entries(waterbodyTypes).map(([value, label]) => html`<option value="${value}">${label}</option>`))}`);
+    typeSelect.value = type;
+  }
   ui.locationGreatLakesOverrideTouched = false;
   ui.locationGreatLakesSavedOverride = typeof location?.greatLakesOverride === "boolean"
     ? location.greatLakesOverride
@@ -631,10 +640,12 @@ export async function saveLocationPin(event) {
       ? Boolean(els.locationGreatLakes?.checked)
       : ui.locationGreatLakesSavedOverride;
     const newId = slugId("loc", name);
+    const waterbodyType = document.querySelector("#locationWaterbodyType").value;
     const location = {
       ...(existing || {}),
       id: existing?.id || (state.locations.some(item => item.id === newId) ? createId() : newId),
       name,
+      ...(waterbodyType ? { waterbodyType } : {}),
       coordinates,
       launches: existing?.launches || []
     };

@@ -23,6 +23,50 @@ test("Stats distinguishes zero counts from missing measurements without dash pla
   assert.equal(model.timeline[0].values.fishPerHour,null);
 });
 
+test("Basic Stats compares classified waterbody trips within scope without changing overall totals", () => {
+  const logbook = book(
+    trip("river", { locationId: "river", location: "Lake", hours: 2, catches: [{ quantity: 6 }] }),
+    trip("lake", { location: " lake ", hours: 2, catches: [{ quantity: 4 }], lostFish: [{ quantity: 9 }] }),
+    trip("pond", { locationId: "pond", hours: 1 }),
+    trip("unspecified", { locationId: "legacy", location: "Old waterbody", catches: [{ quantity: 5 }] }),
+    trip("active", { locationId: "river", liveStatus: "active", catches: [{ quantity: 99 }] })
+  );
+  logbook.locations = [
+    { id: "lake", name: "Lake", waterbodyType: "lake" },
+    { id: "river", name: "River", waterbodyType: "river" },
+    { id: "pond", name: "Pond", waterbodyType: "pond" },
+    { id: "legacy", name: "Old waterbody" }
+  ];
+  const model = buildBasicStats(logbook, {}, today);
+  assert.equal(model.totals.fish, 15);
+  const table = basicStatsTables(model, true).find(item => item.id === "waterbodyType");
+  assert.deepEqual(table.rows.map(row => [row.name, ...row.values]), [
+    ["River", "6", "1", "3"], ["Lake", "4", "1", "2"], ["Pond", "0", "1", "0"]
+  ]);
+  const filtered = basicStatsTables(buildBasicStats(logbook, { location: "Old waterbody" }, today));
+  assert.equal(filtered.some(item => item.id === "waterbodyType"), false);
+});
+
+test("Stats treats river and explicit absence as None, and separates manual depth from unavailable data", () => {
+  const profile = [{ depthFeet: 40, temperature: "70" }, { depthFeet: 60, temperature: "45" }];
+  const logbook = book(
+    trip("river", { locationId: "river", structure: "20–40", thermoclineDepth: "9", probeTemperatureProfile: profile, catches: [{ depthDown: "1" }] }),
+    trip("absent", { thermoclineStatus: "none", probeTemperatureProfile: profile, catches: [{}] }),
+    trip("unknown", { catches: [{ depthDown: "1" }] }),
+    trip("manual", { thermoclineDepth: "20", thermoclineStatus: "none", probeTemperatureProfile: profile, catches: [{ depthDown: "24" }] }),
+    trip("estimated", { probeTemperatureProfile: profile, catches: [{ depthDown: "20" }] })
+  );
+  logbook.locations = [{ id: "river", name: "River", waterbodyType: "river" }];
+  logbook.settings = { units: { depth: "m" } };
+  const record = run(logbook, "thermoclineDepth");
+  assert.deepEqual(record.rows.find(row => row.name === "None").tripIds.sort(), ["absent", "river"]);
+  assert.deepEqual(record.rows.find(row => row.name === "18–21 m").tripIds, ["manual"]);
+  const position = run(logbook, "thermocline");
+  assert.deepEqual(position.rows.find(row => row.name === "None").tripIds.sort(), ["absent", "river"]);
+  assert.deepEqual(position.rows.find(row => row.name === "Below").tripIds.sort(), ["estimated", "manual"]);
+  assert.equal(run(logbook, "tripFow").rows.length, 0);
+});
+
 test("leader strength compares linked landed and lost fish over timed rod deployments", () => {
   const logbook = book(trip("night", {
     launchTime: "22:00", linesPulledTime: "02:00",
