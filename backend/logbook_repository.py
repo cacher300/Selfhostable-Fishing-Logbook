@@ -21,8 +21,9 @@ _OPTIONAL_COLLECTION_KEYS = {"lureBeadSizes", "meatRigTypes", "softPlasticTypes"
 _OPTIONAL_COLLECTIONS_PRESENT_KEY = "optionalCollectionsPresent"
 
 
-def _connect(database_file: Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(database_file, timeout=10)
+def _connect(database_file: Path, *, read_only: bool = False) -> sqlite3.Connection:
+    target = database_file.resolve().as_uri() + "?mode=ro" if read_only else database_file
+    connection = sqlite3.connect(target, timeout=10, uri=read_only)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 10000")
@@ -111,12 +112,14 @@ def current_revision(database_file: Path) -> int | None:
             return _stored_revision(connection)
 
 
-def read_with_revision(database_file: Path, collection_keys: tuple[str, ...]) -> tuple[dict | None, int]:
-    """Read the stored document and its revision; the document is ``None`` when empty."""
+def read_with_revision(
+    database_file: Path, collection_keys: tuple[str, ...], *, read_only: bool = False,
+) -> tuple[dict | None, int]:
+    """Read one stored snapshot, optionally disallowing writes at the SQLite connection."""
     with _LOCK:
         if not database_file.exists():
             return None, 0
-        with closing(_connect(database_file)) as connection:
+        with closing(_connect(database_file, read_only=read_only)) as connection:
             with connection:
                 # SELECT does not begin a transaction in sqlite3's default
                 # mode. Pin metadata, entries, and revision to one WAL snapshot.

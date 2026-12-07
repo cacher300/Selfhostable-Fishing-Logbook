@@ -297,7 +297,7 @@ class LogbookStoreTests(unittest.TestCase):
             after["settings"]["theme"] = "dark"
             store = LocalLogbookStore(file)
             store.write(before, None)
-            original_connect = logbook_repository._connect
+            original_connect = sqlite3.connect
             wrote = False
 
             class InterleavedConnection(sqlite3.Connection):
@@ -307,17 +307,19 @@ class LogbookStoreTests(unittest.TestCase):
                         wrote = True
                         # Another connection represents a concurrent WSGI worker;
                         # the WAL writer can commit while this reader is active.
-                        with patch.object(logbook_repository, "_connect", original_connect):
+                        with patch.object(sqlite3, "connect", original_connect):
                             store.write(after, None)
                     return super().execute(query, *args)
 
-            def connect(path):
-                connection = sqlite3.connect(path, factory=InterleavedConnection)
-                connection.row_factory = sqlite3.Row
+            def connect(*args, **kwargs):
+                connection = original_connect(*args, **kwargs, factory=InterleavedConnection)
+                with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+                    connection.execute("DELETE FROM logbook_entries")
+                connection.rollback()
                 return connection
 
-            with patch.object(logbook_repository, "_connect", connect):
-                loaded, revision = logbook_repository.read_with_revision(file, logbook_store.COLLECTION_KEYS)
+            with patch.object(sqlite3, "connect", connect):
+                loaded, revision = logbook_repository.read_with_revision(file, logbook_store.COLLECTION_KEYS, read_only=True)
             self.assertTrue(wrote)
             self.assertEqual(before, loaded)
             self.assertEqual(1, revision)

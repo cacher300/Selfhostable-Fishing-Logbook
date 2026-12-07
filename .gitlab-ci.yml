@@ -88,6 +88,8 @@ build_windows_executable:
     paths:
       - dist/windows/FishingLogbook.exe
       - dist/windows/FishingLogbook.exe.sha256
+      - dist/windows/FishingLogbookMCP.exe
+      - dist/windows/FishingLogbookMCP.exe.sha256
     expire_in: 30 days
 
 browser_smoke_tests:

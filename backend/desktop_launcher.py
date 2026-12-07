@@ -14,18 +14,16 @@ from typing import Mapping
 
 from werkzeug.wrappers import Request, Response
 
-from .config import AppConfig
+from .config import APP_NAME, AppConfig, windows_data_dir
 
 
-APP_NAME = "Fishing Logbook"
 DEFAULT_PORT = 17861
 logger = logging.getLogger(__name__)
 
 
 def desktop_config(environ: Mapping[str, str] | None = None) -> AppConfig:
     env = os.environ if environ is None else environ
-    local_app_data = Path(env.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    data_dir = Path(env.get("FISH_DATA_DIR") or local_app_data / APP_NAME).expanduser().resolve()
+    data_dir = windows_data_dir(env)
     port = int(env.get("FISH_DESKTOP_PORT", DEFAULT_PORT))
     if not 0 <= port <= 65535:
         raise ValueError("FISH_DESKTOP_PORT must be between 0 and 65535.")

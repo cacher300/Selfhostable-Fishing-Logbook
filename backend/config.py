@@ -16,6 +16,12 @@ from typing import Mapping
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TRUTHY = {"1", "true", "yes", "on"}
+APP_NAME = "Fishing Logbook"
+
+
+def windows_data_dir(environ: Mapping[str, str]) -> Path:
+    local_app_data = Path(environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    return Path(environ.get("FISH_DATA_DIR") or local_app_data / APP_NAME).expanduser().resolve()
 
 
 @dataclass(frozen=True)

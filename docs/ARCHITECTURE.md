@@ -63,6 +63,10 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 - `sync_service.py`, `sync_merge.py`, `sync_patch.py`, `sync_client.py`: logbook sync with the Great Lakes Trolling website (see [Logbook sync](#logbook-sync)).
 - `backend_config.py`: static constants, loaded from `schema/constants.json` and `schema/default-logbook.json` where shared with the browser and mobile app. `frontend_assets.py` resolves the built bundle URLs.
 
+The optional [MCP server](MCP.md) runs as a separate stdio process. It uses the
+same repository and validation code to read committed SQLite snapshots without
+going through Flask or opening a network listener.
+
 Flask runs threaded locally and under gunicorn (2 workers) in Docker. Concurrent saves are safe: every write carries the revision it was based on and a stale write is refused with `412` instead of silently overwriting (last-write-wins no longer applies).
 
 ### Persistence

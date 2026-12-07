@@ -31,11 +31,13 @@ try {
 
   & $venvPython -m PyInstaller --noconfirm --clean --distpath dist\windows --workpath build\windows scripts\windows.spec
   if ($LASTEXITCODE -ne 0) { throw "The Windows executable build failed." }
-  $executable = Join-Path $projectRoot "dist\windows\FishingLogbook.exe"
-  if (-not (Test-Path -LiteralPath $executable)) { throw "The build did not produce FishingLogbook.exe." }
-  $hash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
-  Set-Content -LiteralPath "$executable.sha256" -Value "$hash  FishingLogbook.exe" -Encoding ASCII
-  Write-Output "Built $executable"
+  foreach ($name in ("FishingLogbook.exe", "FishingLogbookMCP.exe")) {
+    $executable = Join-Path $projectRoot "dist\windows\$name"
+    if (-not (Test-Path -LiteralPath $executable)) { throw "The build did not produce $name." }
+    $hash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -LiteralPath "$executable.sha256" -Value "$hash  $name" -Encoding ASCII
+    Write-Output "Built $executable"
+  }
 } finally {
   Pop-Location
 }

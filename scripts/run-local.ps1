@@ -41,7 +41,11 @@ if ($venvVersion -ne $pythonVersion) {
   throw "The project virtual environment uses Python $venvVersion, but this project requires $pythonVersion. Run .\scripts\run-local.ps1 -Reset."
 }
 
-$requirementsHash = ((Get-FileHash -LiteralPath $requirementsPath -Algorithm SHA256).Hash + (Get-FileHash -LiteralPath (Join-Path $projectRoot "requirements.txt") -Algorithm SHA256).Hash)
+$requirementsHash = (Get-FileHash -LiteralPath @(
+  $requirementsPath
+  (Join-Path $projectRoot "requirements.txt")
+  (Join-Path $projectRoot "requirements-mcp.txt")
+) -Algorithm SHA256).Hash -join ""
 $installedRequirementsHash = if (Test-Path -LiteralPath $requirementsStampPath) {
   (Get-Content -LiteralPath $requirementsStampPath -Raw).Trim()
 } else {

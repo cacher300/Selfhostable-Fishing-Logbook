@@ -1,4 +1,5 @@
 -r requirements.txt
+-r requirements-mcp.txt
 waitress==3.0.2
 pywebview==6.2.1
 PyInstaller==6.22.3

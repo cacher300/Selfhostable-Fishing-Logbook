@@ -23,10 +23,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements-mcp.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-mcp.txt
 
-COPY server.py index.html ./
+COPY server.py mcp_server.py index.html ./
 COPY docker-entrypoint.sh ./
 COPY templates ./templates
 COPY backend ./backend

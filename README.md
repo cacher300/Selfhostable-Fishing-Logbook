@@ -28,3 +28,9 @@ Edge WebView2 Runtime are required. Self-hosting remains unchanged.
 
 See [Windows distribution](docs/WINDOWS_APP.md) for downloads, build requirements,
 data locations, backups, and verification.
+
+## MCP server
+
+Connect an MCP client to search saved trips, look up catches and lures, or
+summarize landed and lost fish. The server is opt-in and read-only, and works
+with the local database in either edition. See [MCP setup](docs/MCP.md).
