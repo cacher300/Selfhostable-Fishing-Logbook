@@ -8,6 +8,7 @@ import { ExpeditionAnalytics } from "./expedition-analytics.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { trimNumber } from "./form-utils.js";
 import { updateTripField } from "./draft-binding.js";
+import { locale } from "./language.js";
 
 import { navigate } from "./router.js";
 
@@ -75,7 +76,7 @@ export function renderCalendar(inputId) {
   const year = monthDate.getUTCFullYear();
   const month = monthDate.getUTCMonth();
   const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
-  const monthLabel = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month, 1)));
+  const monthLabel = new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month, 1)));
   const dayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
   const cells = [];
   for (let index = 0; index < 42; index += 1) {

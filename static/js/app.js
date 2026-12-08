@@ -18,6 +18,7 @@ import { renderGallery } from "./gallery.js";
 import { renderChecklists } from "./checklists.js";
 import { initRouter, replaceInitialRoute } from "./router.js";
 import { updateTripRow } from "./draft-binding.js";
+import { translate } from "./language.js";
 
 export function updateMethodVisibility({ applyStartupSpread = false } = {}) {
   updateTrollingVisibility();
@@ -89,7 +90,7 @@ export function setView(view) {
     button?.classList.toggle("is-active", active);
     button?.setAttribute("aria-current", active ? "page" : "false");
   });
-  document.querySelector(".topbar h2").textContent = viewTitles[view] || "Trips";
+  document.querySelector(".topbar h2").textContent = translate(viewTitles[view] || "Trips");
   els.newTripButton?.classList.toggle("hidden", showingExpeditions || showingChecklists || showingExperiments);
   els.newExpeditionButton?.classList.toggle("hidden", !showingExpeditions);
   if (window.matchMedia("(max-width: 640px)").matches) {

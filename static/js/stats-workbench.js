@@ -12,6 +12,7 @@ import { renderStatsLeaderboard } from "./leaderboard.js";
 import { scopedTrips, recordMatchesStatsFilters } from "./stats-scope.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { describeStatsAnswer, describeStatsCatchList, describeStatsTotals, parseStatsQuery, reportLabel, statsExtremeRow, statsQueryExamples, statsQueryUnderstood } from "./stats-query.js";
+import { translate } from "./language.js";
 
 const byId = id => document.getElementById(id);
 let a = "", b = "", matched = false, view = "", sourceKey = "", limit = 12, lastScope = "", threshold = 0;
@@ -427,7 +428,7 @@ function drawHeatmap(keepPosition = false) {
   const {trips,fishByTrip,bounds,month,today} = heatContext;
   const heat = StatsActivityHeatmap.build(trips,{fishForTrip:t => fishByTrip.get(t.id) || 0, bounds, month, mode:heatMode, today});
   const modes = byId("workHeatModes");
-  if (!modes.childElementCount) setHtml(modes,joinHtml(activityModes.map(o => tab(o.label,o.id,false,"heat-mode"))));
+  if (!modes.childElementCount) setHtml(modes,joinHtml(activityModes.map(o => tab(translate(o.label),o.id,false,"heat-mode"))));
   for (const btn of modes.children) btn.setAttribute("aria-pressed", String(btn.dataset.value === heatMode));
   const previous = els.statsActivityHeatmap.querySelector(".activity-heatmap-scroll");
   const fraction = keepPosition && previous && previous.scrollWidth > previous.clientWidth
@@ -447,7 +448,7 @@ function syncHeatmap(m, scopeKey, month) {
   drawHeatmap();
 }
 
-const metricCards = metrics => joinHtml(metrics.map(s => html`<article class="metric-card"><span>${s.label}</span><strong>${s.value}</strong>${s.detail ? html`<small>${s.detail}</small>` : ""}</article>`));
+const metricCards = metrics => joinHtml(metrics.map(s => html`<article class="metric-card"><span>${translate(s.label)}</span><strong>${s.value}</strong>${s.detail ? html`<small>${s.detail}</small>` : ""}</article>`));
 const sourceTrip = t => html`<button class="work-link" type="button" data-view-trip="${t.id}">${t.date} · ${t.title || t.location || "View trip"}</button>`;
 
 const basicRankingContents = (table, headingId) => table.rows.length ? html`
@@ -556,12 +557,12 @@ export function renderAdvancedStats() {
   setHtml(byId("statsAskExamples"),joinHtml(statsQueryExamples(state).map(q => html`<button type="button" class="work-ask-example" data-work-ask="${q}">${q}</button>`)));
   menu("workTarget",filterOptions.targetSpecies,scope.targetSpecies,"Any target");
   byId("workHideEmpty").checked = hideEmpty;
-  menu("statsDateFilter",statsDateOptions(state.trips),scope.date);
+  menu("statsDateFilter",statsDateOptions(state.trips).map(option => ({...option,label:translate(option.label)})),scope.date);
   byId("workCustomDates").hidden = scope.date !== "custom";
   byId("workDateFrom").value = scope.from;
   byId("workDateTo").value = scope.to;
   byId("workDateHint").textContent = basic.dateWindow.error || "Includes both dates.";
-  byId("statsActiveScope").textContent = [basic.dateWindow.label,scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v)),...(scope.where || []).map(w => w.text)].join(" · ");
+  byId("statsActiveScope").textContent = [translate(basic.dateWindow.label),scope.method === "All methods" ? translate("All methods") : scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v)),...(scope.where || []).map(w => w.text)].join(" · ");
   for (const section of [els.statsMetricGrid, heatCard, byId("statsTimeTrends"), basicPanel, advancedPanel]) section.hidden = !!basic.dateWindow.error;
   if (basic.dateWindow.error) { finishAsk(basic,scopeKey,hideEmpty); return; }
   syncHeatmap(basic,fullKey,scope.month);

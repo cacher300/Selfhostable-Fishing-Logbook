@@ -21,7 +21,7 @@ import { statsMonthNames } from "./stats-calendar.js";
 import { statsDateOptions, usedStatsMethods } from "./stats-workbench-model.js";
 import { calculateHours, parseFirstNumber, renderAdvancedStats } from "./stats.js";
 import { renderPersonalBests } from "./personal-bests.js";
-import { trimNumber } from "./form-utils.js";
+import { locale, translate } from "./language.js";
 
 const ANYTHING_TARGET_SPECIES = "Anything";
 
@@ -43,7 +43,8 @@ export function catchSpeciesOptions(options = state.species) {
 }
 
 
-const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric", year: "numeric" });
+const SUMMARY_NUMBER_FORMATTER = new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 });
 
 export function formatDate(value) {
   if (!value) return "";
@@ -201,14 +202,14 @@ export function renderStats() {
   const waterbodies = new Set(state.trips.map((trip) => trip.location).filter(Boolean));
   const dateMetrics = fishingDateMetrics(state.trips);
 
-  els.statTrips.textContent = state.trips.length;
-  els.statFish.textContent = fish;
-  els.statHours.textContent = trimNumber(hours);
-  els.statWaterbodies.textContent = waterbodies.size;
-  els.statCatchRate.textContent = hours ? trimNumber(fish / hours) : "0";
-  els.statPoundsPerHour.textContent = hours ? trimNumber(totalFishWeight / hours) : "0";
-  if (els.statWeightPerHourLabel) els.statWeightPerHourLabel.textContent = `${unitSymbol("fishWeight")} / Hour`;
-  els.statDaysSinceTrip.textContent = dateMetrics.daysSinceLastTrip ?? "-";
+  els.statTrips.textContent = SUMMARY_NUMBER_FORMATTER.format(state.trips.length);
+  els.statFish.textContent = SUMMARY_NUMBER_FORMATTER.format(fish);
+  els.statHours.textContent = SUMMARY_NUMBER_FORMATTER.format(hours);
+  els.statWaterbodies.textContent = SUMMARY_NUMBER_FORMATTER.format(waterbodies.size);
+  els.statCatchRate.textContent = SUMMARY_NUMBER_FORMATTER.format(hours ? fish / hours : 0);
+  els.statPoundsPerHour.textContent = SUMMARY_NUMBER_FORMATTER.format(hours ? totalFishWeight / hours : 0);
+  if (els.statWeightPerHourLabel) els.statWeightPerHourLabel.textContent = `${unitSymbol("fishWeight")} / ${translate("Hour")}`;
+  els.statDaysSinceTrip.textContent = dateMetrics.daysSinceLastTrip == null ? "-" : SUMMARY_NUMBER_FORMATTER.format(dateMetrics.daysSinceLastTrip);
 
   const speciesCounts = countBy(allCatches, (item) => item.species, fishCount);
   const lureCounts = countBy(allCatches, (item) => lureName(item.lureId), fishCount);
@@ -291,7 +292,7 @@ export function renderFilters() {
   }
   const targets = ["All targets", ...new Set(state.trips.map((trip) => trip.targetSpecies).filter(Boolean))];
   const selectedTarget = els.targetFilter.value || "All targets";
-  setHtml(els.targetFilter, joinHtml(targets.map((target) => html`<option ${target === selectedTarget ? "selected" : ""}>${target}</option>`), ""));
+  setHtml(els.targetFilter, joinHtml(targets.map((target, index) => html`<option value="${target}" ${target === selectedTarget ? "selected" : ""}>${index === 0 ? translate("All targets") : target}</option>`), ""));
 
   const uniqueNames = (values) => [...new Set(values.map((value) => String(value || "").trim()).filter(Boolean))]
     .sort((first, second) => first.localeCompare(second, undefined, { sensitivity: "base" }));
@@ -301,7 +302,7 @@ export function renderFilters() {
   ]);
   const selectedLocation = els.locationFilter?.value || "";
   if (els.locationFilter) {
-    setHtml(els.locationFilter, html`<option value="">All locations</option>${joinHtml(locationOptions.map((location) => (
+    setHtml(els.locationFilter, html`<option value="">${translate("All locations")}</option>${joinHtml(locationOptions.map((location) => (
       html`<option value="${location}" ${location === selectedLocation ? "selected" : ""}>${location}</option>`
     )), "")}`);
   }
@@ -312,14 +313,14 @@ export function renderFilters() {
   ]);
   const selectedLaunch = els.launchFilter?.value || "";
   if (els.launchFilter) {
-    setHtml(els.launchFilter, html`<option value="">All areas</option>${joinHtml(launchOptions.map((launch) => (
+    setHtml(els.launchFilter, html`<option value="">${translate("All areas")}</option>${joinHtml(launchOptions.map((launch) => (
       html`<option value="${launch}" ${launch === selectedLaunch ? "selected" : ""}>${launch}</option>`
     )), "")}`);
   }
 
   const methods = ["All methods", ...new Set([...state.methods, ...state.trips.map((trip) => trip.method)].filter(Boolean))];
   const selectedMethod = methods.includes(els.methodFilter.value) ? els.methodFilter.value : "All methods";
-  setHtml(els.methodFilter, joinHtml(methods.map((method) => html`<option ${method === selectedMethod ? "selected" : ""}>${method}</option>`), ""));
+  setHtml(els.methodFilter, joinHtml(methods.map((method, index) => html`<option value="${method}" ${method === selectedMethod ? "selected" : ""}>${index === 0 ? translate("All methods") : method}</option>`), ""));
 
   const years = ["All years", ...new Set(state.trips.map((trip) => new Date(`${trip.date}T12:00:00`).getFullYear()).filter(Boolean))].sort((a, b) => {
     if (a === "All years") return -1;
@@ -327,16 +328,16 @@ export function renderFilters() {
     return b - a;
   });
   const selectedYear = els.yearFilter.value || "All years";
-  setHtml(els.yearFilter, joinHtml(years.map((year) => html`<option ${String(year) === selectedYear ? "selected" : ""}>${year}</option>`), ""));
+  setHtml(els.yearFilter, joinHtml(years.map((year, index) => html`<option value="${year}" ${String(year) === selectedYear ? "selected" : ""}>${index === 0 ? translate("All years") : year}</option>`), ""));
 
   if (els.monthFilter) {
     const months = ["All months", ...Array.from({ length: 12 }, (_, index) => (
-      new Intl.DateTimeFormat(undefined, { month: "long" }).format(new Date(2020, index, 1))
+      new Intl.DateTimeFormat(locale(), { month: "long" }).format(new Date(2020, index, 1))
     ))];
     const selectedMonth = els.monthFilter.value || "All months";
     setHtml(els.monthFilter, joinHtml(months.map((month, index) => {
       const value = index === 0 ? "All months" : String(index);
-      return html`<option value="${value}" ${value === selectedMonth ? "selected" : ""}>${month}</option>`;
+      return html`<option value="${value}" ${value === selectedMonth ? "selected" : ""}>${index === 0 ? translate("All months") : month}</option>`;
     }), ""));
   }
 }
@@ -577,7 +578,7 @@ export function tripHeaderSortButton(key, label) {
   const active = ui.activeTripSort?.key === key;
   const direction = ui.activeTripSort?.direction === "asc" ? "asc" : "desc";
   const ariaSort = active ? (direction === "asc" ? "ascending" : "descending") : "none";
-  return html`<button class="table-sort-button${active ? " is-active" : ""}" type="button" data-trip-sort="${key}" aria-sort="${ariaSort}"><span>${label}</span>${active ? sortIndicator : ""}</button>`;
+  return html`<button class="table-sort-button${active ? " is-active" : ""}" type="button" data-trip-sort="${key}" aria-sort="${ariaSort}"><span>${translate(label)}</span>${active ? sortIndicator : ""}</button>`;
 }
 
 export function renderTrips() {
@@ -613,13 +614,13 @@ export function renderTrips() {
       </span>
       <span class="trip-pill-stack">
         <span class="trip-target-text">${trip.targetSpecies}</span>
-        ${tripIntent(trip) === "experimental" ? html`<span class="intent-pill experimental">Experimental</span>` : ""}
-        ${!isRunningTrip(trip) ? html`<span class="rating-pill ${tripRatingClass(tripRatingValue(trip))}">${tripRatingLabel(tripRatingValue(trip))}</span>` : ""}
+        ${tripIntent(trip) === "experimental" ? html`<span class="intent-pill experimental">${translate("Experimental")}</span>` : ""}
+        ${!isRunningTrip(trip) ? html`<span class="rating-pill ${tripRatingClass(tripRatingValue(trip))}">${translate(tripRatingLabel(tripRatingValue(trip)))}</span>` : ""}
       </span>
       <span class="method-pill">${trip.method || "Unknown"}</span>
-      <span>${trimNumber(tripHours(trip))}</span>
+      <span>${SUMMARY_NUMBER_FORMATTER.format(tripHours(trip))}</span>
       <span>${totalCaught(trip)}</span>
-      <span>${trimNumber(catchRate(trip))}</span>
+      <span>${SUMMARY_NUMBER_FORMATTER.format(catchRate(trip))}</span>
     `);
     els.tripTable.append(row);
   });

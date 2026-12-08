@@ -1,47 +1,47 @@
-<section class="gear-page hidden" id="gearPanel" aria-label="Gear inventory">
+<section class="gear-page hidden" id="gearPanel" aria-label="Gear inventory" data-i18n-aria="Gear inventory">
           <div class="gear-header gear-page-header">
-            <div class="gear-tabs" role="tablist" aria-label="Gear inventory sections">
-              <button class="gear-tab" type="button" data-gear-tab="reels">Reels</button>
-              <button class="gear-tab" type="button" data-gear-tab="rods">Rods</button>
-              <button class="gear-tab" type="button" data-gear-tab="combos">Combos</button>
-              <button class="gear-tab" type="button" data-gear-tab="line">Line Tracker</button>
-              <button class="gear-tab is-active" type="button" data-gear-tab="baits">Lures</button>
-              <button class="gear-tab" type="button" data-gear-tab="flies">Flies</button>
-              <button class="gear-tab" type="button" data-gear-tab="flashers">Flashers</button>
+            <div class="gear-tabs" role="tablist" aria-label="Gear inventory sections" data-i18n-aria="Gear inventory sections">
+              <button class="gear-tab" type="button" data-gear-tab="reels" data-i18n="Reels">Reels</button>
+              <button class="gear-tab" type="button" data-gear-tab="rods" data-i18n="Rods">Rods</button>
+              <button class="gear-tab" type="button" data-gear-tab="combos" data-i18n="Combos">Combos</button>
+              <button class="gear-tab" type="button" data-gear-tab="line" data-i18n="Line Tracker">Line Tracker</button>
+              <button class="gear-tab is-active" type="button" data-gear-tab="baits" data-i18n="Lures">Lures</button>
+              <button class="gear-tab" type="button" data-gear-tab="flies" data-i18n="Flies">Flies</button>
+              <button class="gear-tab" type="button" data-gear-tab="flashers" data-i18n="Flashers">Flashers</button>
             </div>
             <div class="gear-actions">
-              <button class="button primary" id="newLibraryReelButton" data-gear-action-tab="reels" type="button">New Reel</button>
-              <button class="button primary" id="newLibraryRodButton" data-gear-action-tab="rods" type="button">New Rod</button>
-              <button class="button primary" id="newLibraryLureButton" data-gear-action-tab="baits" type="button">New Lure</button>
-              <button class="button primary" id="newLibraryFlyButton" data-gear-action-tab="flies" type="button">New Fly</button>
-              <button class="button primary" id="newLibraryFlasherButton" data-gear-action-tab="flashers" type="button">New Flasher</button>
-              <button class="button primary" id="newLibraryComboButton" data-gear-action-tab="combos" type="button">New Combo</button>
+              <button class="button primary" id="newLibraryReelButton" data-gear-action-tab="reels" type="button" data-i18n="New Reel">New Reel</button>
+              <button class="button primary" id="newLibraryRodButton" data-gear-action-tab="rods" type="button" data-i18n="New Rod">New Rod</button>
+              <button class="button primary" id="newLibraryLureButton" data-gear-action-tab="baits" type="button" data-i18n="New Lure">New Lure</button>
+              <button class="button primary" id="newLibraryFlyButton" data-gear-action-tab="flies" type="button" data-i18n="New Fly">New Fly</button>
+              <button class="button primary" id="newLibraryFlasherButton" data-gear-action-tab="flashers" type="button" data-i18n="New Flasher">New Flasher</button>
+              <button class="button primary" id="newLibraryComboButton" data-gear-action-tab="combos" type="button" data-i18n="New Combo">New Combo</button>
             </div>
           </div>
-          <div class="gear-inventory-controls" aria-label="Gear table controls">
+          <div class="gear-inventory-controls" aria-label="Gear table controls" data-i18n-aria="Gear table controls">
             <label class="settings-control hidden">
-              <span>Lure type</span>
+              <span data-i18n="Lure type">Lure type</span>
               <select id="gearLureTypeFilter"><option value="">All types</option></select>
             </label>
             <label class="settings-control hidden">
-              <span>Subtype</span>
+              <span data-i18n="Subtype">Subtype</span>
               <select id="gearLureSubtypeFilter"><option value="">All subtypes</option></select>
             </label>
             <label class="settings-control">
-              <span>Filter by</span>
+              <span data-i18n="Filter by">Filter by</span>
               <select id="gearFilterField"></select>
             </label>
             <label class="settings-control gear-filter-query">
-              <input id="gearFilterQuery" type="search" placeholder="Filter gear" autocomplete="off" />
-              <div id="gearFilterSuggestions" class="gear-filter-suggestions hidden" role="listbox" aria-label="Filter suggestions"></div>
+              <input id="gearFilterQuery" type="search" placeholder="Filter gear" data-i18n-placeholder="Filter gear" autocomplete="off" />
+              <div id="gearFilterSuggestions" class="gear-filter-suggestions hidden" role="listbox" aria-label="Filter suggestions" data-i18n-aria="Filter suggestions"></div>
             </label>
-            <button class="button secondary" id="clearGearFilterButton" type="button">Clear</button>
+            <button class="button secondary" id="clearGearFilterButton" type="button" data-i18n="Clear">Clear</button>
           </div>
           <div class="gear-tab-panels">
             <section class="gear-tab-panel hidden" data-gear-panel="reels">
               <div class="gear-header">
                 <div>
-                  <h3>Reels</h3>
+                  <h3 data-i18n="Reels">Reels</h3>
                 </div>
               </div>
               <div class="inventory-table" id="reelInventoryTable"></div>
@@ -49,7 +49,7 @@
             <section class="gear-tab-panel hidden" data-gear-panel="rods">
               <div class="gear-header">
                 <div>
-                  <h3>Rods</h3>
+                  <h3 data-i18n="Rods">Rods</h3>
                 </div>
               </div>
               <div class="inventory-table" id="rodInventoryTable"></div>
@@ -57,7 +57,7 @@
             <section class="gear-tab-panel hidden" data-gear-panel="combos">
               <div class="gear-header">
                 <div>
-                  <h3>Combos</h3>
+                  <h3 data-i18n="Combos">Combos</h3>
                 </div>
               </div>
               <div class="inventory-table" id="comboInventoryTable"></div>
@@ -65,7 +65,7 @@
             <section class="gear-tab-panel hidden" data-gear-panel="line">
               <div class="gear-header">
                 <div>
-                  <h3>Line Tracker</h3>
+                  <h3 data-i18n="Line Tracker">Line Tracker</h3>
                 </div>
               </div>
               <div class="inventory-table" id="lineTrackerTable"></div>
@@ -73,7 +73,7 @@
             <section class="gear-tab-panel" data-gear-panel="baits">
               <div class="gear-header">
                 <div>
-                  <h3>Lures</h3>
+                  <h3 data-i18n="Lures">Lures</h3>
                 </div>
               </div>
               <div class="inventory-table" id="baitInventoryTable"></div>
@@ -81,7 +81,7 @@
             <section class="gear-tab-panel hidden" data-gear-panel="flies">
               <div class="gear-header">
                 <div>
-                  <h3>Flies</h3>
+                  <h3 data-i18n="Flies">Flies</h3>
                   <p>Dry flies, emergers, nymphs, streamers, wets, terrestrials, eggs, midges, leeches, poppers, attractors, and saltwater patterns.</p>
                 </div>
               </div>
@@ -90,7 +90,7 @@
             <section class="gear-tab-panel hidden" data-gear-panel="flashers">
               <div class="gear-header">
                 <div>
-                  <h3>Flashers</h3>
+                  <h3 data-i18n="Flashers">Flashers</h3>
                 </div>
               </div>
               <div class="inventory-table" id="flasherInventoryTable"></div>

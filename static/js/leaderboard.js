@@ -8,6 +8,7 @@ import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { openInventoryItemInfo } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { leaderStrengthRows } from "./stats-workbench-model.js";
+import { locale } from "./language.js";
 
 const leaderboardSorts = new Map();
 const defaultLeaderboardSort = { key: "rank", direction: "asc" };
@@ -188,7 +189,7 @@ export function leaderboardPercent(value) {
 }
 
 export function leaderboardDecimal(value) {
-  return Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  return Number(value || 0).toLocaleString(locale(), { maximumFractionDigits: 1 });
 }
 
 export function leaderboardGearAvatar(row) {

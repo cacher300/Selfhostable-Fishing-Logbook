@@ -15,6 +15,7 @@ import { populateFlasherSelect, populateLureSelect, populateReelSelect, populate
 import { comboFromDraft, flasherFromDraft, lureFromDraft, reelFromDraft, rodFromDraft } from "./gear-draft.js";
 import { applyGearDraftBindings, createGearDraft, setGearDraftContext, updateGearLineEntry } from "./draft-binding.js";
 import { isBaitLureType, isRoeBag, lureTypeChoices } from "./bait-lures.js";
+import { translate } from "./language.js";
 
 
 export function renderLineRows(lines = []) {
@@ -197,7 +198,7 @@ export function openReelDialog(reel = null, { duplicate = false } = {}) {
   });
   setGearDraftContext({ type: "reel", editingId: editing ? reel?.id || "" : "", duplicateSourceId: duplicate ? reel?.id || "" : "" });
   renderExistingGearPhotos("reel", ui.gearDraft);
-  document.querySelector("#reelDialog h2").textContent = editing ? "Edit Reel" : duplicate ? "Add Separate Reel" : "Add Reel";
+  document.querySelector("#reelDialog h2").textContent = translate(editing ? "Edit Reel" : duplicate ? "Add Separate Reel" : "Add Reel");
   els.reelDialog.dataset.duplicateFromId = duplicate ? reel?.id || "" : "";
   setValue("editingReelId", editing ? reel?.id || "" : "");
   setValue("reelShortName", duplicate ? nextReelCopyShortName(reel) : reel?.shortName || "");
@@ -251,7 +252,7 @@ export function openRodDialog(rod = null, { duplicate = false } = {}) {
   });
   setGearDraftContext({ type: "rod", editingId: editing ? rod?.id || "" : "", duplicateSourceId: duplicate ? rod?.id || "" : "" });
   renderExistingGearPhotos("rod", ui.gearDraft);
-  document.querySelector("#rodDialog h2").textContent = editing ? "Edit Rod" : duplicate ? "Duplicate Rod" : "Add Rod";
+  document.querySelector("#rodDialog h2").textContent = translate(editing ? "Edit Rod" : duplicate ? "Duplicate Rod" : "Add Rod");
   els.rodDialog.dataset.duplicateFromId = duplicate ? rod?.id || "" : "";
   setValue("editingRodId", editing ? rod?.id || "" : "");
   setValue("rodShortName", rod?.shortName || "");
@@ -285,7 +286,7 @@ export function openComboDialog(combo = null) {
     notes: combo?.notes || ""
   });
   setGearDraftContext({ type: "combo", editingId: editing ? combo?.id || "" : "" });
-  document.querySelector("#comboDialog h2").textContent = editing ? "Edit Combo" : "Add Combo";
+  document.querySelector("#comboDialog h2").textContent = translate(editing ? "Edit Combo" : "Add Combo");
   setValue("editingComboId", combo?.id || "");
   setValue("comboShortName", combo?.shortName || "");
   document.querySelector("#comboShortName").dataset.autoName = "";
@@ -343,7 +344,7 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   setGearDraftContext({ type: "lure", editingId: lure?.id || "", pendingRowId, pendingLureTarget });
   renderExistingGearPhotos("lure", ui.gearDraft);
   const gearLabel = String(lure?.type || initialType).toLowerCase() === "fly" ? "Fly" : "Lure";
-  document.querySelector("#lureDialog h2").textContent = editing ? `Edit ${gearLabel}` : `Add ${gearLabel}`;
+  document.querySelector("#lureDialog h2").textContent = translate(editing ? `Edit ${gearLabel}` : `Add ${gearLabel}`);
   setValue("pendingCatchRow", pendingRowId);
   setValue("editingLureId", lure?.id || "");
   setValue("lureName", lure?.name || "");
@@ -498,7 +499,7 @@ export function openFlasherDialog(flasher = null, pendingRowId = "") {
   });
   setGearDraftContext({ type: "flasher", editingId: flasher?.id || "", pendingRowId });
   renderExistingGearPhotos("flasher", ui.gearDraft);
-  document.querySelector("#flasherDialog h2").textContent = editing ? "Edit Flasher" : "Add Flasher";
+  document.querySelector("#flasherDialog h2").textContent = translate(editing ? "Edit Flasher" : "Add Flasher");
   setValue("pendingFlasherCatchRow", pendingRowId);
   setValue("editingFlasherId", flasher?.id || "");
   setValue("flasherName", flasher?.name || "");

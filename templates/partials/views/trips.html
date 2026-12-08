@@ -1,53 +1,53 @@
-<section class="controls" id="tripControls" aria-label="Trip filters">
+<section class="controls" id="tripControls" aria-label="Trip filters" data-i18n-aria="Trip filters">
           <label>
-            <span>Search</span>
-            <input id="searchInput" type="search" placeholder="Location, species, lure, notes" />
+            <span data-i18n="Search">Search</span>
+            <input id="searchInput" type="search" placeholder="Location, species, lure, notes" data-i18n-placeholder="Location, species, lure, notes" />
           </label>
           <label>
-            <span>Location</span>
+            <span data-i18n="Location">Location</span>
             <select id="locationFilter"></select>
           </label>
           <label>
-            <span>Area</span>
+            <span data-i18n="Area">Area</span>
             <select id="launchFilter"></select>
           </label>
           <label>
-            <span>Target</span>
+            <span data-i18n="Target">Target</span>
             <select id="targetFilter"></select>
           </label>
           <label>
-            <span>Method</span>
+            <span data-i18n="Method">Method</span>
             <select id="methodFilter"></select>
           </label>
           <label>
-            <span>Year</span>
+            <span data-i18n="Year">Year</span>
             <select id="yearFilter"></select>
           </label>
           <label>
-            <span>Weather front</span>
+            <span data-i18n="Weather front">Weather front</span>
             <select id="weatherFrontFilter"></select>
           </label>
           <label>
-            <span>Month</span>
+            <span data-i18n="Month">Month</span>
             <select id="monthFilter"></select>
           </label>
           <label>
-            <span>Sort</span>
+            <span data-i18n="Sort">Sort</span>
             <select id="sortSelect">
               <option value="custom" hidden>Column sort</option>
-              <option value="date-desc">Newest first</option>
-              <option value="date-asc">Oldest first</option>
-              <option value="catch-rate-desc">Best catch rate</option>
-              <option value="caught-desc">Most fish</option>
-              <option value="hours-desc">Most hours</option>
+              <option value="date-desc" data-i18n="Newest first">Newest first</option>
+              <option value="date-asc" data-i18n="Oldest first">Oldest first</option>
+              <option value="catch-rate-desc" data-i18n="Best catch rate">Best catch rate</option>
+              <option value="caught-desc" data-i18n="Most fish">Most fish</option>
+              <option value="hours-desc" data-i18n="Most hours">Most hours</option>
             </select>
           </label>
         </section>
 
-<section class="table-card" id="tripListPanel" aria-label="Trip list">
+<section class="table-card" id="tripListPanel" aria-label="Trip list" data-i18n-aria="Trip list">
           <div class="trip-table" id="tripTable"></div>
           <div class="empty-state hidden" id="emptyState">
-            <h3>No trips match your filters</h3>
-            <p>Add a trip or adjust your filters to see your logbook here.</p>
+            <h3 data-i18n="No trips match your filters">No trips match your filters</h3>
+            <p data-i18n="Add a trip or adjust your filters to see your logbook here.">Add a trip or adjust your filters to see your logbook here.</p>
           </div>
         </section>

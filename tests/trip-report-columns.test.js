@@ -23,7 +23,7 @@ setup();
 
 const actual = reportColumns();
 assert.deepEqual(Array.from(actual), storedColumns);
-assert.deepEqual(reads, ["fishing-logbook-v2-trip-report-columns-v6"]);
+assert.deepEqual(reads.filter((key) => key !== "fishing-logbook-language"), ["fishing-logbook-v2-trip-report-columns-v6"]);
 assert.equal(reportColumnDefinitions.some(([key]) => key === "method"), false, "Method is never offered as a timeline column");
 
 const trip = { method: "Trolling", catches: [

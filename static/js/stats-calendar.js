@@ -1,15 +1,17 @@
-const dateFormat = new Intl.DateTimeFormat(undefined, { month:"short", day:"numeric", year:"numeric" });
-const monthFormat = new Intl.DateTimeFormat(undefined, { month:"short" });
-const longMonthFormat = new Intl.DateTimeFormat(undefined, { month:"long" });
+import { locale } from "./language.js";
+
+const dateFormat = new Intl.DateTimeFormat(locale(), { month:"short", day:"numeric", year:"numeric" });
+const monthFormat = new Intl.DateTimeFormat(locale(), { month:"short" });
+const longMonthFormat = new Intl.DateTimeFormat(locale(), { month:"long" });
 export const statsMonthNames = Array.from({length:12}, (_,i) => longMonthFormat.format(new Date(2020,i,1)));
 export const monthName = date => statsMonthNames[Number(String(date).slice(5,7))-1] || "";
-const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday:"long" });
-const hourFormat = new Intl.DateTimeFormat(undefined, { hour:"numeric" });
+const weekdayFormat = new Intl.DateTimeFormat(locale(), { weekday:"long" });
+const hourFormat = new Intl.DateTimeFormat(locale(), { hour:"numeric" });
 export const weekdayName = date => { const d = calendarDate(date); return d ? weekdayFormat.format(d) : ""; };
 export const shortDate = date => { const d = calendarDate(date); return d ? dateFormat.format(d) : ""; };
 export const hourLabel = hour => hourFormat.format(new Date(2020,0,1,hour));
-const fullFormat = new Intl.DateTimeFormat(undefined, { weekday:"long", month:"long", day:"numeric", year:"numeric" });
-const monthDayFormat = new Intl.DateTimeFormat(undefined, { month:"long", day:"numeric" });
+const fullFormat = new Intl.DateTimeFormat(locale(), { weekday:"long", month:"long", day:"numeric", year:"numeric" });
+const monthDayFormat = new Intl.DateTimeFormat(locale(), { month:"long", day:"numeric" });
 export const datePresets = [
   {id:"all",label:"All time"}, {id:"season",label:"This season"},
   {id:"30",label:"Last 30 days"}, {id:"90",label:"Last 90 days"}, {id:"custom",label:"Custom range"}

@@ -10,11 +10,12 @@ import { isFlyLure, savedLureTypes } from "./gear-pickers.js";
 import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { gearPerformanceStats } from "./leaderboard.js";
 import { isBaitLureType, isRoeBag } from "./bait-lures.js";
+import { translate } from "./language.js";
 
 export function renderInventoryTable(container, headers, rows, emptyText) {
   if (!container) return;
   if (!rows.length) {
-    setHtml(container, html`<div class="empty-state"><p>${emptyText}</p></div>`);
+    setHtml(container, html`<div class="empty-state"><p>${translate(emptyText)}</p></div>`);
     return;
   }
   const sortState = inventorySortState[container.id];
@@ -24,7 +25,7 @@ export function renderInventoryTable(container, headers, rows, emptyText) {
         const sortable = Boolean(header) && header !== "Photo";
         const sorted = sortState?.index === index;
         const direction = sorted ? sortState.direction : "none";
-        return html`<th aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">${sortable ? html`<button class="inventory-sort-button" type="button" data-inventory-sort-table="${container.id}" data-inventory-sort-index="${index}">${header}${sorted ? sortIndicator : ""}</button>` : header}</th>`;
+        return html`<th aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">${sortable ? html`<button class="inventory-sort-button" type="button" data-inventory-sort-table="${container.id}" data-inventory-sort-index="${index}">${translate(header)}${sorted ? sortIndicator : ""}</button>` : translate(header)}</th>`;
       }), "")}</tr></thead>
       <tbody>${joinHtml(rows.map((row) => {
         const cells = Array.isArray(row) ? row : row.cells;
@@ -57,7 +58,7 @@ export function syncGearFilterFields() {
   if (!container || !els.gearFilterField) return;
   const headers = inventoryHeaderLabels(container).filter((label) => label && label !== "Photo");
   if (!headers.includes(activeGearFilter.field)) activeGearFilter.field = "all";
-  setHtml(els.gearFilterField, html`<option value="all">All fields</option>${joinHtml(headers.map((label) => html`<option value="${label}">${label}</option>`), "")}`);
+  setHtml(els.gearFilterField, html`<option value="all">${translate("All fields")}</option>${joinHtml(headers.map((label) => html`<option value="${label}">${label}</option>`), "")}`);
   els.gearFilterField.value = activeGearFilter.field;
   if (els.gearFilterQuery) els.gearFilterQuery.value = activeGearFilter.query;
   syncGearFilterSuggestions();
@@ -68,7 +69,7 @@ function syncGearLureTypeFilter() {
   if (!select) return;
   const types = savedLureTypes();
   if (!types.includes(activeGearLureType)) activeGearLureType = "";
-  setHtml(select, html`<option value="">All types</option>${joinHtml(types.map((type) => html`<option value="${type}">${type}</option>`), "")}`);
+  setHtml(select, html`<option value="">${translate("All types")}</option>${joinHtml(types.map((type) => html`<option value="${type}">${type}</option>`), "")}`);
   select.value = activeGearLureType;
   select.closest("label")?.classList.toggle("hidden", ui.activeGearTab !== "baits");
   syncGearLureSubtypeFilter();
@@ -93,7 +94,7 @@ function syncGearLureSubtypeFilter() {
     .map((lure) => String(lure[field] || "").trim()).filter(Boolean))]
     .sort((left, right) => left.localeCompare(right));
   if (!field || !styles.includes(activeGearLureSubtype)) activeGearLureSubtype = "";
-  setHtml(select, html`<option value="">All subtypes</option>${joinHtml(styles.map((style) => html`<option value="${style}">${style}</option>`), "")}`);
+  setHtml(select, html`<option value="">${translate("All subtypes")}</option>${joinHtml(styles.map((style) => html`<option value="${style}">${style}</option>`), "")}`);
   select.value = activeGearLureSubtype;
   select.closest("label")?.classList.toggle("hidden", ui.activeGearTab !== "baits" || !field);
 }

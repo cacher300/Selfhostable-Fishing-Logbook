@@ -1,21 +1,21 @@
-<section class="gallery-page hidden" id="galleryPanel" aria-label="Uploaded photo gallery">
+<section class="gallery-page hidden" id="galleryPanel" aria-label="Uploaded photo gallery" data-i18n-aria="Uploaded photo gallery">
           <div class="gallery-header">
             <div class="gallery-tools">
               <label>
-                <span>Search</span>
-                <input id="gallerySearchInput" type="search" placeholder="Search species, captions, trips, gear, or files" autocomplete="off" />
+                <span data-i18n="Search">Search</span>
+                <input id="gallerySearchInput" type="search" placeholder="Search species, captions, trips, gear, or files" data-i18n-placeholder="Search species, captions, trips, gear, or files" autocomplete="off" />
               </label>
               <label>
-                <span>Sort</span>
+                <span data-i18n="Sort">Sort</span>
                 <select id="gallerySortSelect">
-                  <option value="newest">Newest</option>
-                  <option value="oldest">Oldest</option>
-                  <option value="mediaType">Media Type</option>
-                  <option value="fileSize">File Size</option>
+                  <option value="newest" data-i18n="Newest">Newest</option>
+                  <option value="oldest" data-i18n="Oldest">Oldest</option>
+                  <option value="mediaType" data-i18n="Media Type">Media Type</option>
+                  <option value="fileSize" data-i18n="File Size">File Size</option>
                 </select>
               </label>
               <label>
-                <span>Per page</span>
+                <span data-i18n="Per page">Per page</span>
                 <select id="galleryPageSizeSelect">
                   <option value="25">25</option>
                   <option value="50" selected>50</option>
@@ -25,28 +25,28 @@
                 </select>
               </label>
               <label>
-                <span>Category</span>
+                <span data-i18n="Category">Category</span>
                 <select id="galleryCategoryFilter"></select>
               </label>
-              <button class="button secondary gallery-select-mode-button" id="gallerySelectModeButton" type="button">Select Photos</button>
-              <button class="button secondary" id="galleryOrphanScanButton" type="button">Scan orphaned media</button>
+              <button class="button secondary gallery-select-mode-button" id="gallerySelectModeButton" type="button" data-i18n="Select Photos">Select Photos</button>
+              <button class="button secondary" id="galleryOrphanScanButton" type="button" data-i18n="Scan orphaned media">Scan orphaned media</button>
             </div>
           </div>
-          <div class="gallery-filter-row" id="galleryQuickFilters" aria-label="Gallery quick filters"></div>
+          <div class="gallery-filter-row" id="galleryQuickFilters" aria-label="Gallery quick filters" data-i18n-aria="Gallery quick filters"></div>
           <div class="gallery-selection-bar hidden" id="gallerySelectionBar" aria-live="polite">
             <strong id="gallerySelectionCount">0 selected</strong>
             <div class="gallery-selection-actions">
-              <button class="button secondary" id="galleryBatchDownloadButton" type="button">Download</button>
-              <button class="button danger" id="galleryBatchDeleteButton" type="button">Delete</button>
-              <button class="button secondary" id="galleryClearSelectionButton" type="button">Clear</button>
+              <button class="button secondary" id="galleryBatchDownloadButton" type="button" data-i18n="Download">Download</button>
+              <button class="button danger" id="galleryBatchDeleteButton" type="button" data-i18n="Delete">Delete</button>
+              <button class="button secondary" id="galleryClearSelectionButton" type="button" data-i18n="Clear">Clear</button>
             </div>
           </div>
           <span id="galleryStatus" class="map-summary">No uploads loaded</span>
           <p id="galleryOrphanHelp" class="map-summary hidden">These uploads have no saved logbook reference. Photo Queue items are excluded. Review them before deleting; recent unsaved uploads may appear here.</p>
           <div id="galleryGrid" class="gallery-grid"></div>
-          <div class="gallery-pagination hidden" id="galleryPagination" aria-label="Gallery pages">
-            <button class="button secondary" id="galleryPreviousPageButton" type="button">Previous</button>
+          <div class="gallery-pagination hidden" id="galleryPagination" aria-label="Gallery pages" data-i18n-aria="Gallery pages">
+            <button class="button secondary" id="galleryPreviousPageButton" type="button" data-i18n="Previous">Previous</button>
             <span id="galleryPageStatus">Page 1 of 1</span>
-            <button class="button secondary" id="galleryNextPageButton" type="button">Next</button>
+            <button class="button secondary" id="galleryNextPageButton" type="button" data-i18n="Next">Next</button>
           </div>
         </section>

@@ -23,6 +23,7 @@ import { addSeamlessTileLayer, catchMapRecordForTrip, seamlessMapOptions } from 
 import { calculateMinutes } from "./stats.js";
 import { isTrollingTrip, syncFishHawkVisibility, trimNumber } from "./form-utils.js";
 import { updateMethodVisibility } from "./app.js";
+import { locale, translate } from "./language.js";
 import { createTripDraft } from "./trip-draft.js";
 import { applyTripDraftBindings, findDraftRecord, updateTripRow } from "./draft-binding.js";
 import { isGreatLakesFishingTrip } from "./trip-fishing-conditions.js";
@@ -122,11 +123,11 @@ export function tripDateLabel(value) {
   const date = new Date(`${value}T12:00:00`);
   return Number.isNaN(date.valueOf())
     ? value
-    : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    : date.toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" });
 }
 
 export function updateTripDialogHeader() {
-  const title = tripTitleWithSpecies(ui.tripDraft, state.trips) || (ui.activeTripId ? "Untitled Trip" : "New Trip");
+  const title = tripTitleWithSpecies(ui.tripDraft, state.trips) || translate(ui.activeTripId ? "Untitled Trip" : "New Trip");
   const date = tripDateLabel(ui.tripDraft?.date || "");
   const locationRecord = ui.tripDraft?.locationId || ui.tripDraft?.location
     ? findLocationByIdOrName(ui.tripDraft?.locationId, ui.tripDraft?.location)
@@ -134,8 +135,8 @@ export function updateTripDialogHeader() {
   const location = isRunningTrip(ui.tripDraft) ? "" : locationRecord?.name || ui.tripDraft?.location || "";
   els.tripDialogTitle.textContent = title;
   if (els.tripDialogMeta) {
-    const review = tripNeedsReview(ui.tripDraft) ? "Check the trip details before finalizing" : "";
-    els.tripDialogMeta.textContent = [date, location, review].filter(Boolean).join(" \u2022 ") || "Trip details";
+    const review = tripNeedsReview(ui.tripDraft) ? translate("Check the trip details before finalizing") : "";
+    els.tripDialogMeta.textContent = [date, location, review].filter(Boolean).join(" \u2022 ") || translate("Trip details");
   }
 }
 
@@ -160,11 +161,9 @@ export function syncTripContinuationGate() {
   }
   message?.classList.toggle("hidden", complete);
   if (message) {
-    const labels = missing.map(({ label }) => label);
-    const list = labels.length < 2
-      ? labels[0] || ""
-      : `${labels.slice(0, -1).join(", ")}, and ${labels.at(-1)}`;
-    message.textContent = complete ? "" : `Fill out these fields to continue. Still needed: ${list}.`;
+    const labels = missing.map(({ label }) => translate(label));
+    const list = new Intl.ListFormat(locale(), { style: "long", type: "conjunction" }).format(labels);
+    message.textContent = complete ? "" : `${translate("Fill out these fields to continue. Still needed:")} ${list}.`;
   }
   document.querySelectorAll("#tripDialog [data-trip-continuation-link]").forEach((link) => {
     link.classList.toggle("hidden", !complete);
@@ -415,7 +414,7 @@ export function openTripDialog(trip = null) {
   els.tripForm.reset();
   const needsReview = tripNeedsReview(trip);
   [...els.tripForm.querySelectorAll("[data-trip-save]")].forEach((button, index) => {
-    button.textContent = needsReview ? "Finalize trip" : index === 0 ? "Save" : "Save Changes";
+    button.textContent = translate(needsReview ? "Finalize trip" : index === 0 ? "Save" : "Save Changes");
   });
   els.tripForm.querySelectorAll("[data-trip-draft-save]").forEach((button) => {
     button.classList.toggle("hidden", needsReview);
@@ -1155,7 +1154,7 @@ export function setTripRating(value) {
 }
 
 export function updateTripRatingLabel() {
-  els.tripRatingLabel.textContent = tripRatingLabel(tripRatingValue({ tripRating: els.tripRating.value }));
+  els.tripRatingLabel.textContent = translate(tripRatingLabel(tripRatingValue({ tripRating: els.tripRating.value })));
 }
 
 export function tripRatingLabel(value) {

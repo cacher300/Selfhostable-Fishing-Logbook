@@ -7,6 +7,11 @@
     <script>
       (() => {
         const root = document.documentElement;
+        try {
+          root.lang = localStorage.getItem("fishing-logbook-language") === "fr" ? "fr" : "en";
+        } catch {
+          root.lang = "en";
+        }
         if (root.dataset.theme === "dark" || root.dataset.theme === "light") {
           root.style.colorScheme = root.dataset.theme;
           return;
@@ -33,19 +38,16 @@
         {% if database_error %}
         <aside class="database-degraded-banner" role="alert">
           <div class="database-degraded-copy">
-            <strong>Database unavailable — safe fallback mode</strong>
-            <p>
-              The app is showing your browser's cached logbook when available, otherwise its built-in starter state.
-              Your original database was not changed, and edits are paused until it is restored.
-            </p>
+            <strong data-i18n="Database unavailable — safe fallback mode">Database unavailable — safe fallback mode</strong>
+            <p data-i18n="The app is showing your browser's cached logbook when available, otherwise its built-in starter state. Your original database was not changed, and edits are paused until it is restored.">The app is showing your browser's cached logbook when available, otherwise its built-in starter state. Your original database was not changed, and edits are paused until it is restored.</p>
             <details>
-              <summary>Show database diagnostic</summary>
+              <summary data-i18n="Show database diagnostic">Show database diagnostic</summary>
               <code>{{ database_error }}</code>
             </details>
           </div>
           <div class="database-degraded-actions">
-            <a class="button secondary" href="/settings">Open restore tools</a>
-            <button class="button secondary" type="button" onclick="window.location.reload()">Try again</button>
+            <a class="button secondary" href="/settings" data-i18n="Open restore tools">Open restore tools</a>
+            <button class="button secondary" type="button" onclick="window.location.reload()" data-i18n="Try again">Try again</button>
           </div>
         </aside>
         {% endif %}

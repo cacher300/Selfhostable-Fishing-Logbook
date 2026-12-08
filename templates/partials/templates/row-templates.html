@@ -5,38 +5,38 @@
             <span class="row-collapse-icon" aria-hidden="true">
               <svg viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" /></svg>
             </span>
-            <span class="collapsible-row-summary">Catch</span>
+            <span class="collapsible-row-summary" data-i18n="Catch">Catch</span>
             <span class="collapsible-row-detail"></span>
           </button>
           <div class="collapsible-row-actions">
-            <button class="button secondary compact-action duplicate-catch" type="button">Duplicate</button>
-            <button class="icon-button remove-catch" type="button" aria-label="Remove catch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+            <button class="button secondary compact-action duplicate-catch" type="button" data-i18n="Duplicate">Duplicate</button>
+            <button class="icon-button remove-catch" type="button" aria-label="Remove catch" data-i18n-aria="Remove catch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
           </div>
         </div>
         <div class="collapsible-row-body">
           <section class="catch-editor-panel catch-basic-panel">
             <div class="catch-panel-heading">
-              <h4>Basic information</h4>
+              <h4 data-i18n="Basic information">Basic information</h4>
             </div>
           <div class="catch-identity-row">
             <label class="catch-detail-optional">
-              <span>Person</span>
+              <span data-i18n="Person">Person</span>
               <select class="catch-person"></select>
             </label>
             <label class="catch-species-field">
-              <span>Species</span>
+              <span data-i18n="Species">Species</span>
               <select class="catch-species"></select>
             </label>
             <label class="possible-species-field hidden">
-              <span>Possible species</span>
+              <span data-i18n="Possible species">Possible species</span>
               <select class="catch-possible-species"></select>
             </label>
             <label class="catch-gender-field">
-              <span>Gender</span>
+              <span data-i18n="Gender">Gender</span>
               <select class="catch-gender">
-                <option value="unknown">Unknown</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
+                <option value="unknown" data-i18n="Unknown">Unknown</option>
+                <option value="male" data-i18n="Male">Male</option>
+                <option value="female" data-i18n="Female">Female</option>
               </select>
             </label>
             <label class="catch-length-field">
@@ -55,20 +55,20 @@
                 </label>
             <label class="checkbox-label inline-field-option catch-released-field">
               <input class="catch-released" type="checkbox" />
-              <span>Kept</span>
+              <span data-i18n="Kept">Kept</span>
             </label>
               </div>
             </div>
             <label class="catch-spot-field">
-              <span>Spot</span>
+              <span data-i18n="Spot">Spot</span>
               <select class="catch-spot"></select>
             </label>
             <label class="catch-drift-field hidden">
-              <span>Drift</span>
+              <span data-i18n="Drift">Drift</span>
               <select class="catch-drift"></select>
             </label>
             <label class="catch-structure-field catch-detail-optional">
-              <span>Structure (optional)</span>
+              <span data-i18n="Structure (optional)">Structure (optional)</span>
               <select class="catch-structure"></select>
             </label>
           </div>
@@ -92,12 +92,12 @@
           </section>
           <div class="catch-location-section">
           <div class="catch-panel-heading">
-            <h4>Location &amp; time</h4>
+            <h4 data-i18n="Location &amp; time">Location &amp; time</h4>
           </div>
           <div class="catch-field-with-option">
             <div class="metadata-lock-field">
               <label>
-                <span>Time</span>
+                <span data-i18n="Time">Time</span>
                 <input class="catch-time" type="time" />
               </label>
               <button class="metadata-lock-button" type="button" data-metadata-lock="time" aria-pressed="false" aria-label="Lock time from photo metadata">
@@ -106,18 +106,18 @@
             </div>
             <label class="checkbox-label inline-field-option">
               <input class="catch-time-unknown" type="checkbox" />
-              <span>Unknown time</span>
+              <span data-i18n="Unknown time">Unknown time</span>
             </label>
           </div>
           <div class="catch-location-field">
             <div class="catch-location-action-row">
-              <button class="button secondary pick-catch-location" type="button">Select Location</button>
+              <button class="button secondary pick-catch-location" type="button" data-i18n="Select Location">Select Location</button>
               <button class="metadata-lock-button" type="button" data-metadata-lock="location" aria-pressed="false" aria-label="Lock location from photo metadata">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5.2a3.5 3.5 0 0 1 7 0V7" /><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /></svg>
               </button>
               <label class="checkbox-label inline-field-option catch-details-unknown-field">
                 <input class="catch-details-unknown" type="checkbox" />
-                <span>Details unknown</span>
+                <span data-i18n="Details unknown">Details unknown</span>
               </label>
             </div>
             <input class="catch-latitude" type="hidden" />
@@ -127,11 +127,11 @@
           <div class="catch-editor-lower">
           <section class="catch-editor-panel catch-equipment-panel catch-detail-optional">
             <div class="catch-panel-heading">
-              <h4>Equipment</h4>
+              <h4 data-i18n="Equipment">Equipment</h4>
             </div>
           <div class="catch-equipment-grid catch-detail-optional">
             <label class="trolling-catch-line-field catch-detail-optional">
-              <span>Rod</span>
+              <span data-i18n="Rod">Rod</span>
               <select class="catch-setup-line"></select>
             </label>
             <label class="checkbox-label trolling-param param-deepest-rigger catch-detail-optional">
@@ -139,35 +139,35 @@
               <span>Deepest rigger</span>
             </label>
             <label class="direct-catch-gear catch-rod-field catch-detail-optional">
-              <span>Rod</span>
+              <span data-i18n="Rod">Rod</span>
               <select class="catch-rod"></select>
             </label>
             <p class="experiment-fish-assignment" hidden></p>
             <label class="direct-catch-gear catch-lure-field catch-detail-optional">
-              <span>Lure</span>
+              <span data-i18n="Lure">Lure</span>
               <select class="catch-lure"></select>
             </label>
-            <button class="button secondary add-lure-inline direct-catch-gear catch-detail-optional" type="button">New Lure</button>
+            <button class="button secondary add-lure-inline direct-catch-gear catch-detail-optional" type="button" data-i18n="New Lure">New Lure</button>
             <div class="direct-catch-gear catch-rigging-control catch-detail-optional">
               <label class="catch-rigging-field">
-                <span>Rigging</span>
+                <span data-i18n="Rigging">Rigging</span>
                 <select class="catch-rigging"></select>
               </label>
             </div>
             <label class="direct-catch-gear catch-rigging-details-field catch-detail-optional">
-              <span>Rig details</span>
+              <span data-i18n="Rig details">Rig details</span>
               <input class="catch-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" />
             </label>
-            <label class="fly-catch-field catch-detail-optional hidden"><span>Presentation</span><select class="catch-fly-presentation"></select></label>
+            <label class="fly-catch-field catch-detail-optional hidden"><span data-i18n="Presentation">Presentation</span><select class="catch-fly-presentation"></select></label>
             <label class="casting-field catch-retrieve-field catch-detail-optional">
-              <span>Retrieve</span>
+              <span data-i18n="Retrieve">Retrieve</span>
               <input class="catch-retrieve" type="text" placeholder="Slow roll, pause-twitch, burn-stop" />
             </label>
           </div>
           </section>
           <section class="catch-editor-panel catch-details-panel">
             <div class="catch-panel-heading">
-              <h4>Details</h4>
+              <h4 data-i18n="Details">Details</h4>
             </div>
             <div class="catch-depth-current-grid">
               <div class="catch-depth-fields">
@@ -289,23 +289,23 @@
             </span>
             <span class="collapsible-row-summary">Rod Change</span>
           </button>
-          <button class="icon-button remove-trip-gear" type="button" aria-label="Remove gear"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button remove-trip-gear" type="button" aria-label="Remove gear" data-i18n-aria="Remove gear"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div class="collapsible-row-body">
           <div class="gear-timing-notes-column">
           <section class="gear-editor-panel gear-timing-panel">
-            <div class="gear-panel-heading"><h4>Basics</h4></div>
+            <div class="gear-panel-heading"><h4 data-i18n="Basics">Basics</h4></div>
             <div class="gear-timing-grid">
           <label class="gear-start-field">
-            <span>Start time</span>
+            <span data-i18n="Start time">Start time</span>
             <input class="trip-gear-start-time" type="time" />
           </label>
           <label class="gear-end-field">
-            <span>Stop time</span>
+            <span data-i18n="Stop time">Stop time</span>
             <input class="trip-gear-end-time" type="time" />
           </label>
           <label class="trolling-field gear-side-field">
-            <span>Line side</span>
+            <span data-i18n="Line side">Line side</span>
             <select class="trip-gear-side">
               <option value="port">Port</option>
               <option value="center">Center</option>
@@ -313,13 +313,13 @@
             </select>
           </label>
           <label class="trolling-field gear-label-field">
-            <span>Rod</span>
+            <span data-i18n="Rod">Rod</span>
             <input class="trip-gear-line-label" type="text" placeholder="Auto number, or name this rod" />
           </label>
             </div>
           </section>
           <section class="gear-editor-panel gear-notes-panel">
-            <div class="gear-panel-heading"><h4>Notes</h4></div>
+            <div class="gear-panel-heading"><h4 data-i18n="Notes">Notes</h4></div>
             <label class="gear-change-field" aria-label="Note">
               <textarea class="trip-gear-change-note" rows="1" placeholder="Started spoon/flasher, changed depth, switched lure"></textarea>
             </label>
@@ -327,10 +327,10 @@
           </section>
           </div>
           <section class="gear-editor-panel gear-method-panel trolling-field">
-            <div class="gear-panel-heading"><h4>Method</h4></div>
+            <div class="gear-panel-heading"><h4 data-i18n="Method">Method</h4></div>
             <div class="gear-method-grid">
           <label class="trolling-field gear-trolling-field">
-            <span>Method</span>
+            <span data-i18n="Method">Method</span>
             <select class="catch-presentation" aria-label="Method">
               <option value="">Select method</option>
               <option value="downrigger">Downrigger</option>
@@ -367,33 +367,33 @@
             </div>
           </section>
           <section class="gear-editor-panel gear-inventory-panel">
-            <div class="gear-panel-heading"><h4>Gear &amp; Lure</h4></div>
+            <div class="gear-panel-heading"><h4 data-i18n="Gear &amp; Lure">Gear &amp; Lure</h4></div>
             <div class="gear-inventory-grid">
           <label class="gear-combo-field">
-            <span>Rod/reel combo</span>
+            <span data-i18n="Rod/reel combo">Rod/reel combo</span>
             <select class="trip-gear-combo"></select>
           </label>
           <label class="gear-lure-field">
-            <span>Lure</span>
+            <span data-i18n="Lure">Lure</span>
           <select class="trip-gear-lure"></select>
           </label>
           <button class="button secondary add-lure-inline gear-inline-action gear-lure-action" type="button">New Lure</button>
           <div class="non-trolling-field gear-rigging-control">
             <label class="gear-rigging-field">
-              <span>Rigging</span>
+              <span data-i18n="Rigging">Rigging</span>
               <select class="trip-gear-rigging"></select>
             </label>
             <button class="button secondary gear-inline-action add-rigging-inline" type="button">Add rigging</button>
           </div>
           <label class="non-trolling-field gear-rigging-details-field">
-            <span>Rig details</span>
+            <span data-i18n="Rig details">Rig details</span>
             <input class="trip-gear-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" />
           </label>
           <label><span>Leader strength (lb)</span><input class="trip-gear-leader-strength" type="text" inputmode="decimal" placeholder="6" /></label>
           <label class="fly-setup-field hidden"><span>Leader</span><input class="trip-gear-leader" type="text" placeholder="9 ft fluorocarbon" /></label>
           <label class="fly-setup-field hidden"><span>Tippet</span><input class="trip-gear-tippet" type="text" placeholder="5X" /></label>
           <label class="trolling-field gear-flasher-field">
-            <span>Flasher</span>
+            <span data-i18n="Flasher">Flasher</span>
             <select class="trip-gear-flasher"></select>
           </label>
           <button class="button secondary add-flasher-inline gear-inline-action trolling-field gear-flasher-action" type="button">New Flasher</button>
@@ -409,7 +409,7 @@
 
 <template id="personRowTemplate">
       <article class="person-row">
-        <select class="person-select" aria-label="Person"></select>
+        <select class="person-select" aria-label="Person" data-i18n-aria="Person"></select>
         <input class="person-name hidden" type="text" placeholder="Name" />
         <img class="person-photo-preview hidden" alt="" />
         <button class="button secondary person-photo-button" type="button">Add photo</button>

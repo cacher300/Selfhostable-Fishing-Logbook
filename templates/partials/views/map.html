@@ -1,77 +1,77 @@
-<section class="map-page hidden" id="mapPanel" aria-label="Fish catch map">
+<section class="map-page hidden" id="mapPanel" aria-label="Fish catch map" data-i18n-aria="Fish catch map">
           <div class="map-header">
             <div id="mapLegend" class="map-header-legend"></div>
             <div class="map-tools">
               <label>
-                <span>Species</span>
+                <span data-i18n="Species">Species</span>
                 <select id="mapSpeciesFilter"></select>
               </label>
               <label>
-                <span>Lake</span>
+                <span data-i18n="Lake">Lake</span>
                 <select id="mapLakeFilter"></select>
               </label>
               <label>
-                <span>Method</span>
+                <span data-i18n="Method">Method</span>
                 <select id="mapMethodFilter"></select>
               </label>
               <label id="mapYearFilterControl">
-                <span>Year</span>
+                <span data-i18n="Year">Year</span>
                 <select id="mapYearFilter"></select>
               </label>
               <details class="map-more-filters" name="map-toolbar-menu">
-                <summary>Filters</summary>
+                <summary data-i18n="Filters">Filters</summary>
                 <div class="map-more-filters-panel">
                   <label class="inline-toggle map-media-toggle">
                     <input id="mapTripPhotosToggle" type="checkbox" />
-                    <span>Show photos</span>
+                    <span data-i18n="Show photos">Show photos</span>
                   </label>
                   <label class="inline-toggle map-spots-toggle">
                     <input id="mapSpotsToggle" type="checkbox" checked />
-                    <span>Show spots</span>
+                    <span data-i18n="Show spots">Show spots</span>
                   </label>
                   <label class="inline-toggle map-drifts-toggle">
                     <input id="mapDriftsToggle" type="checkbox" />
-                    <span>Show drifts</span>
+                    <span data-i18n="Show drifts">Show drifts</span>
                   </label>
                   <label class="inline-toggle map-direction-toggle">
                     <input id="mapDirectionArrowsToggle" type="checkbox" checked />
-                    <span>Direction arrows</span>
+                    <span data-i18n="Direction arrows">Direction arrows</span>
                   </label>
                   <label>
-                    <span>Direction</span>
+                    <span data-i18n="Direction">Direction</span>
                     <select id="mapDirectionFilter"></select>
                   </label>
                   <label>
-                    <span>Angler</span>
+                    <span data-i18n="Angler">Angler</span>
                     <select id="mapAnglerFilter"></select>
                   </label>
                   <label class="inline-toggle map-year-filter-toggle">
                     <input id="mapHideYearFilterToggle" type="checkbox" checked />
-                    <span>Hide year filtering</span>
+                    <span data-i18n="Hide year filtering">Hide year filtering</span>
                   </label>
-                  <button id="mapClearFilters" class="map-clear-filters" type="button">Clear filters</button>
+                  <button id="mapClearFilters" class="map-clear-filters" type="button" data-i18n="Clear filters">Clear filters</button>
                 </div>
               </details>
               <details class="map-layers-menu" name="map-toolbar-menu">
-                <summary>Layers</summary>
+                <summary data-i18n="Layers">Layers</summary>
                 <div class="map-layers-menu-panel">
                   <div id="greatLakesConditions"></div>
                   <div class="map-display-row">
                     <label class="map-display-select">
-                      <span>Map styles</span>
-                      <select id="mapBasemap" aria-label="Map styles">
+                      <span data-i18n="Map styles">Map styles</span>
+                      <select id="mapBasemap" aria-label="Map styles" data-i18n-aria="Map styles">
                         <option value="standard">Standard</option>
-                        <option value="dark">Dark</option>
-                        <option value="minimal">Minimal</option>
+                        <option value="dark" data-i18n="Dark">Dark</option>
+                        <option value="minimal" data-i18n="Minimal">Minimal</option>
                         <option value="satellite">Satellite</option>
                       </select>
                     </label>
                     <label class="map-display-select">
-                      <span>Units</span>
-                      <select id="mapUnits" aria-label="Units">
+                      <span data-i18n="Units">Units</span>
+                      <select id="mapUnits" aria-label="Units" data-i18n-aria="Units">
                         <option value="imperial" selected>Imperial</option>
-                        <option value="metric">Metric</option>
-                        <option value="nautical">Nautical</option>
+                        <option value="metric" data-i18n="Metric">Metric</option>
+                        <option value="nautical" data-i18n="Nautical">Nautical</option>
                       </select>
                     </label>
                   </div>
@@ -79,9 +79,9 @@
                     <div class="map-layer-option">
                       <label class="inline-toggle map-chart-toggle">
                         <input id="mapBathymetryV2Toggle" type="checkbox" />
-                        <span>Show depth contours</span>
+                        <span data-i18n="Show depth contours">Show depth contours</span>
                       </label>
-                      <div id="mapBathymetryV2Legend" class="map-depth-v2-legend hidden" role="img" aria-label="Depth scale">
+                      <div id="mapBathymetryV2Legend" class="map-depth-v2-legend hidden" role="img" aria-label="Depth scale" data-i18n-aria="Depth scale">
                         <span data-depth-min></span><span class="map-depth-v2-gradient"></span><span data-depth-max></span>
                       </div>
                       <small id="mapBathymetryV2Status" class="map-bathymetry-status" role="status" aria-live="polite"></small>
@@ -89,7 +89,7 @@
                     <div class="map-layer-option">
                       <label class="inline-toggle map-chart-toggle">
                         <input id="mapDepthContoursToggle" type="checkbox" />
-                        <span>Show contour lines</span>
+                        <span data-i18n="Show contour lines">Show contour lines</span>
                       </label>
                       <small id="mapDepthContoursStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
                     </div>
@@ -124,10 +124,10 @@
                     </div>
                   </div>
                   <small id="mapBathymetryStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
-                  <fieldset class="great-lakes-points-options" aria-label="Data point layers">
-                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-stations /> <span>Buoys</span></label>
-                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-rivers /> <span>Rivers</span></label>
-                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-model-points /> <span>NOAA Model calculation points</span></label>
+                  <fieldset class="great-lakes-points-options" aria-label="Data point layers" data-i18n-aria="Data point layers">
+                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-stations /> <span data-i18n="Buoys">Buoys</span></label>
+                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-rivers /> <span data-i18n="Rivers">Rivers</span></label>
+                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-model-points /> <span data-i18n="NOAA Model calculation points">NOAA Model calculation points</span></label>
                     <p data-gl-points-status role="status" aria-live="polite"></p>
                   </fieldset>
                 </div>

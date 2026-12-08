@@ -3,6 +3,7 @@
 // Kept in step with the Great Lakes Trolling site's rivers layer.
 import { html, joinHtml, safeUrl } from "./html.js";
 import { convertUnitValue, mapUnitPreference, savedMapUnitSystem } from "./app-units.js";
+import { locale } from "./language.js";
 
 export const RIVERS_STORAGE_KEY = "logbook.greatLakesRivers";
 export const RIVER_MEASURES = Object.freeze(["flow", "level", "temperature", "turbidity"]);
@@ -14,7 +15,7 @@ const AGENCIES = { ECCC: "Water Survey of Canada", USGS: "USGS" };
 const CUBIC_FEET_PER_CUBIC_METRE = 35.314666721;
 
 function trimmed(value, decimals) {
-  return new Intl.NumberFormat("en-US", { maximumFractionDigits: decimals }).format(value);
+  return new Intl.NumberFormat(locale(), { maximumFractionDigits: decimals }).format(value);
 }
 
 function flowDecimals(value) {

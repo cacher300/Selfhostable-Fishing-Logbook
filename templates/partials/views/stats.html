@@ -1,78 +1,79 @@
-<section class="stats-page hidden workbench" id="statsPanel" aria-label="Fishing performance statistics">
+<section class="stats-page hidden workbench" id="statsPanel" aria-label="Fishing performance statistics" data-i18n-aria="Fishing performance statistics">
   <header class="work-heading">
-    <div><h2>Fishing performance</h2><p id="statsActiveScope" aria-live="polite">All time · All methods</p></div>
+    <div><h2 data-i18n="Fishing performance">Fishing performance</h2><p id="statsActiveScope" aria-live="polite">All time · All methods</p></div>
     <div class="work-actions">
-      <button class="button secondary" id="bestsViewButton" type="button">Personal Bests</button>
-      <button class="button secondary" id="leaderboardViewButton" type="button">Leaderboard</button>
+      <button class="button secondary" id="bestsViewButton" type="button" data-i18n="Personal Bests">Personal Bests</button>
+      <button class="button secondary" id="leaderboardViewButton" type="button" data-i18n="Leaderboard">Leaderboard</button>
     </div>
   </header>
-  <form class="work-ask" id="statsAskForm" role="search" aria-label="Ask your logbook">
-    <label for="statsAskInput">Ask your logbook</label>
+  <form class="work-ask" id="statsAskForm" role="search" aria-label="Ask your logbook" data-i18n-aria="Ask your logbook">
+    <label for="statsAskInput" data-i18n="Ask your logbook">Ask your logbook</label>
     <div class="work-ask-row">
       <input id="statsAskInput" type="search" autocomplete="off" spellcheck="false" placeholder="Try: biggest walleye · green vs red lures · fish per hour in the morning" aria-describedby="statsAskHelp">
-      <button class="button primary" type="submit">Show stats</button>
+      <button class="button primary" type="submit" data-i18n="Show stats">Show stats</button>
     </div>
-    <p class="work-ask-examples" id="statsAskHelp"><span>Try</span><span id="statsAskExamples"></span></p>
+    <p class="work-ask-examples" id="statsAskHelp"><span data-i18n="Try">Try</span><span id="statsAskExamples"></span></p>
+    <p class="work-ask-examples" data-i18n="Questions currently work in English only.">Questions currently work in English only.</p>
     <div id="statsAskResult" aria-live="polite"></div>
     {% include 'partials/views/stats-ask-guide.html' %}
   </form>
-  <section class="work-scope" aria-label="Scope of statistics">
+  <section class="work-scope" aria-label="Scope of statistics" data-i18n-aria="Scope of statistics">
     <div class="work-fields">
-      <label>Date range<select id="statsDateFilter"></select></label>
-      <label>Fishing method<select id="statsMethodFilter"></select></label>
-      <label>Waterbody<select id="statsLocationFilter"></select></label>
-      <button type="button" class="button secondary" id="workReset">Reset filters</button>
+      <label><span data-i18n="Date range">Date range</span><select id="statsDateFilter"></select></label>
+      <label><span data-i18n="Fishing method">Fishing method</span><select id="statsMethodFilter"></select></label>
+      <label><span data-i18n="Waterbody">Waterbody</span><select id="statsLocationFilter"></select></label>
+      <button type="button" class="button secondary" id="workReset" data-i18n="Reset filters">Reset filters</button>
     </div>
     <div id="workCustomDates" hidden>
-      <div class="work-fields"><label>Start date<input id="workDateFrom" type="date" aria-describedby="workDateHint"></label>
-        <label>End date<input id="workDateTo" type="date" aria-describedby="workDateHint"></label></div>
+      <div class="work-fields"><label><span data-i18n="Start date">Start date</span><input id="workDateFrom" type="date" aria-describedby="workDateHint"></label>
+        <label><span data-i18n="End date">End date</span><input id="workDateTo" type="date" aria-describedby="workDateHint"></label></div>
       <p id="workDateHint" aria-live="polite"></p>
     </div>
-    <details><summary>More filters</summary><div class="work-fields">
-      <label>Trip target<select id="workTarget"></select></label><label>Catch species<select id="statsSpeciesFilter"></select></label>
-      <label>Angler<select id="statsPersonFilter"></select></label><label>Area<select id="statsLaunchFilter"></select></label>
-      <label>Lure<select id="statsLureFilter"></select></label><label>Lure color<select id="statsLureColorFilter"></select></label>
-      <label>Lure type<select id="statsLureTypeFilter"></select></label><label>Flasher<select id="statsFlasherFilter"></select></label>
-      <label>Water clarity<select id="statsWaterClarityFilter"></select></label><label>Weather<select id="statsWeatherFilter"></select></label>
-      <label>Month<select id="statsMonthFilter"></select></label><label>Trip rating<select id="statsRatingFilter"></select></label>
+    <details><summary data-i18n="More filters">More filters</summary><div class="work-fields">
+      <label><span data-i18n="Trip target">Trip target</span><select id="workTarget"></select></label><label><span data-i18n="Catch species">Catch species</span><select id="statsSpeciesFilter"></select></label>
+      <label><span data-i18n="Angler">Angler</span><select id="statsPersonFilter"></select></label><label><span data-i18n="Area">Area</span><select id="statsLaunchFilter"></select></label>
+      <label><span data-i18n="Lure">Lure</span><select id="statsLureFilter"></select></label><label><span data-i18n="Lure color">Lure color</span><select id="statsLureColorFilter"></select></label>
+      <label><span data-i18n="Lure type">Lure type</span><select id="statsLureTypeFilter"></select></label><label><span data-i18n="Flasher">Flasher</span><select id="statsFlasherFilter"></select></label>
+      <label><span data-i18n="Water clarity">Water clarity</span><select id="statsWaterClarityFilter"></select></label><label><span data-i18n="Weather">Weather</span><select id="statsWeatherFilter"></select></label>
+      <label><span data-i18n="Month">Month</span><select id="statsMonthFilter"></select></label><label><span data-i18n="Trip rating">Trip rating</span><select id="statsRatingFilter"></select></label>
     </div></details>
   </section>
   <div id="statsMetricGrid" class="metric-grid"></div>
   <section class="stats-activity-card" aria-labelledby="statsActivityTitle">
-    <div class="stats-activity-card-header"><div><h3 id="statsActivityTitle">Fishing heatmap</h3><p id="statsActivitySummary" aria-live="polite"></p></div>
-      <div class="work-actions" id="workHeatModes" role="group" aria-label="Heatmap measure"></div>
+    <div class="stats-activity-card-header"><div><h3 id="statsActivityTitle" data-i18n="Fishing heatmap">Fishing heatmap</h3><p id="statsActivitySummary" aria-live="polite"></p></div>
+      <div class="work-actions" id="workHeatModes" role="group" aria-label="Heatmap measure" data-i18n-aria="Heatmap measure"></div>
     </div>
     <div id="statsActivityHeatmap"></div>
   </section>
-  <section id="statsTimeTrends" class="stats-time-trends" aria-label="Fishing trends over time"></section>
+  <section id="statsTimeTrends" class="stats-time-trends" aria-label="Fishing trends over time" data-i18n-aria="Fishing trends over time"></section>
   <details id="basicStatsPanel" class="stats-disclosure">
-    <summary><h3>Basic Stats</h3></summary>
+    <summary><h3 data-i18n="Basic Stats">Basic Stats</h3></summary>
     <div class="stats-disclosure-content">
       <section class="basic-section" aria-labelledby="basicStatsRecordsTitle">
-        <h4 class="basic-section-title" id="basicStatsRecordsTitle">Catch records</h4>
+        <h4 class="basic-section-title" id="basicStatsRecordsTitle" data-i18n="Catch records">Catch records</h4>
         <div id="basicStatsHighlights" class="metric-grid"></div>
       </section>
       <section class="basic-section" aria-labelledby="basicStatsPatternsTitle">
-        <h4 class="basic-section-title" id="basicStatsPatternsTitle">Patterns &amp; rates</h4>
+        <h4 class="basic-section-title" id="basicStatsPatternsTitle" data-i18n="Patterns &amp; rates">Patterns &amp; rates</h4>
         <div id="basicStatsPatterns" class="metric-grid"></div>
       </section>
       <section class="basic-section" aria-labelledby="basicStatsGenderTitle">
-        <h4 class="basic-section-title" id="basicStatsGenderTitle">Gender comparison</h4>
+        <h4 class="basic-section-title" id="basicStatsGenderTitle" data-i18n="Gender comparison">Gender comparison</h4>
         <div id="basicStatsGender" class="metric-grid"></div>
-        <p id="basicStatsGenderEmpty" class="work-empty">No landed fish with a recorded gender match these filters.</p>
+        <p id="basicStatsGenderEmpty" class="work-empty" data-i18n="No landed fish with a recorded gender match these filters.">No landed fish with a recorded gender match these filters.</p>
       </section>
       <div id="basicStatsBreakdowns" class="basic-breakdowns"></div>
     </div>
   </details>
   <details id="advancedStatsPanel" class="stats-disclosure">
-  <summary><h3 id="workTitle">Advanced Stats</h3></summary>
+  <summary><h3 id="workTitle" data-i18n="Advanced Stats">Advanced Stats</h3></summary>
   <section class="work-comparison" aria-labelledby="workTitle">
     <div class="work-tools">
       <div class="work-topics" id="workTopics" aria-label="Report topics"></div>
       <label class="work-check advanced-hide-empty"><input type="checkbox" id="workHideEmpty">Hide zero &amp; empty results</label>
       <div class="work-fields">
         <div class="work-parameter-field">
-          <label for="statsCompareBySelect">Compare</label>
+          <label for="statsCompareBySelect" data-i18n="Compare">Compare</label>
           <select id="statsCompareBySelect" aria-describedby="statsCompareByHelp"></select>
           <small class="work-parameter-help" id="statsCompareByHelp">Choose any supported field. Fields without recorded values may show no results.</small>
         </div>
@@ -82,12 +83,12 @@
           <small class="work-parameter-help" id="statsCompareSubtypeHelp">Optional: select a lure type to compare its subtypes or bait species.</small>
         </div>
         <div class="work-parameter-field" id="workSplitField">
-          <label for="statsCompareSplitSelect">Split by</label>
+          <label for="statsCompareSplitSelect" data-i18n="Split by">Split by</label>
           <select id="statsCompareSplitSelect" aria-describedby="statsCompareSplitHelp"></select>
           <small class="work-parameter-help" id="statsCompareSplitHelp">Optionally break results into subgroups.</small>
         </div>
         <div class="work-parameter-field">
-          <label for="statsCompareMetricSelect">Measure</label>
+          <label for="statsCompareMetricSelect" data-i18n="Measure">Measure</label>
           <select id="statsCompareMetricSelect" aria-describedby="statsCompareMetricHelp"></select>
           <small class="work-parameter-help" id="statsCompareMetricHelp">Choose the statistic shown for each group.</small>
         </div>

@@ -38,6 +38,17 @@ stylesheets under `static/css/` (entry `static/css/app.css`). esbuild bundles th
 together with Leaflet, esri-leaflet, html2canvas, and the Roboto font from npm,
 into `static/dist/`:
 
+The English/French language choice is a browser-local preference, not part of
+the logbook or an archive. Settings applies it by reloading the current route;
+finish any unsaved edits first. `static/js/language.js` owns the small
+translation dictionary, locale, and explicit `data-i18n` template attributes.
+Never translate stored values or use translated labels as persisted identifiers.
+The shell, trip list and editor, stats, gear, map, gallery, and parts of General
+settings have translated controls. Many dynamic reports, detailed editor rows,
+other feature screens, dialogs, messages, the stats question parser, and some
+formatting still remain in English. Translate fixed labels only at the rendering
+boundary; preserve option values, user-authored text, and logbook data.
+
 ```powershell
 npm run build          # development/test bundle (state is deep-frozen to catch mutations)
 npm run build:watch    # rebuild on change while developing

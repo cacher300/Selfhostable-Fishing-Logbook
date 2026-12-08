@@ -8,34 +8,34 @@
         </div>
         <input type="hidden" id="editingReelId" />
         <div class="form-grid">
-          <label><span>Reel short name</span><input id="reelShortName" type="text" placeholder="BC - Abu Pro Max LP" /></label>
-          <label><span>Style</span><select id="reelStyle"></select></label>
-          <label><span>Brand</span><input id="reelBrand" type="text" placeholder="Abu Garcia" /></label>
-          <label><span>Name / model</span><input id="reelName" type="text" placeholder="Pro Max" /></label>
-          <label><span>Size</span><input id="reelSize" type="text" placeholder="LP, 3000, 4000" /></label>
-          <label><span>Weight</span><input id="reelWeight" type="text" placeholder="7.3 oz" /></label>
-          <label><span>Gear ratio</span><input id="reelGearRatio" type="text" placeholder="7.1:1" /></label>
+          <label><span data-i18n="Reel short name">Reel short name</span><input id="reelShortName" type="text" placeholder="BC - Abu Pro Max LP" /></label>
+          <label><span data-i18n="Style">Style</span><select id="reelStyle"></select></label>
+          <label><span data-i18n="Brand">Brand</span><input id="reelBrand" type="text" placeholder="Abu Garcia" /></label>
+          <label><span data-i18n="Name / model">Name / model</span><input id="reelName" type="text" placeholder="Pro Max" /></label>
+          <label><span data-i18n="Size">Size</span><input id="reelSize" type="text" placeholder="LP, 3000, 4000" /></label>
+          <label><span data-i18n="Weight">Weight</span><input id="reelWeight" type="text" placeholder="7.3 oz" /></label>
+          <label><span data-i18n="Gear ratio">Gear ratio</span><input id="reelGearRatio" type="text" placeholder="7.1:1" /></label>
           <label><span data-unit-label="fishWeight" data-unit-label-text="Max drag">Max drag</span><input id="reelMaxDrag" type="text" placeholder="18 lb" /></label>
           <label><span>Mono capacity</span><input id="reelMonoCapacity" type="text" placeholder="145/12" /></label>
           <label><span>Braid capacity</span><input id="reelBraidCapacity" type="text" placeholder="140/30" /></label>
           <label class="fly-reel-field hidden"><span>Fly line range</span><input id="reelFlyLineRange" type="text" placeholder="5/6 wt" /></label>
           <label class="fly-reel-field hidden"><span>Arbor</span><select id="reelArbor"><option value="">Select arbor</option><option>Standard</option><option>Mid</option><option>Large</option></select></label>
-          <label><span>Purchase amount</span><input id="reelPurchaseAmount" type="text" placeholder="89.99" /></label>
-          <label><span>Date bought</span><input id="reelDateBought" type="date" /></label>
-          <label><span>Quantity owned</span><input id="reelQuantityAvailable" type="number" min="0" step="1" placeholder="1" /></label>
+          <label><span data-i18n="Purchase amount">Purchase amount</span><input id="reelPurchaseAmount" type="text" placeholder="89.99" /></label>
+          <label><span data-i18n="Date bought">Date bought</span><input id="reelDateBought" type="date" /></label>
+          <label><span data-i18n="Quantity owned">Quantity owned</span><input id="reelQuantityAvailable" type="number" min="0" step="1" placeholder="1" /></label>
           <label><span>Reel photos</span><input id="reelImage" type="file" accept="image/*,.heic,.heif,video/*" multiple /></label>
           <button class="button secondary align-end" type="button" data-use-photo-queue="reels">Use Queue</button>
           <div id="reelQueuedImage" class="queued-gear-image hidden"></div>
           <div id="reelExistingPhotos" class="gear-editor-photos hidden"></div>
-          <div class="row-section-title">Line Tracker</div>
+          <div class="row-section-title" data-i18n="Line Tracker">Line Tracker</div>
           <div id="reelLineRows" class="line-editor-rows"></div>
-          <label class="full-span"><span>Notes</span><textarea id="reelNotes" rows="3" placeholder="Maintenance, handle side, best use"></textarea></label>
+          <label class="full-span"><span data-i18n="Notes">Notes</span><textarea id="reelNotes" rows="3" placeholder="Maintenance, handle side, best use"></textarea></label>
         </div>
         <div class="dialog-actions">
-          <button class="button danger hidden" id="deleteReelButton" type="button">Delete</button>
+          <button class="button danger hidden" id="deleteReelButton" type="button" data-i18n="Delete">Delete</button>
           <div>
-            <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-            <button class="button primary" type="submit">Save Reel</button>
+            <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+            <button class="button primary" type="submit" data-i18n="Save Reel">Save Reel</button>
           </div>
         </div>
       </form>
@@ -51,29 +51,29 @@
         </div>
         <input type="hidden" id="editingRodId" />
         <div class="form-grid one-column">
-          <label><span>Rod short name</span><input id="rodShortName" type="text" placeholder="DR - 8'6 Medium" /></label>
-          <label><span>Type</span><select id="rodType"></select></label>
-          <label><span>Brand</span><input id="rodBrand" type="text" placeholder="Okuma" /></label>
-          <label><span>Name / model</span><input id="rodName" type="text" placeholder="Classic Pro GLT" /></label>
-          <label><span>Length</span><input id="rodLength" type="text" placeholder="8 ft 6 in" /></label>
+          <label><span data-i18n="Rod short name">Rod short name</span><input id="rodShortName" type="text" placeholder="DR - 8'6 Medium" /></label>
+          <label><span data-i18n="Type">Type</span><select id="rodType"></select></label>
+          <label><span data-i18n="Brand">Brand</span><input id="rodBrand" type="text" placeholder="Okuma" /></label>
+          <label><span data-i18n="Name / model">Name / model</span><input id="rodName" type="text" placeholder="Classic Pro GLT" /></label>
+          <label><span data-i18n="Length">Length</span><input id="rodLength" type="text" placeholder="8 ft 6 in" /></label>
           <label><span>Power</span><input id="rodPower" type="text" placeholder="Medium" /></label>
           <label><span>Action</span><input id="rodAction" type="text" placeholder="Moderate" /></label>
           <label class="fly-rod-field hidden"><span>Fly rod weight</span><input id="rodFlyWeight" type="number" min="0" max="16" step="1" placeholder="5" /></label>
           <label class="fly-rod-field hidden"><span>Pieces</span><input id="rodPieces" type="number" min="1" max="8" step="1" placeholder="4" /></label>
           <label><span>Lure rating</span><input id="rodLureRating" type="text" placeholder="1/2 - 2 oz" /></label>
-          <label><span>Purchase amount</span><input id="rodPurchaseAmount" type="text" placeholder="69.99" /></label>
-          <label><span>Date bought</span><input id="rodDateBought" type="date" /></label>
-          <label><span>Quantity owned</span><input id="rodQuantityAvailable" type="number" min="0" step="1" placeholder="1" /></label>
+          <label><span data-i18n="Purchase amount">Purchase amount</span><input id="rodPurchaseAmount" type="text" placeholder="69.99" /></label>
+          <label><span data-i18n="Date bought">Date bought</span><input id="rodDateBought" type="date" /></label>
+          <label><span data-i18n="Quantity owned">Quantity owned</span><input id="rodQuantityAvailable" type="number" min="0" step="1" placeholder="1" /></label>
           <label><span>Rod photos</span><input id="rodImage" type="file" accept="image/*,.heic,.heif,video/*" multiple /></label>
           <button class="button secondary" type="button" data-use-photo-queue="rods">Use Queue</button>
           <div id="rodQueuedImage" class="queued-gear-image hidden"></div>
           <div id="rodExistingPhotos" class="gear-editor-photos hidden"></div>
-          <label><span>Notes</span><textarea id="rodNotes" rows="3" placeholder="Use case, preferred reel, repairs"></textarea></label>
+          <label><span data-i18n="Notes">Notes</span><textarea id="rodNotes" rows="3" placeholder="Use case, preferred reel, repairs"></textarea></label>
         </div>
         <div class="dialog-actions end-only">
-          <button class="button danger hidden" id="deleteRodButton" type="button">Delete</button>
-          <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-          <button class="button primary" type="submit">Save Rod</button>
+          <button class="button danger hidden" id="deleteRodButton" type="button" data-i18n="Delete">Delete</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+          <button class="button primary" type="submit" data-i18n="Save Rod">Save Rod</button>
         </div>
       </form>
     </dialog>
@@ -88,15 +88,15 @@
         </div>
         <input type="hidden" id="editingComboId" />
         <div class="form-grid one-column">
-          <label><span>Name</span><input id="comboShortName" type="text" placeholder="Port dipsey combo" /></label>
-          <label><span>Rod</span><select id="comboRod"></select></label>
-          <label><span>Reel</span><select id="comboReel"></select></label>
-          <label><span>Notes</span><textarea id="comboNotes" rows="3" placeholder="Default line or trolling role"></textarea></label>
+          <label><span data-i18n="Name">Name</span><input id="comboShortName" type="text" placeholder="Port dipsey combo" /></label>
+          <label><span data-i18n="Rod">Rod</span><select id="comboRod"></select></label>
+          <label><span data-i18n="Reel">Reel</span><select id="comboReel"></select></label>
+          <label><span data-i18n="Notes">Notes</span><textarea id="comboNotes" rows="3" placeholder="Default line or trolling role"></textarea></label>
         </div>
         <div class="dialog-actions end-only">
-          <button class="button danger hidden" id="deleteComboButton" type="button">Delete</button>
-          <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-          <button class="button primary" type="submit">Save Combo</button>
+          <button class="button danger hidden" id="deleteComboButton" type="button" data-i18n="Delete">Delete</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+          <button class="button primary" type="submit" data-i18n="Save Combo">Save Combo</button>
         </div>
       </form>
     </dialog>
@@ -113,7 +113,7 @@
         <input type="hidden" id="editingLureId" />
         <div class="form-grid one-column">
           <label>
-            <span>Type</span>
+            <span data-i18n="Type">Type</span>
             <select id="lureType"></select>
           </label>
           <label>
@@ -121,7 +121,7 @@
             <input id="lureName" type="text" placeholder="Blue/Silver Little Cleo" />
           </label>
           <label id="lureColorField">
-            <span>Color</span>
+            <span data-i18n="Color">Color</span>
             <input id="lureColor" type="text" placeholder="Blue/Silver" />
           </label>
           <fieldset id="lureRoeBagFields" class="form-grid one-column hidden" disabled>

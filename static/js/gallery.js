@@ -6,6 +6,7 @@ import { els } from "./app-elements.js";
 import { isVideoMedia, originalMediaUrl, previewImage } from "./app-media.js";
 import { formatDate } from "./dashboard.js";
 import { trimNumber } from "./form-utils.js";
+import { language, translate } from "./language.js";
 
 
 export const galleryUi = {};
@@ -224,12 +225,12 @@ export function galleryCaptionText(item) {
 export function renderGalleryFilters() {
   const options = Object.entries(galleryCategoryLabels);
   setHtml(els.galleryCategoryFilter, joinHtml(options.map(([value, label]) => (
-    html`<option value="${value}" ${value === ui.activeGalleryCategory ? "selected" : ""}>${label}</option>`
+    html`<option value="${value}" ${value === ui.activeGalleryCategory ? "selected" : ""}>${translate(label)}</option>`
   )), ""));
 
   setHtml(els.galleryQuickFilters, joinHtml(galleryQuickFilters.map((filter) => html`
     <button class="gallery-filter-chip${filter.value === galleryUi.activeGalleryQuickFilter ? " is-active" : ""}" type="button" data-gallery-quick-filter="${filter.value}" aria-pressed="${filter.value === galleryUi.activeGalleryQuickFilter}">
-      ${filter.label}
+      ${translate(filter.label)}
     </button>
   `), ""));
 }
@@ -330,11 +331,11 @@ export function updateGallerySelectionBar() {
   els.galleryBatchDownloadButton?.toggleAttribute("disabled", count === 0);
   els.galleryBatchDeleteButton?.toggleAttribute("disabled", count === 0);
   if (els.gallerySelectModeButton) {
-    els.gallerySelectModeButton.textContent = gallerySelectionMode ? "Cancel Select" : "Select Photos";
+    els.gallerySelectModeButton.textContent = translate(gallerySelectionMode ? "Cancel Select" : "Select Photos");
     els.gallerySelectModeButton.classList.toggle("is-active", gallerySelectionMode);
   }
   if (els.gallerySelectionCount) {
-    els.gallerySelectionCount.textContent = count === 1 ? "1 selected" : `${count} selected`;
+    els.gallerySelectionCount.textContent = language() === "fr" ? `${count} sélectionné${count > 1 ? "s" : ""}` : `${count} selected`;
   }
 }
 
@@ -366,10 +367,12 @@ export function renderGalleryItems() {
   els.galleryPagination?.classList.toggle("hidden", pageCount <= 1);
   els.galleryPreviousPageButton?.toggleAttribute("disabled", galleryUi.activeGalleryPage <= 1);
   els.galleryNextPageButton?.toggleAttribute("disabled", galleryUi.activeGalleryPage >= pageCount);
-  if (els.galleryPageStatus) els.galleryPageStatus.textContent = `Page ${galleryUi.activeGalleryPage} of ${pageCount}`;
+  if (els.galleryPageStatus) els.galleryPageStatus.textContent = language() === "fr"
+    ? `Page ${galleryUi.activeGalleryPage} sur ${pageCount}`
+    : `Page ${galleryUi.activeGalleryPage} of ${pageCount}`;
   updateGallerySelectionBar();
   if (!galleryVisibleItems.length) {
-    setHtml(els.galleryGrid, html`<div class="empty-state"><p>${galleryOrphanScanActive ? "No orphaned media matches these filters." : "No uploaded media matches these filters."}</p></div>`);
+    setHtml(els.galleryGrid, html`<div class="empty-state"><p>${translate(galleryOrphanScanActive ? "No orphaned media matches these filters." : "No uploaded media matches these filters.")}</p></div>`);
     return;
   }
   setHtml(els.galleryGrid, joinHtml(galleryVisibleItems.map(galleryCard)));
@@ -378,11 +381,11 @@ export function renderGalleryItems() {
 export async function renderGallery() {
   renderGalleryFilters();
   if (els.galleryOrphanScanButton) {
-    els.galleryOrphanScanButton.textContent = galleryOrphanScanActive ? "Show all media" : "Scan orphaned media";
+    els.galleryOrphanScanButton.textContent = translate(galleryOrphanScanActive ? "Show all media" : "Scan orphaned media");
     els.galleryOrphanScanButton.setAttribute("aria-pressed", String(galleryOrphanScanActive));
   }
   els.galleryOrphanHelp?.classList.toggle("hidden", !galleryOrphanScanActive);
-  els.galleryStatus.textContent = "Loading gallery...";
+  els.galleryStatus.textContent = translate("Loading gallery...");
   els.galleryStatus.classList.remove("hidden");
   els.galleryPagination?.classList.add("hidden");
   setHtml(els.galleryGrid, html``);
@@ -394,7 +397,7 @@ export async function renderGallery() {
     els.galleryStatus.textContent = error.message || "Could not load gallery.";
     els.galleryStatus.classList.remove("hidden");
     els.galleryPagination?.classList.add("hidden");
-    setHtml(els.galleryGrid, html`<div class="empty-state"><p>The gallery could not be loaded.</p></div>`);
+    setHtml(els.galleryGrid, html`<div class="empty-state"><p>${translate("The gallery could not be loaded.")}</p></div>`);
   }
 }
 

@@ -7,8 +7,9 @@ import { personName } from "./stats.js";
 import { inDateRange, statsDateWindow } from "./stats-calendar.js";
 import { colorFamilies } from "./stats-dimensions.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
+import { locale } from "./language.js";
 
-const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat(undefined, { month: "long" });
+const MONTH_NAME_FORMATTER = new Intl.DateTimeFormat(locale(), { month: "long" });
 
 export function tripMonthName(trip) {
   if (!trip.date) return "";
