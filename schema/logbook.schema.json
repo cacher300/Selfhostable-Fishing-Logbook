@@ -581,7 +581,7 @@
     },
     "experiment": {
       "type": "object",
-      "required": ["id", "name", "variants"],
+      "required": ["id", "name"],
       "properties": {
         "id": { "$ref": "#/$defs/experimentName" },
         "name": { "$ref": "#/$defs/experimentName" },

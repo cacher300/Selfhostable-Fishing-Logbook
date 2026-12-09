@@ -201,10 +201,11 @@ def _validate_experiments(payload: dict) -> tuple[bool, str | None]:
     definitions = {}
     for index, experiment in enumerate(experiments):
         path = f"experiments[{index}]"
-        duplicate = unique(experiment["variants"], f"{path}.variants")
+        variants = experiment.get("variants", [])
+        duplicate = unique(variants, f"{path}.variants")
         if duplicate:
             return duplicate
-        definitions[experiment["id"]] = {variant["id"] for variant in experiment["variants"]}
+        definitions[experiment["id"]] = {variant["id"] for variant in variants}
     for trip_index, trip in enumerate(payload["trips"]):
         trip_experiment_ids = set()
         for index, experiment_id in enumerate(trip.get("experimentIds", [])):
@@ -222,7 +223,7 @@ def _validate_experiments(payload: dict) -> tuple[bool, str | None]:
                 if experiment_id not in definitions or experiment_id in seen:
                     return _error(f"{path}.experimentId", "must reference a unique experiment on this setup")
                 seen.add(experiment_id)
-                if assignment["variantId"] not in definitions[experiment_id]:
+                if definitions[experiment_id] and assignment["variantId"] not in definitions[experiment_id]:
                     return _error(f"{path}.variantId", "must reference a variant in the experiment")
     return True, None
 

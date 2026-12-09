@@ -56,6 +56,8 @@ Replaces the complete logbook document. The browser saves every change this way,
 
 The request must be a complete v2 document. It is validated before replacement; ordinary reads, writes, and imports preserve the document without reshaping. Documents without `schemaVersion` and unsupported schema versions are rejected.
 
+Experiment definitions require an ID and name. For compatibility, `variants` may be absent on older v2 records and is preserved as stored; when present, it must contain at least two named variants.
+
 When the existing local database cannot be read, ordinary saves return `503` with `databaseUnavailable: true` rather than replacing the unreadable file with a browser fallback. Use an explicit archive import to repair or replace that database.
 
 Required top-level JSON types:

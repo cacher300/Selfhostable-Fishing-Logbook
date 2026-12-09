@@ -116,7 +116,7 @@ function renderEditor() {
         <div class="experiment-variant-fields">
           ${draft.variants.map((variant, i) => html`<div class="experiment-variant-editor">
             ${namedInput(`Variant ${i + 1}`, `variants.${i}.name`, variant.name)}
-            ${draft.variants.length > 2 && !(state.experiments || []).find(item => item.id === draft.id)?.variants.some(item => item.id === variant.id)
+            ${draft.variants.length > 2 && !(state.experiments || []).find(item => item.id === draft.id)?.variants?.some(item => item.id === variant.id)
               ? button("remove-variant", "Remove variant", i) : ""}
           </div>`)}
         </div>
@@ -173,7 +173,10 @@ export function setupExperiments() {
       return;
     }
     if (action === "new") draft = { id: createId(), name: "", notes: "", variants: Array.from({ length: 2 }, () => ({ id: createId(), name: "" })) };
-    if (action === "edit" && existing) draft = structuredClone(existing);
+    if (action === "edit" && existing) {
+      draft = structuredClone(existing);
+      if (!draft.variants?.length) draft.variants = Array.from({ length: 2 }, () => ({ id: createId(), name: "" }));
+    }
     if (action === "cancel") draft = null;
     if (action === "variant") draft.variants.push({ id: createId(), name: "" });
     if (action === "remove-variant") draft.variants.splice(Number(id), 1);

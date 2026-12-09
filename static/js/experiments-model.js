@@ -28,9 +28,10 @@ export function experimentValidationError(book) {
   const definitions = new Map();
   for (const [index, experiment] of experiments.entries()) {
     const path = `experiments[${index}]`;
-    const error = unique(experiment.variants, `${path}.variants`);
+    const variants = experiment.variants || [];
+    const error = unique(variants, `${path}.variants`);
     if (error) return error;
-    definitions.set(experiment.id, new Set(experiment.variants.map(variant => variant.id)));
+    definitions.set(experiment.id, new Set(variants.map(variant => variant.id)));
   }
   for (const [tripIndex, trip] of book.trips.entries()) {
     const tripIds = new Set();
@@ -47,7 +48,7 @@ export function experimentValidationError(book) {
         const definition = definitions.get(assignment.experimentId);
         if (!definition || seen.has(assignment.experimentId)) return `${path}.experimentId: must reference a unique experiment on this setup`;
         seen.add(assignment.experimentId);
-        if (!definition.has(assignment.variantId)) return `${path}.variantId: must reference a variant in the experiment`;
+        if (definition.size && !definition.has(assignment.variantId)) return `${path}.variantId: must reference a variant in the experiment`;
       }
     }
   }
@@ -57,7 +58,7 @@ export function experimentValidationError(book) {
 export function assignmentLabels(experiments, assignments = []) {
   return assignments.flatMap(assignment => {
     const experiment = experiments.find(item => item.id === assignment.experimentId);
-    const variant = experiment?.variants.find(item => item.id === assignment.variantId);
+    const variant = experiment?.variants?.find(item => item.id === assignment.variantId);
     return variant ? [`${experiment.name} · ${variant.name}`] : [];
   }).join(", ");
 }
@@ -71,7 +72,8 @@ function durationHours(start, stop) {
 }
 
 export function experimentResults(book, experiment) {
-  const deployments = new Map(experiment.variants.map(variant => [variant.id, []]));
+  const variants = experiment.variants || [];
+  const deployments = new Map(variants.map(variant => [variant.id, []]));
   for (const trip of book.trips) {
     const selected = (trip.gearUsed || []).flatMap(line => {
       const assignment = line.experimentAssignments?.find(item => item.experimentId === experiment.id);
@@ -98,7 +100,7 @@ export function experimentResults(book, experiment) {
       });
     }
   }
-  return experiment.variants.map(variant => {
+  return variants.map(variant => {
     const rows = deployments.get(variant.id).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     let hours = 0, landed = 0, missed = 0, timedLanded = 0, timedStrikes = 0, untimed = 0;
     for (const row of rows) {

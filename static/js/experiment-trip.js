@@ -124,7 +124,7 @@ export function renderSetupExperiments(row, line, selected = new Set(tripExperim
     return html`<fieldset><legend>${experiment.name}${experiment.archived ? " (archived)" : ""}</legend>
       <label>Variant<select data-setup-experiment="${experiment.id}">
         <option value="">Unassigned</option>
-        ${experiment.variants.map(variant => html`<option value="${variant.id}" ${variant.id === assignment?.variantId ? "selected" : ""}>${variant.name}</option>`)}
+        ${(experiment.variants || []).map(variant => html`<option value="${variant.id}" ${variant.id === assignment?.variantId ? "selected" : ""}>${variant.name}</option>`)}
       </select></label>
     </fieldset>`;
   })}`);

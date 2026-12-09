@@ -16,7 +16,7 @@ export interface ExperimentDeployment {
   events: { id: string; missed: boolean; quantity: number; time?: string; species?: string }[];
 }
 export function experimentResults(book: Logbook, experiment: Experiment): {
-  variant: Experiment["variants"][number];
+  variant: NonNullable<Experiment["variants"]>[number];
   rows: ExperimentDeployment[];
   hours: number;
   landed: number;

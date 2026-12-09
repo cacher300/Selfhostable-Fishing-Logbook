@@ -176,7 +176,7 @@ Setup rows intentionally do not collect fish-specific speed/depth parameters.
 
 ## Experiments
 
-Optional `experiments[]` records hold a stable ID, name, notes, archive status, and at least two named variants.
+Optional `experiments[]` records hold a stable ID, name, notes, archive status, and variants. New or edited experiments use at least two named variants. Older records may omit `variants`; clients preserve them and allow variants to be added explicitly.
 
 Optional `trip.experimentIds[]` lists the experiments selected for the trip. Each setup can carry one `experimentAssignments[]` entry per experiment, with an `experimentId` and a `variantId`. A setup can contribute to several experiments, with its results counted separately in each. Linked landed and missed fish follow `setupLineId`. Rod-hours sum closed setup intervals, including overnight deployments and setups with zero recorded fish. Incomplete intervals contribute fish counts and are excluded from hourly rates.
 
