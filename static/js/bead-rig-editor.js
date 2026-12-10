@@ -2,13 +2,14 @@ import { html, joinHtml, setHtml } from "./html.js";
 import { state } from "./app-state.js";
 import { draftRecordForRow, updateTripRow } from "./draft-binding.js";
 import { beadRigPatch } from "./bead-rig.js";
+import { translate } from "./language.js";
 
 function refreshBeadChoices(select, selected = "") {
   const choices = state.lures.filter((item) => item.type?.trim().toLowerCase() === "bead" || item.id === selected);
   const signature = JSON.stringify([selected, choices.map((item) => [item.id, item.name])]);
   if (select.dataset.beadChoices === signature) return;
   select.dataset.beadChoices = signature;
-  setHtml(select, html`<option value="">Select bead</option>${joinHtml(choices.map((item) => html`<option value="${item.id}">${item.name}</option>`))}${selected && !choices.some((item) => item.id === selected) ? html`<option value="${selected}">Unavailable bead</option>` : ""}`);
+  setHtml(select, html`<option value="">${translate("Select bead")}</option>${joinHtml(choices.map((item) => html`<option value="${item.id}">${item.name}</option>`))}${selected && !choices.some((item) => item.id === selected) ? html`<option value="${selected}">${translate("Unavailable bead")}</option>` : ""}`);
   select.value = selected;
 }
 
@@ -31,14 +32,14 @@ export function mountBeadRigEditor(row) {
   const panel = document.createElement("section");
   panel.className = "gear-editor-panel bead-rig-editor hidden";
   const record = draftRecordForRow(row) || {};
-  setHtml(panel, html`<div class="gear-panel-heading"><h4>Bead rig</h4></div><div class="form-grid">
-    <label><span>Beads on rig</span><select data-bind="beadCount"><option value="1">1 bead</option><option value="2">2 beads</option><option value="3">3 beads</option></select></label>
-    <label><span>Bead attachment</span><input data-bind="beadAttachment" placeholder="Pegged, banded, other" /></label>
-    <label><span>Nearest bead to hook</span><input data-bind="beadToHookDistance" placeholder="Include units, e.g. 2 in" /></label>
-    <label data-bead-min="2"><span>Bead 2</span><select data-bind="secondBeadLureId"></select></label>
-    <label data-bead-min="2"><span>Bead 1–2 spacing</span><input data-bind="beadSpacing" placeholder="Include units, e.g. 12 in" /></label>
-    <label data-bead-min="3"><span>Bead 3</span><select data-bind="thirdBeadLureId"></select></label>
-    <label data-bead-min="3"><span>Bead 2–3 spacing</span><input data-bind="thirdBeadSpacing" placeholder="Include units, e.g. 12 in" /></label>
+  setHtml(panel, html`<div class="gear-panel-heading"><h4>${translate("Bead rig")}</h4></div><div class="form-grid">
+    <label><span>${translate("Beads on rig")}</span><select data-bind="beadCount"><option value="1">1 ${translate("bead")}</option><option value="2">2 ${translate("beads")}</option><option value="3">3 ${translate("beads")}</option></select></label>
+    <label><span>${translate("Bead attachment")}</span><input data-bind="beadAttachment" placeholder="${translate("Pegged, banded, other")}" /></label>
+    <label><span>${translate("Nearest bead to hook")}</span><input data-bind="beadToHookDistance" placeholder="${translate("Include units, e.g. 2 in")}" /></label>
+    <label data-bead-min="2"><span>${translate("Bead 2")}</span><select data-bind="secondBeadLureId"></select></label>
+    <label data-bead-min="2"><span>${translate("Bead 1–2 spacing")}</span><input data-bind="beadSpacing" placeholder="${translate("Include units, e.g. 12 in")}" /></label>
+    <label data-bead-min="3"><span>${translate("Bead 3")}</span><select data-bind="thirdBeadLureId"></select></label>
+    <label data-bead-min="3"><span>${translate("Bead 2–3 spacing")}</span><input data-bind="thirdBeadSpacing" placeholder="${translate("Include units, e.g. 12 in")}" /></label>
   </div>`);
   row.querySelector(".collapsible-row-body").append(panel);
   panel.addEventListener("change", (event) => {

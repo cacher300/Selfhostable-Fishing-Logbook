@@ -21,6 +21,7 @@ import { formatTimelineDisplayTime } from "./trip-timeline.js";
 import { presentationLabel } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
 import { reportPersonLink } from "./person-card.js";
+import { translate } from "./language.js";
 
 
 export const reportColumnDefinitions = [
@@ -94,8 +95,8 @@ export function reportCoordinates(record) {
 
 export function reportMetadataLocks(record) {
   const locks = record.metadataLocks || {};
-  const values = [["time", "Time"], ["location", "Location"], ["fow", "FOW"]].filter(([key]) => locks[key]).map(([, label]) => label);
-  return values.length ? values.join(", ") : "None";
+  const values = [["time", "Time"], ["location", "Location"], ["fow", "FOW"]].filter(([key]) => locks[key]).map(([, label]) => translate(label));
+  return values.length ? values.join(", ") : translate("None");
 }
 
 export function reportDepthDown(record, catchItem) {
@@ -156,7 +157,7 @@ function renderReportFacts(rows) {
   const values = rows.filter(([, value]) =>
     String(value ?? "").trim() && value !== "Not logged" && value !== "No marine data");
   if (!values.length) return "";
-  return html`<dl class="report-facts">${values.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>`;
+  return html`<dl class="report-facts">${values.map(([label, value]) => html`<div><dt>${translate(label)}</dt><dd>${translate(value)}</dd></div>`)}</dl>`;
 }
 
 function renderReportOverview(trip) {
@@ -186,10 +187,10 @@ function renderReportOverview(trip) {
   const weather = renderReportFacts(reportAdditionalConditionRows(trip));
   if (!overview && !conditions && !weather) return "";
   return html`<div class="report-overview-grid">
-    ${overview ? html`<section class="report-overview-row"><h3>Trip details</h3>${overview}</section>` : ""}
-    ${conditions || weather ? html`<section class="report-overview-row"><h3>Conditions</h3>
+    ${overview ? html`<section class="report-overview-row"><h3>${translate("Trip details")}</h3>${overview}</section>` : ""}
+    ${conditions || weather ? html`<section class="report-overview-row"><h3>${translate("Conditions")}</h3>
       <div class="report-conditions">${conditions}
-        ${weather ? html`<details class="report-weather-details"><summary>Weather details</summary>${weather}</details>` : ""}
+        ${weather ? html`<details class="report-weather-details"><summary>${translate("Weather details")}</summary>${weather}</details>` : ""}
       </div></section>` : ""}
   </div>`;
 }
@@ -203,21 +204,25 @@ export function renderReportTimeline(trip) {
   const visible = definitions.filter(([key]) => columns.has(key));
   const filters = [["all", "All results"], ["kept", "Kept"], ["released", "Released"], ["lost", "Lost"]];
   return html`<section class="report-timeline-section">
-    <div class="report-timeline-heading"><div><h3>Catch timeline</h3></div>
-      <div class="report-timeline-tools"><div class="report-filter-group" role="group" aria-label="Filter catches">${joinHtml(filters.map(([value, label]) => html`<button type="button" class="report-filter ${ui.activeReportTimelineFilter === value ? "is-active" : ""}" data-report-filter="${value}">${label}</button>`), "")}</div>
-        <details class="report-column-picker"><summary>Columns</summary><div class="report-column-picker-menu">${joinHtml(definitions.map(([key, label]) => html`<label><input type="checkbox" data-report-column="${key}" ${columns.has(key) ? "checked" : ""}> ${label}</label>`), "")}</div></details></div></div>
-    <div class="report-table-scroll" tabindex="0" aria-label="Catch timeline. Scroll horizontally for more columns.">
-      <table class="report-catch-table"><thead><tr>${joinHtml(visible.map(([column, label]) => html`<th scope="col" ${key === column ? html`aria-sort="${direction === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" data-report-sort="${column}" aria-label="Sort by ${label}">${label}${key === column ? sortIndicator : ""}</button></th>`), "")}</tr></thead>
-      <tbody>${records.length ? joinHtml(records.map((row, index) => html`<tr data-summary-catch-index="${row.catchIndex}" data-summary-catch-type="${row.catchType}" tabindex="0" role="button" aria-label="Open details for ${row.species}">${joinHtml(visible.map(([column]) => {
+    <div class="report-timeline-heading"><div><h3>${translate("Catch timeline")}</h3></div>
+      <div class="report-timeline-tools"><div class="report-filter-group" role="group" aria-label="${translate("Filter catches")}">${joinHtml(filters.map(([value, label]) => html`<button type="button" class="report-filter ${ui.activeReportTimelineFilter === value ? "is-active" : ""}" data-report-filter="${value}">${translate(label)}</button>`), "")}</div>
+        <details class="report-column-picker"><summary>${translate("Columns")}</summary><div class="report-column-picker-menu">${joinHtml(definitions.map(([key, label]) => html`<label><input type="checkbox" data-report-column="${key}" ${columns.has(key) ? "checked" : ""}> ${translate(label)}</label>`), "")}</div></details></div></div>
+    <div class="report-table-scroll" tabindex="0" aria-label="${translate("Catch timeline. Scroll horizontally for more columns.")}">
+      <table class="report-catch-table"><thead><tr>${joinHtml(visible.map(([column, label]) => html`<th scope="col" ${key === column ? html`aria-sort="${direction === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" data-report-sort="${column}" aria-label="${translate("Sort by {label}").replace("{label}", translate(label))}">${translate(label)}${key === column ? sortIndicator : ""}</button></th>`), "")}</tr></thead>
+      <tbody>${records.length ? joinHtml(records.map((row, index) => html`<tr data-summary-catch-index="${row.catchIndex}" data-summary-catch-type="${row.catchType}" tabindex="0" role="button" aria-label="${translate("Open details for {species}").replace("{species}", row.species)}">${joinHtml(visible.map(([column]) => {
         if (column === "number") return html`<td>${index + 1}</td>`;
         if (column === "angler") return html`<td>${reportPersonLink(trip, row.personId, row.angler) || "—"}</td>`;
         if (column === "time") return html`<td>${row.time ? formatTimelineDisplayTime(row.time) : "—"}</td>`;
-        if (column === "result") return html`<td><span class="report-result result-${row.result.toLowerCase()}">${row.result}</span></td>`;
+        if (column === "result") return html`<td><span class="report-result result-${row.result.toLowerCase()}">${translate(row.result)}</span></td>`;
         if (column === "photo") return html`<td>${row.photos[0] ? mediaMarkup(row.photos[0], "report-row-photo", { download: false }) : "—"}</td>`;
-        if (column === "lure") return html`<td>${row.lureId ? html`<button class="report-gear-link" type="button" data-report-lure-id="${row.lureId}" aria-label="View lure details for ${row.lure || "lure"}">${row.lure || "—"}</button>` : row.lure || "—"}</td>`;
-        if (column === "flasher") return html`<td>${row.flasherId ? html`<button class="report-gear-link" type="button" data-report-flasher-id="${row.flasherId}" aria-label="View flasher details for ${row.flasher || "flasher"}">${row.flasher || "—"}</button>` : row.flasher || "—"}</td>`;
-        return html`<td title="${row[column] || ""}">${row[column] || "—"}</td>`;
-      }), "")}</tr>`), "") : html`<tr><td colspan="${visible.length}" class="report-empty-row">No catches were logged for this trip.</td></tr>`}</tbody></table>
+        if (column === "lure") return html`<td>${row.lureId ? html`<button class="report-gear-link" type="button" data-report-lure-id="${row.lureId}" aria-label="${translate("View lure details for {name}").replace("{name}", row.lure || translate("lure"))}">${row.lure || "—"}</button>` : row.lure || "—"}</td>`;
+        if (column === "flasher") return html`<td>${row.flasherId ? html`<button class="report-gear-link" type="button" data-report-flasher-id="${row.flasherId}" aria-label="${translate("View flasher details for {name}").replace("{name}", row.flasher || translate("flasher"))}">${row.flasher || "—"}</button>` : row.flasher || "—"}</td>`;
+        const rawValue = row[column] || "—";
+        const value = ["type", "species", "structure", "method", "direction", "retrieve", "shaker", "deepestRigger"].includes(column)
+          ? translate(rawValue)
+          : rawValue;
+        return html`<td title="${value}">${value}</td>`;
+      }), "")}</tr>`), "") : html`<tr><td colspan="${visible.length}" class="report-empty-row">${translate("No catches were logged for this trip.")}</td></tr>`}</tbody></table>
     </div></section>`;
 }
 
@@ -229,9 +234,9 @@ export function refreshReportTimeline() {
 
 export function renderProbeTemperatureProfileReport(profile = [], catches = []) {
   const readings = probeTemperatureReadings(profile);
-  if (!readings.length) return "Not logged";
+  if (!readings.length) return translate("Not logged");
   const catchDepthEntries = probeCatchDepths(catches);
-  return html`<div class="report-probe-chart-wrap"><div class="report-probe-chart">${renderProbeTemperatureProfileChartMarkup(readings, { compact: true, idPrefix: "reportProbeTemperature", catchDepths: catchDepthEntries, catchDetails: true })}</div>${probeTemperatureChartLegendMarkup(catchDepthEntries, catches.length - catchDepthEntries.length)}<div class="report-probe-values" aria-label="Recorded probe readings">${joinHtml(readings.map((entry) => html`<span><b>${formatUnitValue(Number(entry.depthFeet), "depth", "ft", { decimals: 0 })}</b><em>${displayProbeTemperatureMeasurement(entry.temperature)}</em></span>`), "")}</div></div>`;
+  return html`<div class="report-probe-chart-wrap"><div class="report-probe-chart">${renderProbeTemperatureProfileChartMarkup(readings, { compact: true, idPrefix: "reportProbeTemperature", catchDepths: catchDepthEntries, catchDetails: true })}</div>${probeTemperatureChartLegendMarkup(catchDepthEntries, catches.length - catchDepthEntries.length)}<div class="report-probe-values" aria-label="${translate("Recorded probe readings")}">${joinHtml(readings.map((entry) => html`<span><b>${formatUnitValue(Number(entry.depthFeet), "depth", "ft", { decimals: 0 })}</b><em>${displayProbeTemperatureMeasurement(entry.temperature)}</em></span>`), "")}</div></div>`;
 }
 
 export function biggestCatchMeasurement(catches = []) {
@@ -272,12 +277,12 @@ export function renderReportSetupTable(trip) {
   const columns = ["#", "Start", "End", "Side", "Line", "Combo", "Rod", "Reel", "Leader strength", "Lure", "Bead rig", ...(floatFishing ? ["Float rig"] : []), ...(trolling ? ["Flasher", "Presentation", "Distance Behind", "Dipsey Diver Color", "Leadcore", "Cheater", "Cheater Lure", "Lure Minutes", "Flasher Minutes"] : []), "Change Note"];
   const values = (gearItem, index) => [
     index + 1, gearItem.startTime ? formatTimelineDisplayTime(gearItem.startTime) : "", gearItem.endTime ? formatTimelineDisplayTime(gearItem.endTime) : "",
-    setupLineSideLabel(gearItem.side), gearItem.lineLabel, comboName(gearItem.comboId), rodName(gearItem.rodId), reelName(gearItem.reelId),
-    leaderStrengthLabel(gearItem.leaderStrengthLb), lureName(gearItem.lureId), beadRigDetails(gearItem, lureName).map(([label, value]) => `${label}: ${value}`).join(" · "),
-    ...(floatFishing ? [floatRigDetails(gearItem.floatRig).map(([label, value]) => `${label}: ${value}`).join(" · ")] : []),
+    translate(setupLineSideLabel(gearItem.side)), gearItem.lineLabel, comboName(gearItem.comboId), rodName(gearItem.rodId), reelName(gearItem.reelId),
+    leaderStrengthLabel(gearItem.leaderStrengthLb), lureName(gearItem.lureId), beadRigDetails(gearItem, lureName).map(([label, value]) => `${translate(label)}: ${value}`).join(" · "),
+    ...(floatFishing ? [floatRigDetails(gearItem.floatRig).map(([label, value]) => `${translate(label)}: ${value}`).join(" · ")] : []),
     ...(trolling ? [
-      flasherName(gearItem.flasherId), presentationLabel(gearItem.presentation), reportDepthValue(gearItem.distanceBehind), gearItem.dipseyDiverColor,
-      gearItem.hasLeadcore ? "Yes" : "No", gearItem.hasCheater ? "Yes" : "No", lureName(gearItem.cheaterLureId),
+      flasherName(gearItem.flasherId), translate(presentationLabel(gearItem.presentation)), reportDepthValue(gearItem.distanceBehind), translate(gearItem.dipseyDiverColor || ""),
+      translate(gearItem.hasLeadcore ? "Yes" : "No"), translate(gearItem.hasCheater ? "Yes" : "No"), lureName(gearItem.cheaterLureId),
       gearItem.lureMinutes, gearItem.flasherMinutes
     ] : []), displaySentenceText(gearItem.changeNote || "")
   ];
@@ -289,7 +294,7 @@ export function renderReportSetupTable(trip) {
     }))
     : columns.map((_, index) => index);
   const visibleColumns = visibleIndexes.map((index) => columns[index]);
-  return html`<section class="report-setup-section"><div class="report-section-title"><h3>Setup details</h3></div><div class="report-table-scroll" tabindex="0" aria-label="Setup details. Scroll horizontally for more columns."><table class="report-catch-table report-setup-table"><thead><tr>${joinHtml(visibleColumns.map((label) => html`<th scope="col"><span>${label}</span></th>`), "")}</tr></thead><tbody>${rows.length ? joinHtml(rowValues.map((row) => html`<tr>${joinHtml(visibleIndexes.map((index) => html`<td>${reportText(row[index])}</td>`), "")}</tr>`), "") : html`<tr><td colspan="${visibleColumns.length}" class="report-empty-row">No setup lines were logged for this trip.</td></tr>`}</tbody></table></div></section>`;
+  return html`<section class="report-setup-section"><div class="report-section-title"><h3>${translate("Setup details")}</h3></div><div class="report-table-scroll" tabindex="0" aria-label="${translate("Setup details. Scroll horizontally for more columns.")}"><table class="report-catch-table report-setup-table"><thead><tr>${joinHtml(visibleColumns.map((label) => html`<th scope="col"><span>${translate(label)}</span></th>`), "")}</tr></thead><tbody>${rows.length ? joinHtml(rowValues.map((row) => html`<tr>${joinHtml(visibleIndexes.map((index) => html`<td>${reportText(row[index])}</td>`), "")}</tr>`), "") : html`<tr><td colspan="${visibleColumns.length}" class="report-empty-row">${translate("No setup lines were logged for this trip.")}</td></tr>`}</tbody></table></div></section>`;
 }
 
 const liveEventKindLabels = {
@@ -319,15 +324,15 @@ export function reportLiveEvents(trip) {
 export function renderReportLiveLog(trip) {
   const events = reportLiveEvents(trip);
   if (!events.length) return "";
-  const status = { active: "Recording in progress", paused: "Recording paused", completed: "Recording completed" }[trip.liveStatus] || "";
+  const status = translate(({ active: "Recording in progress", paused: "Recording paused", completed: "Recording completed" }[trip.liveStatus]) || "");
   return html`<section class="report-live-log-section">
-    <div class="report-section-title"><h3>Live trip log</h3>${status ? html`<p class="report-live-log-status">${status}</p>` : ""}</div>
-    <ol class="report-live-log" aria-label="Events recorded during the live trip">${joinHtml(events.map((event) => {
+    <div class="report-section-title"><h3>${translate("Live trip log")}</h3>${status ? html`<p class="report-live-log-status">${status}</p>` : ""}</div>
+    <ol class="report-live-log" aria-label="${translate("Events recorded during the live trip")}">${joinHtml(events.map((event) => {
       const kind = String(event.kind || "");
       const coordinates = kind === "location-changed" && event.detail ? "" : reportCoordinates(event);
       return html`<li class="report-live-event live-event-${kind}">
         <span class="report-live-event-time">${event.time ? formatTimelineDisplayTime(event.time) : "—"}</span>
-        <span class="report-live-event-kind">${liveEventKindLabels[kind] || displayTitleText(kind.replaceAll("-", " ")) || "Event"}</span>
+        <span class="report-live-event-kind">${translate(liveEventKindLabels[kind] || displayTitleText(kind.replaceAll("-", " ")) || "Event")}</span>
         <span class="report-live-event-copy"><strong>${displaySentenceText(event.title || "")}</strong>${event.detail ? html`<span>${displaySentenceText(event.detail)}</span>` : ""}${coordinates ? html`<span class="report-live-event-coords">${coordinates}</span>` : ""}</span>
       </li>`;
     }), "")}</ol>
@@ -341,30 +346,30 @@ export function renderTripReport(trip) {
   const biggestFish = biggestCatchMeasurement(trip.catches);
   const hours = tripHours(trip);
   const fishPerHour = hours ? trimNumber(landed / hours) : "";
-  const statCards = [["Landed", landed], ["Missed / lost", lost], ["Biggest fish", biggestFish ? displayStoredMeasurement(biggestFish.value, biggestFish.unit) : ""], ["Fish / hr", fishPerHour], ["Hours", trimNumber(hours)], ["Species", species.count]]
+  const statCards = [[translate("Landed"), landed], [translate("Missed / lost"), lost], [translate("Biggest fish"), biggestFish ? displayStoredMeasurement(biggestFish.value, biggestFish.unit) : ""], [translate("Fish / hr"), fishPerHour], [translate("Hours"), trimNumber(hours)], [translate("Species"), species.count]]
     .filter(([, value]) => value !== "" && value !== null && value !== undefined);
   const tripPhotos = trip.notePhotos || [];
   const catchPhotos = catchPhotosByPriority(trip);
   const hero = [...tripPhotos, ...catchPhotos].find((photo) => !isVideoMedia(photo) && previewImage(photo));
   const start = trip.launchTime ? formatTimelineDisplayTime(trip.launchTime) : "";
   const end = trip.linesPulledTime ? formatTimelineDisplayTime(trip.linesPulledTime) : "";
-  const timeRange = start && end ? `${start} – ${end}` : start || (end && `Ended ${end}`);
+  const timeRange = start && end ? `${start} – ${end}` : start || (end && translate("Ended {time}").replace("{time}", end));
   const reportMeta = [formatDate(trip.date), timeRange, displayTitleText(trip.location)].filter(Boolean).join(" · ");
-  const title = tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip report";
-  const editLabel = tripNeedsReview(trip) ? "Review trip" : "Edit trip";
+  const title = tripTitleWithSpecies(trip, state.trips) || trip.location || translate("Trip report");
+  const editLabel = translate(tripNeedsReview(trip) ? "Review trip" : "Edit trip");
   const mapRecords = catchMapRecordsForTrip(trip);
   return html`<article class="trip-report">
-    <header class="report-header${hero ? " has-hero" : ""}">${hero ? html`<div class="report-header-media" aria-hidden="true">${mediaMarkup(hero, "report-hero-asset", { download: false })}</div>` : ""}<div class="report-header-copy"><p class="report-date">${reportMeta}</p><h3>${displayTitleText(title)}</h3><p class="report-subtitle">${[trip.targetSpecies, trip.method].filter(Boolean).map(displayTitleText).join(" · ") || "Fishing trip report"}</p><div class="report-actions"><button class="button primary" type="button" data-report-action="edit">${editLabel}</button><button class="button secondary" type="button" data-report-action="share">Share trip</button></div></div></header>
+    <header class="report-header${hero ? " has-hero" : ""}">${hero ? html`<div class="report-header-media" aria-hidden="true">${mediaMarkup(hero, "report-hero-asset", { download: false })}</div>` : ""}<div class="report-header-copy"><p class="report-date">${reportMeta}</p><h3>${displayTitleText(title)}</h3><p class="report-subtitle">${[trip.targetSpecies, trip.method].filter(Boolean).map(displayTitleText).join(" · ") || translate("Fishing trip report")}</p><div class="report-actions"><button class="button primary" type="button" data-report-action="edit">${editLabel}</button><button class="button secondary" type="button" data-report-action="share">${translate("Share trip")}</button></div></div></header>
     <section class="report-stat-strip">${joinHtml(statCards.map(([label, value]) => html`<div><span>${label}</span><strong>${String(value)}</strong></div>`), "")}</section>
-    <section class="report-notes"><h3>Trip notes</h3><p>${trip.notes || "Not logged"}</p></section>
+    <section class="report-notes"><h3>${translate("Trip notes")}</h3><p>${trip.notes || translate("Not logged")}</p></section>
     ${renderReportOverview(trip)}
-    ${hasFishHawk() && probeTemperatureReadings(trip.probeTemperatureProfile).length > 0 ? html`<section class="report-fact-section report-probe-section"><h3>Probe temperature profile</h3>${renderProbeTemperatureProfileReport(trip.probeTemperatureProfile, trip.catches)}</section>` : ""}
-    ${isTrollingTripRecord(trip) ? html`<section class="report-spread"><div class="report-section-title"><h3>Trolling spread</h3></div>${renderTrollingSpread(trip)}</section>` : ""}
+    ${hasFishHawk() && probeTemperatureReadings(trip.probeTemperatureProfile).length > 0 ? html`<section class="report-fact-section report-probe-section"><h3>${translate("Probe temperature profile")}</h3>${renderProbeTemperatureProfileReport(trip.probeTemperatureProfile, trip.catches)}</section>` : ""}
+    ${isTrollingTripRecord(trip) ? html`<section class="report-spread"><div class="report-section-title"><h3>${translate("Trolling spread")}</h3></div>${renderTrollingSpread(trip)}</section>` : ""}
     ${renderReportSetupTable(trip)}
     ${renderReportTimeline(trip)}
     ${renderReportLiveLog(trip)}
-    ${mapRecords.length ? html`<section class="report-map-section"><div class="report-section-title"><h3>Fish map</h3></div><div class="summary-map-tools"><label><span>Species</span><select id="tripSummaryMapFilter"></select></label></div><div id="tripSummaryMap" class="fish-map trip-summary-map"></div></section>` : ""}
-    <section class="report-photos"><h3>Photos</h3>${summaryPhotoGrid(trip.notePhotos || [], "No trip photos", { compact: true, openable: true })}</section>
+    ${mapRecords.length ? html`<section class="report-map-section"><div class="report-section-title"><h3>${translate("Fish map")}</h3></div><div class="summary-map-tools"><label><span>${translate("Species")}</span><select id="tripSummaryMapFilter"></select></label></div><div id="tripSummaryMap" class="fish-map trip-summary-map"></div></section>` : ""}
+    <section class="report-photos"><h3>${translate("Photos")}</h3>${summaryPhotoGrid(trip.notePhotos || [], translate("No trip photos"), { compact: true, openable: true })}</section>
     <div id="catchDetailHost"></div>
   </article>`;
 }
@@ -374,7 +379,7 @@ export function openTripReportPhotoLightbox(photo) {
   if (!source) return;
   document.querySelector(".report-photo-lightbox")?.remove();
   const lightboxHost = els.tripSummaryDialog?.open ? els.tripSummaryDialog : document.body;
-  insertHtml(lightboxHost, "beforeend", html`<div class="report-photo-lightbox" role="dialog" aria-modal="true" aria-label="Trip photo"><button type="button" class="report-photo-lightbox-close" data-close-report-photo aria-label="Close photo">×</button><img src="${source}" alt="${displayPhotoTitle(photo)}"></div>`);
+  insertHtml(lightboxHost, "beforeend", html`<div class="report-photo-lightbox" role="dialog" aria-modal="true" aria-label="${translate("Trip photo")}"><button type="button" class="report-photo-lightbox-close" data-close-report-photo aria-label="${translate("Close photo")}">×</button><img src="${source}" alt="${displayPhotoTitle(photo)}"></div>`);
   document.body.classList.add("report-photo-lightbox-open");
   document.querySelector("[data-close-report-photo]")?.focus();
 }

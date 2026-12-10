@@ -8,6 +8,7 @@ import { findDraftRecord, updateTripRow } from "./draft-binding.js";
 import { state, ui } from "./app-state.js";
 import { isGreatLakesFishingTrip } from "./trip-fishing-conditions.js";
 import { isFloatFishing } from "./float-rig.js";
+import { translate } from "./language.js";
 
 function draftCollectionForFishRow(row) {
   return row?.classList?.contains?.("lost-fish-row") ? "lostFish" : "catches";
@@ -35,9 +36,9 @@ export function populateStructureSelect(select, selectedValue = "") {
   const options = optionLabels("structureOptions");
   const values = options.includes(current) || !current ? options : [...options, current];
   setHtml(select, joinHtml([
-    html`<option value="">Select structure</option>`,
+    html`<option value="">${translate("Select structure")}</option>`,
     ...values.map((item) => html`<option value="${item}">${item}</option>`),
-    html`<option value="__new__">Add new structure...</option>`
+    html`<option value="__new__">${translate("Add new structure...")}</option>`
   ]));
   select.value = current;
 }
@@ -137,7 +138,7 @@ export function updatePresentationFields(row) {
   }
   if (estimatedDepthLabel) {
     estimatedDepthLabel.dataset.unitLabelText = presentation === "flatline" ? "Depth down" : "Estimated depth";
-    estimatedDepthLabel.textContent = presentation === "flatline" ? "Depth down" : "Estimated depth";
+    estimatedDepthLabel.textContent = translate(presentation === "flatline" ? "Depth down" : "Estimated depth");
   }
   if (!isTrollingTrip()) return;
 
@@ -145,10 +146,10 @@ export function updatePresentationFields(row) {
     const distanceBehindLabel = row.querySelector(".trip-gear-distance-behind-label");
     if (presentation === "downrigger" || presentation === "Downrigger") {
       row.querySelector(".param-distance-behind")?.classList.add("visible");
-      if (distanceBehindLabel) distanceBehindLabel.textContent = "Distance behind ball";
+      if (distanceBehindLabel) distanceBehindLabel.textContent = translate("Distance behind ball");
     } else if (["dipsey-diver", "High Diver", "Low Diver"].includes(presentation)) {
       row.querySelector(".param-distance-behind")?.classList.add("visible");
-      if (distanceBehindLabel) distanceBehindLabel.textContent = "Distance behind Dipsy";
+      if (distanceBehindLabel) distanceBehindLabel.textContent = translate("Distance behind Dipsy");
     }
     if (isDipseyDiverColorPresentation(presentation)) {
       row.querySelector(".param-dipsey-diver-color")?.classList.add("visible");

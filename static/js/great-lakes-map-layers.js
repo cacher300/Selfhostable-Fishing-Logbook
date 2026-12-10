@@ -1,5 +1,6 @@
 import { html, safeUrl } from "./html.js";
 import { L } from "./vendor.js";
+import { translate } from "./language.js";
 
 const STORAGE = Object.freeze({
   webcams: "logbook.mapWebcams",
@@ -190,11 +191,11 @@ function renderWebcams(records) {
     const marker = L.marker([camera.latitude, camera.longitude], {
       pane: "greatLakesWebcamPane",
       icon,
-      title: camera.name || "Great Lakes webcam",
+      title: camera.name || translate("Great Lakes webcam"),
       keyboard: true,
       zIndexOffset: 900
     });
-    marker.bindPopup(html`<div class="great-lakes-webcam-popup"><strong>${camera.name || "Great Lakes webcam"}</strong><span>${camera.location || camera.provider || ""}</span><a href="${url}" target="_blank" rel="noopener noreferrer">Open live camera</a></div>`);
+    marker.bindPopup(html`<div class="great-lakes-webcam-popup"><strong>${camera.name || translate("Great Lakes webcam")}</strong><span>${camera.location || camera.provider || ""}</span><a href="${url}" target="_blank" rel="noopener noreferrer">${translate("Open live camera")}</a></div>`);
     webcamGroup.addLayer(marker);
   });
 }

@@ -9,21 +9,22 @@ import { leaderStrengthLabel } from "./leader-strength.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { parseFirstNumber } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
+import { language, locale, translate } from "./language.js";
 
 
 export const personalBestMonths = [
-  { value: "1", label: "January" },
-  { value: "2", label: "February" },
-  { value: "3", label: "March" },
-  { value: "4", label: "April" },
-  { value: "5", label: "May" },
-  { value: "6", label: "June" },
-  { value: "7", label: "July" },
-  { value: "8", label: "August" },
-  { value: "9", label: "September" },
-  { value: "10", label: "October" },
-  { value: "11", label: "November" },
-  { value: "12", label: "December" }
+  { value: "1", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 0, 1))) },
+  { value: "2", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 1, 1))) },
+  { value: "3", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 2, 1))) },
+  { value: "4", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 3, 1))) },
+  { value: "5", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 4, 1))) },
+  { value: "6", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 5, 1))) },
+  { value: "7", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 6, 1))) },
+  { value: "8", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 7, 1))) },
+  { value: "9", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 8, 1))) },
+  { value: "10", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 9, 1))) },
+  { value: "11", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 10, 1))) },
+  { value: "12", label: new Intl.DateTimeFormat(locale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, 11, 1))) }
 ];
 
 export function tripDateParts(trip) {
@@ -93,7 +94,7 @@ export function measuredCatchRecords() {
 export function filteredPersonalBestRecords() {
   return measuredCatchRecords().filter((record) => {
     const parts = record.dateParts;
-    const matchesYear = activePersonalBestsFilters.year === "All years"
+  const matchesYear = activePersonalBestsFilters.year === "All years"
       || (parts && String(parts.year) === activePersonalBestsFilters.year);
     const matchesMonth = activePersonalBestsFilters.month === "All months"
       || (parts && String(parts.month) === activePersonalBestsFilters.month);
@@ -113,7 +114,7 @@ export function renderPersonalBestFilters() {
     .map(String);
   if (!yearOptions.includes(activePersonalBestsFilters.year)) activePersonalBestsFilters.year = "All years";
   setHtml(els.bestsYearFilter, joinHtml(yearOptions.map((year) => (
-    html`<option value="${year}" ${year === activePersonalBestsFilters.year ? "selected" : ""}>${year}</option>`
+    html`<option value="${year}" ${year === activePersonalBestsFilters.year ? "selected" : ""}>${year === "All years" ? translate(year) : year}</option>`
   )), ""));
 
   const availableMonths = new Set(measuredCatchRecords()
@@ -122,7 +123,7 @@ export function renderPersonalBestFilters() {
     .filter(Boolean)
     .map(String));
   const monthOptions = [
-    { value: "All months", label: "All months" },
+    { value: "All months", label: translate("All months") },
     ...personalBestMonths.filter((month) => availableMonths.has(month.value))
   ];
   if (!monthOptions.some((month) => month.value === activePersonalBestsFilters.month)) {
@@ -184,16 +185,16 @@ export function personalBestMeasurementSummary(record) {
     return [
       catchMeasurementText(record, "length"),
       catchMeasurementText(record, "weight")
-    ].filter(Boolean).join(" / ") || "Measured catch";
+    ].filter(Boolean).join(" / ") || translate("Measured catch");
   }
   return [
     catchMeasurementText(record, "weight"),
     catchMeasurementText(record, "length")
-  ].filter(Boolean).join(" / ") || "Measured catch";
+  ].filter(Boolean).join(" / ") || translate("Measured catch");
 }
 
 export function personalBestImprovementText(record, previous) {
-  if (!previous) return "First personal best";
+  if (!previous) return translate("First personal best");
   const current = personalBestScore(record);
   const last = personalBestScore(previous);
   const weightDelta = current.weight !== null && last.weight !== null ? current.weight - last.weight : null;
@@ -203,23 +204,23 @@ export function personalBestImprovementText(record, previous) {
     if (lengthDelta > 0) {
       return `+${trimNumber(lengthDelta)} ${unitSymbol("fishLength")}`;
     }
-    if (current.length && !last.length) return `Added ${catchMeasurementText(record, "length")}`;
+    if (current.length && !last.length) return language() === "fr" ? `Mesure ajoutée : ${catchMeasurementText(record, "length")}` : `Added ${catchMeasurementText(record, "length")}`;
     if (weightDelta > 0) {
       return `+${trimNumber(weightDelta)} ${unitSymbol("fishWeight")}`;
     }
-    if (current.weight && !last.weight) return `Added ${catchMeasurementText(record, "weight")}`;
-    return "New best";
+    if (current.weight && !last.weight) return language() === "fr" ? `Mesure ajoutée : ${catchMeasurementText(record, "weight")}` : `Added ${catchMeasurementText(record, "weight")}`;
+    return translate("New best");
   }
 
   if (weightDelta > 0) {
     return `+${trimNumber(weightDelta)} ${unitSymbol("fishWeight")}`;
   }
-  if (current.weight && !last.weight) return `Added ${catchMeasurementText(record, "weight")}`;
+  if (current.weight && !last.weight) return language() === "fr" ? `Mesure ajoutée : ${catchMeasurementText(record, "weight")}` : `Added ${catchMeasurementText(record, "weight")}`;
   if (lengthDelta > 0) {
     return `+${trimNumber(lengthDelta)} ${unitSymbol("fishLength")}`;
   }
-  if (current.length && !last.length) return `Added ${catchMeasurementText(record, "length")}`;
-  return "New best";
+  if (current.length && !last.length) return language() === "fr" ? `Mesure ajoutée : ${catchMeasurementText(record, "length")}` : `Added ${catchMeasurementText(record, "length")}`;
+  return translate("New best");
 }
 
 export function renderPersonalBestMetrics(items, records) {
@@ -229,23 +230,23 @@ export function renderPersonalBestMetrics(items, records) {
   const measuredCatches = records.length;
   setHtml(els.personalBestsMetricGrid, joinHtml([
     {
-      label: "Species With PBs",
+      label: translate("Species With PBs"),
       value: items.length,
-      detail: measuredCatches ? `${measuredCatches} measured ${measuredCatches === 1 ? "catch" : "catches"}` : "No measured catches"
+      detail: measuredCatches ? language() === "fr" ? `${measuredCatches} ${translate(measuredCatches === 1 ? "measured catch" : "measured catches")}` : `${measuredCatches} measured ${measuredCatches === 1 ? "catch" : "catches"}` : translate("No measured catches")
     },
     {
-      label: "Heaviest PB",
+      label: translate("Heaviest PB"),
       value: heaviest ? catchMeasurementText(heaviest, "weight") || catchMeasurementText(heaviest, "length") : "-",
       detail: heaviest?.species || ""
     },
     {
-      label: "Longest PB",
+      label: translate("Longest PB"),
       value: longest ? catchMeasurementText(longest, "length") || catchMeasurementText(longest, "weight") : "-",
       detail: longest?.species || ""
     },
     {
-      label: "Newest PB",
-      value: newest ? formatDate(newest.trip?.date) || "Date not logged" : "-",
+      label: translate("Newest PB"),
+      value: newest ? formatDate(newest.trip?.date) || translate("Date not logged") : "-",
       detail: newest?.species || ""
     }
   ].map(({ label, value, detail }) => html`
@@ -259,9 +260,9 @@ export function renderPersonalBestMetrics(items, records) {
 
 export function renderPersonalBestCard(record, { featured = false } = {}) {
   const photo = (record.photos || []).find((item) => previewImage(item) && !isVideoMedia(item));
-  const lengthText = catchMeasurementText(record, "length") || "Not logged";
-  const weightText = catchMeasurementText(record, "weight") || "Not logged";
-  const tripTitle = record.trip?.title || record.trip?.location || "Saved trip";
+  const lengthText = catchMeasurementText(record, "length") || translate("Not logged");
+  const weightText = catchMeasurementText(record, "weight") || translate("Not logged");
+  const tripTitle = record.trip?.title || record.trip?.location || translate("Saved trip");
   const media = photo
     ? html`<div class="personal-best-media">${mediaMarkup(photo, "personal-best-photo")}</div>`
     : "";
@@ -272,21 +273,21 @@ export function renderPersonalBestCard(record, { featured = false } = {}) {
       <div class="personal-best-body">
         <div class="personal-best-title-row">
           <div>
-            <span class="pattern-rank">${featured ? "Top personal best" : "Personal best"}</span>
+            <span class="pattern-rank">${translate(featured ? "Top personal best" : "Personal best")}</span>
             <h4>${record.species}</h4>
           </div>
         </div>
         <dl class="personal-best-details">
-          <div class="personal-best-stat is-hero"><dt>Weight</dt><dd>${weightText}</dd></div>
-          <div class="personal-best-stat is-hero"><dt>Length</dt><dd>${lengthText}</dd></div>
-          <div class="personal-best-stat"><dt>Date</dt><dd>${formatDate(record.trip?.date)}</dd></div>
-          <div><dt>Trip</dt><dd>${tripTitle}</dd></div>
-          <div><dt>Location</dt><dd>${record.trip?.location || "Not logged"}</dd></div>
-          <div><dt>Lure</dt><dd>${lureName(record.lureId) || "Not logged"}</dd></div>
-          ${record.setupLine?.leaderStrengthLb ? html`<div><dt>Leader strength</dt><dd>${leaderStrengthLabel(record.setupLine.leaderStrengthLb)}</dd></div>` : ""}
+          <div class="personal-best-stat is-hero"><dt>${translate("Weight")}</dt><dd>${weightText}</dd></div>
+          <div class="personal-best-stat is-hero"><dt>${translate("Length")}</dt><dd>${lengthText}</dd></div>
+          <div class="personal-best-stat"><dt>${translate("Date")}</dt><dd>${formatDate(record.trip?.date)}</dd></div>
+          <div><dt>${translate("Trip")}</dt><dd>${tripTitle}</dd></div>
+          <div><dt>${translate("Location")}</dt><dd>${record.trip?.location || translate("Not logged")}</dd></div>
+          <div><dt>${translate("Lure")}</dt><dd>${lureName(record.lureId) || translate("Not logged")}</dd></div>
+          ${record.setupLine?.leaderStrengthLb ? html`<div><dt>${translate("Leader strength")}</dt><dd>${leaderStrengthLabel(record.setupLine.leaderStrengthLb)}</dd></div>` : ""}
         </dl>
         <div class="personal-best-actions">
-          <button class="button secondary compact-action" type="button" data-view-trip="${record.trip?.id || ""}">View Trip</button>
+          <button class="button secondary compact-action" type="button" data-view-trip="${record.trip?.id || ""}">${translate("View Trip")}</button>
         </div>
       </div>
     </article>
@@ -305,16 +306,16 @@ export function renderPersonalBestProgression(records) {
   setHtml(els.personalBestProgression, html`
     <div class="personal-best-progression-header">
       <div>
-        <h4>Progression of Personal Bests</h4>
+        <h4>${translate("Progression of Personal Bests")}</h4>
       </div>
-      <span>${progressions.length} species / ${stepCount} ${stepCount === 1 ? "step" : "steps"}</span>
+      <span>${language() === "fr" ? `${progressions.length} ${translate("Species")} / ${stepCount} ${translate(stepCount === 1 ? "step" : "steps")}` : `${progressions.length} species / ${stepCount} ${stepCount === 1 ? "step" : "steps"}`}</span>
     </div>
     <div class="personal-best-progression-grid">
       ${joinHtml(progressions.map(({ species, milestones }) => html`
         <article class="personal-best-progression-card">
           <div class="personal-best-progression-card-head">
             <h5>${species}</h5>
-            <span>${milestones.length} ${milestones.length === 1 ? "step" : "steps"}</span>
+            <span>${milestones.length} ${translate(milestones.length === 1 ? "step" : "steps")}</span>
           </div>
           <ol class="personal-best-timeline">
             ${joinHtml(milestones.map(({ record, previous }, index) => {
@@ -328,9 +329,9 @@ export function renderPersonalBestProgression(records) {
                       <span>${personalBestImprovementText(record, previous)}</span>
                     </div>
                     <div class="personal-best-timeline-meta">
-                      ${formatDate(record.trip?.date) || "Date not logged"} / ${tripTitle}
+                      ${formatDate(record.trip?.date) || translate("Date not logged")} / ${tripTitle}
                     </div>
-                    <button class="button secondary compact-action" type="button" data-view-trip="${record.trip?.id || ""}">View Trip</button>
+                    <button class="button secondary compact-action" type="button" data-view-trip="${record.trip?.id || ""}">${translate("View Trip")}</button>
                   </div>
                 </li>
               `;
@@ -352,8 +353,8 @@ export function renderPersonalBests() {
   if (!items.length) {
     setHtml(els.personalBestsGrid, html`
       <div class="empty-state table-card">
-        <h3>No measured catches for this period</h3>
-        <p>Add length or weight to catches, or adjust the year and month filters.</p>
+        <h3>${translate("No measured catches for this period")}</h3>
+        <p>${translate("Add length or weight to catches, or adjust the year and month filters.")}</p>
       </div>
     `);
     return;

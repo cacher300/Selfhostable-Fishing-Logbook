@@ -7,6 +7,7 @@ import { addTripGearRow, hasPopulatedTripSetup, populateCatchRodSelects, populat
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { isTrollingTrip } from "./form-utils.js";
 import { replaceTripRows } from "./draft-binding.js";
+import { translate } from "./language.js";
 
 
 export function renderTrollingSpreadPicker() {
@@ -19,7 +20,7 @@ export function renderTrollingSpreadPicker() {
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
         </button>
       `), "")
-    : html`<p class="trolling-spread-picker-empty">No saved spreads yet. Create one in Settings → Trolling Spread.</p>`);
+    : html`<p class="trolling-spread-picker-empty">${translate("No saved spreads yet. Create one in Settings → Trolling Spread.")}</p>`);
 }
 
 export function openTrollingSpreadPicker() {
@@ -32,7 +33,7 @@ export function applySavedTrollingSpread(spreadId) {
   const spread = currentTrollingSpreads().find((item) => item.id === spreadId);
   if (!spread) return;
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  if (hasPopulatedTripSetup() && !window.confirm(`Replace the current setup with the ${spread.name} spread?`)) return;
+  if (hasPopulatedTripSetup() && !window.confirm(`${translate("Replace the current setup with the")} ${spread.name} ${translate("spread?")}`)) return;
 
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);

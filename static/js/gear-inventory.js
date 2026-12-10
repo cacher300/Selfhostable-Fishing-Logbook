@@ -10,7 +10,7 @@ import { isFlyLure, savedLureTypes } from "./gear-pickers.js";
 import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { gearPerformanceStats } from "./leaderboard.js";
 import { isBaitLureType, isRoeBag } from "./bait-lures.js";
-import { translate } from "./language.js";
+import { translate, translateMetricLabel } from "./language.js";
 
 export function renderInventoryTable(container, headers, rows, emptyText) {
   if (!container) return;
@@ -25,7 +25,7 @@ export function renderInventoryTable(container, headers, rows, emptyText) {
         const sortable = Boolean(header) && header !== "Photo";
         const sorted = sortState?.index === index;
         const direction = sorted ? sortState.direction : "none";
-        return html`<th aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">${sortable ? html`<button class="inventory-sort-button" type="button" data-inventory-sort-table="${container.id}" data-inventory-sort-index="${index}">${translate(header)}${sorted ? sortIndicator : ""}</button>` : translate(header)}</th>`;
+        return html`<th aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">${sortable ? html`<button class="inventory-sort-button" type="button" data-inventory-sort-table="${container.id}" data-inventory-sort-index="${index}">${translateMetricLabel(header)}${sorted ? sortIndicator : ""}</button>` : translateMetricLabel(header)}</th>`;
       }), "")}</tr></thead>
       <tbody>${joinHtml(rows.map((row) => {
         const cells = Array.isArray(row) ? row : row.cells;
@@ -254,7 +254,7 @@ export function openInventoryItemInfo(type, id) {
   const collection = type === "reel" ? state.reels : type === "rod" ? state.rods : state.rodReelCombos;
   const item = collection.find((entry) => entry.id === id);
   if (!item) return;
-  const label = type === "reel" ? "Reel" : type === "rod" ? "Rod" : "Combo";
+  const label = translate(type === "reel" ? "Reel" : type === "rod" ? "Rod" : "Combo");
   const details = type === "reel"
     ? [["Spooled line", lineSummary(activeLineEntry(item))], ["Style", item.style], ["Brand", item.brand], ["Model", item.name], ["Size", item.size], ["Gear ratio", item.gearRatio]]
     : type === "rod"
@@ -265,8 +265,8 @@ export function openInventoryItemInfo(type, id) {
   els.inventoryInfoTitle.textContent = gearDisplayName(item, label);
   setHtml(els.inventoryInfoContent, html`
     ${gearPhotos(item).length ? html`<div class="lure-info-media">${mediaMarkup(gearPhotos(item)[0], "", { download: false })}</div>` : ""}
-    <dl class="lure-info-list">${joinHtml(details.filter(([, value]) => value !== "" && value !== null && value !== undefined).map(([name, value]) => html`<div><dt>${name}</dt><dd>${String(value)}</dd></div>`), "")}</dl>
-    ${item.notes ? html`<div class="lure-info-notes"><strong>Notes</strong><p>${item.notes}</p></div>` : ""}
+    <dl class="lure-info-list">${joinHtml(details.filter(([, value]) => value !== "" && value !== null && value !== undefined).map(([name, value]) => html`<div><dt>${translate(name)}</dt><dd>${String(value)}</dd></div>`), "")}</dl>
+    ${item.notes ? html`<div class="lure-info-notes"><strong>${translate("Notes")}</strong><p>${item.notes}</p></div>` : ""}
   `);
   els.inventoryInfoDialog.showModal();
 }
@@ -275,10 +275,10 @@ export function renderReelInventory() {
   const rows = state.reels.map((reel) => {
     return inventoryRow("reel", reel, [
       inventoryThumb(reel),
-      String(gearDisplayName(reel, "Reel")),
+      String(gearDisplayName(reel, translate("Reel"))),
       ...gearUsageCells("reel", reel.id),
       String(lineSummary(activeLineEntry(reel)) || "-"),
-      String(reel.style || "-"),
+      String(reel.style ? translate(reel.style) : "-"),
       String(reel.brand || "-"),
       String(reel.name || "-"),
       String(reel.size || "-"),
@@ -290,7 +290,7 @@ export function renderReelInventory() {
       String(reel.purchaseAmount || "-"),
       String(reel.dateBought || "-"),
       String(reel.quantityAvailable === "" || reel.quantityAvailable === null || reel.quantityAvailable === undefined ? "-" : reel.quantityAvailable),
-      html`<div class="inventory-actions"><button class="button secondary inventory-edit-action" type="button" data-edit-reel="${reel.id}">Edit</button><button class="button secondary" type="button" data-duplicate-reel="${reel.id}">Duplicate</button></div>`
+      html`<div class="inventory-actions"><button class="button secondary inventory-edit-action" type="button" data-edit-reel="${reel.id}">${translate("Edit")}</button><button class="button secondary" type="button" data-duplicate-reel="${reel.id}">${translate("Duplicate")}</button></div>`
     ]);
   });
   renderInventoryTable(els.reelInventoryTable, ["Photo", "Name", "Fish caught", "Last used", "Spooled Line", "Style", "Brand", "Model", "Size", "Weight", "Gear", `Max Drag (${unitSymbol("fishWeight")})`, "Mono Cap", "Braid Cap", "Purchase", "Bought", "Owned", ""], rows, "No saved reels yet.");
@@ -300,19 +300,19 @@ export function renderRodInventory() {
   const rows = state.rods.map((rod) => {
     return inventoryRow("rod", rod, [
       inventoryThumb(rod),
-      String(gearDisplayName(rod, "Rod")),
+      String(gearDisplayName(rod, translate("Rod"))),
       ...gearUsageCells("rod", rod.id),
-      String(rod.type || "-"),
+      String(rod.type ? translate(rod.type) : "-"),
       String(rod.brand || "-"),
       String(rod.name || "-"),
       String(rod.length || "-"),
-      String(rod.power || "-"),
-      String(rod.action || "-"),
-      String(rod.lureRating || "-"),
+      String(rod.power ? translate(rod.power) : "-"),
+      String(rod.action ? translate(rod.action) : "-"),
+      String(rod.lureRating ? translate(rod.lureRating) : "-"),
       String(rod.purchaseAmount || "-"),
       String(rod.dateBought || "-"),
       String(rod.quantityAvailable === "" || rod.quantityAvailable === null || rod.quantityAvailable === undefined ? "-" : rod.quantityAvailable),
-      html`<div class="inventory-actions"><button class="button secondary inventory-edit-action" type="button" data-edit-rod="${rod.id}">Edit</button><button class="button secondary" type="button" data-duplicate-rod="${rod.id}">Duplicate</button></div>`
+      html`<div class="inventory-actions"><button class="button secondary inventory-edit-action" type="button" data-edit-rod="${rod.id}">${translate("Edit")}</button><button class="button secondary" type="button" data-duplicate-rod="${rod.id}">${translate("Duplicate")}</button></div>`
     ]);
   });
   renderInventoryTable(els.rodInventoryTable, ["Photo", "Name", "Fish caught", "Last used", "Type", "Brand", "Model", "Length", "Power", "Action", "Lure Rating", "Purchase", "Bought", "Owned", ""], rows, "No saved rods yet.");
@@ -321,12 +321,12 @@ export function renderRodInventory() {
 export function renderComboInventory() {
   const rows = state.rodReelCombos.map((combo) => {
     return inventoryRow("combo", combo, [
-      String(comboName(combo.id) || "Combo"),
+      String(comboName(combo.id) || translate("Combo")),
       ...gearUsageCells("combo", combo.id),
       String(rodName(combo.rodId) || "-"),
       String(reelName(combo.reelId) || "-"),
       String(combo.notes || ""),
-      html`<button class="button secondary inventory-edit-action" type="button" data-edit-combo="${combo.id}">Edit</button>`
+      html`<button class="button secondary inventory-edit-action" type="button" data-edit-combo="${combo.id}">${translate("Edit")}</button>`
     ]);
   });
   renderInventoryTable(els.comboInventoryTable, ["Combo", "Fish caught", "Last used", "Rod", "Reel", "Notes", ""], rows, "No saved combos yet.");
@@ -337,16 +337,16 @@ export function renderLineTracker() {
     const line = activeLineEntry(reel);
     if (!line) return null;
     return [
-      String(gearDisplayName(reel, "Reel")),
+      String(gearDisplayName(reel, translate("Reel"))),
       String(line.spooledDate || "-"),
-      String(line.type || "-"),
+      String(line.type ? translate(line.type) : "-"),
       String(line.brand || "-"),
       String(line.name || "-"),
       String(displayStoredMeasurement(line.weight, "fishWeight") || "-"),
       String(line.diameterIn || "-"),
       String(line.diameterMm || "-"),
       String(line.color || "-"),
-      line.monoBacking ? "Yes" : "No",
+      translate(line.monoBacking ? "Yes" : "No"),
       String(line.notes || "")
     ];
   }).filter(Boolean);
@@ -358,14 +358,14 @@ export function renderBaitInventory() {
     const bait = isBaitLureType(lure.type);
     return inventoryRow("lure", lure, [
       inventoryThumb(lure),
-      html`<button class="inventory-gear-preview-link" type="button" data-inventory-lure-id="${lure.id}" aria-label="Open preview for ${lure.name || "lure"}">${lure.name || "-"}</button>`,
+      html`<button class="inventory-gear-preview-link" type="button" data-inventory-lure-id="${lure.id}" aria-label="${translate("Open preview for {name}").replace("{name}", lure.name || translate("lure"))}">${lure.name || "-"}</button>`,
       ...gearUsageCells("lure", lure.id),
-      [lure.type, ...(isRoeBag(lure.type) ? [lure.roeBagStyle, lure.roeBagSize] : [])].filter(Boolean).join(" / ") || "-",
+      [lure.type, ...(isRoeBag(lure.type) ? [lure.roeBagStyle, lure.roeBagSize] : [])].filter(Boolean).map(translate).join(" / ") || "-",
       String(!bait && lure.brand || "-"),
       String(!bait && lure.model || "-"),
       String((!bait || isRoeBag(lure.type)) && lure.color || "-"),
       String(bait || lure.quantityAvailable === "" || lure.quantityAvailable === null || lure.quantityAvailable === undefined ? "-" : lure.quantityAvailable),
-      html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${lure.id}">Edit</button>`
+      html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${lure.id}">${translate("Edit")}</button>`
     ]);
   });
   renderInventoryTable(els.baitInventoryTable, ["Photo", "Lure", "Fish caught", "Last used", "Type", "Brand", "Model", "Color", "Owned", ""], rows, "No saved lures yet.");
@@ -374,14 +374,14 @@ export function renderBaitInventory() {
 export function renderFlyInventory() {
   const rows = state.lures.filter(isFlyLure).map((fly) => inventoryRow("lure", fly, [
     inventoryThumb(fly),
-    html`<button class="inventory-gear-preview-link" type="button" data-inventory-lure-id="${fly.id}" aria-label="Open preview for ${fly.name || "fly"}">${fly.name || "-"}</button>`,
+    html`<button class="inventory-gear-preview-link" type="button" data-inventory-lure-id="${fly.id}" aria-label="${translate("Open preview for {name}").replace("{name}", fly.name || translate("Fly").toLowerCase())}">${fly.name || "-"}</button>`,
     ...gearUsageCells("lure", fly.id),
-    String(fly.flyCategory || "Other"),
-    String(fly.flyPattern || "-"),
+    String(fly.flyCategory ? translate(fly.flyCategory) : translate("Other")),
+    String(fly.flyPattern ? translate(fly.flyPattern) : "-"),
     String(fly.flyHookSize || "-"),
     String(fly.color || "-"),
     String(fly.quantityAvailable === "" || fly.quantityAvailable === null || fly.quantityAvailable === undefined ? "-" : fly.quantityAvailable),
-    html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${fly.id}">Edit</button>`
+    html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${fly.id}">${translate("Edit")}</button>`
   ]));
   renderInventoryTable(els.flyInventoryTable, ["Photo", "Fly", "Fish caught", "Last used", "Fly subtype", "Pattern", "Hook size", "Color", "Owned", ""], rows, "No saved flies yet.");
 }
@@ -392,11 +392,11 @@ export function renderFlasherInventory() {
       inventoryThumb(flasher),
       String(flasher.name || "-"),
       ...gearUsageCells("flasher", flasher.id),
-      String(flasher.type || "-"),
+      String(flasher.type ? translate(flasher.type) : "-"),
       String(flasher.brand || "-"),
       String(flasher.model || "-"),
       String(flasher.color || "-"),
-      html`<button class="button secondary inventory-edit-action" type="button" data-edit-flasher="${flasher.id}">Edit</button>`
+      html`<button class="button secondary inventory-edit-action" type="button" data-edit-flasher="${flasher.id}">${translate("Edit")}</button>`
     ]);
   });
   renderInventoryTable(els.flasherInventoryTable, ["Photo", "Flasher", "Fish caught", "Last used", "Type", "Brand", "Model", "Color", ""], rows, "No saved flashers yet.");

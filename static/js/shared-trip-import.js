@@ -9,55 +9,56 @@ import { formatDate, renderAll } from "./dashboard.js";
 import { openTripSummary } from "./trip-timeline.js";
 
 import { navigate } from "./router.js";
+import { translate } from "./language.js";
 
 export let sharedTripImportFile = null;
 export let sharedTripImportPreviewData = null;
 
 export function sharedTripImportStatus(message = "", type = "") {
   if (!els.sharedTripImportStatus) return;
-  els.sharedTripImportStatus.textContent = message;
+  els.sharedTripImportStatus.textContent = translate(message);
   els.sharedTripImportStatus.dataset.type = type;
 }
 
 export function sharedTripImportText(value, fallback = "Not logged") {
   const text = String(value || "").trim();
-  return text || fallback;
+  return text || translate(fallback);
 }
 
 export function sharedTripImportSummaryHtml(trip) {
-  const date = trip.date ? formatDate(trip.date) : "Date not logged";
-  const place = [trip.location, trip.launch].filter(Boolean).join(" · ") || "Location not logged";
-  const startTime = formatDisplayTime(trip.launchTime || "") || "Not logged";
-  const endTime = formatDisplayTime(trip.linesPulledTime || "") || "Not logged";
-  const people = Array.isArray(trip.people) && trip.people.length ? trip.people.join(", ") : "No people logged";
+  const date = trip.date ? formatDate(trip.date) : translate("Date not logged");
+  const place = [trip.location, trip.launch].filter(Boolean).join(" · ") || translate("Location not logged");
+  const startTime = formatDisplayTime(trip.launchTime || "") || translate("Not logged");
+  const endTime = formatDisplayTime(trip.linesPulledTime || "") || translate("Not logged");
+  const people = Array.isArray(trip.people) && trip.people.length ? trip.people.join(", ") : translate("No people logged");
   return html`
-    <div><dt>Trip</dt><dd>${sharedTripImportText(trip.title, "Untitled trip")}</dd></div>
-    <div><dt>Date</dt><dd>${date}</dd></div>
-    <div><dt>Location</dt><dd>${place}</dd></div>
-    <div><dt>Method</dt><dd>${sharedTripImportText(trip.method)}</dd></div>
-    <div><dt>Start time</dt><dd>${startTime}</dd></div>
-    <div><dt>End time</dt><dd>${endTime}</dd></div>
-    <div><dt>Log</dt><dd>${`${Number(trip.caught || 0)} landed · ${Number(trip.lost || 0)} lost`}</dd></div>
-    <div><dt>People</dt><dd>${people}</dd></div>
+    <div><dt>${translate("Trip")}</dt><dd>${sharedTripImportText(trip.title, "Untitled trip")}</dd></div>
+    <div><dt>${translate("Date")}</dt><dd>${date}</dd></div>
+    <div><dt>${translate("Location")}</dt><dd>${place}</dd></div>
+    <div><dt>${translate("Method")}</dt><dd>${sharedTripImportText(trip.method)}</dd></div>
+    <div><dt>${translate("Start time")}</dt><dd>${startTime}</dd></div>
+    <div><dt>${translate("End time")}</dt><dd>${endTime}</dd></div>
+    <div><dt>${translate("Log")}</dt><dd>${translate("{landed} landed · {lost} lost").replace("{landed}", String(Number(trip.caught || 0))).replace("{lost}", String(Number(trip.lost || 0)))}</dd></div>
+    <div><dt>${translate("People")}</dt><dd>${people}</dd></div>
   `;
 }
 
 export function sharedTripImportPeopleHtml(people) {
-  if (!people.length) return '<div class="shared-trip-no-candidate">This trip has no named people to match.</div>';
+  if (!people.length) return html`<div class="shared-trip-no-candidate">${translate("This trip has no named people to match.")}</div>`;
   const existingPeople = [...(state.people || [])].sort((first, second) => String(first.name || "").localeCompare(String(second.name || "")));
   return joinHtml(people.map((person) => {
     const suggested = existingPeople.find((item) => item.id === person.suggestedPersonId);
     const choices = joinHtml(existingPeople.map((item) => (
-      html`<option value="${item.id}" ${item.id === person.suggestedPersonId ? "selected" : ""}>Use ${item.name}</option>`
+      html`<option value="${item.id}" ${item.id === person.suggestedPersonId ? "selected" : ""}>${translate("Use {name}").replace("{name}", item.name)}</option>`
     )), "");
     const message = suggested
-      ? `Suggested: ${suggested.name}`
-      : "No automatic match — choose a person or create a new one.";
+      ? translate("Suggested: {name}").replace("{name}", suggested.name)
+      : translate("No automatic match — choose a person or create a new one.");
     return html`
       <label class="shared-trip-person-map">
         <span><strong>${person.name}</strong><small>${message}</small></span>
-        <select data-shared-trip-person-id="${person.sourceId}" aria-label="Match ${person.name}">
-          <option value="" ${suggested ? "" : "selected"}>Create “${person.name}” as a new person</option>
+        <select data-shared-trip-person-id="${person.sourceId}" aria-label="${translate("Match {name}").replace("{name}", person.name)}">
+          <option value="" ${suggested ? "" : "selected"}>${translate("Create {name} as a new person").replace("{name}", person.name)}</option>
           ${choices}
         </select>
       </label>
@@ -66,30 +67,30 @@ export function sharedTripImportPeopleHtml(people) {
 }
 
 export function sharedTripCandidateLabel(candidate) {
-  const place = [candidate.location, candidate.launch].filter(Boolean).join(" · ") || "No location";
+  const place = [candidate.location, candidate.launch].filter(Boolean).join(" · ") || translate("No location");
   const startTime = formatDisplayTime(candidate.launchTime || "");
   const endTime = formatDisplayTime(candidate.linesPulledTime || "");
-  const time = [startTime, endTime].filter(Boolean).join(" – ") || "No times logged";
-  return `${candidate.title || "Untitled trip"} — ${place} · ${time}`;
+  const time = [startTime, endTime].filter(Boolean).join(" – ") || translate("No times logged");
+  return `${candidate.title || translate("Untitled trip")} — ${place} · ${time}`;
 }
 
 export function sharedTripImportDuplicateHtml(candidates) {
   if (!candidates.length) {
-    return '<div class="shared-trip-no-candidate">No likely overlap was found. This trip will be added to your logbook.</div>';
+    return html`<div class="shared-trip-no-candidate">${translate("No likely overlap was found. This trip will be added to your logbook.")}</div>`;
   }
   const first = candidates[0];
   return html`
     <div class="shared-trip-candidate">
-      <strong>${first.title || "Untitled trip"}</strong>
-      <small>${`${first.date || "No date"} · ${[first.location, first.launch].filter(Boolean).join(" · ") || "No location"} · ${first.caught || 0} landed`}</small>
-      <select class="shared-trip-candidate-select" id="sharedTripImportCandidateSelect" aria-label="Overlapping local trip">
+      <strong>${first.title || translate("Untitled trip")}</strong>
+      <small>${`${first.date || translate("No date")} · ${[first.location, first.launch].filter(Boolean).join(" · ") || translate("No location")} · ${translate("{count} landed").replace("{count}", String(first.caught || 0))}`}</small>
+      <select class="shared-trip-candidate-select" id="sharedTripImportCandidateSelect" aria-label="${translate("Overlapping local trip")}">
         ${joinHtml(candidates.map((candidate) => html`<option value="${candidate.id}">${sharedTripCandidateLabel(candidate)}</option>`), "")}
       </select>
     </div>
-    <div class="shared-trip-import-choices" role="radiogroup" aria-label="How to handle the overlapping trip">
-      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="add" checked /><span><strong>Keep both trips</strong><small>Add the shared trip alongside the local trip.</small></span></label>
-      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="replace" /><span><strong>Keep the imported trip</strong><small>Delete the selected local trip after the imported trip is saved.</small></span></label>
-      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="keep-local" /><span><strong>Keep my local trip</strong><small>Do not import this ZIP.</small></span></label>
+    <div class="shared-trip-import-choices" role="radiogroup" aria-label="${translate("How to handle the overlapping trip")}">
+      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="add" checked /><span><strong>${translate("Keep both trips")}</strong><small>${translate("Add the shared trip alongside the local trip.")}</small></span></label>
+      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="replace" /><span><strong>${translate("Keep the imported trip")}</strong><small>${translate("Delete the selected local trip after the imported trip is saved.")}</small></span></label>
+      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="keep-local" /><span><strong>${translate("Keep my local trip")}</strong><small>${translate("Do not import this ZIP.")}</small></span></label>
     </div>
   `;
 }

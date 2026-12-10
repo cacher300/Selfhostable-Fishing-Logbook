@@ -48,6 +48,10 @@ function setGearDraftMedia(media = []) {
   }
 }
 
+function confirmGearDeletion(name, scope, retained) {
+  return confirm(`${translate("Delete")} ${name}? ${translate(scope)} ${translate(retained)}`);
+}
+
 function sameGearMedia(first, second) {
   return Boolean(first && second) && (
     (first.id && first.id === second.id)
@@ -139,19 +143,19 @@ export function lineRowMarkup(line = {}) {
   const showMonoBacking = lineUsesBraid(line.type || optionLabels("lineTypes")[0]);
   return html`
     <article class="line-editor-row" data-line-id="${id}">
-      <label><span>Spooled date</span><input class="line-spooled-date" type="date" value="${line.spooledDate || ""}" /></label>
-      <label><span>Type</span><select class="line-type">${joinHtml(optionLabels("lineTypes").map((type) => html`<option value="${type}" ${type === line.type ? "selected" : ""}>${type}</option>`), "")}</select></label>
-      <label><span>Brand</span><input class="line-brand" type="text" value="${line.brand || ""}" placeholder="Berkley" /></label>
-      <label><span>Name</span><input class="line-name" type="text" value="${line.name || ""}" placeholder="X5" /></label>
-      <label><span>Weight (${unitSymbol("fishWeight")})</span><input class="line-weight" type="text" value="${line.weight || ""}" placeholder="30" /></label>
-      <label class="fly-line-field hidden"><span>Fly line weight</span><input class="line-fly-weight" type="number" min="0" max="16" step="1" value="${line.flyWeight || ""}" placeholder="5" /></label>
-      <label class="fly-line-field hidden"><span>Taper</span><input class="line-fly-taper" type="text" value="${line.flyTaper || ""}" placeholder="Weight forward" /></label>
-      <label class="fly-line-field hidden"><span>Density / sink rate</span><input class="line-fly-density" type="text" value="${line.flyDensity || ""}" placeholder="Floating, 3 ips" /></label>
-      <label><span>Diameter in</span><input class="line-diameter-in" type="text" value="${line.diameterIn || ""}" placeholder="0.008" /></label>
-      <label><span>Diameter mm</span><input class="line-diameter-mm" type="text" value="${line.diameterMm || ""}" placeholder="0.20" /></label>
-      <label><span>Color</span><input class="line-color" type="text" value="${line.color || ""}" placeholder="Lo-Vis" /></label>
-      <label class="checkbox-label line-mono-backing-field ${showMonoBacking ? "" : "hidden"}"><input class="line-mono-backing" type="checkbox" ${line.monoBacking && showMonoBacking ? "checked" : ""} /><span>Mono backing</span></label>
-      <label class="line-notes-field"><span>Notes</span><input class="line-notes" type="text" value="${line.notes || ""}" placeholder="Spooling notes" /></label>
+      <label><span>${translate("Spooled date")}</span><input class="line-spooled-date" type="date" value="${line.spooledDate || ""}" /></label>
+      <label><span>${translate("Type")}</span><select class="line-type">${joinHtml(optionLabels("lineTypes").map((type) => html`<option value="${type}" ${type === line.type ? "selected" : ""}>${translate(type)}</option>`), "")}</select></label>
+      <label><span>${translate("Brand")}</span><input class="line-brand" type="text" value="${line.brand || ""}" placeholder="Berkley" /></label>
+      <label><span>${translate("Name")}</span><input class="line-name" type="text" value="${line.name || ""}" placeholder="X5" /></label>
+      <label><span>${translate("Weight")} (${unitSymbol("fishWeight")})</span><input class="line-weight" type="text" value="${line.weight || ""}" placeholder="30" /></label>
+      <label class="fly-line-field hidden"><span>${translate("Fly line weight")}</span><input class="line-fly-weight" type="number" min="0" max="16" step="1" value="${line.flyWeight || ""}" placeholder="5" /></label>
+      <label class="fly-line-field hidden"><span>${translate("Taper")}</span><input class="line-fly-taper" type="text" value="${line.flyTaper || ""}" placeholder="${translate("Weight forward")}" /></label>
+      <label class="fly-line-field hidden"><span>${translate("Density / sink rate")}</span><input class="line-fly-density" type="text" value="${line.flyDensity || ""}" placeholder="${translate("Floating, 3 ips")}" /></label>
+      <label><span>${translate("Diameter in")}</span><input class="line-diameter-in" type="text" value="${line.diameterIn || ""}" placeholder="0.008" /></label>
+      <label><span>${translate("Diameter mm")}</span><input class="line-diameter-mm" type="text" value="${line.diameterMm || ""}" placeholder="0.20" /></label>
+      <label><span>${translate("Color")}</span><input class="line-color" type="text" value="${line.color || ""}" placeholder="Lo-Vis" /></label>
+      <label class="checkbox-label line-mono-backing-field ${showMonoBacking ? "" : "hidden"}"><input class="line-mono-backing" type="checkbox" ${line.monoBacking && showMonoBacking ? "checked" : ""} /><span>${translate("Mono backing")}</span></label>
+      <label class="line-notes-field"><span>${translate("Notes")}</span><input class="line-notes" type="text" value="${line.notes || ""}" placeholder="${translate("Spooling notes")}" /></label>
     </article>
   `;
 }
@@ -381,6 +385,14 @@ function gearInfoMediaMarkup(item) {
   return html`<div class="lure-info-media">${mediaMarkup(displayMedia(item) || photos[0])}</div>`;
 }
 
+function gearInfoValue(label, value) {
+  const choiceFields = new Set([
+    "Type", "Blade type", "Spoon size", "Bead size", "Bead material", "Bead finish / opacity",
+    "Meat rig type", "Soft plastic style", "Fly subtype", "Glow"
+  ]);
+  return choiceFields.has(label) ? translate(String(value)) : String(value);
+}
+
 export function openLureInfoDialog(lure, pendingRowId = "") {
   if (!lure) return;
   prepareInlineGearDialog("lureInfo", pendingRowId);
@@ -416,16 +428,16 @@ export function openLureInfoDialog(lure, pendingRowId = "") {
     ["Trips used", stats.trips],
     ["Last used", stats.lastUsed]
   ].filter(([, value]) => value !== "" && value !== null && value !== undefined);
-  document.querySelector("#lureInfoTitle").textContent = lure.name || "Lure";
+  document.querySelector("#lureInfoTitle").textContent = lure.name || translate("Lure");
   els.lureInfoDialog.dataset.lureId = lure.id;
   setHtml(els.lureInfoContent, html`
     ${gearInfoMediaMarkup(lure)}
     <dl class="lure-info-list">
       ${joinHtml(details.map(([label, value]) => html`
-        <div><dt>${label}</dt><dd>${String(value)}</dd></div>
+        <div><dt>${translate(label)}</dt><dd>${gearInfoValue(label, value)}</dd></div>
       `), "")}
     </dl>
-    ${!bait && lure.notes ? html`<div class="lure-info-notes"><strong>Notes</strong><p>${lure.notes}</p></div>` : ""}
+    ${!bait && lure.notes ? html`<div class="lure-info-notes"><strong>${translate("Notes")}</strong><p>${lure.notes}</p></div>` : ""}
   `);
   els.lureInfoDialog.showModal();
 }
@@ -443,8 +455,8 @@ export function updateLureFields() {
   const name = document.querySelector("#lureName");
   tackleFields.classList.toggle("hidden", bait);
   tackleFields.disabled = bait;
-  document.querySelector("#lureNameLabel").textContent = bait ? "Species" : "Lure name (leave blank for autoname)";
-  name.placeholder = bait ? "e.g. Emerald Shiner" : "Blue/Silver Little Cleo";
+  document.querySelector("#lureNameLabel").textContent = translate(bait ? "Species" : "Lure name (leave blank for autoname)");
+  name.placeholder = translate(bait ? "e.g. Emerald Shiner" : "Blue/Silver Little Cleo");
   name.required = bait;
   const hasDivingDepth = ["crankbait", "jerkbait"].includes(lureType.toLowerCase());
   const fly = lureType.toLowerCase() === "fly";
@@ -528,16 +540,16 @@ export function openFlasherInfoDialog(flasher, pendingRowId = "") {
     ["Trips used", stats.trips],
     ["Last used", stats.lastUsed]
   ].filter(([, value]) => value !== "" && value !== null && value !== undefined);
-  document.querySelector("#flasherInfoTitle").textContent = flasher.name || "Flasher";
+  document.querySelector("#flasherInfoTitle").textContent = flasher.name || translate("Flasher");
   els.flasherInfoDialog.dataset.flasherId = flasher.id;
   setHtml(els.flasherInfoContent, html`
     ${gearInfoMediaMarkup(flasher)}
     <dl class="lure-info-list">
       ${joinHtml(details.map(([label, value]) => html`
-        <div><dt>${label}</dt><dd>${String(value)}</dd></div>
+        <div><dt>${translate(label)}</dt><dd>${gearInfoValue(label, value)}</dd></div>
       `), "")}
     </dl>
-    ${flasher.notes ? html`<div class="lure-info-notes"><strong>Notes</strong><p>${flasher.notes}</p></div>` : ""}
+    ${flasher.notes ? html`<div class="lure-info-notes"><strong>${translate("Notes")}</strong><p>${flasher.notes}</p></div>` : ""}
   `);
   els.flasherInfoDialog.showModal();
 }
@@ -573,7 +585,7 @@ export async function saveReel(event) {
     renderAll();
   } catch (error) {
     console.error("Could not save reel.", error);
-    alert(error.message || "The reel could not be saved.");
+    alert(translate(error.message || "The reel could not be saved."));
   }
 }
 
@@ -612,7 +624,7 @@ export async function saveRod(event) {
     renderAll();
   } catch (error) {
     console.error("Could not save rod.", error);
-    alert(error.message || "The rod could not be saved.");
+    alert(translate(error.message || "The rod could not be saved."));
   }
 }
 
@@ -631,7 +643,7 @@ export async function saveCombo(event) {
     renderAll();
   } catch (error) {
     console.error("Could not save combo.", error);
-    alert(error.message || "The combo could not be saved.");
+    alert(translate(error.message || "The combo could not be saved."));
   }
 }
 
@@ -680,7 +692,7 @@ export async function saveLure(event) {
     renderAll();
   } catch (error) {
     console.error("Could not save lure.", error);
-    alert(error.message || "The lure could not be saved.");
+    alert(translate(error.message || "The lure could not be saved."));
   } finally {
     releaseForm();
   }
@@ -714,14 +726,14 @@ export async function saveFlasher(event) {
     renderAll();
   } catch (error) {
     console.error("Could not save flasher.", error);
-    alert(error.message || "The flasher could not be saved.");
+    alert(translate(error.message || "The flasher could not be saved."));
   }
 }
 
 export async function deleteReel() {
   const reelId = getValue("editingReelId");
   const reel = state.reels.find((item) => item.id === reelId);
-  if (!reel || !confirm(`Delete ${gearDisplayName(reel, "this reel")}? This clears it from combos and trip gear. Trip and fish records will be kept.`)) return;
+  if (!reel || !confirmGearDeletion(gearDisplayName(reel, translate("this reel")), "This clears it from combos and trip gear.", "Trip and fish records will be kept.")) return;
   const modelGroupId = reel.modelGroupId || "";
   const nextGroupQuantity = Math.max(0, (Number(reel.quantityAvailable) || 1) - 1);
   await deleteReelRecord(reelId, modelGroupId, nextGroupQuantity);
@@ -733,7 +745,7 @@ export async function deleteReel() {
 export async function deleteRod() {
   const rodId = getValue("editingRodId");
   const rod = state.rods.find((item) => item.id === rodId);
-  if (!rod || !confirm(`Delete ${gearDisplayName(rod, "this rod")}? This clears it from combos, trip gear, and fish records. Trips, catches, and lost fish will be kept.`)) return;
+  if (!rod || !confirmGearDeletion(gearDisplayName(rod, translate("this rod")), "This clears it from combos, trip gear, and fish records.", "Trips, catches, and lost fish will be kept.")) return;
   await deleteRodRecord(rodId);
   await cleanupReplacedMedia(rod, null);
   els.rodDialog.close();
@@ -743,7 +755,7 @@ export async function deleteRod() {
 export async function deleteCombo() {
   const comboId = getValue("editingComboId");
   const combo = state.rodReelCombos.find((item) => item.id === comboId);
-  if (!combo || !confirm(`Delete ${comboName(comboId) || "this combo"}? Trip gear rows will be kept with their selected rod and reel. Saved setup and spread rows using this combo will be removed.`)) return;
+  if (!combo || !confirmGearDeletion(comboName(comboId) || translate("this combo"), "Trip gear rows will be kept with their selected rod and reel.", "Saved setup and spread rows using this combo will be removed.")) return;
   await deleteComboRecord(comboId);
   els.comboDialog.close();
   renderAll();
@@ -752,7 +764,7 @@ export async function deleteCombo() {
 export async function deleteLure() {
   const lureId = getValue("editingLureId");
   const lure = state.lures.find((item) => item.id === lureId);
-  if (!lure || !confirm(`Delete ${lure.name}? This clears it from trip gear, catches, and lost fish. The trip and fish records will be kept.`)) return;
+  if (!lure || !confirmGearDeletion(lure.name || translate("this lure"), "This clears it from trip gear, catches, and lost fish.", "The trip and fish records will be kept.")) return;
   await deleteLureRecord(lureId);
   await cleanupReplacedMedia(lure, null);
   els.lureDialog.close();
@@ -762,7 +774,7 @@ export async function deleteLure() {
 export async function deleteFlasher() {
   const flasherId = getValue("editingFlasherId");
   const flasher = state.flashers.find((item) => item.id === flasherId);
-  if (!flasher || !confirm(`Delete ${flasher.name}? This clears it from trip gear, catches, and lost fish. The trip and fish records will be kept.`)) return;
+  if (!flasher || !confirmGearDeletion(flasher.name || translate("this flasher"), "This clears it from trip gear, catches, and lost fish.", "The trip and fish records will be kept.")) return;
   await deleteFlasherRecord(flasherId);
   await cleanupReplacedMedia(flasher, null);
   els.flasherDialog.close();

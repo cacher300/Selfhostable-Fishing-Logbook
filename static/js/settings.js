@@ -16,6 +16,7 @@ import { mergePeople } from "./trip-editor.js";
 import { comboName } from "./gear-core.js";
 import { renderSpreadDiagram } from "./trolling-spread.js";
 import { renderFishMap } from "./maps.js";
+import { translate } from "./language.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { syncFishHawkVisibility, trimNumber } from "./form-utils.js";
 import {
@@ -53,32 +54,32 @@ export function trollingSpreadRowMarkup(item = {}, { disabled = false, sourceInd
     html`<option value="${combo.id}" ${combo.id === comboId ? "selected" : ""}>${comboName(combo.id) || "Rod / reel combo"}</option>`
   )), "");
   const choiceOptions = (key, selectedValue, emptyLabel) => (
-    html`<option value="">${emptyLabel}</option>${joinHtml(optionChoices(key).map((option) => (
+    html`<option value="">${translate(emptyLabel)}</option>${joinHtml(optionChoices(key).map((option) => (
       html`<option value="${option.value}" ${option.value === selectedValue ? "selected" : ""}>${option.label}</option>`
     )), "")}`
   );
   return html`
     <div class="trolling-spread-row"${sourceIndex === "" ? "" : html` data-source-index="${sourceIndex}"`}>
       <label>
-        <span>Rod / reel combo</span>
+        <span>${translate("Rod / reel combo")}</span>
         <select class="trolling-spread-combo" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.comboId"${disabled ? " disabled" : ""}>
-          <option value="">Select rod / reel combo</option>
+          <option value="">${translate("Select rod / reel combo")}</option>
           ${comboOptions}
         </select>
       </label>
       <label>
-        <span>Side</span>
+        <span>${translate("Side")}</span>
         <select class="trolling-spread-side" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.side"${disabled ? " disabled" : ""}>${choiceOptions("setupLineSides", side, "Select side")}</select>
       </label>
       <label>
-        <span>Method</span>
+        <span>${translate("Method")}</span>
         <select class="trolling-spread-presentation" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.presentation"${disabled ? " disabled" : ""}>${choiceOptions("trollingPresentations", presentation, "Select method")}</select>
       </label>
       <label class="trolling-spread-dipsey-color-field${trollingSpreadUsesDipseyDiverColor(presentation) ? "" : " hidden"}">
-        <span>Dipsey diver color</span>
-        <input class="trolling-spread-dipsey-color" type="text" value="${dipseyDiverColor}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.dipseyDiverColor" placeholder="Purple / green"${disabled ? " disabled" : ""} />
+        <span>${translate("Dipsey diver color")}</span>
+        <input class="trolling-spread-dipsey-color" type="text" value="${dipseyDiverColor}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.dipseyDiverColor" placeholder="${translate("Purple / green")}"${disabled ? " disabled" : ""} />
       </label>
-      ${disabled ? "" : html`<button class="button danger remove-trolling-spread-row" type="button">Remove</button>`}
+      ${disabled ? "" : html`<button class="button danger remove-trolling-spread-row" type="button">${translate("Remove")}</button>`}
     </div>
   `;
 }
@@ -129,29 +130,29 @@ export function renderTrollingSpreadCard(item, { draft = false, index = 0 } = {}
     <article class="trolling-spread-card${draft ? " is-draft" : ""}" data-trolling-spread-id="${item.id}" data-trolling-spread-index="${index}" data-trolling-spread-draft="${draft ? "true" : "false"}" data-trolling-spread-editing="${editing ? "true" : "false"}" data-trolling-spread-toggle aria-expanded="${expanded ? "true" : "false"}">
       <div class="trolling-spread-card-header">
         <label class="settings-control trolling-spread-name-control">
-          <span>Spread</span>
-          <input class="trolling-spread-name" type="text" maxlength="60" value="${name}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${index}.name" placeholder="1 Man Spread"${editing ? "" : " readonly"} />
+          <span>${translate("Spread")}</span>
+          <input class="trolling-spread-name" type="text" maxlength="60" value="${name}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${index}.name" placeholder="${translate("1 Man Spread")}"${editing ? "" : " readonly"} />
         </label>
         <div class="trolling-spread-card-actions">
-          ${editing && !draft ? html`<button class="button secondary finish-trolling-spread-edit" type="button">Done</button>` : !editing ? html`<button class="button secondary edit-trolling-spread" type="button">Edit</button>` : ""}
-          ${editing && !draft ? html`<button class="button danger delete-trolling-spread" type="button">Delete</button>` : draft ? html`<button class="button secondary cancel-trolling-spread" type="button">Cancel</button>` : ""}
+          ${editing && !draft ? html`<button class="button secondary finish-trolling-spread-edit" type="button">${translate("Done")}</button>` : !editing ? html`<button class="button secondary edit-trolling-spread" type="button">${translate("Edit")}</button>` : ""}
+          ${editing && !draft ? html`<button class="button danger delete-trolling-spread" type="button">${translate("Delete")}</button>` : draft ? html`<button class="button secondary cancel-trolling-spread" type="button">${translate("Cancel")}</button>` : ""}
         </div>
       </div>
       <div class="trolling-spread-card-body"${expanded ? "" : " hidden"}>
         <div class="trolling-spread-card-section">
           <div class="trolling-spread-card-section-heading">
             <div>
-              <strong>Rod positions</strong>
-              <span>Saved spreads use combo, side, presentation, and optional High/Low Diver color.</span>
+              <strong>${translate("Rod positions")}</strong>
+              <span>${translate("Saved spreads use combo, side, presentation, and optional High/Low Diver color.")}</span>
             </div>
-            ${editing ? html`<button class="button secondary add-trolling-spread-row" type="button">Add Rod</button>` : ""}
+            ${editing ? html`<button class="button secondary add-trolling-spread-row" type="button">${translate("Add Rod")}</button>` : ""}
           </div>
           <div class="trolling-spread-list">
-            ${spread.length ? joinHtml(spread.map((row, rowIndex) => trollingSpreadRowMarkup(row, { disabled: !editing, sourceIndex: rowIndex, spreadIndex: index }))) : html`<p class="trolling-spread-empty-rows">Add at least one rod to save this spread.</p>`}
+            ${spread.length ? joinHtml(spread.map((row, rowIndex) => trollingSpreadRowMarkup(row, { disabled: !editing, sourceIndex: rowIndex, spreadIndex: index }))) : html`<p class="trolling-spread-empty-rows">${translate("Add at least one rod to save this spread.")}</p>`}
           </div>
         </div>
         <div class="trolling-spread-card-preview">
-          <strong class="trolling-spread-preview-heading">Preview</strong>
+          <strong class="trolling-spread-preview-heading">${translate("Preview")}</strong>
           <div data-trolling-spread-preview></div>
         </div>
       </div>
@@ -167,7 +168,7 @@ export function renderTrollingSpreadSettings() {
   const defaultId = String(state.settings?.defaultTrollingSpreadId || "");
   if (els.defaultTrollingSpreadId) {
     setHtml(els.defaultTrollingSpreadId, joinHtml([
-      html`<option value="">No Trolling default</option>`,
+      html`<option value="">${translate("No Trolling default")}</option>`,
       ...spreads.map((item) => html`<option value="${item.id}">${item.name}</option>`)
     ]));
     els.defaultTrollingSpreadId.value = spreads.some((item) => item.id === defaultId) ? defaultId : "";
@@ -177,7 +178,7 @@ export function renderTrollingSpreadSettings() {
   setHtml(els.defaultTrollingSpreadRows, html`
     ${visibleSpreads.length
       ? joinHtml(visibleSpreads.map((item, index) => renderTrollingSpreadCard(item, { draft: item === settingsUi.trollingSpreadDraft, index })))
-      : html`<div class="trolling-spread-empty-state">No saved trolling spreads yet. Add one to make it available from the trip editor.</div>`}
+      : html`<div class="trolling-spread-empty-state">${translate("No saved trolling spreads yet. Add one to make it available from the trip editor.")}</div>`}
   `);
   els.defaultTrollingSpreadRows.querySelectorAll(".trolling-spread-row").forEach(syncTrollingSpreadRowFields);
   visibleSpreads.forEach((item) => {
@@ -307,7 +308,7 @@ export async function saveTrollingSpreadCard(card, options = {}) {
 
 export async function deleteTrollingSpread(spreadId) {
   const spread = currentTrollingSpreads().find((item) => item.id === spreadId);
-  if (!spread || !confirm(`Delete the ${spread.name} spread?`)) return;
+  if (!spread || !confirm(`${translate("Delete the trolling spread")} ${spread.name}?`)) return;
   if (settingsUi.activeTrollingSpreadEditorId === spreadId) settingsUi.activeTrollingSpreadEditorId = "";
   const spreads = currentTrollingSpreads().filter((item) => item.id !== spreadId);
   try {
@@ -412,13 +413,13 @@ export function renderSpeciesMapColorSettings() {
         <div class="map-pin-settings-row">
           <label class="map-pin-settings-color-picker">
             <span class="map-pin-settings-swatch" data-species-map-swatch style="--species-map-color:${color}" aria-hidden="true"></span>
-            <input type="color" data-species-map-color="${name}" data-settings-draft="speciesMapColorsDraft" data-settings-bind="${name}" value="${color}" aria-label="Map pin color for ${name}" />
+            <input type="color" data-species-map-color="${name}" data-settings-draft="speciesMapColorsDraft" data-settings-bind="${name}" value="${color}" aria-label="${translate("Map pin color for {name}").replace("{name}", name)}" />
           </label>
           <strong class="map-pin-settings-name">${name}</strong>
         </div>
       `;
     }), "")
-    : html`<p class="map-pin-settings-empty">Add species under Categories before assigning map colors.</p>`);
+    : html`<p class="map-pin-settings-empty">${translate("Add species under Categories before assigning map colors.")}</p>`);
 }
 
 export function syncSpeciesMapColorPreview(input) {
@@ -496,7 +497,7 @@ export function renderDefaultPeopleSettings() {
           <span>${person.name}</span>
         </label>
       `), "")
-    : html`<span class="default-people-empty">Add people from a trip to choose defaults.</span>`);
+    : html`<span class="default-people-empty">${translate("Add people from a trip to choose defaults.")}</span>`);
 }
 
 export async function saveDefaultPeople(options = {}) {
@@ -675,7 +676,7 @@ export async function saveUnitSettings(options = {}) {
 }
 
 export function unitLabelText(baseText, key) {
-  return `${baseText} (${unitSymbol(key)})`;
+  return `${translate(baseText)} (${unitSymbol(key)})`;
 }
 
 export function syncUnitLabels(root = document) {

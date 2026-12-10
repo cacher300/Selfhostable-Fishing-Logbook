@@ -2,41 +2,41 @@
       <form id="locationForm" method="dialog">
         <div class="dialog-header">
           <div>
-            <h2 id="locationDialogTitle">Add Location</h2>
+            <h2 id="locationDialogTitle" data-i18n="Add Location">Add Location</h2>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div class="form-grid">
           <label id="locationParentRow" class="hidden">
-            <span>Waterbody</span>
+            <span data-i18n="Waterbody">Waterbody</span>
             <input id="locationParentName" type="text" readonly />
           </label>
           <div class="location-name-row">
             <label>
-              <span>Name</span>
-              <input id="locationName" type="text" required placeholder="Lake Ontario" />
+              <span data-i18n="Name">Name</span>
+              <input id="locationName" type="text" required placeholder="Lake Ontario" data-i18n-placeholder="Lake Ontario" />
             </label>
             <div class="location-great-lakes-control hidden" id="locationGreatLakesField">
               <label class="checkbox-label" for="locationGreatLakes">
                 <input id="locationGreatLakes" type="checkbox" />
-                <span>Great Lake</span>
+                <span data-i18n="Great Lake">Great Lake</span>
               </label>
             </div>
             <label id="locationWaterbodyTypeField" class="hidden">
-              <span>Waterbody type</span>
+              <span data-i18n="Waterbody type">Waterbody type</span>
               <select id="locationWaterbodyType"></select>
             </label>
           </div>
           <input id="locationLatitude" type="hidden" required />
           <input id="locationLongitude" type="hidden" required />
         </div>
-        <p class="map-pin-instruction" id="locationPickerInstruction">Press the area on the map to place the pin.</p>
+        <p class="map-pin-instruction" id="locationPickerInstruction" data-i18n="Press the area on the map to place the pin.">Press the area on the map to place the pin.</p>
         <div id="locationPickerMap" class="fish-map location-picker-map"></div>
         <div class="dialog-actions">
-          <button class="button danger hidden" id="deleteLocationDialogButton" type="button">Delete</button>
+          <button class="button danger hidden" id="deleteLocationDialogButton" type="button" data-i18n="Delete">Delete</button>
           <div>
-            <button class="button secondary" value="cancel" type="button" data-close-dialog>Cancel</button>
-            <button class="button primary" value="default" type="submit">Save Pin</button>
+            <button class="button secondary" value="cancel" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+            <button class="button primary" value="default" type="submit" data-i18n="Save Pin">Save Pin</button>
           </div>
         </div>
       </form>
@@ -46,17 +46,17 @@
       <div class="dialog-content">
         <div class="dialog-header">
           <div>
-            <p class="eyebrow">Catch GPS</p>
-            <h2>Pick Catch Location</h2>
+            <p class="eyebrow" data-i18n="Catch GPS">Catch GPS</p>
+            <h2 data-i18n="Pick Catch Location">Pick Catch Location</h2>
           </div>
-          <button class="icon-button" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
-        <p class="map-pin-instruction">Press the map where the fish was caught.</p>
+        <p class="map-pin-instruction" data-i18n="Press the map where the fish was caught.">Press the map where the fish was caught.</p>
         <div id="catchLocationPickerMap" class="fish-map location-picker-map"></div>
         <div class="dialog-actions">
-          <button class="button primary" id="saveCatchLocationButton" type="button">Use Location</button>
-          <button class="button secondary" id="clearCatchLocationButton" type="button">Clear Location</button>
-          <button class="button secondary" type="button" data-close-dialog>Cancel</button>
+          <button class="button primary" id="saveCatchLocationButton" type="button" data-i18n="Use Location">Use Location</button>
+          <button class="button secondary" id="clearCatchLocationButton" type="button" data-i18n="Clear Location">Clear Location</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
         </div>
       </div>
     </dialog>
@@ -65,21 +65,21 @@
       <div class="dialog-content">
         <div class="dialog-header">
           <div>
-            <p class="eyebrow">NOAA profile source</p>
-            <h2>Choose map point</h2>
+            <p class="eyebrow" data-i18n="NOAA profile source">NOAA profile source</p>
+            <h2 data-i18n="Choose map point">Choose map point</h2>
           </div>
-          <button class="icon-button" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
-        <p class="map-pin-instruction">Click the map to drop a temporary pin for this NOAA import. Catch markers show past catches and catches from this trip; click a marker to use its exact point. This does not change the trip area or waterbody pin.</p>
+        <p class="map-pin-instruction" data-i18n="Click the map to drop a temporary pin for this NOAA import. Catch markers show past catches and catches from this trip; click a marker to use its exact point. This does not change the trip area or waterbody pin.">Click the map to drop a temporary pin for this NOAA import. Catch markers show past catches and catches from this trip; click a marker to use its exact point. This does not change the trip area or waterbody pin.</p>
         <p id="probeProfileLocationCoordinates" class="map-pin-instruction probe-profile-location-coordinates" role="status" aria-live="polite"></p>
-        <div id="probeProfileLocationMap" class="fish-map location-picker-map" aria-label="Map for selecting a NOAA profile source"></div>
-        <div class="probe-profile-map-legend" role="group" aria-label="Catch marker legend">
-          <span class="probe-profile-map-legend-item"><i class="probe-profile-map-legend-past" aria-hidden="true"></i><span>Past catches (<span id="probeProfilePastCatchCount">0</span>)</span></span>
-          <span class="probe-profile-map-legend-item"><i class="probe-profile-map-legend-current" aria-hidden="true"></i><span>This trip (<span id="probeProfileCurrentCatchCount">0</span>)</span></span>
+        <div id="probeProfileLocationMap" class="fish-map location-picker-map" aria-label="Map for selecting a NOAA profile source" data-i18n-aria="Map for selecting a NOAA profile source"></div>
+        <div class="probe-profile-map-legend" role="group" aria-label="Catch marker legend" data-i18n-aria="Catch marker legend">
+          <span class="probe-profile-map-legend-item"><i class="probe-profile-map-legend-past" aria-hidden="true"></i><span><span data-i18n="Past catches (">Past catches (</span><span id="probeProfilePastCatchCount">0</span>)</span></span>
+          <span class="probe-profile-map-legend-item"><i class="probe-profile-map-legend-current" aria-hidden="true"></i><span><span data-i18n="This trip (">This trip (</span><span id="probeProfileCurrentCatchCount">0</span>)</span></span>
         </div>
         <div class="dialog-actions">
-          <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-          <button class="button primary" id="saveProbeProfileLocationButton" type="button" disabled>Use map point</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+          <button class="button primary" id="saveProbeProfileLocationButton" type="button" disabled data-i18n="Use map point">Use map point</button>
         </div>
       </div>
     </dialog>

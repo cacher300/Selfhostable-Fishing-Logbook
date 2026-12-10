@@ -8,6 +8,7 @@ import { comboName, rodName } from "./gear-core.js";
 import { trimNumber } from "./form-utils.js";
 import { tripMonthName } from "./stats-scope.js";
 import { setupLineSideLabel } from "./trolling-spread.js";
+import { translate } from "./language.js";
 import { calculateMinutes, comboMinutes, presentationLabel, timeBucket } from "./stats.js";
 import {
   cloudCoverBucket,
@@ -307,7 +308,7 @@ function metricValue(item, metric) {
 }
 
 function metricText(value, metric) {
-  if (value === null) return "None";
+  if (value === null) return translate("None");
   if (metric === "landingPercentage") return `${trimNumber(value)}%`;
   if (["fishPerHour", "strikesPerHour"].includes(metric)) return `${trimNumber(value)}/hr`;
   return String(trimNumber(value));
@@ -315,8 +316,10 @@ function metricText(value, metric) {
 
 function matrixCell(item, metric, best) {
   const value = metricValue(item, metric);
-  if (!item || value === null) return { html: html`<span class="stats-matrix-empty">None</span>`, value: -1 };
-  const detail = item.hasUsableTime ? `${item.fish} fish · ${trimNumber(item.hours)} hr` : `${item.fish} fish · ${item.lost} lost`;
+  if (!item || value === null) return { html: html`<span class="stats-matrix-empty">${translate("None")}</span>`, value: -1 };
+  const detail = item.hasUsableTime
+    ? translate("{fish} fish · {hours} hr").replace("{fish}", String(item.fish)).replace("{hours}", trimNumber(item.hours))
+    : translate("{fish} fish · {lost} lost").replace("{fish}", String(item.fish)).replace("{lost}", String(item.lost));
   return {
     html: html`<span class="stats-matrix-cell${best ? " is-best" : ""}"><strong>${metricText(value, metric)}</strong><small>${detail}</small></span>`,
     value

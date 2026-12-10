@@ -40,18 +40,18 @@
               </select>
             </label>
             <label class="catch-length-field">
-              <span data-unit-label="fishLength" data-unit-label-text="Length">Length</span>
+              <span data-unit-label="fishLength" data-unit-label-text="Length" data-i18n="Length">Length</span>
               <input class="catch-length" type="text" inputmode="decimal" placeholder="28 in" />
             </label>
             <div class="catch-field-with-option catch-weight-field">
               <label>
-                <span data-unit-label="fishWeight" data-unit-label-text="Weight">Weight</span>
+                <span data-unit-label="fishWeight" data-unit-label-text="Weight" data-i18n="Weight">Weight</span>
                 <input class="catch-weight" type="text" inputmode="decimal" placeholder="9 lb" />
               </label>
               <div class="catch-status-options">
                 <label class="checkbox-label inline-field-option trolling-field catch-detail-optional">
                   <input class="catch-shaker" type="checkbox" />
-                  <span>Shaker</span>
+                  <span data-i18n="Shaker">Shaker</span>
                 </label>
             <label class="checkbox-label inline-field-option catch-released-field">
               <input class="catch-released" type="checkbox" />
@@ -75,15 +75,15 @@
           </section>
           <section class="catch-editor-panel catch-photos-panel catch-detail-optional">
             <div class="catch-panel-heading">
-              <h4 class="catch-photo-title">Catch photos</h4>
+            <h4 class="catch-photo-title" data-i18n="Catch photos">Catch photos</h4>
             </div>
           <div class="catch-photo-editor catch-detail-optional">
             <div class="catch-media-actions">
               <label class="button file-button catch-media-action">
-                Upload Media
+                <span data-i18n="Upload Media">Upload Media</span>
                 <input class="catch-photo-input" type="file" accept="image/*,.heic,.heif,video/*" multiple />
               </label>
-              <button class="button use-catch-photo-queue catch-media-action" type="button">
+              <button class="button use-catch-photo-queue catch-media-action" type="button" data-i18n="Use Queue">
                 Use Queue
               </button>
             </div>
@@ -100,7 +100,7 @@
                 <span data-i18n="Time">Time</span>
                 <input class="catch-time" type="time" />
               </label>
-              <button class="metadata-lock-button" type="button" data-metadata-lock="time" aria-pressed="false" aria-label="Lock time from photo metadata">
+              <button class="metadata-lock-button" type="button" data-metadata-lock="time" aria-pressed="false" aria-label="Lock time from photo metadata" data-i18n-aria="Lock time from photo metadata">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5.2a3.5 3.5 0 0 1 7 0V7" /><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /></svg>
               </button>
             </div>
@@ -112,7 +112,7 @@
           <div class="catch-location-field">
             <div class="catch-location-action-row">
               <button class="button secondary pick-catch-location" type="button" data-i18n="Select Location">Select Location</button>
-              <button class="metadata-lock-button" type="button" data-metadata-lock="location" aria-pressed="false" aria-label="Lock location from photo metadata">
+              <button class="metadata-lock-button" type="button" data-metadata-lock="location" aria-pressed="false" aria-label="Lock location from photo metadata" data-i18n-aria="Lock location from photo metadata">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5.2a3.5 3.5 0 0 1 7 0V7" /><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /></svg>
               </button>
               <label class="checkbox-label inline-field-option catch-details-unknown-field">
@@ -136,7 +136,7 @@
             </label>
             <label class="checkbox-label trolling-param param-deepest-rigger catch-detail-optional">
               <input class="catch-deepest-rigger" type="checkbox" />
-              <span>Deepest rigger</span>
+              <span data-i18n="Deepest rigger">Deepest rigger</span>
             </label>
             <label class="direct-catch-gear catch-rod-field catch-detail-optional">
               <span data-i18n="Rod">Rod</span>
@@ -156,12 +156,12 @@
             </div>
             <label class="direct-catch-gear catch-rigging-details-field catch-detail-optional">
               <span data-i18n="Rig details">Rig details</span>
-              <input class="catch-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" />
+              <input class="catch-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" data-i18n-placeholder="Rigging example" />
             </label>
             <label class="fly-catch-field catch-detail-optional hidden"><span data-i18n="Presentation">Presentation</span><select class="catch-fly-presentation"></select></label>
             <label class="casting-field catch-retrieve-field catch-detail-optional">
               <span data-i18n="Retrieve">Retrieve</span>
-              <input class="catch-retrieve" type="text" placeholder="Slow roll, pause-twitch, burn-stop" />
+              <input class="catch-retrieve" type="text" placeholder="Slow roll, pause-twitch, burn-stop" data-i18n-placeholder="Retrieve example" />
             </label>
           </div>
           </section>
@@ -176,20 +176,20 @@
                   <input class="catch-water-depth" type="text" placeholder="80 FOW" />
                 </label>
                 <label class="catch-depth-down-field">
-                  <span data-unit-label="depth" data-unit-label-text="Depth down">Depth down</span>
+                  <span data-unit-label="depth" data-unit-label-text="Depth down" data-i18n="Depth down">Depth down</span>
                   <input class="catch-depth-down" type="text" placeholder="45 ft" />
                 </label>
               </div>
               <!-- The setup-line method is the source of truth for catches. Keep a
                    synced value for existing form logic, but do not render a second
                    disabled method selector in the catch details grid. -->
-              <select class="catch-presentation hidden" aria-label="Method"></select>
+              <select class="catch-presentation hidden" aria-label="Method" data-i18n-aria="Method"></select>
               <div class="catch-trolling-details-grid">
                 <div class="trolling-field catch-detail-optional catch-trolling-details-fields">
                   <label>
-                    <span>Trolling direction</span>
+                    <span data-i18n="Trolling direction">Trolling direction</span>
                     <select class="catch-direction">
-                      <option value="">Select direction</option>
+                      <option value="" data-i18n="Select direction">Select direction</option>
                       <option value="N">N</option>
                       <option value="NE">NE</option>
                       <option value="E">E</option>
@@ -202,67 +202,67 @@
                   </label>
                   <div class="metadata-lock-field catch-fow-field">
                     <label>
-                      <span data-unit-label="depth" data-unit-label-text="FOW">FOW caught</span>
+                      <span data-unit-label="depth" data-unit-label-text="FOW" data-i18n="FOW caught">FOW caught</span>
                       <input class="catch-fow" type="text" placeholder="80 FOW" />
                     </label>
-                    <button class="metadata-lock-button" type="button" data-metadata-lock="fow" aria-pressed="false" aria-label="Lock FOW from photo metadata">
+                      <button class="metadata-lock-button" type="button" data-metadata-lock="fow" aria-pressed="false" aria-label="Lock FOW from photo metadata" data-i18n-aria="Lock FOW from photo metadata">
                       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5.2a3.5 3.5 0 0 1 7 0V7" /><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /></svg>
                     </button>
                   </div>
                   <label>
-                    <span data-unit-label="speed" data-unit-label-text="GPS speed">GPS speed</span>
+                    <span data-unit-label="speed" data-unit-label-text="GPS speed" data-i18n="GPS speed">GPS speed</span>
                     <input class="catch-gps-speed" type="text" placeholder="2.4 mph" />
                   </label>
                   <label>
-                    <span data-unit-label="speed" data-unit-label-text="Ball speed">Ball speed</span>
+                    <span data-unit-label="speed" data-unit-label-text="Ball speed" data-i18n="Ball speed">Ball speed</span>
                     <input class="catch-ball-speed" type="text" placeholder="2.2 mph" />
                   </label>
                   <label>
-                    <span data-unit-label="waterTemperature" data-unit-label-text="Ball temp">Ball temp</span>
+                    <span data-unit-label="waterTemperature" data-unit-label-text="Ball temp" data-i18n="Ball temp">Ball temp</span>
                     <input class="catch-ball-temp" type="text" placeholder="47 F" />
                   </label>
                   <label class="trolling-param param-ball-depth catch-detail-optional">
-                    <span data-unit-label="depth" data-unit-label-text="Ball depth">Ball depth</span>
+                    <span data-unit-label="depth" data-unit-label-text="Ball depth" data-i18n="Ball depth">Ball depth</span>
                     <input class="catch-ball-depth" type="text" placeholder="55 ft" />
                   </label>
                   <label class="trolling-param param-lure-depth catch-detail-optional">
-                    <span data-unit-label="depth" data-unit-label-text="Estimated lure depth">Estimated lure depth</span>
+                    <span data-unit-label="depth" data-unit-label-text="Estimated lure depth" data-i18n="Estimated lure depth">Estimated lure depth</span>
                     <input class="catch-estimated-lure-depth" type="text" placeholder="35 ft" />
                   </label>
                 </div>
                 <label class="great-lakes-current-field hidden">
-                  <span>Current speed</span>
-                  <input class="catch-current-speed" type="text" readonly aria-readonly="true" placeholder="Loading" />
+                  <span data-i18n="Current speed">Current speed</span>
+                  <input class="catch-current-speed" type="text" readonly aria-readonly="true" placeholder="Loading" data-i18n-placeholder="Loading" />
                 </label>
                 <label class="great-lakes-current-field hidden">
-                  <span>Current direction</span>
-                  <input class="catch-current-direction" type="text" readonly aria-readonly="true" placeholder="Loading" />
+                  <span data-i18n="Current direction">Current direction</span>
+                  <input class="catch-current-direction" type="text" readonly aria-readonly="true" placeholder="Loading" data-i18n-placeholder="Loading" />
                 </label>
               </div>
             </div>
           <div class="catch-trolling-optional-fields catch-detail-optional">
           <label class="trolling-param param-flatline-weight catch-detail-optional">
-            <span>Weight (oz)</span>
+            <span data-i18n="Weight (oz)">Weight (oz)</span>
             <input class="catch-flatline-weight-oz" type="text" placeholder="2 oz" />
           </label>
           <label class="trolling-param param-board-line catch-detail-optional">
-            <span data-unit-label="depth" data-unit-label-text="Line behind board">Line behind board</span>
+            <span data-unit-label="depth" data-unit-label-text="Line behind board" data-i18n="Line behind board">Line behind board</span>
             <input class="catch-line-behind-board" type="text" placeholder="150 ft" />
           </label>
           <label class="trolling-param param-leadcore-colors catch-detail-optional">
-            <span>Leadcore colors</span>
+            <span data-i18n="Leadcore colors">Leadcore colors</span>
             <input class="catch-leadcore-colors" type="number" min="0" step="0.5" placeholder="5" />
           </label>
           <label class="trolling-param param-dipsey-setting catch-detail-optional">
-            <span>Dipsey plate setting</span>
+            <span data-i18n="Dipsey plate setting">Dipsey plate setting</span>
             <input class="catch-dipsey-setting" type="text" placeholder="2.5" />
           </label>
           <label class="trolling-param param-line-out catch-detail-optional">
-            <span data-unit-label="depth" data-unit-label-text="Line out">Line out</span>
+            <span data-unit-label="depth" data-unit-label-text="Line out" data-i18n="Line out">Line out</span>
             <input class="catch-line-out" type="text" placeholder="180 ft" />
           </label>
           <label class="trolling-param param-estimated-depth catch-detail-optional">
-            <span class="estimated-depth-label" data-unit-label="depth" data-unit-label-text="Estimated depth">Estimated depth</span>
+            <span class="estimated-depth-label" data-unit-label="depth" data-unit-label-text="Estimated depth" data-i18n="Estimated depth">Estimated depth</span>
             <input class="catch-estimated-depth" type="text" placeholder="60 ft" />
           </label>
           </div>
@@ -270,10 +270,10 @@
           </div>
           <section class="catch-editor-panel catch-notes-panel catch-detail-optional catch-details-unknown-allowed">
             <div class="catch-panel-heading">
-              <h4>Notes</h4>
+              <h4 data-i18n="Notes">Notes</h4>
             </div>
           <label class="catch-notes-label catch-detail-optional catch-details-unknown-allowed">
-            <textarea class="catch-notes" rows="3" placeholder="Add notes about the catch: bite description, fish behavior, or weather observations"></textarea>
+            <textarea class="catch-notes" rows="3" placeholder="Add notes about the catch: bite description, fish behavior, or weather observations" data-i18n-placeholder="Catch notes example"></textarea>
           </label>
           </section>
         </div>
@@ -287,7 +287,7 @@
             <span class="row-collapse-icon" aria-hidden="true">
               <svg viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" /></svg>
             </span>
-            <span class="collapsible-row-summary">Rod Change</span>
+            <span class="collapsible-row-summary" data-i18n="Rod Change">Rod Change</span>
           </button>
           <button class="icon-button remove-trip-gear" type="button" aria-label="Remove gear" data-i18n-aria="Remove gear"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
@@ -307,21 +307,21 @@
           <label class="trolling-field gear-side-field">
             <span data-i18n="Line side">Line side</span>
             <select class="trip-gear-side">
-              <option value="port">Port</option>
-              <option value="center">Center</option>
-              <option value="starboard">Starboard</option>
+              <option value="port" data-i18n="Port">Port</option>
+              <option value="center" data-i18n="Center">Center</option>
+              <option value="starboard" data-i18n="Starboard">Starboard</option>
             </select>
           </label>
           <label class="trolling-field gear-label-field">
             <span data-i18n="Rod">Rod</span>
-            <input class="trip-gear-line-label" type="text" placeholder="Auto number, or name this rod" />
+            <input class="trip-gear-line-label" type="text" placeholder="Auto number, or name this rod" data-i18n-placeholder="Auto number, or name this rod" />
           </label>
             </div>
           </section>
           <section class="gear-editor-panel gear-notes-panel">
             <div class="gear-panel-heading"><h4 data-i18n="Notes">Notes</h4></div>
-            <label class="gear-change-field" aria-label="Note">
-              <textarea class="trip-gear-change-note" rows="1" placeholder="Started spoon/flasher, changed depth, switched lure"></textarea>
+            <label class="gear-change-field" aria-label="Note" data-i18n-aria="Note">
+              <textarea class="trip-gear-change-note" rows="1" placeholder="Started spoon/flasher, changed depth, switched lure" data-i18n-placeholder="Gear change note example"></textarea>
             </label>
             <div class="experiment-assignment-list" hidden></div>
           </section>
@@ -331,39 +331,39 @@
             <div class="gear-method-grid">
           <label class="trolling-field gear-trolling-field">
             <span data-i18n="Method">Method</span>
-            <select class="catch-presentation" aria-label="Method">
-              <option value="">Select method</option>
-              <option value="downrigger">Downrigger</option>
-              <option value="flatline">Flatline</option>
-              <option value="flatline-leadcore">Planer Board / Leadcore</option>
-              <option value="dipsey-diver">Dipsey Diver</option>
+            <select class="catch-presentation" aria-label="Method" data-i18n-aria="Method">
+              <option value="" data-i18n="Select method">Select method</option>
+              <option value="downrigger" data-i18n="Downrigger">Downrigger</option>
+              <option value="flatline" data-i18n="Flatline">Flatline</option>
+              <option value="flatline-leadcore" data-i18n="Planer Board / Leadcore">Planer Board / Leadcore</option>
+              <option value="dipsey-diver" data-i18n="Dipsey Diver">Dipsey Diver</option>
             </select>
           </label>
           <label class="checkbox-label trolling-param param-leadcore">
             <input class="trip-gear-leadcore" type="checkbox" />
-            <span>Leadcore</span>
+            <span data-i18n="Leadcore">Leadcore</span>
           </label>
           <label class="trolling-param param-distance-behind">
-            <span class="trip-gear-distance-behind-label">Distance behind</span>
-            <input class="trip-gear-distance-behind" type="text" placeholder="e.g., 20 ft" />
+            <span class="trip-gear-distance-behind-label" data-i18n="Distance behind">Distance behind</span>
+            <input class="trip-gear-distance-behind" type="text" placeholder="e.g., 20 ft" data-i18n-placeholder="e.g., 20 ft" />
           </label>
           <label class="trolling-param param-dipsey-diver-color">
-            <span>Dipsey diver color</span>
-            <input class="trip-gear-dipsey-diver-color" type="text" placeholder="e.g., purple" />
+            <span data-i18n="Dipsey diver color">Dipsey diver color</span>
+            <input class="trip-gear-dipsey-diver-color" type="text" placeholder="e.g., purple" data-i18n-placeholder="e.g., purple" />
           </label>
           <label class="trolling-param param-attached-weight">
-            <span>Weight attached (oz)</span>
+            <span data-i18n="Weight attached (oz)">Weight attached (oz)</span>
             <input class="trip-gear-attached-weight" type="text" placeholder="2 oz" />
           </label>
           <label class="checkbox-label trolling-param param-cheater">
             <input class="trip-gear-cheater" type="checkbox" />
-            <span>Add cheater line</span>
+            <span data-i18n="Add cheater line">Add cheater line</span>
           </label>
           <label class="trolling-param param-cheater-lure">
-            <span>Cheater lure</span>
+            <span data-i18n="Cheater lure">Cheater lure</span>
             <select class="trip-gear-cheater-lure"></select>
           </label>
-          <button class="button secondary add-lure-inline cheater-lure-action trolling-param" data-lure-target="cheater" type="button">New Lure</button>
+          <button class="button secondary add-lure-inline cheater-lure-action trolling-param" data-lure-target="cheater" type="button" data-i18n="New Lure">New Lure</button>
             </div>
           </section>
           <section class="gear-editor-panel gear-inventory-panel">
@@ -377,29 +377,29 @@
             <span data-i18n="Lure">Lure</span>
           <select class="trip-gear-lure"></select>
           </label>
-          <button class="button secondary add-lure-inline gear-inline-action gear-lure-action" type="button">New Lure</button>
+          <button class="button secondary add-lure-inline gear-inline-action gear-lure-action" type="button" data-i18n="New Lure">New Lure</button>
           <div class="non-trolling-field gear-rigging-control">
             <label class="gear-rigging-field">
               <span data-i18n="Rigging">Rigging</span>
               <select class="trip-gear-rigging"></select>
             </label>
-            <button class="button secondary gear-inline-action add-rigging-inline" type="button">Add rigging</button>
+            <button class="button secondary gear-inline-action add-rigging-inline" type="button" data-i18n="Add rigging">Add rigging</button>
           </div>
           <label class="non-trolling-field gear-rigging-details-field">
             <span data-i18n="Rig details">Rig details</span>
-            <input class="trip-gear-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" />
+            <input class="trip-gear-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" data-i18n-placeholder="1/0 hook, 1/8 oz weight, weedless" />
           </label>
-          <label><span>Leader strength (lb)</span><input class="trip-gear-leader-strength" type="text" inputmode="decimal" placeholder="6" /></label>
-          <label class="fly-setup-field hidden"><span>Leader</span><input class="trip-gear-leader" type="text" placeholder="9 ft fluorocarbon" /></label>
-          <label class="fly-setup-field hidden"><span>Tippet</span><input class="trip-gear-tippet" type="text" placeholder="5X" /></label>
+          <label><span data-i18n="Leader strength (lb)">Leader strength (lb)</span><input class="trip-gear-leader-strength" type="text" inputmode="decimal" placeholder="6" /></label>
+          <label class="fly-setup-field hidden"><span data-i18n="Leader">Leader</span><input class="trip-gear-leader" type="text" placeholder="9 ft fluorocarbon" data-i18n-placeholder="9 ft fluorocarbon" /></label>
+          <label class="fly-setup-field hidden"><span data-i18n="Tippet">Tippet</span><input class="trip-gear-tippet" type="text" placeholder="5X" /></label>
           <label class="trolling-field gear-flasher-field">
             <span data-i18n="Flasher">Flasher</span>
             <select class="trip-gear-flasher"></select>
           </label>
-          <button class="button secondary add-flasher-inline gear-inline-action trolling-field gear-flasher-action" type="button">New Flasher</button>
+          <button class="button secondary add-flasher-inline gear-inline-action trolling-field gear-flasher-action" type="button" data-i18n="New Flasher">New Flasher</button>
             </div>
             <fieldset class="float-rig-fields hidden">
-              <legend>Float rig</legend>
+              <legend data-i18n="Float rig">Float rig</legend>
               <div class="gear-inventory-grid float-rig-inputs"></div>
             </fieldset>
           </section>
@@ -410,10 +410,10 @@
 <template id="personRowTemplate">
       <article class="person-row">
         <select class="person-select" aria-label="Person" data-i18n-aria="Person"></select>
-        <input class="person-name hidden" type="text" placeholder="Name" />
+        <input class="person-name hidden" type="text" placeholder="Name" data-i18n-placeholder="Name" />
         <img class="person-photo-preview hidden" alt="" />
-        <button class="button secondary person-photo-button" type="button">Add photo</button>
-        <input class="person-photo-input hidden" type="file" accept="image/*" aria-label="Choose person photo" />
-        <button class="button danger remove-person" type="button">Remove</button>
+        <button class="button secondary person-photo-button" type="button" data-i18n="Add photo">Add photo</button>
+        <input class="person-photo-input hidden" type="file" accept="image/*" aria-label="Choose person photo" data-i18n-aria="Choose person photo" />
+        <button class="button danger remove-person" type="button" data-i18n="Remove person">Remove</button>
       </article>
     </template>

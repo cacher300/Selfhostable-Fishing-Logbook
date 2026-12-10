@@ -3,7 +3,7 @@
 // Kept in step with the Great Lakes Trolling site's rivers layer.
 import { html, joinHtml, safeUrl } from "./html.js";
 import { convertUnitValue, mapUnitPreference, savedMapUnitSystem } from "./app-units.js";
-import { locale } from "./language.js";
+import { locale, translate } from "./language.js";
 
 export const RIVERS_STORAGE_KEY = "logbook.greatLakesRivers";
 export const RIVER_MEASURES = Object.freeze(["flow", "level", "temperature", "turbidity"]);
@@ -91,9 +91,9 @@ export function riverMarkerTrend(river, now = Date.now()) {
 
 export function riverMarkerTitle(river, now = Date.now()) {
   const { kind, trend } = riverMarkerTrend(river, now);
-  if (!kind) return `${river.name}: no recent gauge readings`;
+  if (!kind) return `${river.name}: ${translate("no recent gauge readings")}`;
   const value = riverValueLabel(kind, river.readings[kind].value);
-  return `${river.name}: ${kind === "flow" ? "flow" : "water level"} ${value}${TREND_WORDS[trend] ? `, ${TREND_WORDS[trend].toLowerCase()}` : ""}`;
+  return `${river.name}: ${translate(kind === "flow" ? "Flow" : "Water level")} ${value}${TREND_WORDS[trend] ? `, ${translate(TREND_WORDS[trend]).toLowerCase()}` : ""}`;
 }
 
 export function riverMarkerHtml(river, now = Date.now()) {
@@ -112,18 +112,18 @@ export function riverMarkerHtml(river, now = Date.now()) {
 function distanceLabel(gauge) {
   const km = gauge?.kmToMouth;
   if (!Number.isFinite(km)) return "";
-  return km < 1 ? "at the mouth" : `~${distanceText(km)} upstream`;
+  return km < 1 ? translate("at the mouth") : translate("~{distance} upstream").replace("{distance}", distanceText(km));
 }
 
 export function relativeAgeLabel(isoTime, now = Date.now()) {
   const time = Date.parse(isoTime);
-  if (Number.isNaN(time)) return "at an unknown time";
+  if (Number.isNaN(time)) return translate("at an unknown time");
   const minutes = Math.max(0, Math.round((now - time) / 60000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return translate("just now");
+  if (minutes < 60) return translate("{count} min ago").replace("{count}", String(minutes));
   const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} days ago`;
+  if (hours < 48) return translate("{count} h ago").replace("{count}", String(hours));
+  return translate("{count} days ago").replace("{count}", String(Math.round(hours / 24)));
 }
 
 function sentence(text) {
@@ -137,12 +137,12 @@ export function riverNotes(river) {
   const note = String(river.note || "").trim();
   const notes = [];
   if (flags.includes("proxy")) {
-    notes.push(`Approximate: ${sentence(note.replace(/^proxy:\s*/i, "") || "the nearest gauge is on a neighbouring stream or lake")}`);
+    notes.push(`${translate("Approximate:")} ${sentence(translate(note.replace(/^proxy:\s*/i, "") || "the nearest gauge is on a neighbouring stream or lake"))}`);
   } else if (note) {
     notes.push(sentence(note));
   }
-  if (flags.includes("outside_basin") && !/outside the great lakes basin/i.test(note)) notes.push("Outside the Great Lakes basin.");
-  if (!(river.measures || []).includes("flow")) notes.push("Water level only: no flow gauge reports on this river.");
+  if (flags.includes("outside_basin") && !/outside the great lakes basin/i.test(note)) notes.push(translate("Outside the Great Lakes basin."));
+  if (!(river.measures || []).includes("flow")) notes.push(translate("Water level only: no flow gauge reports on this river."));
   return notes;
 }
 
@@ -159,32 +159,32 @@ function gaugeNotes(river, now) {
     const reading = river.readings?.[kind];
     if (!reading) continue;
     const entry = used.get(reading.gaugeId) || { kinds: [], latest: null };
-    entry.kinds.push(LABELS[kind].toLowerCase());
+    entry.kinds.push(translate(LABELS[kind]).toLowerCase());
     if (!entry.latest || Date.parse(reading.observedAt) > Date.parse(entry.latest)) entry.latest = reading.observedAt;
     used.set(reading.gaugeId, entry);
   }
   return [...used].map(([id, { kinds, latest }]) => {
     const gauge = gauges.get(id) || { id, name: id };
     const distance = distanceLabel(gauge);
-    const what = used.size > 1 ? `${kinds.join(" & ").replace(/^./, (letter) => letter.toUpperCase())}: ` : "";
-    return html`<span class="gl-reading-note">${what}${gaugeLink(gauge)}${distance ? `, ${distance}` : ""} · measured ${relativeAgeLabel(latest, now)}</span>`;
+    const what = used.size > 1 ? `${kinds.join(" et ").replace(/^./, (letter) => letter.toUpperCase())}: ` : "";
+    return html`<span class="gl-reading-note">${what}${gaugeLink(gauge)}${distance ? `, ${distance}` : ""} · ${translate("measured {age}").replace("{age}", relativeAgeLabel(latest, now))}</span>`;
   });
 }
 
 function credit(river) {
   const agencies = [...new Set((river.gauges || []).map((gauge) => AGENCIES[gauge.agency]).filter(Boolean))];
-  return agencies.length ? `Data: ${agencies.join(" and ")}` : "";
+  return agencies.length ? translate("Data: {agencies}").replace("{agencies}", agencies.join(" et ")) : "";
 }
 
 // `sparkline` draws one small chart: ({ label, points: [[milliseconds, value]], format }) => html.
 export function riverSeriesHtml(payload, sparkline) {
   const series = payload?.series || {};
   const charts = RIVER_MEASURES.filter((kind) => series[kind]?.points?.length).map((kind) => sparkline({
-    label: LABELS[kind],
+    label: translate(LABELS[kind]),
     points: series[kind].points.map(([time, value]) => [Date.parse(time), value]).filter(([time]) => Number.isFinite(time)),
     format: (value) => riverValueLabel(kind, value)
   })).filter((chart) => String(chart));
-  return html`<span class="gl-reading-label">Past 7 days</span>${charts.length ? charts : html`<p class="gl-reading-note">No readings from the past week.</p>`}`;
+  return html`<span class="gl-reading-label">${translate("Past 7 days")}</span>${charts.length ? charts : html`<p class="gl-reading-note">${translate("No readings from the past week.")}</p>`}`;
 }
 
 export function riverPopupHtml(river, now = Date.now(), seriesHtml = null) {
@@ -193,32 +193,33 @@ export function riverPopupHtml(river, now = Date.now(), seriesHtml = null) {
     const change = riverChangeLabel(kind, reading);
     const trend = reading.trend in TREND_ARROWS ? reading.trend : "";
     const old = !fresh(reading, now);
-    return html`<div role="listitem"${old ? html` class="is-stale"` : ""}><span>${LABELS[kind]}</span><strong>${riverValueLabel(kind, reading.value)}</strong><span class="gl-river-trend${trend ? ` is-${trend}` : ""}" title="${trend ? `${TREND_WORDS[trend]} over 24 hours` : old ? "Older than 48 hours" : "No 24-hour change available"}">${old ? "old reading" : change ? `${TREND_ARROWS[trend] || ""} ${change}` : "—"}</span></div>`;
+    return html`<div role="listitem"${old ? html` class="is-stale"` : ""}><span>${translate(LABELS[kind])}</span><strong>${riverValueLabel(kind, reading.value)}</strong><span class="gl-river-trend${trend ? ` is-${trend}` : ""}" title="${trend ? translate("{trend} over 24 hours").replace("{trend}", translate(TREND_WORDS[trend])) : old ? translate("Older than 48 hours") : translate("No 24-hour change available")}">${old ? translate("old reading") : change ? `${TREND_ARROWS[trend] || ""} ${change}` : "—"}</span></div>`;
   });
   const notes = riverNotes(river);
   const freshCount = RIVER_MEASURES.filter((kind) => fresh(river.readings?.[kind], now)).length;
-  if (!rows.length) notes.push("No recent gauge readings.");
-  else if (!freshCount) notes.push("These readings are more than 48 hours old.");
-  const sub = [river.lake ? (/basin$/i.test(river.lake) ? river.lake.replace(/\s*basin$/i, " River basin") : /^lake\s/i.test(river.lake) ? river.lake : `Lake ${river.lake}`) : "", river.region].filter(Boolean).join(" · ");
-  const unread = rows.length ? "" : html`<section class="gl-reading"><span class="gl-reading-label">Gauges</span>${joinHtml((river.gauges || []).map((gauge) => html`<span class="gl-reading-note">${gaugeLink(gauge)}${distanceLabel(gauge) ? `, ${distanceLabel(gauge)}` : ""}</span>`), "")}</section>`;
+  if (!rows.length) notes.push(translate("No recent gauge readings."));
+  else if (!freshCount) notes.push(translate("These readings are more than 48 hours old."));
+  const sub = [river.lake ? (/basin$/i.test(river.lake) ? river.lake.replace(/\s*basin$/i, " River basin") : /^lake\s/i.test(river.lake) ? translate(river.lake) : translate(`Lake ${river.lake}`)) : "", river.region].filter(Boolean).join(" · ");
+  const unread = rows.length ? "" : html`<section class="gl-reading"><span class="gl-reading-label">${translate("Gauges")}</span>${joinHtml((river.gauges || []).map((gauge) => html`<span class="gl-reading-note">${gaugeLink(gauge)}${distanceLabel(gauge) ? `, ${distanceLabel(gauge)}` : ""}</span>`), "")}</section>`;
   const source = credit(river);
   return html`<article class="gl-card gl-river-card">
-    <header class="gl-card-head"><strong class="gl-card-title">${river.name}</strong><span class="gl-card-sub">River mouth${sub ? ` · ${sub}` : ""}</span></header>
+    <header class="gl-card-head"><strong class="gl-card-title">${river.name}</strong><span class="gl-card-sub">${translate("River mouth")}${sub ? ` · ${sub}` : ""}</span></header>
     ${notes.length ? html`<div class="gl-river-message" role="status">${joinHtml(notes.map((note) => html`<p class="gl-reading-note">${note}</p>`), "")}</div>` : ""}
     ${rows.length ? html`<section class="gl-reading">
-      <span class="gl-reading-label">Latest · 24 h change</span>
+      <span class="gl-reading-label">${translate("Latest · 24 h change")}</span>
       <div class="gl-river-table" role="list">${joinHtml(rows, "")}</div>
       ${gaugeNotes(river, now)}
     </section>` : unread}
-    ${rows.length ? html`<section class="gl-station-history" data-gl-river-history>${seriesHtml || html`<span class="gl-reading-label">Past 7 days</span><p class="gl-reading-note">Loading the past week…</p>`}</section>` : ""}
+    ${rows.length ? html`<section class="gl-station-history" data-gl-river-history>${seriesHtml || html`<span class="gl-reading-label">${translate("Past 7 days")}</span><p class="gl-reading-note">${translate("Loading the past week…")}</p>`}</section>` : ""}
     ${source ? html`<p class="gl-river-credit">${source}</p>` : ""}
   </article>`;
 }
 
 export function riversStatusMessage(payload, now = Date.now()) {
   const rivers = payload?.rivers || [];
-  if (!rivers.length) return "No river gauges available right now.";
+  if (!rivers.length) return translate("No river gauges available right now.");
   const reporting = rivers.filter((river) => RIVER_MEASURES.some((kind) => fresh(river.readings?.[kind], now))).length;
-  const message = `${rivers.length} river mouths; ${reporting} with gauge readings from the past 48 hours.`;
-  return payload.stale ? `${message} River gauge sources are delayed.` : message;
+  const message = translate("{count} river mouths; {reporting} with gauge readings from the past 48 hours.")
+    .replace("{count}", String(rivers.length)).replace("{reporting}", String(reporting));
+  return payload.stale ? `${message} ${translate("River gauge sources are delayed.")}` : message;
 }

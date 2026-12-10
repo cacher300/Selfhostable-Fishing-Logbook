@@ -2,9 +2,9 @@
       <form id="reelForm" method="dialog">
         <div class="dialog-header">
           <div>
-            <h2>Add Reel</h2>
+            <h2 data-i18n="Add Reel">Add Reel</h2>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <input type="hidden" id="editingReelId" />
         <div class="form-grid">
@@ -15,21 +15,21 @@
           <label><span data-i18n="Size">Size</span><input id="reelSize" type="text" placeholder="LP, 3000, 4000" /></label>
           <label><span data-i18n="Weight">Weight</span><input id="reelWeight" type="text" placeholder="7.3 oz" /></label>
           <label><span data-i18n="Gear ratio">Gear ratio</span><input id="reelGearRatio" type="text" placeholder="7.1:1" /></label>
-          <label><span data-unit-label="fishWeight" data-unit-label-text="Max drag">Max drag</span><input id="reelMaxDrag" type="text" placeholder="18 lb" /></label>
-          <label><span>Mono capacity</span><input id="reelMonoCapacity" type="text" placeholder="145/12" /></label>
-          <label><span>Braid capacity</span><input id="reelBraidCapacity" type="text" placeholder="140/30" /></label>
-          <label class="fly-reel-field hidden"><span>Fly line range</span><input id="reelFlyLineRange" type="text" placeholder="5/6 wt" /></label>
-          <label class="fly-reel-field hidden"><span>Arbor</span><select id="reelArbor"><option value="">Select arbor</option><option>Standard</option><option>Mid</option><option>Large</option></select></label>
+          <label><span data-unit-label="fishWeight" data-unit-label-text="Max drag" data-i18n="Max drag">Max drag</span><input id="reelMaxDrag" type="text" placeholder="18 lb" /></label>
+          <label><span data-i18n="Mono capacity">Mono capacity</span><input id="reelMonoCapacity" type="text" placeholder="145/12" /></label>
+          <label><span data-i18n="Braid capacity">Braid capacity</span><input id="reelBraidCapacity" type="text" placeholder="140/30" /></label>
+          <label class="fly-reel-field hidden"><span data-i18n="Fly line range">Fly line range</span><input id="reelFlyLineRange" type="text" placeholder="5/6 wt" /></label>
+          <label class="fly-reel-field hidden"><span data-i18n="Arbor">Arbor</span><select id="reelArbor"><option value="" data-i18n="Select arbor">Select arbor</option><option data-i18n="Standard">Standard</option><option data-i18n="Mid">Mid</option><option data-i18n="Large">Large</option></select></label>
           <label><span data-i18n="Purchase amount">Purchase amount</span><input id="reelPurchaseAmount" type="text" placeholder="89.99" /></label>
           <label><span data-i18n="Date bought">Date bought</span><input id="reelDateBought" type="date" /></label>
           <label><span data-i18n="Quantity owned">Quantity owned</span><input id="reelQuantityAvailable" type="number" min="0" step="1" placeholder="1" /></label>
-          <label><span>Reel photos</span><input id="reelImage" type="file" accept="image/*,.heic,.heif,video/*" multiple /></label>
-          <button class="button secondary align-end" type="button" data-use-photo-queue="reels">Use Queue</button>
+          <label><span data-i18n="Reel photos">Reel photos</span><input id="reelImage" type="file" accept="image/*,.heic,.heif,video/*" multiple /></label>
+          <button class="button secondary align-end" type="button" data-use-photo-queue="reels" data-i18n="Use Queue">Use Queue</button>
           <div id="reelQueuedImage" class="queued-gear-image hidden"></div>
           <div id="reelExistingPhotos" class="gear-editor-photos hidden"></div>
           <div class="row-section-title" data-i18n="Line Tracker">Line Tracker</div>
           <div id="reelLineRows" class="line-editor-rows"></div>
-          <label class="full-span"><span data-i18n="Notes">Notes</span><textarea id="reelNotes" rows="3" placeholder="Maintenance, handle side, best use"></textarea></label>
+          <label class="full-span"><span data-i18n="Notes">Notes</span><textarea id="reelNotes" rows="3" placeholder="Maintenance, handle side, best use" data-i18n-placeholder="Maintenance, handle side, best use"></textarea></label>
         </div>
         <div class="dialog-actions">
           <button class="button danger hidden" id="deleteReelButton" type="button" data-i18n="Delete">Delete</button>
@@ -45,9 +45,9 @@
       <form id="rodForm" method="dialog">
         <div class="dialog-header">
           <div>
-            <h2>Add Rod</h2>
+            <h2 data-i18n="Add Rod">Add Rod</h2>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <input type="hidden" id="editingRodId" />
         <div class="form-grid one-column">
@@ -56,19 +56,19 @@
           <label><span data-i18n="Brand">Brand</span><input id="rodBrand" type="text" placeholder="Okuma" /></label>
           <label><span data-i18n="Name / model">Name / model</span><input id="rodName" type="text" placeholder="Classic Pro GLT" /></label>
           <label><span data-i18n="Length">Length</span><input id="rodLength" type="text" placeholder="8 ft 6 in" /></label>
-          <label><span>Power</span><input id="rodPower" type="text" placeholder="Medium" /></label>
-          <label><span>Action</span><input id="rodAction" type="text" placeholder="Moderate" /></label>
-          <label class="fly-rod-field hidden"><span>Fly rod weight</span><input id="rodFlyWeight" type="number" min="0" max="16" step="1" placeholder="5" /></label>
-          <label class="fly-rod-field hidden"><span>Pieces</span><input id="rodPieces" type="number" min="1" max="8" step="1" placeholder="4" /></label>
-          <label><span>Lure rating</span><input id="rodLureRating" type="text" placeholder="1/2 - 2 oz" /></label>
+          <label><span data-i18n="Power">Power</span><input id="rodPower" type="text" placeholder="Medium" data-i18n-placeholder="Medium" /></label>
+          <label><span data-i18n="Action">Action</span><input id="rodAction" type="text" placeholder="Moderate" data-i18n-placeholder="Moderate" /></label>
+          <label class="fly-rod-field hidden"><span data-i18n="Fly rod weight">Fly rod weight</span><input id="rodFlyWeight" type="number" min="0" max="16" step="1" placeholder="5" /></label>
+          <label class="fly-rod-field hidden"><span data-i18n="Pieces">Pieces</span><input id="rodPieces" type="number" min="1" max="8" step="1" placeholder="4" /></label>
+          <label><span data-i18n="Lure rating">Lure rating</span><input id="rodLureRating" type="text" placeholder="1/2 - 2 oz" /></label>
           <label><span data-i18n="Purchase amount">Purchase amount</span><input id="rodPurchaseAmount" type="text" placeholder="69.99" /></label>
           <label><span data-i18n="Date bought">Date bought</span><input id="rodDateBought" type="date" /></label>
           <label><span data-i18n="Quantity owned">Quantity owned</span><input id="rodQuantityAvailable" type="number" min="0" step="1" placeholder="1" /></label>
-          <label><span>Rod photos</span><input id="rodImage" type="file" accept="image/*,.heic,.heif,video/*" multiple /></label>
-          <button class="button secondary" type="button" data-use-photo-queue="rods">Use Queue</button>
+          <label><span data-i18n="Rod photos">Rod photos</span><input id="rodImage" type="file" accept="image/*,.heic,.heif,video/*" multiple /></label>
+          <button class="button secondary" type="button" data-use-photo-queue="rods" data-i18n="Use Queue">Use Queue</button>
           <div id="rodQueuedImage" class="queued-gear-image hidden"></div>
           <div id="rodExistingPhotos" class="gear-editor-photos hidden"></div>
-          <label><span data-i18n="Notes">Notes</span><textarea id="rodNotes" rows="3" placeholder="Use case, preferred reel, repairs"></textarea></label>
+          <label><span data-i18n="Notes">Notes</span><textarea id="rodNotes" rows="3" placeholder="Use case, preferred reel, repairs" data-i18n-placeholder="Use case, preferred reel, repairs"></textarea></label>
         </div>
         <div class="dialog-actions end-only">
           <button class="button danger hidden" id="deleteRodButton" type="button" data-i18n="Delete">Delete</button>
@@ -82,16 +82,16 @@
       <form id="comboForm" method="dialog">
         <div class="dialog-header">
           <div>
-            <h2>Add Combo</h2>
+            <h2 data-i18n="Add Combo">Add Combo</h2>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <input type="hidden" id="editingComboId" />
         <div class="form-grid one-column">
-          <label><span data-i18n="Name">Name</span><input id="comboShortName" type="text" placeholder="Port dipsey combo" /></label>
+          <label><span data-i18n="Name">Name</span><input id="comboShortName" type="text" placeholder="Port dipsey combo" data-i18n-placeholder="Port dipsey combo" /></label>
           <label><span data-i18n="Rod">Rod</span><select id="comboRod"></select></label>
           <label><span data-i18n="Reel">Reel</span><select id="comboReel"></select></label>
-          <label><span data-i18n="Notes">Notes</span><textarea id="comboNotes" rows="3" placeholder="Default line or trolling role"></textarea></label>
+          <label><span data-i18n="Notes">Notes</span><textarea id="comboNotes" rows="3" placeholder="Default line or trolling role" data-i18n-placeholder="Default line or trolling role"></textarea></label>
         </div>
         <div class="dialog-actions end-only">
           <button class="button danger hidden" id="deleteComboButton" type="button" data-i18n="Delete">Delete</button>
@@ -105,9 +105,9 @@
       <form id="lureForm" method="dialog">
         <div class="dialog-header">
           <div>
-            <h2>Add Lure</h2>
+            <h2 data-i18n="Add Lure">Add Lure</h2>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <input type="hidden" id="pendingCatchRow" />
         <input type="hidden" id="editingLureId" />
@@ -117,84 +117,84 @@
             <select id="lureType"></select>
           </label>
           <label>
-            <span id="lureNameLabel">Lure name (leave blank for autoname)</span>
-            <input id="lureName" type="text" placeholder="Blue/Silver Little Cleo" />
+            <span id="lureNameLabel" data-i18n="Lure name (leave blank for autoname)">Lure name (leave blank for autoname)</span>
+            <input id="lureName" type="text" placeholder="Blue/Silver Little Cleo" data-i18n-placeholder="Blue/Silver Little Cleo" />
           </label>
           <label id="lureColorField">
             <span data-i18n="Color">Color</span>
-            <input id="lureColor" type="text" placeholder="Blue/Silver" />
+            <input id="lureColor" type="text" placeholder="Blue/Silver" data-i18n-placeholder="Blue/Silver" />
           </label>
           <fieldset id="lureRoeBagFields" class="form-grid one-column hidden" disabled>
-            <label><span>Style</span><select id="lureRoeBagStyle"><option value="">Select style</option><option>Floating</option><option>Standard</option></select></label>
-            <label><span>Size</span><select id="lureRoeBagSize"><option value="">Select size</option><option>Small</option><option>Medium</option><option>Large</option></select></label>
+            <label><span data-i18n="Style">Style</span><select id="lureRoeBagStyle"><option value="" data-i18n="Select style">Select style</option><option data-i18n="Floating">Floating</option><option data-i18n="Standard">Standard</option></select></label>
+            <label><span data-i18n="Size">Size</span><select id="lureRoeBagSize"><option value="" data-i18n="Select size">Select size</option><option data-i18n="Small">Small</option><option data-i18n="Medium">Medium</option><option data-i18n="Large">Large</option></select></label>
           </fieldset>
         <fieldset id="lureTackleFields" class="form-grid one-column">
           <label id="lureDivingDepthField" class="hidden">
-            <span>Diving depth</span>
+            <span data-i18n="Diving depth">Diving depth</span>
             <input id="lureDivingDepth" type="text" placeholder="8–12 ft" />
           </label>
           <label id="lureBladeTypeField" class="hidden">
-            <span>Blade type</span>
+            <span data-i18n="Blade type">Blade type</span>
             <select id="lureBladeType"></select>
           </label>
           <label id="lureSpoonSizeField" class="hidden">
-            <span>Spoon size</span>
+            <span data-i18n="Spoon size">Spoon size</span>
             <select id="lureSpoonSize"></select>
           </label>
           <label id="lureBeadSizeField" class="hidden">
-            <span>Bead size</span>
+            <span data-i18n="Bead size">Bead size</span>
             <select id="lureBeadSize"></select>
           </label>
-          <label id="lureBeadMaterialField" class="hidden"><span>Bead material</span><input id="lureBeadMaterial" type="text" placeholder="Soft, hard plastic, glass, other" /></label>
-          <label id="lureBeadFinishField" class="hidden"><span>Bead finish / opacity</span><input id="lureBeadFinish" type="text" placeholder="Clear, translucent, opaque, mottled" /></label>
+          <label id="lureBeadMaterialField" class="hidden"><span data-i18n="Bead material">Bead material</span><input id="lureBeadMaterial" type="text" placeholder="Soft, hard plastic, glass, other" data-i18n-placeholder="Soft, hard plastic, glass, other" /></label>
+          <label id="lureBeadFinishField" class="hidden"><span data-i18n="Bead finish / opacity">Bead finish / opacity</span><input id="lureBeadFinish" type="text" placeholder="Clear, translucent, opaque, mottled" data-i18n-placeholder="Clear, translucent, opaque, mottled" /></label>
           <label id="lureMeatRigTypeField" class="hidden">
-            <span>Meat rig type</span>
+            <span data-i18n="Meat rig type">Meat rig type</span>
             <select id="lureMeatRigType"></select>
           </label>
           <label id="lureSoftPlasticTypeField" class="hidden">
-            <span>Soft plastic style</span>
+            <span data-i18n="Soft plastic style">Soft plastic style</span>
             <select id="lureSoftPlasticType"></select>
           </label>
-          <label id="flyCategoryField" class="hidden"><span>Fly subtype</span><select id="flyCategory"></select></label>
-          <label id="flyPatternField" class="hidden"><span>Pattern</span><input id="flyPattern" type="text" placeholder="Pheasant Tail" /></label>
-          <label id="flyHookSizeField" class="hidden"><span>Hook size</span><input id="flyHookSize" type="text" placeholder="#14" /></label>
+          <label id="flyCategoryField" class="hidden"><span data-i18n="Fly subtype">Fly subtype</span><select id="flyCategory"></select></label>
+          <label id="flyPatternField" class="hidden"><span data-i18n="Pattern">Pattern</span><input id="flyPattern" type="text" placeholder="Pheasant Tail" /></label>
+          <label id="flyHookSizeField" class="hidden"><span data-i18n="Hook size">Hook size</span><input id="flyHookSize" type="text" placeholder="#14" /></label>
           <label>
-            <span>Brand</span>
+            <span data-i18n="Brand">Brand</span>
             <input id="lureBrand" type="text" placeholder="Acme" />
           </label>
           <label>
-            <span>Model</span>
-            <input id="lureModel" type="text" placeholder="Model name" />
+            <span data-i18n="Model">Model</span>
+            <input id="lureModel" type="text" placeholder="Model name" data-i18n-placeholder="Model name" />
           </label>
           <label>
-            <span>Lure weight</span>
+            <span data-i18n="Lure weight">Lure weight</span>
             <input id="lureWeight" type="text" placeholder="1/2 oz" />
           </label>
           <label>
-            <span>Quantity owned</span>
+            <span data-i18n="Quantity owned">Quantity owned</span>
             <input id="lureQuantityAvailable" type="number" min="0" step="1" placeholder="1" />
           </label>
           <label class="checkbox-field">
             <input id="lureGlow" type="checkbox" />
-            <span>Glow</span>
+            <span data-i18n="Glow">Glow</span>
           </label>
           <label>
-            <span>Lure image</span>
+            <span data-i18n="Lure image">Lure image</span>
             <input id="lureImage" type="file" accept="image/*,.heic,.heif,video/*" />
           </label>
-          <button class="button secondary" type="button" data-use-photo-queue="lures">Use Queue</button>
+          <button class="button secondary" type="button" data-use-photo-queue="lures" data-i18n="Use Queue">Use Queue</button>
           <div id="lureQueuedImage" class="queued-gear-image hidden"></div>
           <div id="lureExistingPhotos" class="gear-editor-photos hidden"></div>
           <label>
-            <span>Notes</span>
+            <span data-i18n="Notes">Notes</span>
             <textarea id="lureNotes" rows="3"></textarea>
           </label>
         </fieldset>
         </div>
         <div class="dialog-actions end-only">
-          <button class="button danger hidden" id="deleteLureButton" type="button">Delete</button>
-          <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-          <button class="button primary" type="submit">Save Lure</button>
+          <button class="button danger hidden" id="deleteLureButton" type="button" data-i18n="Delete">Delete</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+          <button class="button primary" type="submit" data-i18n="Save Lure">Save Lure</button>
         </div>
       </form>
     </dialog>
@@ -203,14 +203,14 @@
       <div class="dialog-content">
         <div class="dialog-header">
           <div>
-            <h2 id="lureInfoTitle">Lure</h2>
+            <h2 id="lureInfoTitle" data-i18n="Lure">Lure</h2>
           </div>
-          <button class="icon-button" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div id="lureInfoContent" class="lure-info-content"></div>
         <div class="dialog-actions end-only">
-          <button class="button secondary" type="button" data-close-dialog>Close</button>
-          <button class="button primary" id="editLureFromInfoButton" type="button">Edit Lure</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Close">Close</button>
+          <button class="button primary" id="editLureFromInfoButton" type="button" data-i18n="Edit Lure">Edit Lure</button>
         </div>
       </div>
     </dialog>
@@ -219,53 +219,53 @@
       <form id="flasherForm" method="dialog">
         <div class="dialog-header">
           <div>
-            <h2>Add Flasher</h2>
+            <h2 data-i18n="Add Flasher">Add Flasher</h2>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <input type="hidden" id="pendingFlasherCatchRow" />
         <input type="hidden" id="editingFlasherId" />
         <div class="form-grid one-column">
           <label>
-            <span>Flasher name</span>
-            <input id="flasherName" type="text" required placeholder="Green Chrome Paddle" />
+            <span data-i18n="Flasher name">Flasher name</span>
+            <input id="flasherName" type="text" required placeholder="Green Chrome Paddle" data-i18n-placeholder="Green Chrome Paddle" />
           </label>
           <label>
-            <span>Type</span>
+            <span data-i18n="Type">Type</span>
             <select id="flasherType"></select>
           </label>
           <label>
-            <span>Brand</span>
+            <span data-i18n="Brand">Brand</span>
             <input id="flasherBrand" type="text" placeholder="Dreamweaver" />
           </label>
           <label>
-            <span>Model</span>
-            <input id="flasherModel" type="text" placeholder="Model name" />
+            <span data-i18n="Model">Model</span>
+            <input id="flasherModel" type="text" placeholder="Model name" data-i18n-placeholder="Model name" />
           </label>
           <label>
-            <span>Color</span>
-            <input id="flasherColor" type="text" placeholder="Green Chrome" />
+            <span data-i18n="Color">Color</span>
+            <input id="flasherColor" type="text" placeholder="Green Chrome" data-i18n-placeholder="Green Chrome" />
           </label>
           <label class="checkbox-field">
             <input id="flasherGlow" type="checkbox" />
-            <span>Glow</span>
+            <span data-i18n="Glow">Glow</span>
           </label>
           <label>
-            <span>Flasher image</span>
+            <span data-i18n="Flasher image">Flasher image</span>
             <input id="flasherImage" type="file" accept="image/*,.heic,.heif,video/*" />
           </label>
-          <button class="button secondary" type="button" data-use-photo-queue="flashers">Use Queue</button>
+          <button class="button secondary" type="button" data-use-photo-queue="flashers" data-i18n="Use Queue">Use Queue</button>
           <div id="flasherQueuedImage" class="queued-gear-image hidden"></div>
           <div id="flasherExistingPhotos" class="gear-editor-photos hidden"></div>
           <label>
-            <span>Notes</span>
-            <textarea id="flasherNotes" rows="3" placeholder="Leader length, speed, water color, species"></textarea>
+            <span data-i18n="Notes">Notes</span>
+            <textarea id="flasherNotes" rows="3" placeholder="Leader length, speed, water color, species" data-i18n-placeholder="Leader length, speed, water color, species"></textarea>
           </label>
         </div>
         <div class="dialog-actions end-only">
-          <button class="button danger hidden" id="deleteFlasherButton" type="button">Delete</button>
-          <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-          <button class="button primary" type="submit">Save Flasher</button>
+          <button class="button danger hidden" id="deleteFlasherButton" type="button" data-i18n="Delete">Delete</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+          <button class="button primary" type="submit" data-i18n="Save Flasher">Save Flasher</button>
         </div>
       </form>
     </dialog>
@@ -274,14 +274,14 @@
       <div class="dialog-content">
         <div class="dialog-header">
           <div>
-            <h2 id="flasherInfoTitle">Flasher</h2>
+            <h2 id="flasherInfoTitle" data-i18n="Flasher">Flasher</h2>
           </div>
-          <button class="icon-button" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div id="flasherInfoContent" class="lure-info-content"></div>
         <div class="dialog-actions end-only">
-          <button class="button secondary" type="button" data-close-dialog>Close</button>
-          <button class="button primary" id="editFlasherFromInfoButton" type="button">Edit Flasher</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Close">Close</button>
+          <button class="button primary" id="editFlasherFromInfoButton" type="button" data-i18n="Edit Flasher">Edit Flasher</button>
         </div>
       </div>
     </dialog>
@@ -289,10 +289,10 @@
 <dialog id="inventoryInfoDialog" class="dialog small-dialog">
       <div class="dialog-content">
         <div class="dialog-header">
-          <h2 id="inventoryInfoTitle">Gear</h2>
-          <button class="icon-button" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <h2 id="inventoryInfoTitle" data-i18n="Gear">Gear</h2>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div id="inventoryInfoContent" class="lure-info-content"></div>
-        <div class="dialog-actions end-only"><button class="button secondary" type="button" data-close-dialog>Close</button></div>
+        <div class="dialog-actions end-only"><button class="button secondary" type="button" data-close-dialog data-i18n="Close">Close</button></div>
       </div>
     </dialog>

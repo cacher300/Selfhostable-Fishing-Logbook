@@ -8,6 +8,7 @@ import { depthRangeLabel, showWaterColumnDialog, thermoclineBand, thicknessLabel
 import { WAVE_DEFAULT_MAX_METERS, WIND_DEFAULT_MAX_METERS_PER_SECOND, SMOOTH_PALETTE_LAYERS, createPaletteFilter, fitPaletteToView, paletteGradient, paletteOverlays, savedTemperatureColorMode, setTemperatureColorMode, waveStops, windStops } from "./great-lakes-palette.js";
 import { currentPixelsPerFrame, dramaticParticleSpeed } from "./particle-speed.js";
 import { currentProfileActionHtml, directionIconHtml, profileActionHtml, readingHtml } from "./cards.js";
+import { locale, translate } from "./language.js";
 import {
   clearGreatLakesAnimationVisuals,
   greatLakesAnimationActive,
@@ -196,8 +197,8 @@ function savedHistorySampleHours(index = greatLakesHistoryIndex) {
 }
 
 function savedHistoryStepLabel(hours, direction) {
-  const amount = hours === 1 ? "One hour" : `${hours} hours`;
-  return `${amount} ${direction < 0 ? "earlier" : "later"}`;
+  const amount = hours === 1 ? translate("One hour") : `${hours} ${translate("hours")}`;
+  return `${amount} ${translate(direction < 0 ? "earlier" : "later")}`;
 }
 
 export function greatLakesHistoryHtml() {
@@ -209,9 +210,9 @@ export function greatLakesHistoryHtml() {
   };
   return html`<div class="great-lakes-history" data-gl-history-controls>
     <div class="great-lakes-history-picker">
-      ${step(-24, "One day earlier", "«")}${sampleStep(-1, "‹")}
-      <button type="button" class="great-lakes-history-when" data-gl-history-open aria-expanded="false" aria-controls="greatLakesHistoryCalendar" aria-label="Choose a saved date and time"><span data-gl-history-label>Choose a time</span>${CALENDAR_ICON}</button>
-      ${sampleStep(1, "›")}${step(24, "One day later", "»")}
+      ${step(-24, translate("One day earlier"), "«")}${sampleStep(-1, "‹")}
+      <button type="button" class="great-lakes-history-when" data-gl-history-open aria-expanded="false" aria-controls="greatLakesHistoryCalendar" aria-label="${translate("Choose a saved date and time")}"><span data-gl-history-label>${translate("Choose a time")}</span>${CALENDAR_ICON}</button>
+      ${sampleStep(1, "›")}${step(24, translate("One day later"), "»")}
     </div>
     <div class="great-lakes-history-calendar" id="greatLakesHistoryCalendar" data-gl-history-calendar hidden></div>
   </div>`;
@@ -287,7 +288,7 @@ const shiftMonth = (start, months) => {
 
 // The calendar of saved days: only days with a saved hour can be picked; the chosen day lists its hours.
 export function historyCalendarHtml(hours, { month, day, selected } = {}) {
-  if (!hours.length) return html`<p class="gl-cal-empty">No saved hours yet.</p>`;
+  if (!hours.length) return html`<p class="gl-cal-empty">${translate("No saved hours yet.")}</p>`;
   const days = historyDays(hours);
   const shownMonth = Number.isFinite(month) ? month : monthStart(selected ?? hours[hours.length - 1]);
   const firstMonth = monthStart(hours[0]), lastMonth = monthStart(hours[hours.length - 1]);
@@ -296,7 +297,7 @@ export function historyCalendarHtml(hours, { month, day, selected } = {}) {
   const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const selectedDay = Number.isFinite(selected) ? localDayKey(selected) : "";
   const today = localDayKey(Date.now());
-  const weekdays = joinHtml(["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((name) => html`<span class="gl-cal-dow" aria-hidden="true">${name}</span>`), "");
+  const weekdays = joinHtml(Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(locale(), { weekday: "short" }).format(new Date(2026, 0, 4 + index))).map((name) => html`<span class="gl-cal-dow" aria-hidden="true">${name}</span>`), "");
   const cells = [];
   for (let blank = 0; blank < blanks; blank += 1) cells.push(html`<span aria-hidden="true"></span>`);
   for (let date = 1; date <= daysInMonth; date += 1) {
@@ -304,21 +305,21 @@ export function historyCalendarHtml(hours, { month, day, selected } = {}) {
     const key = localDayKey(time);
     const saved = days.get(key);
     const classes = ["gl-cal-day", saved ? "has-data" : "", key === day ? "is-open" : "", key === selectedDay ? "is-selected" : "", key === today ? "is-today" : ""].filter(Boolean).join(" ");
-    const label = new Date(time).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+    const label = new Date(time).toLocaleDateString(locale(), { weekday: "long", month: "long", day: "numeric" });
     cells.push(saved
-      ? html`<button type="button" class="${classes}" data-gl-cal-day="${key}" aria-label="${label}, ${saved.length} saved ${saved.length === 1 ? "hour" : "hours"}"${key === day ? html` aria-pressed="true"` : ""}>${date}</button>`
-      : html`<button type="button" class="${classes}" disabled aria-label="${label}, nothing saved">${date}</button>`);
+      ? html`<button type="button" class="${classes}" data-gl-cal-day="${key}" aria-label="${label}, ${translate("{count} saved {hours}").replace("{count}", String(saved.length)).replace("{hours}", translate(saved.length === 1 ? "hour" : "hours"))}"${key === day ? html` aria-pressed="true"` : ""}>${date}</button>`
+      : html`<button type="button" class="${classes}" disabled aria-label="${label}, ${translate("nothing saved")}">${date}</button>`);
   }
-  const monthLabel = first.toLocaleDateString([], { month: "long", year: "numeric" });
+  const monthLabel = first.toLocaleDateString(locale(), { month: "long", year: "numeric" });
   const dayHours = day ? days.get(day) || [] : [];
   const hourList = dayHours.length ? html`<div class="gl-cal-hours">
-      <span class="gl-cal-hours-title">${new Date(dayHours[0]).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}</span>
-      <div class="gl-cal-hour-grid">${joinHtml(dayHours.map((hour) => html`<button type="button" class="gl-cal-hour${hour === selected ? " is-selected" : ""}" data-gl-cal-hour="${hour}"${hour === selected ? html` aria-pressed="true"` : ""}>${new Date(hour).toLocaleTimeString([], { hour: "numeric" })}</button>`), "")}</div>
-    </div>` : html`<p class="gl-cal-hint">Pick a highlighted day.</p>`;
+      <span class="gl-cal-hours-title">${new Date(dayHours[0]).toLocaleDateString(locale(), { weekday: "long", month: "short", day: "numeric" })}</span>
+      <div class="gl-cal-hour-grid">${joinHtml(dayHours.map((hour) => html`<button type="button" class="gl-cal-hour${hour === selected ? " is-selected" : ""}" data-gl-cal-hour="${hour}"${hour === selected ? html` aria-pressed="true"` : ""}>${new Date(hour).toLocaleTimeString(locale(), { hour: "numeric" })}</button>`), "")}</div>
+    </div>` : html`<p class="gl-cal-hint">${translate("Pick a highlighted day.")}</p>`;
   return html`<div class="gl-cal-head">
-      <button type="button" data-gl-cal-month="-1" aria-label="Previous month"${shownMonth <= firstMonth ? " disabled" : ""}>‹</button>
+      <button type="button" data-gl-cal-month="-1" aria-label="${translate("Previous month")}"${shownMonth <= firstMonth ? " disabled" : ""}>‹</button>
       <strong aria-live="polite">${monthLabel}</strong>
-      <button type="button" data-gl-cal-month="1" aria-label="Next month"${shownMonth >= lastMonth ? " disabled" : ""}>›</button>
+      <button type="button" data-gl-cal-month="1" aria-label="${translate("Next month")}"${shownMonth >= lastMonth ? " disabled" : ""}>›</button>
     </div>
     <div class="gl-cal-grid">${weekdays}${joinHtml(cells, "")}</div>
     ${hourList}`;
@@ -369,7 +370,7 @@ function syncHistoryStepControls(host = document.querySelector("#greatLakesCondi
     button.title = label;
   });
   const historyOption = host.querySelector(`[data-gl-forecast] option[value="${HISTORY_FORECAST_VALUE}"]`);
-  if (historyOption) historyOption.textContent = `Past ${savedHistoryDays()} days`;
+  if (historyOption) historyOption.textContent = translate("Past {days} days").replace("{days}", String(savedHistoryDays()));
   syncHistoryInput();
 }
 
@@ -377,7 +378,7 @@ export function syncHistoryInput() {
   const hours = historyLayerHours();
   const label = document.querySelector("[data-gl-history-label]");
   const shown = Number.isFinite(greatLakesHistoryMs) ? historyButtonLabel(greatLakesHistoryMs) : "";
-  if (label) label.textContent = shown || "Choose a time";
+  if (label) label.textContent = shown || translate("Choose a time");
   document.querySelectorAll("[data-gl-history-step]").forEach((button) => {
     const step = Number(button.dataset.glHistoryStep);
     button.disabled = !Number.isFinite(greatLakesHistoryMs) || stepHistoryHour(hours, greatLakesHistoryMs, step) === greatLakesHistoryMs;
@@ -393,7 +394,7 @@ export function syncHistoryInput() {
 // "Mon, Oct 5 · 3 PM" on the calendar button.
 export function historyButtonLabel(milliseconds) {
   const date = new Date(milliseconds);
-  return `${date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · ${date.toLocaleTimeString([], { hour: "numeric" })}`;
+  return `${date.toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" })} · ${date.toLocaleTimeString(locale(), { hour: "numeric" })}`;
 }
 
 export async function loadGreatLakesHistoryIndex({ fresh = false } = {}) {
@@ -427,9 +428,9 @@ function announceHistoryTime() {
 export function historyTimeLabel(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  const day = date.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-  const time = date.toLocaleTimeString([], date.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
-  return `${day} at ${time}`;
+  const day = date.toLocaleDateString(locale(), { weekday: "long", month: "short", day: "numeric" });
+  const time = date.toLocaleTimeString(locale(), date.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
+  return `${day} ${translate("at")} ${time}`;
 }
 
 export function savedGreatLakesLayer() {
@@ -442,24 +443,24 @@ export function savedGreatLakesLayer() {
 export function greatLakesLayerLabel() {
   const control = document.querySelector("[data-gl-layer]");
   const layer = control ? control.value : savedGreatLakesLayer();
-  return layer ? GREAT_LAKES_LAYER_OPTIONS.find(([value]) => value === layer)?.[1] || "" : "";
+  return layer ? translate(GREAT_LAKES_LAYER_OPTIONS.find(([value]) => value === layer)?.[1] || "") : "";
 }
 
 function layerOptionsHtml() {
   const selected = savedGreatLakesLayer();
-  return joinHtml(GREAT_LAKES_LAYER_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${label}</option>`), "");
+  return joinHtml(GREAT_LAKES_LAYER_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${translate(label)}</option>`), "");
 }
 
 function forecastChoiceLabel(hours) {
-  if (hours === 0) return "Now";
-  if (hours % 24 === 0) return `+${hours / 24} d`;
-  return `+${hours} h`;
+  if (hours === 0) return translate("Now");
+  if (hours % 24 === 0) return `+${hours / 24} ${translate("days abbreviation")}`;
+  return `+${hours} ${translate("hours abbreviation")}`;
 }
 
 function forecastOptionsHtml() {
   return joinHtml([
-    ...Array.from({ length: GREAT_LAKES_MAX_FORECAST_HOUR + 1 }, (_, hour) => html`<option value="${hour}">${hour === 0 ? "Now" : `${hour} hours`}</option>`),
-    html`<option value="${HISTORY_FORECAST_VALUE}">Past 90 days</option>`
+    ...Array.from({ length: GREAT_LAKES_MAX_FORECAST_HOUR + 1 }, (_, hour) => html`<option value="${hour}">${hour === 0 ? translate("Now") : `${hour} ${translate(hour === 1 ? "hour" : "hours")}`}</option>`),
+    html`<option value="${HISTORY_FORECAST_VALUE}">${translate("Past 90 days")}</option>`
   ]);
 }
 
@@ -470,71 +471,71 @@ function forecastChoiceHtml(value, label, checked) {
 function forecastChoicesHtml() {
   return joinHtml([
     ...GREAT_LAKES_FORECAST_PRESETS.map((hours) => forecastChoiceHtml(String(hours), forecastChoiceLabel(hours), hours === 0)),
-    forecastChoiceHtml(HISTORY_FORECAST_VALUE, "Past 90 days", false)
+    forecastChoiceHtml(HISTORY_FORECAST_VALUE, translate("Past 90 days"), false)
   ]);
 }
 
 export function greatLakesConditionsHtml() {
-  return html`<section class="great-lakes-control" aria-label="Great Lakes Conditions">
-    <label>Layer<select data-gl-layer>${layerOptionsHtml()}</select></label>
-    <label data-gl-air-coverage-control hidden>Coverage<select data-gl-air-coverage><option value="region">Region</option><option value="lakes">Lakes only</option></select></label>
+  return html`<section class="great-lakes-control" aria-label="${translate("Great Lakes Conditions")}">
+    <label>${translate("Layer")}<select data-gl-layer>${layerOptionsHtml()}</select></label>
+    <label data-gl-air-coverage-control hidden>${translate("Coverage")}<select data-gl-air-coverage><option value="region">${translate("Region")}</option><option value="lakes">${translate("Lakes only")}</option></select></label>
     <div class="great-lakes-forecast-control">
-      <span class="gl-forecast-title" id="glForecastTitle">Forecast</span>
+      <span class="gl-forecast-title" id="glForecastTitle">${translate("Forecast")}</span>
       <select data-gl-forecast hidden aria-hidden="true" tabindex="-1">${forecastOptionsHtml()}</select>
       <div class="gl-forecast-slider">
-        <input type="range" data-gl-forecast-slider min="0" max="${GREAT_LAKES_MAX_FORECAST_HOUR}" step="1" value="0" aria-labelledby="glForecastTitle" aria-valuetext="Now" />
-        <output class="gl-forecast-time" data-gl-forecast-label aria-live="polite">Now</output>
+        <input type="range" data-gl-forecast-slider min="0" max="${GREAT_LAKES_MAX_FORECAST_HOUR}" step="1" value="0" aria-labelledby="glForecastTitle" aria-valuetext="${translate("Now")}" />
+        <output class="gl-forecast-time" data-gl-forecast-label aria-live="polite">${translate("Now")}</output>
       </div>
       <div class="gl-forecast-choices" data-gl-forecast-choices role="radiogroup" aria-labelledby="glForecastTitle">${forecastChoicesHtml()}</div>
     </div>
     ${greatLakesHistoryHtml()}
     ${greatLakesTimelineHtml()}
     <div class="gl-target-controls" hidden>
-      <label>Target temperature <span data-gl-target-unit>°F</span><input type="number" data-gl-target-temperature min="32" max="86" step="0.5" value="48" aria-label="Target temperature" /></label>
-      <small class="gl-target-temperature-range" data-gl-target-surface-range role="status" aria-live="polite">Loading Great Lakes surface temperatures…</small>
-      <label>Matching depth<select data-gl-target-selection><option value="shallowest">Shallowest</option><option value="deepest">Deepest</option></select></label>
+      <label>${translate("Target temperature")} <span data-gl-target-unit>°F</span><input type="number" data-gl-target-temperature min="32" max="86" step="0.5" value="48" aria-label="${translate("Target temperature")}" /></label>
+      <small class="gl-target-temperature-range" data-gl-target-surface-range role="status" aria-live="polite">${translate("Loading Great Lakes surface temperatures…")}</small>
+      <label>${translate("Matching depth")}<select data-gl-target-selection><option value="shallowest">${translate("Shallowest")}</option><option value="deepest">${translate("Deepest")}</option></select></label>
       <div class="gl-target-legend"><span data-gl-target-min>—</span><i></i><span data-gl-target-max>—</span></div>
-      <small>Automatic depth range for matching water across available lakes. Clear water has no match; click water for all matching depths.</small>
+      <small>${translate("Automatic depth range for matching water across available lakes. Clear water has no match; click water for all matching depths.")}</small>
     </div>
     <small class="gl-wind-status" data-gl-wind-status role="status" aria-live="polite"></small>
     <div class="great-lakes-wind-options">
-      <label>Particle colour<select data-gl-wind-color aria-label="Wind particle colour">${windParticleColorOptionsHtml(savedWindParticleColor())}</select></label>
+      <label>${translate("Particle colour")}<select data-gl-wind-color aria-label="${translate("Wind particle colour")}">${windParticleColorOptionsHtml(savedWindParticleColor())}</select></label>
     </div>
-    <label class="great-lakes-depth-control">Depth <output data-gl-depth-label>Surface</output><input data-gl-depth type="range" min="0" max="${GREAT_LAKES_DEPTH_SLIDER_MAX}" step="1" value="0" aria-label="Model depth, logarithmic scale" aria-valuetext="Surface" /></label>
+    <label class="great-lakes-depth-control">${translate("Depth")} <output data-gl-depth-label>${translate("Surface")}</output><input data-gl-depth type="range" min="0" max="${GREAT_LAKES_DEPTH_SLIDER_MAX}" step="1" value="0" aria-label="${translate("Model depth, logarithmic scale")}" aria-valuetext="${translate("Surface")}" /></label>
     <div class="great-lakes-wave-options">
-      <label>Wave display<select data-gl-wave-display><option value="flow"${savedWaveDisplay() === "flow" ? " selected" : ""}>Animated flow</option><option value="arrows"${savedWaveDisplay() === "arrows" ? " selected" : ""}>Static arrows</option><option value="off"${savedWaveDisplay() === "off" ? " selected" : ""}>Off</option></select></label>
+      <label>${translate("Wave display")}<select data-gl-wave-display><option value="flow"${savedWaveDisplay() === "flow" ? " selected" : ""}>${translate("Animated flow")}</option><option value="arrows"${savedWaveDisplay() === "arrows" ? " selected" : ""}>${translate("Static arrows")}</option><option value="off"${savedWaveDisplay() === "off" ? " selected" : ""}>${translate("Off")}</option></select></label>
     </div>
     <div class="great-lakes-current-options">
-      <label>Background<select data-gl-current-background>${currentBackgroundOptionsHtml(savedCurrentBackground())}</select></label>
-      <label>Current display<select data-gl-current-display><option value="flow">Animated flow</option><option value="arrows">Static arrows</option></select></label>
-      <label class="great-lakes-flow-color">Flow colour<select data-gl-flow-color aria-label="Current flow colour">${flowColorOptionsHtml(savedFlowColor())}</select></label>
-      <label>Particle density<select data-gl-density><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="very-high">Very High</option></select></label>
-      <label>Animation speed<select data-gl-animation-speed><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select></label>
+      <label>${translate("Background")}<select data-gl-current-background>${currentBackgroundOptionsHtml(savedCurrentBackground())}</select></label>
+      <label>${translate("Current display")}<select data-gl-current-display><option value="flow">${translate("Animated flow")}</option><option value="arrows">${translate("Static arrows")}</option></select></label>
+      <label class="great-lakes-flow-color">${translate("Flow colour")}<select data-gl-flow-color aria-label="${translate("Current flow colour")}">${flowColorOptionsHtml(savedFlowColor())}</select></label>
+      <label>${translate("Particle density")}<select data-gl-density><option value="low">${translate("Low")}</option><option value="medium" selected>${translate("Medium")}</option><option value="high">${translate("High")}</option><option value="very-high">${translate("Very High")}</option></select></label>
+      <label>${translate("Animation speed")}<select data-gl-animation-speed><option value="slow">${translate("Slow")}</option><option value="normal" selected>${translate("Normal")}</option><option value="fast">${translate("Fast")}</option></select></label>
     </div>
     <div class="great-lakes-current-legend"><span data-gl-current-min>—</span><i></i><span data-gl-current-max>—</span></div>
-    <p data-gl-status>Loading NOAA forecast…</p>
+    <p data-gl-status>${translate("Loading NOAA forecast…")}</p>
     <div class="great-lakes-legend"><span data-gl-temperature-min>—</span><i></i><span data-gl-temperature-max>—</span></div>
-    <label class="great-lakes-color-mode" title="Fit colour scale to visible temperatures"><input type="checkbox" data-temperature-colors aria-label="Fit colour scale to visible temperatures"${savedTemperatureColorMode() === "dynamic" ? " checked" : ""}> Fit colour scale to visible temperatures</label>
+    <label class="great-lakes-color-mode" title="${translate("Fit colour scale to visible temperatures")}"><input type="checkbox" data-temperature-colors aria-label="${translate("Fit colour scale to visible temperatures")}"${savedTemperatureColorMode() === "dynamic" ? " checked" : ""}> ${translate("Fit colour scale to visible temperatures")}</label>
     <div class="great-lakes-thermocline-legend"><span data-gl-thermocline-min>—</span><i></i><span data-gl-thermocline-max>—</span></div>
-    <div class="great-lakes-thermocline-mixed"><b aria-hidden="true"></b>Clear: no thermocline</div>
+    <div class="great-lakes-thermocline-mixed"><b aria-hidden="true"></b>${translate("Clear: no thermocline")}</div>
     <div class="great-lakes-wave-legend"><span data-gl-wave-min>—</span><i></i><span data-gl-wave-max>—</span></div>
     <div class="great-lakes-wind-legend"><span data-gl-wind-min>—</span><i></i><span data-gl-wind-max>—</span></div>
     <div class="great-lakes-radar-legend"><span data-gl-radar-min>—</span><i></i><span data-gl-radar-max>—</span></div>
-    <div class="great-lakes-upwelling-legend"><span>Upwelling</span><i></i><span>Downwelling</span></div>
-    <p class="great-lakes-upwelling-note">Blue: cold water rising against a shore. Red: warm water piled up. Darker is stronger; clear water is neither.</p>
+    <div class="great-lakes-upwelling-legend"><span>${translate("Upwelling")}</span><i></i><span>${translate("Downwelling")}</span></div>
+    <p class="great-lakes-upwelling-note">${translate("Blue: cold water rising against a shore. Red: warm water piled up. Darker is stronger; clear water is neither.")}</p>
   </section>`;
 }
 
 export function ensureGreatLakesLoadingIndicator() {
   const mapNode = document.querySelector("#fishMap");
   if (!mapNode || mapNode.querySelector("[data-gl-map-loading]")) return;
-  insertHtml(mapNode, "beforeend", html`<div class="great-lakes-map-loading" data-gl-map-loading role="status" aria-live="polite" aria-hidden="true"><div class="great-lakes-map-loading-card"><span class="great-lakes-map-spinner" aria-hidden="true"></span><span data-gl-map-loading-text>Loading NOAA forecast…</span></div></div>`);
+  insertHtml(mapNode, "beforeend", html`<div class="great-lakes-map-loading" data-gl-map-loading role="status" aria-live="polite" aria-hidden="true"><div class="great-lakes-map-loading-card"><span class="great-lakes-map-spinner" aria-hidden="true"></span><span data-gl-map-loading-text>${translate("Loading NOAA forecast…")}</span></div></div>`);
 }
 
 // A card in the middle of the map while data loads; it shows the same progress
 // as the panel's status line ("Preparing the forecast animation… 40%").
 export function setGreatLakesMapLoading(isLoading, message = "Loading NOAA forecast…") {
-  setMapLoadingReason("layer", isLoading, message);
+  setMapLoadingReason("layer", isLoading, translate(message));
 }
 
 // Everything the map is waiting for (lake data, the first map tiles), with the
@@ -542,6 +543,7 @@ export function setGreatLakesMapLoading(isLoading, message = "Loading NOAA forec
 const mapLoadingReasons = new Map();
 
 export function setMapLoadingReason(reason, isLoading, message) {
+  message = translate(message);
   ensureGreatLakesLoadingIndicator();
   const mapNode = document.querySelector("#fishMap");
   const indicator = mapNode?.querySelector("[data-gl-map-loading]");
@@ -562,7 +564,7 @@ export function greatLakesHomeLake() {
 }
 
 export function greatLakesDepthLabel(meters) {
-  if (!Number.isFinite(Number(meters)) || Number(meters) <= 0.25) return "Surface";
+  if (!Number.isFinite(Number(meters)) || Number(meters) <= 0.25) return translate("Surface");
   return typeof formatUnitValue === "function" ? formatUnitValue(meters, "depth", "m", { decimals: 0 }) : `${meters} m`;
 }
 
@@ -658,7 +660,7 @@ export function ensureGreatLakesConditions(map) {
     if (!option) {
       option = document.createElement("option");
       option.value = value;
-      option.textContent = `${value} hours`;
+      option.textContent = translate("{hours} hours").replace("{hours}", String(value));
       option.dataset.glCustomForecast = "";
       forecast.add(option, forecast.querySelector(`option[value="${HISTORY_FORECAST_VALUE}"]`));
     }
@@ -852,7 +854,7 @@ export function waveTravelDegrees(fromDegrees) {
 export function waveDirectionText(fromDegrees) {
   if (!Number.isFinite(Number(fromDegrees))) return "";
   const degrees = Math.round(Number(fromDegrees)) % 360;
-  return `From ${currentDirectionLabel(degrees)} (${degrees}°)`;
+  return `${translate("From")} ${currentDirectionLabel(degrees)} (${degrees}°)`;
 }
 
 export function savedCurrentBackground() {
@@ -867,17 +869,17 @@ export function storeCurrentBackground(value) {
 }
 
 export function currentBackgroundOptionsHtml(selected) {
-  return joinHtml(CURRENT_BACKGROUND_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${label}</option>`), "");
+  return joinHtml(CURRENT_BACKGROUND_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${translate(label)}</option>`), "");
 }
 
 export function flowColorOptionsHtml(selected) {
-  return joinHtml(FLOW_COLOR_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${label}</option>`), "");
+  return joinHtml(FLOW_COLOR_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${translate(label)}</option>`), "");
 }
 
 // Only the listed colours are offered; anything else (including colours saved
 // by the earlier free colour picker) falls back to white.
 export function windParticleColorOptionsHtml(selected) {
-  return joinHtml(WIND_PARTICLE_COLOR_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${label}</option>`), "");
+  return joinHtml(WIND_PARTICLE_COLOR_OPTIONS.map(([value, label]) => html`<option value="${value}"${value === selected ? " selected" : ""}>${translate(label)}</option>`), "");
 }
 
 export function normalizedWindParticleColor(value) {
@@ -984,6 +986,7 @@ export function greatLakesShownDepth() {
 }
 
 export function setGreatLakesStatus(message, error = false) {
+  message = translate(message);
   const loadingText = document.querySelector("[data-gl-map-loading-text]");
   if (loadingText && !error) loadingText.textContent = message;
   const node = document.querySelector("[data-gl-status]");
@@ -1016,12 +1019,13 @@ function renderTargetTemperatureSurfaceRange() {
   const range = document.querySelector("[data-gl-target-surface-range]");
   if (!range) return;
   if (targetSurfaceTemperatureBounds) {
-    range.textContent = "Great Lakes surface: min " + waterTemperatureLabel(targetSurfaceTemperatureBounds.minC)
-      + " · max " + waterTemperatureLabel(targetSurfaceTemperatureBounds.maxC);
+    range.textContent = translate("Great Lakes surface: min {min} · max {max}")
+      .replace("{min}", waterTemperatureLabel(targetSurfaceTemperatureBounds.minC))
+      .replace("{max}", waterTemperatureLabel(targetSurfaceTemperatureBounds.maxC));
   } else if (targetSurfaceTemperatureRangeState === "loading") {
-    range.textContent = "Loading Great Lakes surface temperatures…";
+    range.textContent = translate("Loading Great Lakes surface temperatures…");
   } else {
-    range.textContent = "Great Lakes surface temperatures unavailable.";
+    range.textContent = translate("Great Lakes surface temperatures unavailable.");
   }
 }
 
@@ -1056,7 +1060,7 @@ export function setWaveLegendRange(metadata = {}) {
   const maximum = document.querySelector("[data-gl-wave-max]");
   const bar = document.querySelector(".great-lakes-wave-legend i");
   const high = Number(metadata.maxHeightMeters) > 0 ? Number(metadata.maxHeightMeters) : WAVE_DEFAULT_MAX_METERS;
-  if (minimum) minimum.textContent = Number(metadata.minHeightMeters) > 0 ? waveHeightLabel(metadata.minHeightMeters) : "Calm";
+  if (minimum) minimum.textContent = Number(metadata.minHeightMeters) > 0 ? waveHeightLabel(metadata.minHeightMeters) : translate("Calm");
   if (maximum) maximum.textContent = waveHeightLabel(high);
   if (bar) bar.style.background = paletteGradient(waveStops(high));
 }
@@ -1066,7 +1070,7 @@ export function setWindLegendRange(metadata = {}) {
   const maximum = document.querySelector("[data-gl-wind-max]");
   const bar = document.querySelector(".great-lakes-wind-legend i");
   const high = Number(metadata.maxSpeedMetersPerSecond) > 0 ? Number(metadata.maxSpeedMetersPerSecond) : WIND_DEFAULT_MAX_METERS_PER_SECOND;
-  if (minimum) minimum.textContent = Number(metadata.minSpeedMetersPerSecond) > 0 ? windSpeedLabel(metadata.minSpeedMetersPerSecond) : "Calm";
+  if (minimum) minimum.textContent = Number(metadata.minSpeedMetersPerSecond) > 0 ? windSpeedLabel(metadata.minSpeedMetersPerSecond) : translate("Calm");
   if (maximum) maximum.textContent = windSpeedLabel(high);
   if (bar) bar.style.background = paletteGradient(windStops(high));
 }
@@ -1189,8 +1193,9 @@ export function temperatureDifferenceLabel(differenceC, colder = "colder", warme
   if (!Number.isFinite(difference)) return "";
   const unit = typeof unitPreference === "function" && unitPreference("waterTemperature") === "C" ? "C" : "F";
   const shown = Math.abs(unit === "F" ? difference * 1.8 : difference);
-  if (shown < 0.05) return "No change";
-  return `${shown.toFixed(1)} °${unit} ${difference < 0 ? colder : warmer}`;
+  if (shown < 0.05) return translate("No change");
+  return translate("{value} °{unit} {trend}")
+    .replace("{value}", shown.toFixed(1)).replace("{unit}", unit).replace("{trend}", translate(difference < 0 ? colder : warmer));
 }
 
 export function upwellingReading(value) {
@@ -1200,14 +1205,14 @@ export function upwellingReading(value) {
     Number.isFinite(value.surfaceC) && Number.isFinite(value.surroundingC) ? ["Than water nearby", temperatureDifferenceLabel(value.surfaceC - value.surroundingC)] : null,
     Number.isFinite(value.change24hC) ? ["24h model change", temperatureDifferenceLabel(value.change24hC, "cooler", "warmer")] : null,
     Number.isFinite(value.thermoclineShiftMeters) && Math.abs(value.thermoclineShiftMeters) >= 1.5
-      ? ["Thermocline", `${greatLakesDepthLabel(Math.abs(value.thermoclineShiftMeters))} ${value.thermoclineShiftMeters > 0 ? "deeper" : "shallower"} than nearby`] : null,
+      ? ["Thermocline", translate("{depth} {direction} than nearby").replace("{depth}", greatLakesDepthLabel(Math.abs(value.thermoclineShiftMeters))).replace("{direction}", translate(value.thermoclineShiftMeters > 0 ? "deeper" : "shallower"))] : null,
     Number.isFinite(value.relativeChange24hC) ? ["Change relative to nearby", temperatureDifferenceLabel(value.relativeChange24hC, "more cooling", "more warming")] : null
   ];
   return {
     label: kind === "upwelling" ? "Upwelling" : kind === "downwelling" ? "Downwelling" : "Upwelling & downwelling",
     value: kind ? (value.confidence === "supported" ? "Likely" : "Possible") : value.assessment && value.assessment !== "assessed" ? "Unable to assess" : "No clear signal",
     note: kind ? (value.confidence === "supported" ? "Surface and subsurface temperature evidence agree" : "Temperature pattern suggests this; water movement is not confirmed")
-      : value.openWater === false ? `Too shallow or missing data (under ${greatLakesDepthLabel(10)})`
+      : value.openWater === false ? translate("Too shallow or missing data (under {depth})").replace("{depth}", greatLakesDepthLabel(10))
         : value.assessment === "insufficient-reference-data" ? "Not enough nearby model water to compare"
           : value.assessment === "insufficient-stratification" ? "Not enough evidence of nearby warm water over colder water" : "",
     rows
@@ -1302,7 +1307,7 @@ export function currentDirectionLabel(degrees) {
 }
 
 export function currentProfileDepthLabel(meters) {
-  if (meters <= 0.25) return "Surface";
+  if (meters <= 0.25) return translate("Surface");
   return typeof formatUnitValue === "function"
     ? formatUnitValue(meters, "depth", "m", { decimals: meters < 10 ? 1 : 0 })
     : `${meters.toFixed(meters < 10 ? 1 : 0)} m`;
@@ -1310,36 +1315,36 @@ export function currentProfileDepthLabel(meters) {
 
 export function currentProfileHtml(profile, selectedDepthMeters) {
   const values = (profile.values || []).filter((value) => [value.depthMeters, value.speedMetersPerSecond, value.directionDegrees].every(Number.isFinite));
-  if (!values.length) return html`<p class="great-lakes-current-empty">No current profile is available at this point. Try another point on the lake.</p>`;
+  if (!values.length) return html`<p class="great-lakes-current-empty">${translate("No current profile is available at this point. Try another point on the lake.")}</p>`;
   const selectedDepth = Number(selectedDepthMeters) || 0;
   const closest = values.reduce((best, value, index) => Math.abs(value.depthMeters - selectedDepth) < Math.abs(values[best].depthMeters - selectedDepth) ? index : best, 0);
   const maximumSpeed = Math.max(...values.map((value) => value.speedMetersPerSecond), 0.01);
   const time = profile.historyTime ? historyTimeLabel(profile.validTime || profile.historyTime) : friendlyTime(profile.validTime);
-  const distance = Number.isFinite(profile.sampleDistanceKm) ? ` · Model point ${profile.sampleDistanceKm.toFixed(1)} km away` : "";
+  const distance = Number.isFinite(profile.sampleDistanceKm) ? ` · ${translate("Model point {distance} km away").replace("{distance}", profile.sampleDistanceKm.toFixed(1))}` : "";
   const rows = joinHtml(values.map((value, index) => {
     const speed = value.speedMetersPerSecond;
     const bearing = Math.round(value.directionDegrees) % 360;
-    const direction = speed < 0.001 ? "Still" : `Toward ${currentDirectionLabel(value.directionDegrees)} · ${bearing}°`;
+    const direction = speed < 0.001 ? translate("Still") : `${translate("Toward")} ${currentDirectionLabel(value.directionDegrees)} · ${bearing}°`;
     const width = speed ? Math.max(3, speed / maximumSpeed * 100) : 0;
     const arrow = speed < 0.001 ? "" : html`<svg viewBox="0 0 20 20" aria-hidden="true" style="transform:rotate(${bearing}deg)"><path d="M10 17V3m0 0L5 8m5-5 5 5" /></svg>`;
     return html`<div class="great-lakes-current-row${index === closest ? " is-closest" : ""}" role="listitem" aria-label="${currentProfileDepthLabel(value.depthMeters)}: ${currentSpeedLabel(speed)}, ${direction}">
       <span class="great-lakes-current-depth">${currentProfileDepthLabel(value.depthMeters)}</span>
       <span class="great-lakes-current-track" aria-hidden="true"><i style="width:${width}%;background:${currentColor(speed)}"></i></span>
       <strong>${currentSpeedLabel(speed)}</strong>
-      <span class="great-lakes-current-direction">${arrow}${speed < 0.001 ? "Still" : html`<span><span class="great-lakes-current-toward">Toward </span>${currentDirectionLabel(value.directionDegrees)} <small>${bearing}°</small></span>`}</span>
+      <span class="great-lakes-current-direction">${arrow}${speed < 0.001 ? translate("Still") : html`<span><span class="great-lakes-current-toward">${translate("Toward")} </span>${currentDirectionLabel(value.directionDegrees)} <small>${bearing}°</small></span>`}</span>
     </div>`;
   }), "");
-  const source = profile.historyTime ? "Saved NOAA conditions" : "NOAA forecast";
-  const surfaceOnly = profile.surfaceOnly ? " · Surface only for past hours" : "";
-  return html`<p class="great-lakes-current-meta">${time ? `${source} for ${time}` : source}${distance}${surfaceOnly}</p>
-    <div class="great-lakes-current-chart" role="list" aria-label="Current speed and direction by depth">${rows}</div>`;
+  const source = profile.historyTime ? translate("Saved NOAA conditions") : translate("NOAA forecast");
+  const surfaceOnly = profile.surfaceOnly ? ` · ${translate("Surface only for past hours")}` : "";
+  return html`<p class="great-lakes-current-meta">${time ? `${source} ${translate("for")} ${time}` : source}${distance}${surfaceOnly}</p>
+    <div class="great-lakes-current-chart" role="list" aria-label="${translate("Current speed and direction by depth")}">${rows}</div>`;
 }
 
 export async function showGreatLakesCurrentProfile({ latitude, longitude }) {
   document.querySelector(".great-lakes-current-dialog")?.remove();
   const dialog = document.createElement("dialog");
   dialog.className = "great-lakes-current-dialog";
-  setHtml(dialog, html`<form method="dialog"><button class="icon-button" aria-label="Close current profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button></form><h3>Underwater current by depth</h3><div data-gl-current-profile-content role="status">Loading NOAA current profile…</div>`);
+  setHtml(dialog, html`<form method="dialog"><button class="icon-button" aria-label="${translate("Close current profile")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button></form><h3>${translate("Underwater current by depth")}</h3><div data-gl-current-profile-content role="status">${translate("Loading NOAA current profile…")}</div>`);
   document.body.append(dialog);
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   dialog.showModal();
@@ -1349,10 +1354,10 @@ export async function showGreatLakesCurrentProfile({ latitude, longitude }) {
     if (dialog.isConnected) {
       const content = dialog.querySelector("[data-gl-current-profile-content]");
       content.removeAttribute("role");
-      setHtml(content, profile.available ? currentProfileHtml(profile, selectedDepth) : html`<p class="great-lakes-current-empty">No current profile is available at this point. Try another point on the lake.</p>`);
+      setHtml(content, profile.available ? currentProfileHtml(profile, selectedDepth) : html`<p class="great-lakes-current-empty">${translate("No current profile is available at this point. Try another point on the lake.")}</p>`);
     }
   } catch {
-    if (dialog.isConnected) dialog.querySelector("[data-gl-current-profile-content]").textContent = "NOAA current data is unavailable. Close this view and try again shortly.";
+    if (dialog.isConnected) dialog.querySelector("[data-gl-current-profile-content]").textContent = translate("NOAA current data is unavailable. Close this view and try again shortly.");
   }
 }
 
@@ -1362,7 +1367,7 @@ export async function greatLakesMapInspection({ latitude, longitude }) {
   const models = greatLakesLoadedModelsKey, timeParams = greatLakesTimeParams();
   const temperatureLabel = (value) => {
     const depthMeters = Number(value?.depthMeters ?? depth);
-    return depthMeters > 0.25 ? `Temperature at ${greatLakesDepthLabel(depthMeters)}` : "Surface temperature";
+    return depthMeters > 0.25 ? translate("Temperature at {depth}").replace("{depth}", greatLakesDepthLabel(depthMeters)) : "Surface temperature";
   };
   const hasWaterTemperature = (value) => Boolean(
     value?.available && value.temperatureC !== null && value.temperatureC !== undefined && Number.isFinite(Number(value.temperatureC))
@@ -1437,7 +1442,7 @@ export async function greatLakesMapInspection({ latitude, longitude }) {
   }
   if (greatLakesActiveLayer === "target-temperature") {
     const value = await window.noaaGreatLakesApi.targetTemperatureValue({ forecastHour, targetC: targetTemperatureC, latitude, longitude }).catch(() => null);
-    return readingHtml({ label: "Depth of " + waterTemperatureLabel(targetTemperatureC), value: !value?.available ? "Unavailable" : value.crossings?.length ? value.crossings.map(match => {
+    return readingHtml({ label: translate("Depth of {temperature}").replace("{temperature}", waterTemperatureLabel(targetTemperatureC)), value: !value?.available ? "Unavailable" : value.crossings?.length ? value.crossings.map(match => {
       const top = greatLakesDepthValueLabel(match.topMeters), bottom = greatLakesDepthValueLabel(match.bottomMeters);
       return top === bottom ? top : top + " – " + bottom;
     }).join(", ") : "No match", action: profileActionHtml(latitude, longitude) });
@@ -1481,10 +1486,10 @@ export async function greatLakesMapInspection({ latitude, longitude }) {
     const speed = selected.speedMetersPerSecond;
     const still = speed < 0.001;
     return readingHtml({
-      label: Number(selected.depthMeters) > 0.25 ? `Current at ${currentProfileDepthLabel(selected.depthMeters)}` : "Surface current",
+      label: Number(selected.depthMeters) > 0.25 ? translate("Current at {depth}").replace("{depth}", currentProfileDepthLabel(selected.depthMeters)) : translate("Surface current"),
       value: currentSpeedLabel(speed),
       icon: still ? "" : directionIconHtml(selected.directionDegrees),
-      note: still ? "Still" : `Toward ${currentDirectionLabel(selected.directionDegrees)} · ${Math.round(selected.directionDegrees) % 360}°`,
+      note: still ? "Still" : translate("Toward {direction} · {degrees}°").replace("{direction}", currentDirectionLabel(selected.directionDegrees)).replace("{degrees}", String(Math.round(selected.directionDegrees) % 360)),
       rows: wantsTemperature ? [
         [
           hasWaterTemperature(temperatureValue) ? temperatureLabel(temperatureValue) : nearbyTemperature ? temperatureLabel(nearbyTemperature) : temperatureLabel({ depthMeters: depth }),
@@ -2020,21 +2025,21 @@ export function friendlyTime(value, now = Date.now()) {
   if (Number.isNaN(date.getTime())) return "";
   const startOfDay = (time) => { const day = new Date(time); day.setHours(0, 0, 0, 0); return day.getTime(); };
   const days = Math.round((startOfDay(date) - startOfDay(now)) / 86400000);
-  const time = date.toLocaleTimeString([], date.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
-  const day = days === 0 ? (date.getHours() >= 18 ? "tonight" : "today")
-    : days === 1 ? "tomorrow"
-    : days === -1 ? "yesterday"
-    : days < -1 || days > 6 ? date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })
-    : date.toLocaleDateString([], { weekday: "long" });
-  return `${day} at ${time}`;
+  const time = date.toLocaleTimeString(locale(), date.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
+  const day = days === 0 ? translate(date.getHours() >= 18 ? "tonight" : "today")
+    : days === 1 ? translate("tomorrow")
+    : days === -1 ? translate("yesterday")
+    : days < -1 || days > 6 ? date.toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" })
+    : date.toLocaleDateString(locale(), { weekday: "long" });
+  return `${day} ${translate("at")} ${time}`;
 }
 
 export function friendlyWait(milliseconds) {
   const minutes = Math.round(milliseconds / 60000);
-  if (minutes < 2) return "in a minute or so";
-  if (minutes < 55) return `in about ${minutes} minutes`;
+  if (minutes < 2) return translate("in a minute or so");
+  if (minutes < 55) return translate("in about {minutes} minutes").replace("{minutes}", String(minutes));
   const hours = Math.round(minutes / 60);
-  return hours === 1 ? "in about an hour" : `in about ${hours} hours`;
+  return hours === 1 ? translate("in about an hour") : translate("in about {hours} hours").replace("{hours}", String(hours));
 }
 
 function runTimestamp(model) {
@@ -2049,7 +2054,7 @@ function runTimestamp(model) {
 function generatedNote(times, now) {
   const valid = times.filter(Number.isFinite);
   if (!valid.length) return "";
-  return " Data generated by NOAA " + friendlyTime(new Date(Math.max(...valid)), now) + ".";
+  return " " + translate("Data generated by NOAA {time}.").replace("{time}", friendlyTime(new Date(Math.max(...valid)), now));
 }
 
 export function dataGeneratedNote(status, metadata, now = Date.now()) {
@@ -2110,7 +2115,9 @@ export function modelDepthShown(metadata = {}) {
 
 export function modelDepthNote(requestedMeters, shownMeters) {
   if (!Number.isFinite(shownMeters) || Math.abs(shownMeters - requestedMeters) < 0.3) return "";
-  return ` Showing the model's ${greatLakesDepthLabel(shownMeters)} level, the closest to ${greatLakesDepthLabel(requestedMeters)}.`;
+  return ` ${translate("Showing the model's {shown} level, the closest to {requested}.")
+    .replace("{shown}", greatLakesDepthLabel(shownMeters))
+    .replace("{requested}", greatLakesDepthLabel(requestedMeters))}`;
 }
 
 const MODEL_LAKE_NAMES = { LSOFS: "Lake Superior", LMHOFS: "Lakes Michigan and Huron", LEOFS: "Lake Erie", LOOFS: "Lake Ontario" };
@@ -2120,8 +2127,8 @@ export function tooShallowNote(models = []) {
   const shallow = models.filter((model) => model.tooShallow);
   const names = [...new Set(shallow.map((model) => MODEL_LAKE_NAMES[model.model] || model.model))];
   if (!names.length) return "";
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return ` ${list} ${names.length === 1 && !list.startsWith("Lakes ") ? "isn't" : "aren't"} this deep, so ${names.length === 1 && !list.startsWith("Lakes ") ? "it's" : "they're"} left blank.`;
+  const list = new Intl.ListFormat(locale(), { style: "long", type: "conjunction" }).format(names.map(translate));
+  return ` ${translate("The selected depth is below the model range for {lakes}; no values are shown.").replace("{lakes}", list)}`;
 }
 
 export async function loadGreatLakesConditions(map) {
@@ -2157,7 +2164,10 @@ export async function loadGreatLakesConditions(map) {
       if (layer === "wind") drawPaletteRasters(payload.rasters || [], "wind", { opacity: 0.8, className: "great-lakes-wind-raster" });
       const missing = payload.metadata.models?.filter((model) => !model.available).length || 0;
       const matching = payload.metadata.models?.reduce((total, model) => total + (model.matchingCells || 0), 0) || 0;
-      setGreatLakesStatus(layer === "wind" ? "NOAA wind at 10 m. Click the map for wind speed and gusts." : `${missing ? "Temperature data unavailable for one or more lakes. " : ""}${matching ? "Showing " + greatLakesControlValue("target-selection") + " matching depths. Click water for all matches." : "No matching temperature in the available water columns."}`, missing > 0);
+      const targetStatus = `${missing ? `${translate("Temperature data unavailable for one or more lakes.")} ` : ""}${matching
+        ? `${translate("Showing")} ${translate(greatLakesControlValue("target-selection"))} ${translate("matching depths. Click water for all matches.")}`
+        : translate("No matching temperature in the available water columns.")}`;
+      setGreatLakesStatus(layer === "wind" ? "NOAA wind at 10 m. Click the map for wind speed and gusts." : targetStatus, missing > 0);
       announceGreatLakesLayer(layer, payload.metadata);
     } catch (error) {
       if (loadRevision === greatLakesLoadRevision && layer === "target-temperature" && error.name !== "AbortError") setTargetTemperatureSurfaceRange(null, "error");
@@ -2196,7 +2206,7 @@ export async function loadGreatLakesConditions(map) {
       greatLakesActiveLayer = "";
       setGreatLakesMapLoading(false);
       setGreatLakesStatus(greatLakesHistoryIndex
-        ? `No saved conditions yet. The server keeps the past ${savedHistoryDays()} days as they come in, starting now.`
+        ? translate("No saved conditions yet. The server keeps the past {days} days as they come in, starting now.").replace("{days}", String(savedHistoryDays()))
         : "Saved conditions are unavailable. Try again shortly.", !greatLakesHistoryIndex);
       announceGreatLakesLayer("", {});
       return;
@@ -2306,26 +2316,30 @@ export async function loadGreatLakesConditions(map) {
       ? thermoclineAvailability === "error" && !thermoclineFallbackAvailable
       : payload.metadata.available === false || metadataModels.some((model) => !model.available);
     const validTime = payload.metadata.validTime || metadataModels.find((model) => model.validTime)?.validTime;
-    const label = layer === "radar" ? "Weather radar" : layer === "air-temperature" ? "Air temperature" : layer === "temperature" ? "Water temperature" : layer === "bottom-temperature" ? "Bottom temperatures" : layer === "thermocline" ? "Thermocline depth" : layer === "upwelling" ? "Upwelling data" : layer === "waves" ? "Wave data" : temperaturePayload ? "Current or temperature data" : "Underwater current data";
+    const label = translate(layer === "radar" ? "Weather radar" : layer === "air-temperature" ? "Air temperature" : layer === "temperature" ? "Water temperature" : layer === "bottom-temperature" ? "Bottom temperatures" : layer === "thermocline" ? "Thermocline depth" : layer === "upwelling" ? "Upwelling data" : layer === "waves" ? "Wave data" : temperaturePayload ? "Current or temperature data" : "Underwater current data");
     const sampledOnly = layer === "currents" && !(payload.fields || []).length && (payload.data || []).length;
     const shownDepth = ["air-temperature", "bottom-temperature", "thermocline", "waves", "upwelling"].includes(layer) ? null : modelDepthShown(temperaturePayload?.metadata || payload.metadata);
-    const source = layer === "radar" ? "NOAA HRRR simulated radar" : layer === "air-temperature" ? "NOAA HRRR · 2 m air temperature" : historyMode ? "saved NOAA conditions" : layer === "waves" ? "the NOAA wave forecast" : "the NOAA forecast";
-    const updateNote = historyMode ? " Past hours show the surface." : layer === "waves" ? waveDataGeneratedNote(dataStatus, payload.metadata) : dataGeneratedNote(dataStatus, payload.metadata);
+    const source = layer === "radar" ? translate("NOAA HRRR simulated radar") : layer === "air-temperature" ? translate("NOAA HRRR · 2 m air temperature") : historyMode ? translate("saved NOAA conditions") : layer === "waves" ? translate("NOAA wave forecast") : translate("NOAA forecast");
+    const updateNote = historyMode ? ` ${translate("Past hours show the surface.")}` : layer === "waves" ? waveDataGeneratedNote(dataStatus, payload.metadata) : dataGeneratedNote(dataStatus, payload.metadata);
     const when = validTime ? (historyMode ? historyTimeLabel(validTime) : friendlyTime(validTime)) : "";
     const currentsFallback = layer === "currents" && payload.metadata.availability?.state === "fallback";
     const wavesFallback = layer === "waves" && payload.metadata.availability?.state === "fallback";
     const availabilityNote = thermoclineAvailability === "fallback"
-      ? "The NOAA update is delayed; showing the last available thermocline data. "
+      ? translate("The NOAA update is delayed; showing the last available thermocline data. ")
       : thermoclineAvailability === "waiting"
-        ? "The NOAA update is delayed; waiting for a complete thermocline update. "
+        ? translate("The NOAA update is delayed; waiting for a complete thermocline update. ")
         : thermoclineAvailability === "error"
-          ? "Thermocline data has been unavailable for several hours; showing the last available data if present. "
+          ? translate("Thermocline data has been unavailable for several hours; showing the last available data if present. ")
           : currentsFallback
-            ? "NOAA currents are temporarily unavailable. Showing the last available current data. "
+            ? translate("NOAA currents are temporarily unavailable. Showing the last available current data. ")
             : wavesFallback
-              ? "NOAA wave data is temporarily unavailable. Showing the last available wave forecast. "
-            : unavailable ? label + " unavailable for one or more lakes. " : "";
-    setGreatLakesStatus(`${availabilityNote}${when ? `Showing ${source} for ${when}.` : `Showing ${source}.`}${modelDepthNote(Number(depth), shownDepth)}${tooShallowNote(metadataModels)}${sampledOnly ? " Flow grid unavailable; showing sampled current arrows." : ""}${wavesFallback ? "" : updateNote}`, unavailable);
+              ? translate("NOAA wave data is temporarily unavailable. Showing the last available wave forecast. ")
+            : unavailable ? translate("{layer} unavailable for one or more lakes. ").replace("{layer}", label) : "";
+    const displayStatus = when
+      ? translate("Showing {source} for {when}.").replace("{source}", source).replace("{when}", when)
+      : translate("Showing {source}.").replace("{source}", source);
+    const sampledStatus = sampledOnly ? ` ${translate("Flow grid unavailable; showing sampled current arrows.")}` : "";
+    setGreatLakesStatus(`${availabilityNote}${displayStatus}${modelDepthNote(Number(depth), shownDepth)}${tooShallowNote(metadataModels)}${sampledStatus}${wavesFallback ? "" : updateNote}`, unavailable);
     greatLakesLoadedDataVersion = dataVersion;
     announceGreatLakesLayer(layer, payload.metadata || {}, temperaturePayload?.metadata || (layer === "temperature" ? payload.metadata : null));
   } catch (error) {
@@ -2379,13 +2393,13 @@ export function setup() {
     const label = button.querySelector("span") || button;
     const original = label.textContent;
     button.disabled = true;
-    label.textContent = "Loading…";
+    label.textContent = translate("Loading…");
     try {
       const profile = await window.noaaGreatLakesApi.profile({ forecastHour: greatLakesForecastHour(), latitude: button.dataset.glProfileLat, longitude: button.dataset.glProfileLon, models: greatLakesLoadedModelsKey, ...greatLakesTimeParams() });
       if (!profile.available) throw new Error("Profile unavailable");
       showWaterColumnDialog(profile);
       label.textContent = original;
-    } catch { label.textContent = "Profile unavailable"; }
+    } catch { label.textContent = translate("Profile unavailable"); }
     finally { button.disabled = false; }
   });
 

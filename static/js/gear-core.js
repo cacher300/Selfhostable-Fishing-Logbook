@@ -7,6 +7,7 @@ import { fishCount } from "./dashboard.js";
 import { getValue } from "./trip-editor.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { lureNameWithBaitType } from "./bait-lures.js";
+import { translate } from "./language.js";
 
 
 export function gearPhotos(item) {
@@ -129,7 +130,7 @@ export function mergeLineHistory(existingEntries = [], editedEntries = []) {
 export function lineSummary(line) {
   if (!line) return "";
   return [
-    [line.type, displayStoredMeasurement(line.weight, "fishWeight")].filter(Boolean).join(" "),
+    [translate(line.type), displayStoredMeasurement(line.weight, "fishWeight")].filter(Boolean).join(" "),
     [line.brand, line.name].filter(Boolean).join(" "),
     line.color
   ].filter(Boolean).join(" / ");
@@ -178,11 +179,11 @@ export function renderQueuedGearImage(type) {
   setHtml(container, pending ? html`
     ${isVideoMedia(pending)
       ? mediaMarkup(pending, "", { download: false })
-      : html`<button class="queued-gear-image-preview" type="button" data-open-queued-gear-preview="${type}" aria-label="Enlarge queued photo">
+      : html`<button class="queued-gear-image-preview" type="button" data-open-queued-gear-preview="${type}" aria-label="${translate("Enlarge queued photo")}">
           ${mediaMarkup(pending, "", { download: false })}
-          <span>Queued photo selected</span>
+          <span>${translate("Queued photo selected")}</span>
         </button>`}
-    ${isVideoMedia(pending) ? html`<span>Queued video selected</span>` : ""}
+    ${isVideoMedia(pending) ? html`<span>${translate("Queued video selected")}</span>` : ""}
   ` : html``);
 }
 
@@ -211,13 +212,13 @@ export function renderExistingGearPhotos(type, item = null, localFiles = []) {
   container.classList.toggle("hidden", !photos.length && !localPhotos.length);
   setHtml(container, html`
     ${photos.length ? html`
-      <div class="gear-editor-photos-heading">Current ${photos.length === 1 ? "photo" : "photos"}</div>
+      <div class="gear-editor-photos-heading">${translate(photos.length === 1 ? "Current photo" : "Current photos")}</div>
       <div class="gear-editor-photo-grid">
-        ${joinHtml(photos.map((photo, index) => html`<div class="gear-editor-photo">${mediaMarkup(photo, "", { download: false })}<button class="icon-button gear-editor-photo-remove" type="button" data-remove-gear-photo="${gearPhotoKey(photo, index)}" data-gear-photo-type="${type}" aria-label="Remove photo">×</button></div>`), "")}
+        ${joinHtml(photos.map((photo, index) => html`<div class="gear-editor-photo">${mediaMarkup(photo, "", { download: false })}<button class="icon-button gear-editor-photo-remove" type="button" data-remove-gear-photo="${gearPhotoKey(photo, index)}" data-gear-photo-type="${type}" aria-label="${translate("Remove photo")}">×</button></div>`), "")}
       </div>
     ` : ""}
     ${localPhotos.length ? html`
-      <div class="gear-editor-photos-heading">Selected ${localPhotos.length === 1 ? "upload" : "uploads"}</div>
+      <div class="gear-editor-photos-heading">${translate(localPhotos.length === 1 ? "Selected upload" : "Selected uploads")}</div>
       <div class="gear-editor-photo-grid">
         ${joinHtml(localPhotos.map((photo) => html`<div class="gear-editor-photo">${mediaMarkup(photo, "", { download: false })}</div>`), "")}
       </div>
@@ -268,9 +269,9 @@ export function openQueuedGearImagePreview(type) {
   const dialog = gearDialogForType(type);
   const lightboxHost = dialog?.open ? dialog : document.body;
   insertHtml(lightboxHost, "beforeend", html`
-    <div class="report-photo-lightbox queued-gear-photo-lightbox" role="dialog" aria-modal="true" aria-label="Queued gear photo">
-      <button type="button" class="report-photo-lightbox-close" data-close-report-photo aria-label="Close photo">×</button>
-      <img src="${source}" alt="Queued gear photo">
+    <div class="report-photo-lightbox queued-gear-photo-lightbox" role="dialog" aria-modal="true" aria-label="${translate("Queued gear photo")}">
+      <button type="button" class="report-photo-lightbox-close" data-close-report-photo aria-label="${translate("Close photo")}">×</button>
+      <img src="${source}" alt="${translate("Queued gear photo")}">
     </div>
   `);
   document.body.classList.add("report-photo-lightbox-open");

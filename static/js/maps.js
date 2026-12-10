@@ -13,6 +13,7 @@ import { fishingSpotRadiusText } from "./settings-locations.js";
 import { isPolygonSpot } from "./spot-geometry.js";
 import { ensureGreatLakesConditions, greatLakesLayerLabel } from "./great-lakes-conditions.js";
 import { pauseGreatLakesAnimation } from "./great-lakes-animation.js";
+import { translate } from "./language.js";
 import { positionLabel, profileActionHtml } from "./cards.js";
 import { addMeasureControl, isMeasuring } from "./measure.js";
 import { formatDate } from "./dashboard.js";
@@ -121,13 +122,13 @@ function setupMapPageBathymetryV2(map) {
     const max = formatMapUnitValue(400, "depth", "m");
     legend.querySelector("[data-depth-min]").textContent = min;
     legend.querySelector("[data-depth-max]").textContent = max;
-    legend.setAttribute("aria-label", `Depth scale from ${min} to ${max}`);
+    legend.setAttribute("aria-label", translate("Depth scale from {min} to {max}").replace("{min}", min).replace("{max}", max));
   };
   document.addEventListener("map-units-changed", updateLegend);
   const setStatus = (message, isError = false) => {
     const status = els.mapBathymetryV2Status;
     if (!status) return;
-    status.textContent = message;
+    status.textContent = translate(message);
     status.classList.toggle("is-error", isError);
   };
   const showFailure = () => setStatus("Depth contours could not load. Toggle depth contours to retry.", true);
@@ -158,7 +159,7 @@ function setupMapPageBathymetryV2(map) {
       if (request !== sequence) return;
       const current = L.tileLayer(url, {
         pane: "bathymetryPane", bounds, noWrap: true, maxNativeZoom: 19, maxZoom: 20,
-        keepBuffer: 3, updateWhenIdle: true, attribution: "Depth: NOAA NCEI"
+        keepBuffer: 3, updateWhenIdle: true, attribution: translate("Depth: NOAA NCEI")
       });
       layer = current;
       let tileFailed = false;
@@ -187,7 +188,7 @@ export function syncMapPageBathymetryOverlay(map) {
   if (!map) return;
   const setStatus = (message, isError = false) => {
     if (!els.mapBathymetryStatus) return;
-    els.mapBathymetryStatus.textContent = message;
+    els.mapBathymetryStatus.textContent = translate(message);
     els.mapBathymetryStatus.classList.toggle("is-error", isError);
   };
   const showV2 = savedMapBathymetryV2();
@@ -329,7 +330,7 @@ export function mapDirectionMarker(record, color, fillColor, popupHtml, popupOpt
     icon,
     bubblingMouseEvents: false,
     pane: "fishMarkers",
-    title: `${mapRecordTitle(record)} — trolling ${direction.label}`
+    title: `${mapRecordTitle(record)} — ${translate("Trolling {direction}").replace("{direction}", translate(direction.label))}`
   }).bindPopup(popupHtml, popupOptions);
 }
 
@@ -461,7 +462,7 @@ export function mapDepthPopupHtml(coordinates, payload = null, status = "loading
   const reading = offWater && !air ? "" : overlayHtml;
   const hasWaterColumnAction = String(reading).includes("data-gl-profile-lat");
   return html`<article class="gl-card${status === "loading" ? " is-loading" : ""}">
-    <header class="gl-card-head"><strong class="gl-card-title">${heading}</strong><span class="gl-card-sub">${positionLabel(coordinates.latitude, coordinates.longitude)}</span></header>
+    <header class="gl-card-head"><strong class="gl-card-title">${translate(heading)}</strong><span class="gl-card-sub">${positionLabel(coordinates.latitude, coordinates.longitude)}</span></header>
     ${reading}
     ${!offWater && !hasWaterColumnAction ? profileActionHtml(coordinates.latitude, coordinates.longitude) : ""}
   </article>`;
@@ -555,9 +556,9 @@ export function settleMapLayout(map) {
 }
 
 export function mapRecordTitle(record) {
-  if (record.type === "trip-photo") return record.media.caption || "Trip photo";
-  if (record.type === "trip-video") return record.media.caption || "Trip video";
-  return record.catchItem?.species || "Fish";
+  if (record.type === "trip-photo") return record.media.caption || translate("Trip photo");
+  if (record.type === "trip-video") return record.media.caption || translate("Trip video");
+  return record.catchItem?.species || translate("Fish");
 }
 
 export function mapRecordFilterOptions(records, options = {}) {
@@ -574,7 +575,7 @@ export function renderMapSpeciesFilter(records) {
   const options = mapRecordFilterOptions(records, { allLabel: "All species" });
   if (!options.includes(ui.activeMapSpecies)) ui.activeMapSpecies = "All species";
   setHtml(els.mapSpeciesFilter, joinHtml(options.map((option) => (
-    html`<option value="${option}" ${option === ui.activeMapSpecies ? "selected" : ""}>${option}</option>`
+    html`<option value="${option}" ${option === ui.activeMapSpecies ? "selected" : ""}>${translate(option)}</option>`
   )), ""));
   if (els.mapTripPhotosToggle) els.mapTripPhotosToggle.checked = ui.activeMapIncludeTripMedia;
 }
@@ -608,18 +609,18 @@ export function visibleMapSpots() {
 export function mapSpotPopupHtml(spot) {
   if (isPolygonSpot(spot)) return html`
     <div class="map-popup map-spot-popup">
-      <strong>${spot.name || "Fishing spot"}</strong>
-      <span>Polygon boundary</span>
+      <strong>${spot.name || translate("Fishing spot")}</strong>
+      <span>${translate("Polygon boundary")}</span>
       <small>${coordinateText(spot.coordinates)}</small>
     </div>
   `;
   const radius = Number(spot.radiusMeters);
   const radiusText = Number.isFinite(radius) && radius > 0
-    ? `${typeof fishingSpotRadiusText === "function" ? fishingSpotRadiusText(radius) : `${Math.round(radius)} m`} radius`
+    ? translate("{radius} radius").replace("{radius}", typeof fishingSpotRadiusText === "function" ? fishingSpotRadiusText(radius) : `${Math.round(radius)} m`)
     : "";
   return html`
     <div class="map-popup map-spot-popup">
-      <strong>${spot.name || "Fishing spot"}</strong>
+      <strong>${spot.name || translate("Fishing spot")}</strong>
       ${radiusText ? html`<span>${radiusText}</span>` : ""}
       <small>${coordinateText(spot.coordinates)}</small>
     </div>
@@ -657,7 +658,7 @@ export function addMapSpotMarker(layerGroup, spot) {
     fillOpacity: 1,
     weight: 3,
     pane: "spotMarkers",
-    title: spot.name || "Fishing spot"
+    title: spot.name || translate("Fishing spot")
   }).bindPopup(String(popupHtml)).addTo(layerGroup);
 }
 
@@ -670,7 +671,7 @@ export function renderMapSelect(select, records, getValue, allLabel, activeValue
   const values = sortedMapValues(records, getValue);
   const nextValue = [allLabel, ...values].includes(activeValue) ? activeValue : allLabel;
   setHtml(select, joinHtml([allLabel, ...values].map((value) => (
-    html`<option value="${value}" ${value === nextValue ? "selected" : ""}>${value}</option>`
+    html`<option value="${value}" ${value === nextValue ? "selected" : ""}>${translate(value)}</option>`
   )), ""));
   select.closest("label")?.classList.toggle("hidden", Boolean(options.hideWhenEmpty && !values.length));
   return nextValue;
@@ -700,7 +701,7 @@ export function renderMapYearFilter(records) {
   const options = mapYearFilterOptions(records);
   if (!options.includes(ui.activeMapYear)) ui.activeMapYear = "All years";
   setHtml(els.mapYearFilter, joinHtml(options.map((option) => (
-    html`<option value="${option}" ${option === ui.activeMapYear ? "selected" : ""}>${option}</option>`
+    html`<option value="${option}" ${option === ui.activeMapYear ? "selected" : ""}>${option === "All years" || option === "Unknown year" ? translate(option) : option}</option>`
   )), ""));
   els.mapYearFilter.disabled = ui.activeMapYearFilteringHidden;
   els.mapYearFilterControl?.classList.toggle("hidden", ui.activeMapYearFilteringHidden);
@@ -771,7 +772,8 @@ export function renderMapLegend(records, options = {}) {
 
 export function mapPopupHtml(record, options = {}) {
   const { trip, media } = record;
-  const title = [mapRecordTitle(record), trip.location].filter(Boolean).join(" at ");
+  const recordTitle = mapRecordTitle(record);
+  const title = trip.location ? translate("{record} at {location}").replace("{record}", recordTitle).replace("{location}", trip.location) : recordTitle;
   const fowValue = record.type === "catch" ? catchFowPopupValue(record.catchItem) : "";
   const sizeValue = record.type === "catch" ? catchSizePopupValue(record.catchItem) : "";
   const drifting = String(trip.method || "").trim().toLowerCase() === "drifting";
@@ -781,14 +783,14 @@ export function mapPopupHtml(record, options = {}) {
   const method = record.type === "catch" ? mapRecordMethod(record) : "";
   const layer = record.type === "catch" && options.showLayer ? greatLakesLayerLabel() : "";
   const detailRows = [
-    weatherFrontValue(trip) ? html`<div class="map-popup-detail"><span class="map-popup-label">Weather front</span><span class="map-popup-value">${weatherFrontLabel(weatherFrontValue(trip))}</span></div>` : "",
-    sizeValue ? html`<div class="map-popup-detail"><span class="map-popup-label">Size</span><span class="map-popup-value">${sizeValue}</span></div>` : "",
-    fowValue ? html`<div class="map-popup-detail"><span class="map-popup-label">FOW</span><span class="map-popup-value">${fowValue}</span></div>` : "",
-    method ? html`<div class="map-popup-detail"><span class="map-popup-label">Method</span><span class="map-popup-value">${method}</span></div>` : "",
-    direction ? html`<div class="map-popup-detail"><span class="map-popup-label">Direction</span><span class="map-popup-value">${direction}</span></div>` : "",
-    layer ? html`<div class="map-popup-detail"><span class="map-popup-label">Layer</span><span class="map-popup-value">${layer}</span></div>` : "",
-    assignedSpot ? html`<div class="map-popup-detail"><span class="map-popup-label">Spot</span><span class="map-popup-value">${assignedSpot}</span></div>` : "",
-    assignedDrift ? html`<div class="map-popup-detail"><span class="map-popup-label">Drift</span><span class="map-popup-value">${assignedDrift}</span></div>` : ""
+    weatherFrontValue(trip) ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Weather front")}</span><span class="map-popup-value">${weatherFrontLabel(weatherFrontValue(trip))}</span></div>` : "",
+    sizeValue ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Size")}</span><span class="map-popup-value">${sizeValue}</span></div>` : "",
+    fowValue ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("FOW")}</span><span class="map-popup-value">${fowValue}</span></div>` : "",
+    method ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Method")}</span><span class="map-popup-value">${translate(method)}</span></div>` : "",
+    direction ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Direction")}</span><span class="map-popup-value">${translate(direction)}</span></div>` : "",
+    layer ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Layer")}</span><span class="map-popup-value">${layer}</span></div>` : "",
+    assignedSpot ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Spot")}</span><span class="map-popup-value">${assignedSpot}</span></div>` : "",
+    assignedDrift ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Drift")}</span><span class="map-popup-value">${assignedDrift}</span></div>` : ""
   ].filter(Boolean);
   return html`
     <div class="map-popup map-record-popup" data-map-view-trip="${trip.id}" role="button" tabindex="0">
@@ -797,23 +799,23 @@ export function mapPopupHtml(record, options = {}) {
         <strong class="map-popup-title">${title}</strong>
         <span class="map-popup-date">${formatDate(trip.date)}</span>
       </div>
-      ${detailRows.length ? html`<div class="map-popup-details" aria-label="Map record details">${joinHtml(detailRows)}</div>` : ""}
-      <button class="map-popup-trip-link" type="button" data-view-trip="${trip.id}">View Trip</button>
+      ${detailRows.length ? html`<div class="map-popup-details" aria-label="${translate("Map record details")}">${joinHtml(detailRows)}</div>` : ""}
+      <button class="map-popup-trip-link" type="button" data-view-trip="${trip.id}">${translate("View Trip")}</button>
     </div>
   `;
 }
 
 export function renderMapYearLegend(records, options = {}) {
-  const legendItems = mapRecordFilterOptions(records, { allLabel: "All species", includeTripMedia: options.includeTripMedia }).slice(1);
+  const legendItems = mapRecordFilterOptions(records, { allLabel: translate("All species"), includeTripMedia: options.includeTripMedia }).slice(1);
   const years = options.showYearOutlines ? mapYearFilterOptions(records).slice(1) : [];
   if (!years.length && !legendItems.length) return "";
   return html`
     <div class="map-legend map-dual-legend">
-      ${legendItems.length ? html`<strong>Species</strong>${joinHtml(legendItems.map((name) => html`<span><i style="--pin-color:${name === "Trip Photos" ? "#2763a7" : name === "Trip Videos" ? "#9a5b00" : speciesColor(name)}"></i>${name}</span>`), "")}` : ""}
-      ${options.spotCount ? html`<strong>Layers</strong><span><i class="map-spot-key"></i>${`${options.spotCount} saved ${options.spotCount === 1 ? "spot" : "spots"}`}</span>` : ""}
-      ${options.driftCount ? html`<strong>Drifts</strong><span>${`${options.driftCount} visible ${options.driftCount === 1 ? "area" : "areas"}`}</span>` : ""}
-      ${years.length ? html`<strong>Year outline</strong>${joinHtml(years.map((year) => html`<span><i class="map-year-key" style="--pin-color:${mapYearColor(year)}"></i>${year}</span>`), "")}` : ""}
-      ${records.some(mapRecordTrollingDirection) ? html`<span class="map-direction-key"><i>↑</i>Trolling direction</span>` : ""}
+      ${legendItems.length ? html`<strong>${translate("Species")}</strong>${joinHtml(legendItems.map((name) => html`<span><i style="--pin-color:${name === "Trip Photos" ? "#2763a7" : name === "Trip Videos" ? "#9a5b00" : speciesColor(name)}"></i>${translate(name)}</span>`), "")}` : ""}
+      ${options.spotCount ? html`<strong>${translate("Layers")}</strong><span><i class="map-spot-key"></i>${translate("{count} saved {spots}").replace("{count}", String(options.spotCount)).replace("{spots}", translate(options.spotCount === 1 ? "spot" : "spots"))}</span>` : ""}
+      ${options.driftCount ? html`<strong>${translate("Drifts")}</strong><span>${translate("{count} visible {areas}").replace("{count}", String(options.driftCount)).replace("{areas}", translate(options.driftCount === 1 ? "area" : "areas"))}</span>` : ""}
+      ${years.length ? html`<strong>${translate("Year outline")}</strong>${joinHtml(years.map((year) => html`<span><i class="map-year-key" style="--pin-color:${mapYearColor(year)}"></i>${year}</span>`), "")}` : ""}
+      ${records.some(mapRecordTrollingDirection) ? html`<span class="map-direction-key"><i>↑</i>${translate("Trolling direction")}</span>` : ""}
     </div>
   `;
 }
@@ -872,7 +874,7 @@ export function setupMapPageDepthContours(map) {
 
   const setStatus = (message, isError = false) => {
     if (!status) return;
-    status.textContent = message;
+    status.textContent = translate(message);
     status.classList.toggle("is-error", isError);
   };
   const loadLayer = (lake, detail) => {
@@ -968,7 +970,7 @@ export function renderFishMap() {
   ));
   renderFishMapLegend(records, spots);
   if (!L) {
-    setHtml(els.fishMap, html`<div class="empty-state"><p>Map tiles are unavailable; saved coordinates can still be inspected from trip details.</p></div>`);
+    setHtml(els.fishMap, html`<div class="empty-state"><p>${translate("Map tiles are unavailable; saved coordinates can still be inspected from trip details.")}</p></div>`);
     return;
   }
 
@@ -1062,7 +1064,7 @@ export function renderTripSummaryMap(trip) {
   if (legend) setHtml(legend, renderMapLegend(records, { includeTripMedia: true }));
 
   if (!L) {
-    setHtml(mapNode, html`<div class="empty-state"><p>Map tiles are unavailable.</p></div>`);
+    setHtml(mapNode, html`<div class="empty-state"><p>${translate("Map tiles are unavailable.")}</p></div>`);
     return;
   }
 
@@ -1120,11 +1122,11 @@ export function renderCatchDetailLocationMap(trip, catchItem, catchIndex, scope 
   const legendNode = document.querySelector("#catchDetailLocationLegend");
   if (legendNode) setHtml(legendNode, renderMapYearLegend(records, { includeTripMedia: false }));
   if (!L) {
-    setHtml(mapNode, html`<div class="empty-state catch-detail-location-empty"><p>Map tiles are unavailable.</p></div>`);
+    setHtml(mapNode, html`<div class="empty-state catch-detail-location-empty"><p>${translate("Map tiles are unavailable.")}</p></div>`);
     return;
   }
   if (!records.length) {
-    setHtml(mapNode, html`<div class="empty-state catch-detail-location-empty"><p>No saved coordinates are available for these catches.</p></div>`);
+    setHtml(mapNode, html`<div class="empty-state catch-detail-location-empty"><p>${translate("No saved coordinates are available for these catches.")}</p></div>`);
     return;
   }
   ui.catchDetailMap = L.map(mapNode, seamlessMapOptions());

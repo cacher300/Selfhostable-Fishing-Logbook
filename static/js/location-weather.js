@@ -9,6 +9,7 @@ import { getValue, setValue } from "./trip-editor.js";
 import { updateTripField } from "./draft-binding.js";
 import { tripWaterTemperatureLocationAvailable, tripWaterTemperatureLookup, tripWaterTemperatureText } from "./trip-water-temperature.js";
 import { clarityLookupTime, isNiagaraRiver } from "./trip-water-clarity.js";
+import { translate } from "./language.js";
 
 export const weatherRequestCache = new Map();
 export const marineRequestCache = new Map();
@@ -107,7 +108,7 @@ export function marineWaveHeightPlaceholderText(weatherData) {
   if (marine?.marineDataAvailable && marine.waveHeightM !== null && marine.waveHeightM !== undefined) {
     return formatMarineWaveHeightM(marine.waveHeightM);
   }
-  return "Not available";
+  return translate("Not available");
 }
 
 export function updateMarineWaveHeightPlaceholder(weatherData) {
@@ -122,18 +123,18 @@ export function tripWaveHeightDisplay(trip, weatherData) {
   if (marine?.marineDataAvailable && marine.waveHeightM !== null && marine.waveHeightM !== undefined) {
     return formatMarineWaveHeightM(marine.waveHeightM);
   }
-  return "No marine data";
+  return translate("No marine data");
 }
 
 export function tripWaveChopDisplay(trip, weatherData) {
   const waveHeight = tripWaveHeightDisplay(trip, weatherData);
-  return chopLabelForWaveHeight(waveHeight);
+  return translate(chopLabelForWaveHeight(waveHeight));
 }
 
 export function formatWaveHeightChopLine(trip, weatherData) {
   const heightText = tripWaveHeightDisplay(trip, weatherData);
   const chopText = tripWaveChopDisplay(trip, weatherData);
-  return [heightText, chopText].filter(Boolean).join(" / ") || "Not logged";
+  return [heightText, chopText].filter(Boolean).join(" / ") || translate("Not logged");
 }
 
 export function resolveTripWaveSnapshot(trip) {
@@ -432,11 +433,11 @@ export function barometricTrendRate(records) {
 export function barometricTrendLabel(delta) {
   const value = Number(delta);
   if (!Number.isFinite(value)) return "";
-  if (value <= -3) return "falling fast";
-  if (value < -0.8) return "falling";
-  if (value >= 3) return "rising fast";
-  if (value > 0.8) return "rising";
-  return "steady";
+  if (value <= -3) return translate("falling fast");
+  if (value < -0.8) return translate("falling");
+  if (value >= 3) return translate("rising fast");
+  if (value > 0.8) return translate("rising");
+  return translate("steady");
 }
 
 export function marineRecords(bundle) {
@@ -505,8 +506,8 @@ export function windDirectionShift(records) {
 
 export function trendLabel(delta, unit, threshold = 1) {
   if (delta === null || delta === undefined) return "";
-  if (Math.abs(delta) < threshold) return `steady ${unit}`;
-  return `${delta > 0 ? "rising" : "falling"} ${unit}`;
+  if (Math.abs(delta) < threshold) return translate("steady {unit}").replace("{unit}", translate(unit));
+  return translate("{trend} {unit}").replace("{trend}", translate(delta > 0 ? "rising" : "falling")).replace("{unit}", translate(unit));
 }
 
 export function tripWeatherTrend(records) {
@@ -777,7 +778,7 @@ export function moonWindowForTime(time, sunMoon) {
 }
 
 export function setWeatherStatus(message) {
-  if (els.weatherFetchStatus) els.weatherFetchStatus.textContent = message;
+  if (els.weatherFetchStatus) els.weatherFetchStatus.textContent = translate(message);
 }
 
 export function weatherTagForCode(code) {
@@ -796,7 +797,7 @@ export function weatherTagForCode(code) {
 
 export function weatherCardConditionsLabel() {
   const time = formatDisplayTime(document.querySelector("#launchTime")?.value || "");
-  return time ? `Conditions at ${time}` : "Trip-window conditions";
+  return time ? translate("Conditions at {time}").replace("{time}", time) : translate("Trip-window conditions");
 }
 
 export function weatherCardLocationLabel(weatherData) {
@@ -805,18 +806,18 @@ export function weatherCardLocationLabel(weatherData) {
   return weatherData?.source?.name
     || (!["No area selected", ""].includes(launch) ? launch : "")
     || (!["Select location", ""].includes(location) ? location : "")
-    || "Select location";
+    || translate("Select location");
 }
 
 export function weatherCardWindText(summary) {
-  if (!Number.isFinite(Number(summary?.windSpeedMph))) return "Not available";
+  if (!Number.isFinite(Number(summary?.windSpeedMph))) return translate("Not available");
   const direction = windDirectionLabel(summary.windDirectionDegrees);
   const speed = formatUnitValue(summary.windSpeedMph, "windSpeed", "mph");
   return [direction, speed].filter(Boolean).join(" ");
 }
 
 export function setWeatherCardValue(element, value) {
-  if (element) element.textContent = value || "Not available";
+  if (element) element.textContent = value || translate("Not available");
 }
 
 export function renderWeatherSummary(weatherData = ui.activeTripWeatherData) {
@@ -973,14 +974,14 @@ export async function resyncTripWeather() {
   ui.activeTripWeatherKey = "";
   if (els.resyncWeatherButton) {
     els.resyncWeatherButton.disabled = true;
-    els.resyncWeatherButton.textContent = "Resyncing...";
+    els.resyncWeatherButton.textContent = translate("Resyncing...");
   }
   try {
     await refreshTripWeatherPreview(true);
   } finally {
     if (els.resyncWeatherButton) {
       els.resyncWeatherButton.disabled = false;
-      els.resyncWeatherButton.textContent = "Resync";
+      els.resyncWeatherButton.textContent = translate("Resync");
     }
   }
 }
@@ -1000,5 +1001,5 @@ export function weatherValue(value, suffix = "") {
 
 export function weatherValueWithTrend(value, ...trendParts) {
   const trends = trendParts.filter(Boolean);
-  return [value || "Not logged", ...trends].join(" / ");
+  return [value || translate("Not logged"), ...trends.map((trend) => translate(trend))].join(" / ");
 }

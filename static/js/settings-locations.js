@@ -9,6 +9,7 @@ import { selectedTripLocationCoordinates } from "./locations.js";
 import { runSettingsSave, settingsUi } from "./settings-core.js";
 import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
 import { trimNumber } from "./form-utils.js";
+import { translate } from "./language.js";
 
 
 export function privatePhotoLocations() {
@@ -146,31 +147,31 @@ export function renderFishingSpotSettings() {
           <button class="fishing-spot-summary" type="button" data-toggle-fishing-spot="${spot.id}" aria-expanded="${isExpanded}" aria-controls="${editorId}">
             <span class="fishing-spot-summary-copy">
               <strong class="fishing-spot-summary-name">${spot.name}</strong>
-              <span class="fishing-spot-summary-meta">${spot.lake || "Lake not set"} · ${count} ${count === 1 ? "catch" : "catches"} · ${fishingSpotRadiusText(spot.radiusMeters)}</span>
+              <span class="fishing-spot-summary-meta">${spot.lake || translate("Lake not set")} · ${count} ${translate(count === 1 ? "catch" : "catches")} · ${fishingSpotRadiusText(spot.radiusMeters)}</span>
             </span>
             <span class="fishing-spot-disclosure-icon" aria-hidden="true"></span>
           </button>
-          <button class="button secondary private-location-edit-pin" type="button" data-edit-fishing-spot-pin="${spot.id}" aria-label="Edit map pin for ${spot.name}">Edit pin</button>
-          <button class="button danger${isEditing ? "" : " hidden"}" type="button" data-delete-fishing-spot="${spot.id}">Delete</button>
+          <button class="button secondary private-location-edit-pin" type="button" data-edit-fishing-spot-pin="${spot.id}" aria-label="${translate("Edit map pin for {name}").replace("{name}", spot.name)}">${translate("Edit pin")}</button>
+          <button class="button danger${isEditing ? "" : " hidden"}" type="button" data-delete-fishing-spot="${spot.id}">${translate("Delete")}</button>
         </div>
         <div class="fishing-spot-editor${isExpanded ? "" : " hidden"}" id="${editorId}">
           <label class="settings-control">
-            <span>Spot name</span>
-            <input class="private-location-name fishing-spot-name" type="text" value="${spot.name}" data-settings-draft="fishingSpotsDraft" data-settings-bind="${draftIndex}.name" aria-label="Fishing spot name" />
+            <span>${translate("Spot name")}</span>
+            <input class="private-location-name fishing-spot-name" type="text" value="${spot.name}" data-settings-draft="fishingSpotsDraft" data-settings-bind="${draftIndex}.name" aria-label="${translate("Fishing spot name")}" />
           </label>
           <label class="settings-control fishing-spot-lake-control">
-            <span>Lake</span>
-            <input class="fishing-spot-lake" type="text" value="${spot.lake || ""}" data-settings-draft="fishingSpotsDraft" data-settings-bind="${draftIndex}.lake" aria-label="Lake for ${spot.name}" placeholder="Lake Ontario" />
+            <span>${translate("Lake")}</span>
+            <input class="fishing-spot-lake" type="text" value="${spot.lake || ""}" data-settings-draft="fishingSpotsDraft" data-settings-bind="${draftIndex}.lake" aria-label="${translate("Lake for {name}").replace("{name}", spot.name)}" placeholder="${translate("Lake Ontario")}" />
           </label>
-          <p class="fishing-spot-assignment-count">${count} assigned ${count === 1 ? "catch" : "catches"}</p>
+          <p class="fishing-spot-assignment-count">${translate("{count} assigned {catches}").replace("{count}", String(count)).replace("{catches}", translate(count === 1 ? "catch" : "catches"))}</p>
           <label class="settings-control private-location-radius-control">
-            <span>Radius <output class="private-location-radius-value fishing-spot-radius-value">${fishingSpotRadiusText(spot.radiusMeters)}</output></span>
-            <input class="private-location-radius fishing-spot-radius" type="range" min="${radiusConfig.min}" max="${radiusConfig.max}" step="${radiusConfig.step}" value="${fishingSpotRadiusDisplayValue(spot.radiusMeters)}" data-settings-draft="fishingSpotsDraft" data-settings-bind="${draftIndex}.radiusDisplay" aria-label="Fishing spot radius in ${radiusConfig.unit}" style="${fishingSpotRadiusStyle(spot.radiusMeters)}" />
+            <span>${translate("Radius")} <output class="private-location-radius-value fishing-spot-radius-value">${fishingSpotRadiusText(spot.radiusMeters)}</output></span>
+            <input class="private-location-radius fishing-spot-radius" type="range" min="${radiusConfig.min}" max="${radiusConfig.max}" step="${radiusConfig.step}" value="${fishingSpotRadiusDisplayValue(spot.radiusMeters)}" data-settings-draft="fishingSpotsDraft" data-settings-bind="${draftIndex}.radiusDisplay" aria-label="${translate("Fishing spot radius in {unit}").replace("{unit}", radiusConfig.unit)}" style="${fishingSpotRadiusStyle(spot.radiusMeters)}" />
           </label>
         </div>
       </article>
     `;
-  }), "") : html`<div class="empty-state compact-empty"><p>No fishing spots saved.</p><p>Add one, then place and size its circle on the map.</p></div>`);
+  }), "") : html`<div class="empty-state compact-empty"><p>${translate("No fishing spots saved.")}</p><p>${translate("Add one, then place and size its circle on the map.")}</p></div>`);
   ensureFishingSpotMap();
   renderFishingSpotMap();
 }
@@ -178,14 +179,14 @@ export function renderFishingSpotSettings() {
 export function updateFishingSpotSummary(card) {
   if (!card) return;
   const spotId = card.dataset.fishingSpotId;
-  const name = card.querySelector(".fishing-spot-name")?.value.trim() || "Spot";
-  const lake = card.querySelector(".fishing-spot-lake")?.value.trim() || "Lake not set";
+  const name = card.querySelector(".fishing-spot-name")?.value.trim() || translate("Spot");
+  const lake = card.querySelector(".fishing-spot-lake")?.value.trim() || translate("Lake not set");
   const count = fishingSpotCatchCount(spotId);
   const radius = card.querySelector(".fishing-spot-radius-value")?.textContent.trim() || "";
   const nameSummary = card.querySelector(".fishing-spot-summary-name");
   const metaSummary = card.querySelector(".fishing-spot-summary-meta");
   if (nameSummary) nameSummary.textContent = name;
-  if (metaSummary) metaSummary.textContent = `${lake} · ${count} ${count === 1 ? "catch" : "catches"} · ${radius}`;
+  if (metaSummary) metaSummary.textContent = `${lake} · ${translate("{count} fish catches").replace("{count}", String(count))} · ${radius}`;
 }
 
 export function ensureFishingSpotMap() {

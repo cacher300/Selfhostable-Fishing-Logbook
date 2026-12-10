@@ -1,4 +1,4 @@
-import { locale } from "./language.js";
+import { locale, translate } from "./language.js";
 
 const dateFormat = new Intl.DateTimeFormat(locale(), { month:"short", day:"numeric", year:"numeric" });
 const monthFormat = new Intl.DateTimeFormat(locale(), { month:"short" });
@@ -31,18 +31,18 @@ export function statsDateWindow({date = "all", from = "", to = ""}, today = new 
   let bounds = null, error = "";
   const label = datePresets.find(p => p.id === date)?.label || date;
   if (date === "custom") {
-    if (!from || !to) error = "Choose a start and end date.";
-    else if (!calendarDate(from) || !calendarDate(to)) error = "Choose valid calendar dates.";
-    else if (to < from) error = "End date must be on or after start date.";
+    if (!from || !to) error = translate("Choose a start and end date.");
+    else if (!calendarDate(from) || !calendarDate(to)) error = translate("Choose valid calendar dates.");
+    else if (to < from) error = translate("End date must be on or after start date.");
     else bounds = [from,to];
   } else if (/^\d{4}$/.test(date)) bounds = [`${date}-01-01`,`${date}-12-31`];
   else if (date === "season") bounds = [`${today.getFullYear()}-01-01`,dateKey(today)];
   else if (date === "30" || date === "90") bounds = [dateKey(addDays(today,1-Number(date))),dateKey(today)];
-  else if (date !== "all") error = "Choose an available date range.";
+  else if (date !== "all") error = translate("Choose an available date range.");
   return {bounds,error,label:date === "custom" && bounds ? rangeLabel(...bounds) : label};
 }
 
-const unitCount = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+const unitCount = (n, unit) => `${n} ${translate(n === 1 ? unit : `${unit}s`)}`;
 const levelOf = (value,max) => value > 0 ? Math.ceil(5*value/max) : 0;
 
 function includesLeapDay(bounds) {
@@ -77,7 +77,7 @@ function monthDayGrid(activity,mode,selectedMonth,bounds) {
 }
 
 export function monthDayDescription(cell) {
-  return `${cell.label}: ${cell.trips ? `${unitCount(cell.days,"day")} fished, ${unitCount(cell.trips,"trip")}, ${cell.fish} fish landed` : "no trip logged"}`;
+  return `${cell.label}: ${cell.trips ? `${unitCount(cell.days,"day")} ${translate("fished")}, ${unitCount(cell.trips,"trip")}, ${cell.fish} ${translate("fish landed")}` : translate("no trip logged")}`;
 }
 
 /** null means all history; without a scope, keep the original rolling 53-week calendar. */
@@ -98,17 +98,17 @@ export function buildActivityCalendar(trips, fishForTrip, {bounds, month, mode =
     activity.set(key,day);
   }
   const days = activity.size;
-  const summary = mode === "days" ? `${unitCount(days,"day")} fished` : mode === "trips" ? unitCount(tripCount,"trip") : `${fishCount} fish landed`;
+  const summary = mode === "days" ? `${unitCount(days,"day")} ${translate("fished")}` : mode === "trips" ? unitCount(tripCount,"trip") : `${fishCount} ${translate("fish landed")}`;
   const totals = {fishedDays:days,tripCount,fishCount,maxFish,mode,summary};
   const start = calendarDate(from), end = calendarDate(to);
   if (bounds === null || (bounds && Math.round((end-start)/86400000) > 365)) {
     const {rows,maxValue,dayCount} = monthDayGrid(activity,mode,selectedMonth,bounds);
-    const valueLabel = n => mode === "fish" ? `${n} fish` : unitCount(n,mode === "days" ? "day" : "trip");
-    const period = bounds === null ? "All time" : rangeLabel(from,to);
-    const legend = maxValue ? [valueLabel(0),valueLabel(maxValue)] : [tripCount ? "No fish landed in this selection" : "No trips in this selection"];
+    const valueLabel = n => mode === "fish" ? `${n} ${translate("Fish")}` : unitCount(n,mode === "days" ? "day" : "trip");
+    const period = bounds === null ? translate("All time") : rangeLabel(from,to);
+    const legend = maxValue ? [valueLabel(0),valueLabel(maxValue)] : [translate(tripCount ? "No fish landed in this selection" : "No trips in this selection")];
     return {...totals,layout:"month-day",rows,dayCount,maxValue,legend,period,
-      description:selectedMonth < 0 ? `${period} by month and day` : `${month} by day (${period})`,
-      hint:bounds === null ? "" : "Each cell combines the same month and day within the selected dates."};
+      description:selectedMonth < 0 ? `${period} ${translate("by month and day")}` : `${month} ${translate("by day")} (${period})`,
+      hint:bounds === null ? "" : translate("Each cell combines the same month and day within the selected dates.")};
   }
   const maxValue = mode === "days" ? 1 : mode === "trips" ? maxTrips : maxFish;
   const weeks = [], months = [];
@@ -128,13 +128,15 @@ export function buildActivityCalendar(trips, fishForTrip, {bounds, month, mode =
     }
     weeks.push(week);
   }
-  const legend = !weeks.length ? [`${month} is outside the selected date range.`]
-    : mode === "days" ? ["No trip","Fished"] : mode === "trips" ? ["0 trips",`${maxTrips} ${maxTrips === 1 ? "trip" : "trips"}`] : ["0 fish",`${maxFish} fish`];
+  const legend = !weeks.length ? [`${month} ${translate("is outside the selected date range.")}`]
+    : mode === "days" ? [translate("No trip"),translate("Fished")]
+      : mode === "trips" ? [`0 ${translate("trips")}`,`${maxTrips} ${translate(maxTrips === 1 ? "trip" : "trips")}`]
+        : [`0 ${translate("Fish")}`,`${maxFish} ${translate("Fish")}`];
   const period = rangeLabel(from,to);
   return {...totals,layout:"weekday",weeks,months,maxValue,legend,period,
-    description:bounds === undefined ? "Fishing activity over the last 12 months" : `${activityModes.find(m => m.id === mode).label}: ${period}`};
+    description:bounds === undefined ? translate("Fishing activity over the last 12 months") : `${translate(activityModes.find(m => m.id === mode).label)} : ${period}`};
 }
 
 export function activityDayDescription(day) {
-  return `${fullFormat.format(day.date)}: ${day.isFuture ? "upcoming" : !day.trips ? "no trip logged" : `${day.trips} ${day.trips === 1 ? "trip" : "trips"}, ${day.fish} fish landed`}`;
+  return `${fullFormat.format(day.date)} : ${day.isFuture ? translate("upcoming") : !day.trips ? translate("no trip logged") : `${day.trips} ${translate(day.trips === 1 ? "trip" : "trips")}, ${day.fish} ${translate("fish landed")}`}`;
 }

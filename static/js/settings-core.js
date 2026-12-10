@@ -3,6 +3,7 @@ import { protectedFetch } from "./app-config.js";
 import { convertUnitValue, currentChopRanges, explicitMeasurementUnit, unitPreference } from "./app-units.js";
 import { els } from "./app-elements.js";
 import { renderAll } from "./dashboard.js";
+import { translate } from "./language.js";
 
 export const settingsUi = {};
 
@@ -68,7 +69,7 @@ export async function runSettingsSave(work, errorMessage, options = {}) {
     settingsSavesInFlight -= 1;
     console.error(errorMessage, error);
     setSettingsSaveStatus("Save failed", "error");
-    if (!isAutosave) alert(error.message || errorMessage);
+    if (!isAutosave) alert(translate(error.message || errorMessage));
     throw error;
   }
 }
@@ -89,7 +90,7 @@ export function scheduleSettingsAutosave(saveAction, delay = 650) {
 }
 
 export function setDatabaseBackupStatus(message = "") {
-  if (els.databaseBackupStatus) els.databaseBackupStatus.textContent = message;
+  if (els.databaseBackupStatus) els.databaseBackupStatus.textContent = translate(message);
 }
 
 export async function exportArchive() {
@@ -100,7 +101,7 @@ export async function exportArchive() {
   button.setAttribute("aria-disabled", "true");
   button.classList.add("is-loading");
   button.setAttribute("aria-busy", "true");
-  setDatabaseBackupStatus("Preparing .logbook export... 0%");
+  setDatabaseBackupStatus(`${translate("Preparing .logbook export...")} 0%`);
   try {
     if (location.protocol === "file:") throw new Error("Archive export requires the app server to be running.");
     const response = await protectedFetch("/api/archive");
@@ -124,12 +125,12 @@ export async function exportArchive() {
         receivedBytes += value.byteLength;
         const percentage = Math.min(100, Math.floor((receivedBytes / totalBytes) * 100));
         if (percentage !== lastPercentage) {
-          setDatabaseBackupStatus(`Downloading .logbook export... ${percentage}%`);
+          setDatabaseBackupStatus(`${translate("Downloading .logbook export...")} ${percentage}%`);
           lastPercentage = percentage;
         }
       }
       archive = new Blob(chunks, { type: response.headers.get("content-type") || "application/zip" });
-      setDatabaseBackupStatus("Downloading .logbook export... 100%");
+      setDatabaseBackupStatus(`${translate("Downloading .logbook export...")} 100%`);
     }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(archive);
@@ -143,7 +144,7 @@ export async function exportArchive() {
   } catch (error) {
     console.error("Database export failed", error);
     setDatabaseBackupStatus(error.message || "Database export failed.");
-    alert(error.message || "Database export failed.");
+    alert(translate(error.message || "Database export failed."));
   } finally {
     databaseExportInProgress = false;
     button.disabled = false;
@@ -164,7 +165,7 @@ async function runArchiveImport(loadArchive) {
     button.setAttribute("aria-busy", "true");
   }
   try {
-    if (location.protocol === "file:") throw new Error("Archive import requires the app server to be running.");
+    if (location.protocol === "file:") throw new Error(translate("Archive import requires the app server to be running."));
     const archive = await loadArchive();
     if (!archive) return;
     setDatabaseBackupStatus("Importing database and media archive...");
@@ -182,7 +183,7 @@ async function runArchiveImport(loadArchive) {
   } catch (error) {
     console.error("Database import failed", error);
     setDatabaseBackupStatus(error.message || "Database import failed.");
-    alert(error.message || "Database import failed.");
+    alert(translate(error.message || "Database import failed."));
   } finally {
     databaseImportInProgress = false;
     for (const button of buttons) {
@@ -199,7 +200,7 @@ export async function importArchive(event) {
   const archive = input.files?.[0];
   input.value = "";
   if (!archive || databaseImportInProgress) return;
-  if (!confirm("Importing an archive replaces the current logbook data and uploaded media. Continue?")) return;
+  if (!confirm(translate("Importing an archive replaces the current logbook data and uploaded media. Continue?"))) return;
   return runArchiveImport(async () => archive);
 }
 
@@ -215,18 +216,18 @@ export async function importArchiveFromUrl(value) {
     const message = error instanceof Error && error.message.startsWith("Use a direct")
       ? error.message
       : "Enter a valid direct link to a logbook backup.";
-    alert(message);
+    alert(translate(message));
     return;
   }
 
-  if (!confirm("Importing an archive replaces the current logbook data and uploaded media. Continue?")) return;
+  if (!confirm(translate("Importing an archive replaces the current logbook data and uploaded media. Continue?"))) return;
   els.importArchiveUrlDialog?.close();
   const imported = await runArchiveImport(async () => {
     setDatabaseBackupStatus("Downloading logbook archive...");
     let response;
     try { response = await fetch(url.href, { credentials: url.origin === location.origin ? "same-origin" : "omit" }); }
     catch { throw new Error("Could not access this link. Use a direct URL whose host allows browser access."); }
-    if (!response.ok) throw new Error(`Could not download the archive (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(translate("Could not download the archive (HTTP {status}).").replace("{status}", String(response.status)));
     const archive = await response.blob();
     if (!archive.size) throw new Error("The URL returned an empty file.");
     return new File([archive], "fishing-logbook-import.logbook", { type: archive.type || "application/zip" });

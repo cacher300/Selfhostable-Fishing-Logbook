@@ -10,6 +10,7 @@ import { protectedFetch } from "./app-config.js";
 import { logbookRevision } from "./app-state.js";
 import { exclusive, replaceState } from "./store.js";
 import { renderAll } from "./dashboard.js";
+import { locale, language, translate, translateMetricLabel } from "./language.js";
 import QRCode from "qrcode";
 
 const POLL_MS = 1500;
@@ -56,25 +57,31 @@ async function syncRequest(url, { method = "GET", body } = {}) {
 
 function setSyncMessage(text = "", type = "") {
   if (!syncEls.status) return;
-  syncEls.status.textContent = text;
+  syncEls.status.textContent = translate(text);
   syncEls.status.dataset.type = type;
 }
 
 function formatWhen(value) {
   if (!value) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(locale());
 }
 
 function plural(count, noun) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+  const translated = language() === "fr" && noun === "item"
+    ? translate(count === 1 ? "item" : "items")
+    : language() === "fr" && noun === "file"
+      ? translate(count === 1 ? "file" : "files")
+      : `${noun}${count === 1 ? "" : "s"}`;
+  return `${count} ${translated}`;
 }
 
 export function syncPhaseText(activity) {
-  const label = PHASES[activity?.phase] || "Syncing";
+  const label = translate(PHASES[activity?.phase] || "Syncing");
   const total = Number(activity?.total);
   if (Number.isFinite(total) && total > 0) {
-    return `${label} (${Math.min(Number(activity.done || 0) + 1, total)} of ${total})…`;
+    const completed = Math.min(Number(activity.done || 0) + 1, total);
+    return language() === "fr" ? `${label} (${completed} sur ${total})…` : `${label} (${completed} of ${total})…`;
   }
   return `${label}…`;
 }
@@ -83,6 +90,16 @@ const PENDING_TEXT = "Some photos, videos or changes are still on their way betw
 
 export function syncResultText(result) {
   if (!result) return "";
+  if (language() === "fr") {
+    const parts = [];
+    if (result.pulled) parts.push("modifications reçues");
+    if (result.pushed) parts.push("modifications envoyées");
+    if (result.uploadedMedia) parts.push(`${result.uploadedMedia} ${result.uploadedMedia === 1 ? "fichier téléversé" : "fichiers téléversés"}`);
+    if (result.downloadedMedia) parts.push(`${result.downloadedMedia} ${result.downloadedMedia === 1 ? "fichier téléchargé" : "fichiers téléchargés"}`);
+    if (!parts.length) return result.pendingTransfers ? translate(PENDING_TEXT) : translate("Everything is up to date.");
+    const text = parts.join(", ");
+    return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${result.pendingTransfers ? ` ${translate(PENDING_TEXT)}` : ""}`;
+  }
   const parts = [];
   if (result.pulled) parts.push("received changes");
   if (result.pushed) parts.push("sent changes");
@@ -93,31 +110,108 @@ export function syncResultText(result) {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${result.pendingTransfers ? ` ${PENDING_TEXT}` : ""}`;
 }
 
+const syncRecordNouns = [
+  "Rod/reel combo", "Rod and reel", "Fishing spot", "Lost fish", "Setup line", "Queued item",
+  "Trolling spread", "Saved setup", "Line history", "Checklist", "Experiment", "Expedition",
+  "Waterbody", "Variant", "Launch", "Person", "Catch", "Drift", "Spot", "Lure", "Flasher", "Reel", "Rod", "Item"
+];
+
+function syncRecordText(value) {
+  const text = String(value || "");
+  const direct = translate(text);
+  if (direct !== text) return direct;
+  return syncRecordNouns.reduce((result, noun) => {
+    const localized = translate(noun);
+    if (localized === noun) return result;
+    const escaped = noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return result.replace(new RegExp(`(^|[›,]\\s*)${escaped}(?=\\s+“)`, "g"), (_match, prefix) => `${prefix}${localized}`);
+  }, text);
+}
+
+function syncFieldLabel(value) {
+  const label = String(value || "").replace(/_/g, " ").trim();
+  const sentenceCase = label ? label[0].toUpperCase() + label.slice(1).toLowerCase() : label;
+  const titleCase = label.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  for (const candidate of [label, sentenceCase, titleCase]) {
+    const localized = translateMetricLabel(candidate);
+    if (localized !== candidate) return localized;
+  }
+  return sentenceCase;
+}
+
+function syncChangeField(value) {
+  const separator = value.indexOf(": ");
+  if (separator < 0) return syncRecordText(value);
+  const rawLabel = value.slice(0, separator);
+  const rawValue = value.slice(separator + 2);
+  const label = rawLabel.toLowerCase() === "order"
+    ? translate("Order")
+    : rawLabel.split(" › ").map(syncFieldLabel).join(" › ");
+  const details = rawLabel.toLowerCase() === "order"
+    ? syncRecordText(rawValue)
+    : rawValue.split(" → ").map((item) => {
+      const trimmed = item.trim();
+      const localized = translate(trimmed);
+      return localized !== trimmed ? localized : trimmed;
+    }).join(" → ");
+  return `${label}: ${details}`;
+}
+
 function syncChangeText(change) {
-  if (change.action === "added") return `Added ${change.record}`;
-  if (change.action === "removed") return `Removed ${change.record}`;
-  if (change.action === "reordered") return `Reordered ${change.record}: ${(change.fields || []).join("; ")}`;
-  return `Updated ${change.record}: ${(change.fields || []).join("; ")}`;
+  const record = syncRecordText(change.record);
+  const fields = (change.fields || []).map(syncChangeField).join("; ");
+  if (change.action === "added") return `${translate("Added")} ${record}`;
+  if (change.action === "removed") return `${translate("Removed")} ${record}`;
+  if (change.action === "reordered") return `${translate("Reordered")} ${record}: ${fields}`;
+  return `${translate("Updated")} ${record}: ${fields}`;
+}
+
+function syncNoteText(value) {
+  const text = String(value || "");
+  const direct = translate(text);
+  if (direct !== text) return direct;
+  let match = text.match(/^Kept (.+) because other records still use it\.$/);
+  if (match) {
+    const record = match[1].replace(/^([a-z])/, (letter) => letter.toUpperCase());
+    return translate("Kept {record} because other records still use it.").replace("{record}", syncRecordText(record));
+  }
+  match = text.match(/^Renamed (.+) “([^”]*)” to “([^”]*)” because both devices used that name\.$/);
+  if (match) {
+    const record = match[1].replace(/^([a-z])/, (letter) => letter.toUpperCase());
+    return translate("Renamed {record} “{old}” to “{new}” because both devices used that name.")
+      .replace("{record}", translate(record)).replace("{old}", match[2]).replace("{new}", match[3]);
+  }
+  match = text.match(/^(\d+) more conflicting changes were resolved automatically but not listed\.$/);
+  if (match) return translate("{count} more conflicting changes were resolved automatically but not listed.").replace("{count}", match[1]);
+  match = text.match(/^(.+) is larger than (\d+) MB and was not synced\.$/);
+  if (match) return translate("{filename} is larger than {size} MB and was not synced.").replace("{filename}", match[1]).replace("{size}", match[2]);
+  match = text.match(/^(.+) was not synced: (.+)$/);
+  if (match) return translate("{filename} was not synced: {error}").replace("{filename}", match[1]).replace("{error}", translate(match[2]));
+  match = text.match(/^(.+) Photos and videos still to send: (\d+)\.$/);
+  if (match) return `${translate(match[1])} ${translate("Photos and videos still to send: {count}.").replace("{count}", match[2])}`;
+  match = text.match(/^(\d+) photo or video file\(s\) are not on the website right now\. They will download after a device that has them syncs\.$/);
+  if (match) return translate("{count} photo or video file(s) are not on the website right now. They will download after a device that has them syncs.").replace("{count}", match[1]);
+  return text;
 }
 
 function syncChangeGroup(title, changes) {
-  return html`<div><strong>${title} (${changes.length} entries)</strong>${changes.length
+  return html`<div><strong>${translate(title)} (${changes.length} ${translate(changes.length === 1 ? "entry" : "entries")})</strong>${changes.length
     ? html`<ul class="logbook-sync-change-list">${joinHtml(changes.map(change => html`<li>${syncChangeText(change)}</li>`))}</ul>`
-    : html`<p>No logbook changes.</p>`}</div>`;
+    : html`<p>${translate("No logbook changes.")}</p>`}</div>`;
 }
 
 function syncMediaGroup(title, count, files) {
-  return html`<div><strong>${title} (${count})</strong>${files?.length
+  return html`<div><strong>${translate(title)} (${count})</strong>${files?.length
     ? html`<ul class="logbook-sync-change-list">${joinHtml(files.map(file => html`<li>${file}</li>`))}</ul>`
-    : html`<p>${count ? "File names are unavailable for this sync." : "No files transferred."}</p>`}</div>`;
+    : html`<p>${translate(count ? "File names are unavailable for this sync." : "No files transferred.")}</p>`}</div>`;
 }
 
 function changeSummaryHtml(result) {
   if (!result) return "";
   const { sent = [], received = [] } = result.changeSummary || {};
   return html`<div class="logbook-sync-change-summary">
-    <strong>Latest sync change summary</strong>
-    ${result.waiting ? html`<p>Waiting for another device to share its latest copy. Any work completed before waiting is listed below.</p>` : !result.changeSummary ? html`<p>Detailed changes will appear after the next sync.</p>` : ""}
+    <strong>${translate("Latest sync change summary")}</strong>
+    ${result.waiting ? html`<p>${translate("Waiting for another device to share its latest copy. Any work completed before waiting is listed below.")}</p>` : !result.changeSummary ? html`<p>${translate("Detailed changes will appear after the next sync.")}</p>` : ""}
     ${syncMediaGroup("Photos/videos sent", Number(result.uploadedMedia || 0), result.uploadedFiles)}
     ${syncMediaGroup("Photos/videos received", Number(result.downloadedMedia || 0), result.downloadedFiles)}
     ${!result.changeSummary ? "" : syncChangeGroup("Sent to the shared logbook", sent)}
@@ -127,50 +221,51 @@ function changeSummaryHtml(result) {
 
 function joinNames(names) {
   if (names.length <= 1) return names[0] || "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(", ")} ${language() === "fr" ? "et" : "and"} ${names[names.length - 1]}`;
 }
 
 export function syncWaitingText(names) {
-  const who = names?.length ? joinNames(names) : "your other device";
+  const who = names?.length ? joinNames(names) : translate("your other device");
+  if (language() === "fr") return `En attente de la synchronisation de ${who}. Cliquez sur ${translate("Sync now")} sur ${who}, puis ici. Les modifications faites ici restent enregistrées et seront également synchronisées. Les modifications en ligne sont conservées environ un jour.`;
   return `Waiting for ${who} to sync first. Click Sync now on ${who}, then here. Changes here stay saved and will sync too. Online changes are kept for about a day.`;
 }
 
 export function conflictValueText(conflict, side) {
-  if (conflict[`${side}Deleted`]) return "Deleted";
-  if (conflict[`${side}TooLarge`]) return "Too large to show";
+  if (conflict[`${side}Deleted`]) return translate("Deleted");
+  if (conflict[`${side}TooLarge`]) return translate("Too large to show");
   const value = conflict[`${side}Value`];
-  if (value === null || value === undefined || value === "") return "Empty";
+  if (value === null || value === undefined || value === "") return translate("Empty");
   if (Array.isArray(value)) return plural(value.length, "item");
   if (typeof value === "object") {
     const name = ["title", "name", "species", "label"].map((key) => value[key]).find((item) => typeof item === "string" && item.trim());
-    return name ? `“${name.trim()}”` : "Changed record";
+    return name ? `“${name.trim()}”` : translate("Changed record");
   }
-  if (typeof value === "boolean") return value ? "On" : "Off";
+  if (typeof value === "boolean") return translate(value ? "On" : "Off");
   const text = String(value);
   return text.length > 120 ? `${text.slice(0, 117)}…` : text;
 }
 
 function summaryHtml(current) {
-  const rows = [html`<div><strong>Syncing as ${current.deviceName || "this computer"}</strong><span>${current.serverUrl || ""}</span></div>`];
+  const rows = [html`<div><strong>${translate("Syncing as")} ${current.deviceName || translate("this computer")}</strong><span>${current.serverUrl || ""}</span></div>`];
   if (current.running) {
     rows.push(html`<p class="logbook-sync-progress">${syncPhaseText(current.activity)}</p>`);
   } else if (current.lastError) {
     const when = formatWhen(current.lastAttemptAt);
-    rows.push(html`<p class="logbook-sync-error">${when ? `Sync failed ${when}: ` : "Sync failed: "}${current.lastError}</p>`);
+    rows.push(html`<p class="logbook-sync-error">${when ? `${translate("Sync failed")} ${when}: ` : `${translate("Sync failed")}: `}${translate(current.lastError)}</p>`);
     if (current.needsReconnect) {
-      rows.push(html`<p class="logbook-sync-error">This computer was removed from the synced logbook. Disconnect, then join again with a new pairing code.</p>`);
+      rows.push(html`<p class="logbook-sync-error">${translate("This computer was removed from the synced logbook. Disconnect, then join again with a new pairing code.")}</p>`);
     }
   } else if (current.waitingFor?.length) {
     rows.push(html`<p class="logbook-sync-waiting">${syncWaitingText(current.waitingFor)}</p>`);
-    rows.push(html`<p>If that device is lost, remove it under Devices, or choose Replace the synced logbook under Fix a sync problem to share this computer's copy instead.${current.lastSyncAt ? ` Last synced ${formatWhen(current.lastSyncAt)}.` : ""}</p>`);
+    rows.push(html`<p>${translate("If that device is lost, remove it under Devices, or choose Replace the synced logbook under Fix a sync problem to share this computer's copy instead.")}${current.lastSyncAt ? ` ${translate("Last synced")} ${formatWhen(current.lastSyncAt)}.` : ""}</p>`);
   } else if (current.lastSyncAt) {
-    rows.push(html`<p>Last synced ${formatWhen(current.lastSyncAt)}. ${syncResultText(current.lastResult)}</p>`);
+    rows.push(html`<p>${translate("Last synced")} ${formatWhen(current.lastSyncAt)}. ${syncResultText(current.lastResult)}</p>`);
   } else {
-    rows.push(html`<p>Not synced yet.</p>`);
+    rows.push(html`<p>${translate("Not synced yet.")}</p>`);
   }
   const messages = [...(current.warnings || []), ...(current.notes || [])];
   if (messages.length) {
-    rows.push(html`<ul class="logbook-sync-messages">${joinHtml(messages.map((message) => html`<li>${message}</li>`))}</ul>`);
+    rows.push(html`<ul class="logbook-sync-messages">${joinHtml(messages.map((message) => html`<li>${syncNoteText(message)}</li>`))}</ul>`);
   }
   rows.push(changeSummaryHtml(current.lastResult));
   return joinHtml(rows);
@@ -178,21 +273,23 @@ function summaryHtml(current) {
 
 function conflictHtml(conflict) {
   const keptLocal = conflict.kept === "local";
-  const otherDevice = conflict.remoteDevice || "Other device";
+  const otherDevice = conflict.remoteDevice || translate("Other device");
   const canSwitch = !conflict[`${keptLocal ? "remote" : "local"}TooLarge`];
   return html`
     <article class="logbook-sync-conflict">
       <div>
-        <strong>${conflict.label || "Logbook"}</strong>
-        <span>${CONFLICT_KINDS[conflict.kind] || "Changed on more than one device."}</span>
+        <strong>${syncRecordText(conflict.label || translate("Logbook"))}</strong>
+        <span>${translate(CONFLICT_KINDS[conflict.kind] || "Changed on more than one device.")}</span>
       </div>
       <dl>
-        <div><dt>This computer${keptLocal ? " (kept)" : ""}</dt><dd>${conflictValueText(conflict, "local")}</dd></div>
-        <div><dt>${otherDevice}${keptLocal ? "" : " (kept)"}</dt><dd>${conflictValueText(conflict, "remote")}</dd></div>
+        <div><dt>${translate("This computer")}${keptLocal ? ` (${translate("kept")})` : ""}</dt><dd>${conflictValueText(conflict, "local")}</dd></div>
+        <div><dt>${otherDevice}${keptLocal ? "" : ` (${translate("kept")})`}</dt><dd>${conflictValueText(conflict, "remote")}</dd></div>
       </dl>
       <div class="settings-row database-backup-actions">
-        <button class="button secondary" type="button" data-sync-dismiss="${conflict.id}">OK</button>
-        ${canSwitch ? html`<button class="button secondary" type="button" data-sync-resolve="${conflict.id}">${keptLocal ? `Use ${otherDevice}'s version` : "Use this computer's version"}</button>` : ""}
+        <button class="button secondary" type="button" data-sync-dismiss="${conflict.id}">${translate("OK")}</button>
+        ${canSwitch ? html`<button class="button secondary" type="button" data-sync-resolve="${conflict.id}">${language() === "fr"
+          ? keptLocal ? `Utiliser la version de ${otherDevice}` : "Utiliser la version de cet ordinateur"
+          : keptLocal ? `Use ${otherDevice}'s version` : "Use this computer's version"}</button>` : ""}
       </div>
     </article>
   `;
@@ -202,9 +299,9 @@ function conflictsHtml(conflicts) {
   if (!conflicts?.length) return "";
   return html`
     <div class="logbook-sync-conflicts-header">
-      <strong>${plural(conflicts.length, "change")} to review</strong>
-      <span>Choose the version you want to keep.</span>
-      ${conflicts.length > 1 ? html`<button class="button secondary" type="button" data-sync-dismiss-all>Accept all</button>` : ""}
+      <strong>${language() === "fr" ? `${conflicts.length} ${translate(conflicts.length === 1 ? "change" : "changes")} à vérifier` : `${plural(conflicts.length, "change")} to review`}</strong>
+      <span>${translate("Choose the version you want to keep.")}</span>
+      ${conflicts.length > 1 ? html`<button class="button secondary" type="button" data-sync-dismiss-all>${translate("Accept all")}</button>` : ""}
     </div>
     ${joinHtml([...conflicts].reverse().map(conflictHtml))}
   `;
@@ -212,22 +309,26 @@ function conflictsHtml(conflicts) {
 
 function devicesHtml(payload, actionsDisabled = false) {
   const devices = payload?.devices || [];
-  if (!devices.length) return html`<p>No devices.</p>`;
+  if (!devices.length) return html`<p>${translate("No devices.")}</p>`;
   const usage = payload.usage || {};
   const held = Number(usage.bytes || 0);
   const retention = Number(payload.retentionHours || 24);
-  const usageText = `The website only passes changes between your devices. ${held
-    ? `${(held / 1048576).toFixed(1)} MB is waiting there for devices that have not synced yet; it is deleted once they do, or after ${retention} hours.`
-    : "Nothing is waiting there right now."}`;
+  const usageText = language() === "fr"
+    ? `Le site ne fait que transmettre les modifications entre vos appareils. ${held
+      ? `${(held / 1048576).toFixed(1)} Mo attendent les appareils qui ne se sont pas encore synchronisés ; ces données sont supprimées après leur synchronisation ou au bout de ${retention} heures.`
+      : "Aucune donnée n’est en attente pour le moment."}`
+    : `The website only passes changes between your devices. ${held
+      ? `${(held / 1048576).toFixed(1)} MB is waiting there for devices that have not synced yet; it is deleted once they do, or after ${retention} hours.`
+      : "Nothing is waiting there right now."}`;
   return html`
     <ul>
       ${joinHtml(devices.map((device) => html`
         <li>
           <div>
-            <strong>${device.name}${device.current ? " (this computer)" : ""}</strong>
-            <span>${device.platform}${device.lastSeenAt ? ` · last seen ${formatWhen(device.lastSeenAt)}` : ""}${device.upToDate === false ? " · has not received the latest changes" : ""}</span>
+            <strong>${device.name}${device.current ? ` (${translate("this computer")})` : ""}</strong>
+            <span>${device.platform}${device.lastSeenAt ? ` · ${translate("last seen")} ${formatWhen(device.lastSeenAt)}` : ""}${device.upToDate === false ? ` · ${translate("has not received the latest changes")}` : ""}</span>
           </div>
-          ${device.current ? "" : html`<button class="button secondary" type="button" data-sync-remove-device="${device.id}" data-sync-device-name="${device.name}" ${actionsDisabled ? "disabled" : ""}>Remove</button>`}
+          ${device.current ? "" : html`<button class="button secondary" type="button" data-sync-remove-device="${device.id}" data-sync-device-name="${device.name}" ${actionsDisabled ? "disabled" : ""}>${translate("Remove")}</button>`}
         </li>
       `))}
     </ul>
@@ -253,23 +354,24 @@ function renderPairing() {
     return;
   }
   syncEls.pairing.hidden = false;
-  const expiryText = `Expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}.`;
+  const timeLeft = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
+  const expiryText = language() === "fr" ? `Expire dans ${timeLeft}.` : `Expires in ${timeLeft}.`;
   const existingExpiry = syncEls.pairing.querySelector("[data-pairing-expires]");
   if (syncEls.pairing.dataset.pairingCode === pairing.code && existingExpiry) {
     existingExpiry.textContent = expiryText;
     return;
   }
   setHtml(syncEls.pairing, html`
-    <p>On Mobile, tap Scan QR code. On Desktop, enter the code:</p>
+    <p>${translate("On Mobile, tap Scan QR code. On Desktop, enter the code:")}</p>
     <div class="logbook-sync-pairing-methods">
       <div class="logbook-sync-pairing-code">
-        <span>Pairing code</span>
-        <output class="logbook-sync-code" aria-label="Pairing code">${pairing.code}</output>
+        <span>${translate("Pairing code")}</span>
+        <output class="logbook-sync-code" aria-label="${translate("Pairing code")}">${pairing.code}</output>
       </div>
-      ${pairingQr ? html`<img class="logbook-sync-pairing-qr" src="${pairingQr}" alt="QR code for pairing code" />` : ""}
+      ${pairingQr ? html`<img class="logbook-sync-pairing-qr" src="${pairingQr}" alt="${translate("QR code for pairing code")}" />` : ""}
     </div>
-    <span><span data-pairing-expires>${expiryText}</span> Use it once.</span>
-    <span>After it joins, click Sync now here, then on the new device.</span>
+    <span><span data-pairing-expires>${expiryText}</span> ${translate("Use it once.")}</span>
+    <span>${translate("After it joins, click Sync now here, then on the new device.")}</span>
   `);
   syncEls.pairing.dataset.pairingCode = pairing.code;
 }
@@ -303,9 +405,13 @@ function renderAccount() {
   const signedIn = Boolean(accountStatus?.signedIn);
   const connected = Boolean(syncStatus?.connected);
   if (syncEls.accountStatus) {
-    syncEls.accountStatus.textContent = accountMessage || (signedIn
-      ? `Signed in${accountStatus.account?.username ? ` as ${accountStatus.account.username}` : ""}. Local logbook data stays here until you connect it.`
-      : accountStatus?.message || "Not signed in. Your local logbook remains available.");
+    syncEls.accountStatus.textContent = accountMessage
+      ? translate(accountMessage)
+      : signedIn
+        ? language() === "fr"
+          ? `Connecté${accountStatus.account?.username ? ` en tant que ${accountStatus.account.username}` : ""}. ${translate("Local logbook data stays here until you connect it.")}`
+          : `Signed in${accountStatus.account?.username ? ` as ${accountStatus.account.username}` : ""}. Local logbook data stays here until you connect it.`
+        : translate(accountStatus?.message || "Not signed in. Your local logbook remains available.");
   }
   if (syncEls.accountSignInButton) syncEls.accountSignInButton.hidden = signedIn;
   if (syncEls.accountSignOutButton) syncEls.accountSignOutButton.hidden = !signedIn;
@@ -315,9 +421,9 @@ function renderAccount() {
     syncEls.accountVerification.hidden = !accountFlow;
     if (accountFlow) {
       setHtml(syncEls.accountVerification, html`
-        <p>Open the Great Lakes Trolling sign-in page and approve this computer. The code expires in ${Math.max(0, Math.ceil((accountFlow.expiresAt - Date.now()) / 1000))} seconds.</p>
-        <p>Code: <strong>${accountFlow.userCode}</strong></p>
-        <a href="${accountFlow.verificationUrl}" target="_blank" rel="noopener noreferrer">Open sign-in page</a>
+        <p>${translate("Open the Great Lakes Trolling sign-in page and approve this computer. The code expires in")} ${Math.max(0, Math.ceil((accountFlow.expiresAt - Date.now()) / 1000))} ${translate("seconds.")}</p>
+        <p>${translate("Code:")} <strong>${accountFlow.userCode}</strong></p>
+        <a href="${accountFlow.verificationUrl}" target="_blank" rel="noopener noreferrer">${translate("Open sign-in page")}</a>
       `);
     }
   }
@@ -329,7 +435,7 @@ async function loadAccountStatus() {
     accountMessage = accountStatus.message || "";
   } catch (error) {
     accountStatus = { signedIn: false };
-    accountMessage = `Account status is unavailable: ${error.message}`;
+    accountMessage = language() === "fr" ? `État du compte indisponible : ${error.message}` : `Account status is unavailable: ${error.message}`;
   }
   render();
 }
@@ -338,7 +444,7 @@ async function pollAccountSignin() {
   if (!accountFlow) return;
   if (Date.now() >= accountFlow.expiresAt) {
     accountFlow = null;
-    accountMessage = "The sign-in request expired. Start again to sign in.";
+    accountMessage = translate("The sign-in request expired. Start again to sign in.");
     render();
     return;
   }
@@ -354,7 +460,9 @@ async function pollAccountSignin() {
     accountFlow = null;
     clearTimeout(accountPollTimer);
     accountStatus = { signedIn: true, account: result.account };
-    accountMessage = `Signed in${result.account?.username ? ` as ${result.account.username}` : ""}. No local logbook data was uploaded.`;
+    accountMessage = language() === "fr"
+      ? `Connecté${result.account?.username ? ` en tant que ${result.account.username}` : ""}. Aucune donnée du carnet local n’a été téléversée.`
+      : `Signed in${result.account?.username ? ` as ${result.account.username}` : ""}. No local logbook data was uploaded.`;
   } catch (error) {
     accountFlow = null;
     clearTimeout(accountPollTimer);
@@ -375,14 +483,14 @@ async function startAccountSignin() {
       interval: Number(flow.interval) || 5,
       expiresAt: Date.now() + Number(flow.expiresIn || 600) * 1000,
     };
-    accountMessage = "Waiting for approval in the sign-in page.";
+    accountMessage = translate("Waiting for approval in the sign-in page.");
     render();
     accountPollTimer = setTimeout(pollAccountSignin, accountFlow.interval * 1000);
   }, syncEls.accountSignInButton);
 }
 
 async function connectAccountLogbook() {
-  if (!confirm("Connect this computer's local logbook to the signed-in account? This may upload or merge records and photos. The sync relay is temporary storage, not a backup.")) return;
+  if (!confirm(translate("Connect this computer's local logbook to the signed-in account? This may upload or merge records and photos. The sync relay is temporary storage, not a backup."))) return;
   const strategy = document.querySelector("input[name='logbookSyncJoinStrategy']:checked")?.value || "merge";
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/connect", {
@@ -390,27 +498,27 @@ async function connectAccountLogbook() {
       body: { deviceName: deviceName(), strategy },
     });
     accountMessage = result.createdVault
-      ? "Account logbook created; this computer's local data is being uploaded."
-      : "Connected to the account logbook. Review the sync result before connecting other devices.";
+      ? translate("Account logbook created; this computer's local data is being uploaded.")
+      : translate("Connected to the account logbook. Review the sync result before connecting other devices.");
     await applyStatus(result);
   }, syncEls.accountConnectButton);
 }
 
 async function claimLegacyLogbook() {
-  if (!confirm("Assign this existing synced logbook to your account? This is permanent. Its revision and local data remain intact.")) return;
+  if (!confirm(translate("Assign this existing synced logbook to your account? This is permanent. Its revision and local data remain intact."))) return;
   await runAction(async () => {
     await syncRequest("/api/sync/account/claim", { method: "POST", body: {} });
-    accountMessage = "This synced logbook is now owned by your account.";
+    accountMessage = translate("This synced logbook is now owned by your account.");
     await loadStatus();
   }, syncEls.accountClaimButton);
 }
 
 async function signOutAccount() {
-  if (!confirm("Sign out and disconnect this computer from sync? Local logbook data will remain on this computer.")) return;
+  if (!confirm(translate("Sign out and disconnect this computer from sync? Local logbook data will remain on this computer."))) return;
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/logout", { method: "POST", body: {} });
     accountStatus = { signedIn: false };
-    accountMessage = result.warning || "Signed out. Local logbook data remains saved.";
+    accountMessage = translate(result.warning || "Signed out. Local logbook data remains saved.");
     await loadStatus();
     render();
   }, syncEls.accountSignOutButton);
@@ -486,7 +594,7 @@ function deviceName() {
 }
 
 async function createVault() {
-  if (!confirm("Start syncing this computer's local logbook and photos to the sync relay? The relay is temporary storage, not a backup.")) return;
+  if (!confirm(translate("Start syncing this computer's local logbook and photos to the sync relay? The relay is temporary storage, not a backup."))) return;
   await runAction(async () => {
     setSyncMessage("Creating your synced logbook…");
     await applyStatus(await syncRequest("/api/sync/create", { method: "POST", body: { deviceName: deviceName() } }));
@@ -503,8 +611,8 @@ async function joinVault() {
   }
   const strategy = document.querySelector("input[name='logbookSyncJoinStrategy']:checked")?.value || "merge";
   const prompt = strategy === "use-remote"
-    ? "Replace this computer's logbook with the synced logbook? Records only on this computer will be removed."
-    : "Merge this computer's local logbook with the synced logbook? Records and photos may be transferred.";
+    ? translate("Replace this computer's logbook with the synced logbook? Records only on this computer will be removed.")
+    : translate("Merge this computer's local logbook with the synced logbook? Records and photos may be transferred.");
   if (!confirm(prompt)) return;
   await runAction(async () => {
     setSyncMessage("Joining…");
@@ -537,17 +645,20 @@ async function showPairingCode() {
 
 async function loadDevices() {
   if (!syncEls.devices || !syncStatus?.connected) return;
-  setHtml(syncEls.devices, html`<p>Loading devices…</p>`);
+  setHtml(syncEls.devices, html`<p>${translate("Loading devices…")}</p>`);
   try {
     setHtml(syncEls.devices, devicesHtml(await syncRequest("/api/sync/devices"), Boolean(syncStatus?.running) || actionInProgress));
   } catch (error) {
-    setHtml(syncEls.devices, html`<p class="logbook-sync-error">${error.message}</p>`);
+    setHtml(syncEls.devices, html`<p class="logbook-sync-error">${translate(error.message)}</p>`);
   }
 }
 
 async function removeDevice(button) {
   const name = button.dataset.syncDeviceName || "this device";
-  if (!confirm(`Remove ${name} from the synced logbook? Its own copy of the logbook stays on it but stops syncing.`)) return;
+  const prompt = language() === "fr"
+    ? `Retirer ${name} du carnet synchronisé ? Sa copie du carnet restera sur cet appareil, mais ne sera plus synchronisée.`
+    : `Remove ${name} from the synced logbook? Its own copy of the logbook stays on it but stops syncing.`;
+  if (!confirm(prompt)) return;
   await runAction(async () => {
     await syncRequest(`/api/sync/devices/${encodeURIComponent(button.dataset.syncRemoveDevice)}`, { method: "DELETE" });
     await loadDevices();
@@ -555,7 +666,7 @@ async function removeDevice(button) {
 }
 
 async function disconnect() {
-  if (!confirm("Stop syncing this computer? Its logbook stays here, but changes will no longer sync.")) return;
+  if (!confirm(translate("Stop syncing this computer? Its logbook stays here, but changes will no longer sync."))) return;
   await runAction(async () => {
     const result = await syncRequest("/api/sync/disconnect", { method: "POST", body: {} });
     pairing = null;
@@ -569,8 +680,8 @@ async function disconnect() {
 
 async function replaceSide(strategy) {
   const message = strategy === "use-remote"
-    ? "Replace this computer's logbook with the synced logbook? Changes that exist only on this computer will be lost."
-    : "Replace the synced logbook with this computer's logbook? Changes that exist only on your other devices will be lost when they sync.";
+    ? translate("Replace this computer's logbook with the synced logbook? Changes that exist only on this computer will be lost.")
+    : translate("Replace the synced logbook with this computer's logbook? Changes that exist only on your other devices will be lost when they sync.");
   if (!confirm(message)) return;
   await runAction(() => startSync(strategy));
 }

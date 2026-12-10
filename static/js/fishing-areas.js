@@ -9,6 +9,7 @@ import { polygonArea, polygonSelfIntersects, polygonsOverlap } from "./drifts.js
 import { isPolygonSpot, spotAreasOverlap } from "./spot-geometry.js";
 import { detectWaterbody } from "./waterbody-detection.js";
 import { addSeamlessTileLayer, renderFishMap, seamlessMapOptions } from "./maps.js";
+import { language, translate } from "./language.js";
 import {
   fishingSpotRadiusDisplayValue, fishingSpotRadiusMeters, fishingSpotRadiusSliderConfig, fishingSpotRadiusText,
   privateLocationDefaultCoordinates, privateLocationRadiusDisplayValue, privateLocationRadiusMeters,
@@ -83,17 +84,17 @@ function savedTripPoints() {
     if (isUsableCoordinates(trip.coordinates)) {
       points.push({
         coordinates: trip.coordinates,
-        label: `${trip.date || "Trip"} · ${trip.title || trip.location || "Trip location"}`,
+        label: `${trip.date || translate("Trip")} · ${trip.title || trip.location || translate("Trip location")}`,
         kind: "trip"
       });
     }
     (trip.notePhotos || []).forEach((photo) => {
       if (!isUsableCoordinates(photo.coordinates)) return;
-      points.push({ coordinates: photo.coordinates, label: `${trip.date || "Trip"} · ${photo.caption || photo.filename || "Trip photo"}`, kind: "trip" });
+      points.push({ coordinates: photo.coordinates, label: `${trip.date || translate("Trip")} · ${photo.caption || photo.filename || translate("Trip photo")}`, kind: "trip" });
     });
     (trip.liveEvents || []).forEach((event) => {
       if (!isUsableCoordinates(event.coordinates)) return;
-      points.push({ coordinates: event.coordinates, label: `${trip.date || "Trip"} · ${event.title || "Trip event"}`, kind: "trip" });
+      points.push({ coordinates: event.coordinates, label: `${trip.date || translate("Trip")} · ${event.title || translate("Trip event")}`, kind: "trip" });
     });
     [
       ...(trip.catches || []).map((fish) => ({ fish, kind: "catch" })),
@@ -105,8 +106,8 @@ function savedTripPoints() {
       const photo = selectedPhoto || (fish.photos || []).find((item) => isUsableCoordinates(item.coordinates));
       const coordinates = [fish.manualCoordinates, fish.coordinates, photo?.coordinates].find(isUsableCoordinates);
       if (!coordinates) return;
-      const name = fish.species || fish.possibleSpecies || (fishKind === "lost" ? "Missed fish" : "Catch");
-      points.push({ coordinates, label: `${trip.date || "Trip"} · ${name}`, kind: fishKind });
+      const name = fish.species || fish.possibleSpecies || translate(fishKind === "lost" ? "Missed fish" : "Catch");
+      points.push({ coordinates, label: `${trip.date || translate("Trip")} · ${name}`, kind: fishKind });
     });
     return points;
   });
@@ -120,20 +121,20 @@ function renderList(type) {
   const records = [...list(type)].sort((a, b) => (a.id === selected[type] ? -1 : b.id === selected[type] ? 1 : a.name.localeCompare(b.name)))
     .filter((item) => `${item.name} ${item.lake || item.waterbody || ""}`.toLowerCase().includes(search));
   setHtml(host, records.length ? joinHtml(records.map((item) => {
-    const details = type === "home" ? [`${privateLocationRadiusText(item.radiusMeters)} radius`] : [item.lake || item.waterbody];
-    if (type === "spot") details.push(isPolygonSpot(item) ? "polygon boundary" : fishingSpotRadiusText(item.radiusMeters));
+    const details = type === "home" ? [`${privateLocationRadiusText(item.radiusMeters)} ${translate("radius")}`] : [item.lake || item.waterbody];
+    if (type === "spot") details.push(isPolygonSpot(item) ? translate("polygon boundary") : fishingSpotRadiusText(item.radiusMeters));
     if (type !== "home") {
       const count = assignmentCount(type, item.id);
-      details.push(`${count} fish catch${count === 1 ? "" : "es"}`);
+      details.push(`${count} ${translate(count === 1 ? "fish catch" : "fish catches")}`);
     }
     return html`
       <button type="button" class="fishing-area-row${item.id === selected[type] ? " is-selected" : ""}" data-open-fishing-area="${type}" data-area-id="${item.id}">
         <span class="fishing-area-row-name">${item.name}</span>
         <span class="fishing-area-row-meta">${details.filter(Boolean).join(" · ")}</span>
-        <span class="fishing-area-row-edit">Edit</span>
+        <span class="fishing-area-row-edit">${translate("Edit")}</span>
       </button>
     `;
-  }), "") : html`<p class="fishing-area-empty">${search ? "No matching areas." : area.empty}</p>`);
+  }), "") : html`<p class="fishing-area-empty">${translate(search ? "No matching areas." : area.empty)}</p>`);
 }
 
 export function renderFishingAreas({ fitMap = false } = {}) {
@@ -255,8 +256,8 @@ function renderVertices() {
   if (!host || !draft) return;
   setHtml(host, joinHtml(draft.polygon.map((_, index) => html`
     <div class="fishing-area-vertex">
-      <span>${kind === "spot" ? "Corner" : "Point"} ${index + 1}</span>
-      <button type="button" class="button secondary" data-remove-vertex="${index}" aria-label="Remove ${kind === "spot" ? "corner" : "point"} ${index + 1}">Remove</button>
+      <span>${translate(kind === "spot" ? "Corner" : "Point")} ${index + 1}</span>
+      <button type="button" class="button secondary" data-remove-vertex="${index}" aria-label="${translate("Remove")} ${translate(kind === "spot" ? "corner" : "point")} ${index + 1}">${translate("Remove")}</button>
     </div>
   `), ""));
 }
@@ -268,26 +269,26 @@ function renderFields() {
   const radius = kind === "spot" && isPolygonSpot(draft) ? null : radiusControl?.config();
   const savedWaterbodies = kind === "home" ? [] : [...new Set(locationNames())].sort((a, b) => a.localeCompare(b));
   setHtml(host, html`
-    <label><span>Name</span><input id="fishingAreaName" type="text" value="${draft.name}" required /></label>
+    <label><span>${translate("Name")}</span><input id="fishingAreaName" type="text" value="${draft.name}" required /></label>
     ${kind === "spot" ? html`
-      <label><span>Boundary shape</span><select id="fishingAreaBoundaryType"><option value="circle" ${isPolygonSpot(draft) ? "" : "selected"}>Radius circle</option><option value="polygon" ${isPolygonSpot(draft) ? "selected" : ""}>Polygon</option></select></label>
+      <label><span>${translate("Boundary shape")}</span><select id="fishingAreaBoundaryType"><option value="circle" ${isPolygonSpot(draft) ? "" : "selected"}>${translate("Radius circle")}</option><option value="polygon" ${isPolygonSpot(draft) ? "selected" : ""}>${translate("Polygon")}</option></select></label>
     ` : ""}
     ${kind === "home" ? "" : html`
       <div class="fishing-area-waterbody-controls">
-        <label><span>Waterbody</span><input id="fishingAreaWaterbody" type="text" value="${draft.lake || draft.waterbody || ""}" placeholder="Niagara River" /></label>
-        <select id="fishingAreaSavedWaterbody" aria-label="Saved waterbodies" ${savedWaterbodies.length ? "" : "disabled"}>
-          <option value="" disabled selected>${savedWaterbodies.length ? "Choose a saved waterbody" : "No saved waterbodies"}</option>
+        <label><span>${translate("Waterbody")}</span><input id="fishingAreaWaterbody" type="text" value="${draft.lake || draft.waterbody || ""}" placeholder="${translate("Niagara River")}" /></label>
+        <select id="fishingAreaSavedWaterbody" aria-label="${translate("Saved waterbodies")}" ${savedWaterbodies.length ? "" : "disabled"}>
+          <option value="" disabled selected>${translate(savedWaterbodies.length ? "Choose a saved waterbody" : "No saved waterbodies")}</option>
           ${joinHtml(savedWaterbodies.map(name => html`<option value="${name}">${name}</option>`), "")}
         </select>
       </div>
     `}
     ${radius ? html`
-      <label for="fishingAreaRadius"><span>Radius <output id="fishingAreaRadiusValue">${radiusControl.text(draft.radiusMeters)}</output></span><input id="fishingAreaRadius" type="range" min="${radius.min}" max="${radius.max}" step="${radius.step}" value="${radiusControl.display(draft.radiusMeters)}" /></label>
+      <label for="fishingAreaRadius"><span>${translate("Radius")} <output id="fishingAreaRadiusValue">${radiusControl.text(draft.radiusMeters)}</output></span><input id="fishingAreaRadius" type="range" min="${radius.min}" max="${radius.max}" step="${radius.step}" value="${radiusControl.display(draft.radiusMeters)}" /></label>
     ` : html`
-      <p class="fishing-area-hint">Numbered pins match the corner list. Tap to add corners or drag a pin to move it; both snap to nearby area corners. At least three corners are required.</p>
-      ${defaults.drifts.some(drift => drift.id === draft.id) ? html`<button type="button" class="button secondary" data-use-starter-boundary>Preview updated Niagara outline</button>` : ""}
+      <p class="fishing-area-hint">${translate("Numbered pins match the corner list. Tap to add corners or drag a pin to move it; both snap to nearby area corners. At least three corners are required.")}</p>
+      ${defaults.drifts.some(drift => drift.id === draft.id) ? html`<button type="button" class="button secondary" data-use-starter-boundary>${translate("Preview updated Niagara outline")}</button>` : ""}
       <div id="fishingAreaVertices" class="fishing-area-vertices"></div>
-      <div class="fishing-area-vertex-actions"><button type="button" class="button secondary" data-undo-vertex>Undo last point</button></div>
+      <div class="fishing-area-vertex-actions"><button type="button" class="button secondary" data-undo-vertex>${translate("Undo last point")}</button></div>
     `}
   `);
   if (kind === "drift" || (kind === "spot" && isPolygonSpot(draft))) renderVertices();
@@ -378,7 +379,7 @@ function draw() {
     if (vertices.length >= 3) L.polygon(vertices, { color: "#2389b8", fillOpacity: 0.19 }).addTo(layer);
     else if (vertices.length >= 2) L.polyline(vertices, { color: "#2389b8" }).addTo(layer);
     draft.polygon.forEach((vertex, index) => {
-      const label = `${kind === "spot" ? "Corner" : "Point"} ${index + 1}`;
+      const label = `${translate(kind === "spot" ? "Corner" : "Point")} ${index + 1}`;
       const icon = L.divIcon({
         className: "fishing-area-point-icon",
         html: html`<span class="fishing-area-point-number" aria-hidden="true">${index + 1}</span>`,
@@ -449,17 +450,17 @@ function openEditor(type, id = "") {
   const existing = list(type).find((item) => item.id === id);
   draft = existing ? structuredClone(existing) : newArea(type);
   waterbodyEdited = Boolean(draft.lake || draft.waterbody);
-  document.querySelector("#fishingAreaDialogTitle").textContent = `${existing ? "Edit" : "Add"} ${areaLists[type].title}`;
+  document.querySelector("#fishingAreaDialogTitle").textContent = `${translate(existing ? "Edit" : "Add")} ${translate(areaLists[type].title)}`;
   document.querySelector("#fishingAreaMessage").textContent = "";
   document.querySelector("[data-delete-fishing-area]").classList.toggle("hidden", !existing);
   const mapHint = document.querySelector("#fishingAreaMapHint");
   mapHint.textContent = type === "drift"
-    ? "Tap the map to add corners. Other drifts appear in gray; trip points are blue, catches are yellow, and missed fish are orange."
+    ? translate("Tap the map to add corners. Other drifts appear in gray; trip points are blue, catches are yellow, and missed fish are orange.")
     : type === "spot"
       ? isPolygonSpot(draft)
-        ? "Tap the map to add corners or drag a numbered pin. Other spot and drift boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange."
-        : "Tap the map or drag the pin. Other spot boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange."
-      : "Tap the map or drag the pin. With the map focused, pan with the arrow keys and press Enter to place the pin.";
+        ? translate("Tap the map to add corners or drag a numbered pin. Other spot and drift boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange.")
+        : translate("Tap the map or drag the pin. Other spot boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange.")
+      : translate("Tap the map or drag the pin. With the map focused, pan with the arrow keys and press Enter to place the pin.");
   mapHint.hidden = !mapHint.textContent;
   renderFields();
   updateWaterbody();
@@ -477,25 +478,25 @@ async function saveEditor() {
   if (!draft) return;
   const message = document.querySelector("#fishingAreaMessage");
   const name = String(draft.name || "").trim();
-  if (!name) { message.textContent = "Enter a name."; return; }
-  if (kind !== "home" && list(kind).some((item) => item.id !== draft.id && item.name.trim().toLowerCase() === name.toLowerCase())) { message.textContent = "That name is already used."; return; }
-  if (kind !== "drift" && !isUsableCoordinates(draft.coordinates)) { message.textContent = "Choose a valid pin location on the map."; return; }
+  if (!name) { message.textContent = translate("Enter a name."); return; }
+  if (kind !== "home" && list(kind).some((item) => item.id !== draft.id && item.name.trim().toLowerCase() === name.toLowerCase())) { message.textContent = translate("That name is already used."); return; }
+  if (kind !== "drift" && !isUsableCoordinates(draft.coordinates)) { message.textContent = translate("Choose a valid pin location on the map."); return; }
   const polygonMode = kind === "drift" || (kind === "spot" && isPolygonSpot(draft));
   if (polygonMode && !draft.polygon.every(isUsableCoordinates)) {
-    message.textContent = "Choose valid points on the map.";
+    message.textContent = translate("Choose valid points on the map.");
     return;
   }
-  if (kind === "drift" && (draft.polygon.length < 3 || polygonArea(draft.polygon) < 1e-10)) { message.textContent = "Draw at least three distinct points around an area."; return; }
-  if (kind === "drift" && polygonSelfIntersects(draft.polygon)) { message.textContent = "Drift corners cross each other. Adjust the corners so the area does not cross itself."; return; }
+  if (kind === "drift" && (draft.polygon.length < 3 || polygonArea(draft.polygon) < 1e-10)) { message.textContent = translate("Draw at least three distinct points around an area."); return; }
+  if (kind === "drift" && polygonSelfIntersects(draft.polygon)) { message.textContent = translate("Drift corners cross each other. Adjust the corners so the area does not cross itself."); return; }
   if (kind === "drift") {
     const conflict = (state.drifts || []).find((drift) => drift.id !== draft.id && polygonsOverlap(draft.polygon, drift.polygon || []));
-    if (conflict) { message.textContent = `This drift overlaps or touches “${conflict.name}”. Adjust its corners so drift areas do not overlap.`; return; }
+    if (conflict) { message.textContent = `${translate("This drift overlaps or touches")} “${conflict.name}”. ${translate("Adjust its corners so drift areas do not overlap.")}`; return; }
   }
   if (kind === "spot") {
-    if (isPolygonSpot(draft) && (draft.polygon.length < 3 || new Set(draft.polygon.map((vertex) => `${vertex.latitude},${vertex.longitude}`)).size !== draft.polygon.length || polygonArea(draft.polygon) < 1e-10)) { message.textContent = "Draw at least three distinct corners around the spot area."; return; }
-    if (isPolygonSpot(draft) && polygonSelfIntersects(draft.polygon)) { message.textContent = "Spot corners cross each other. Adjust the corners so the area does not cross itself."; return; }
+    if (isPolygonSpot(draft) && (draft.polygon.length < 3 || new Set(draft.polygon.map((vertex) => `${vertex.latitude},${vertex.longitude}`)).size !== draft.polygon.length || polygonArea(draft.polygon) < 1e-10)) { message.textContent = translate("Draw at least three distinct corners around the spot area."); return; }
+    if (isPolygonSpot(draft) && polygonSelfIntersects(draft.polygon)) { message.textContent = translate("Spot corners cross each other. Adjust the corners so the area does not cross itself."); return; }
     const conflict = (state.spots || []).find((spot) => spot.id !== draft.id && spotAreasOverlap(draft, spot));
-    if (conflict) { message.textContent = `This spot boundary overlaps or touches “${conflict.name}”. Adjust its corners, pin, or radius so spots do not overlap.`; return; }
+    if (conflict) { message.textContent = `${translate("This spot boundary overlaps or touches")} “${conflict.name}”. ${translate("Adjust its corners, pin, or radius so spots do not overlap.")}`; return; }
   }
   const type = kind;
   const current = draft;
@@ -516,7 +517,7 @@ async function saveEditor() {
     renderFishingAreas({ fitMap: type !== "home" });
     if (ui.fishMap) renderFishMap();
   } catch (error) {
-    if (draft === current) message.textContent = error.message || "Could not save this area.";
+    if (draft === current) message.textContent = translate(error.message || "Could not save this area.");
   }
 }
 
@@ -525,10 +526,15 @@ async function deleteEditor() {
   const type = kind;
   const current = draft;
   const count = type === "home" ? 0 : assignmentCount(type, draft.id);
-  const impact = type === "home" ? "" : type === "spot"
-    ? `${count ? ` ${count} assigned fish record${count === 1 ? "" : "s"} will be updated.` : ""} Catch and lost-fish records will be kept; automatic matches will be recalculated, and assignments to this deleted spot will return to automatic matching.`
-    : `${count ? ` ${count} assigned fish record${count === 1 ? "" : "s"} will be updated.` : ""} Catch and lost-fish records will be kept; automatic drift matches on drifting trips will be recalculated, and assignments to this deleted drift will return to automatic matching.`;
-  if (!confirm(`Delete “${draft.name}”?${impact}`)) return;
+  const impact = language() === "fr"
+    ? type === "home" ? "" : `${count ? `${count} enregistrement${count === 1 ? "" : "s"} de poisson associé${count === 1 ? "" : "s"} sera${count === 1 ? "" : "ont"} mis à jour. ` : ""}${type === "spot"
+      ? "Les captures et les poissons manqués seront conservés ; les associations automatiques seront recalculées et les attributions à ce poste supprimé reviendront à l’association automatique."
+      : "Les captures et les poissons manqués seront conservés ; les associations automatiques aux dérives des sorties en dérive seront recalculées et les attributions à cette dérive supprimée reviendront à l’association automatique."}`
+    : type === "home" ? "" : type === "spot"
+      ? `${count ? ` ${count} assigned fish record${count === 1 ? "" : "s"} will be updated.` : ""} Catch and lost-fish records will be kept; automatic matches will be recalculated, and assignments to this deleted spot will return to automatic matching.`
+      : `${count ? ` ${count} assigned fish record${count === 1 ? "" : "s"} will be updated.` : ""} Catch and lost-fish records will be kept; automatic drift matches on drifting trips will be recalculated, and assignments to this deleted drift will return to automatic matching.`;
+  const confirmation = language() === "fr" ? `Supprimer « ${draft.name} » ? ${impact}` : `Delete “${draft.name}”?${impact}`;
+  if (!confirm(confirmation)) return;
   try {
     await areaLists[type].save(list(type).filter(item => item.id !== current.id));
     selected[type] = "";
@@ -536,7 +542,7 @@ async function deleteEditor() {
     renderFishingAreas({ fitMap: type !== "home" });
     if (ui.fishMap) renderFishMap();
   } catch (error) {
-    if (draft === current) document.querySelector("#fishingAreaMessage").textContent = error.message || "Could not delete this area.";
+    if (draft === current) document.querySelector("#fishingAreaMessage").textContent = translate(error.message || "Could not delete this area.");
   }
 }
 
@@ -561,7 +567,7 @@ function bind() {
       draft.polygon = structuredClone(starter.polygon);
       renderVertices();
       ensureMap();
-      document.querySelector("#fishingAreaMessage").textContent = "Previewing the starter outline. Save area to keep it, or cancel to keep your saved boundary.";
+      document.querySelector("#fishingAreaMessage").textContent = translate("Previewing the starter outline. Save area to keep it, or cancel to keep your saved boundary.");
     }
     if (event.target.closest("[data-undo-vertex]") && draft?.polygon?.length) { draft.polygon.pop(); syncSpotPolygonAnchor(); renderVertices(); draw(); }
     const remove = event.target.closest("[data-remove-vertex]");
@@ -590,8 +596,8 @@ function bind() {
       renderFields();
       const mapHint = document.querySelector("#fishingAreaMapHint");
       mapHint.textContent = isPolygonSpot(draft)
-        ? "Tap the map to add corners or drag a numbered pin. Other spot and drift boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange."
-        : "Tap the map or drag the pin. Other spot boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange.";
+        ? translate("Tap the map to add corners or drag a numbered pin. Other spot and drift boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange.")
+        : translate("Tap the map or drag the pin. Other spot boundaries appear in gray; trip points are blue, catches are yellow, and missed fish are orange.");
       updateWaterbody();
       draw();
       return;

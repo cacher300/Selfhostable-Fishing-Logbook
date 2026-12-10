@@ -12,6 +12,7 @@ import { updateRowSummary, updateUnknownTimeField } from "./trip-rows.js";
 import { draftRecordForRow } from "./draft-binding.js";
 import { renderQueuedGearImage } from "./gear-core.js";
 import { displayPhotoTitle } from "./trip-summary.js";
+import { translate } from "./language.js";
 
 
 export function getExifAscii(view, offset, count) {
@@ -435,22 +436,22 @@ export async function addNotePhotos(event) {
     renderNotePhotos();
   } catch (error) {
     console.error("Could not add note photos.", error);
-    showTripFormMessage(error.message || "Those trip photos could not be uploaded.");
+    showTripFormMessage(translate(error.message || "Those trip photos could not be uploaded."));
   }
 }
 
 export function renderNotePhotos() {
   if (!ui.activeNotePhotos.length) {
-    setHtml(els.notePhotoGrid, html`<div class="empty-state"><p>No note photos attached.</p></div>`);
+    setHtml(els.notePhotoGrid, html`<div class="empty-state"><p>${translate("No note photos attached.")}</p></div>`);
     return;
   }
 
   setHtml(els.notePhotoGrid, joinHtml(ui.activeNotePhotos.map((photo) => html`
     <article class="note-photo-card" data-note-photo="${photo.id}">
       ${mediaMarkup(photo, "", { download: false })}
-      <button class="icon-button remove-note-photo" type="button" aria-label="Remove trip photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+      <button class="icon-button remove-note-photo" type="button" aria-label="${translate("Remove trip photo")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       <div class="note-photo-body">
-        <input class="note-photo-caption" type="text" value="${photo.caption || ""}" placeholder="Caption, like fishfinder, area, rig" />
+        <input class="note-photo-caption" type="text" value="${photo.caption || ""}" placeholder="${translate("Caption, like fishfinder, area, rig")}" />
       </div>
     </article>
   `), ""));
@@ -712,8 +713,8 @@ export function renderCatchPhotos(row) {
     <article class="catch-photo-card" data-catch-photo="${photo.id}">
       ${isVideoMedia(photo)
         ? mediaMarkup(photo, "", { download: false })
-        : html`<button class="catch-photo-open" type="button" data-catch-photo-open="${photo.id}" aria-label="Enlarge ${displayPhotoTitle(photo)}">${mediaMarkup(photo, "", { download: false })}</button>`}
-      <button class="icon-button remove-catch-photo" type="button" aria-label="Remove catch media"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+        : html`<button class="catch-photo-open" type="button" data-catch-photo-open="${photo.id}" aria-label="${translate("Enlarge")} ${displayPhotoTitle(photo)}">${mediaMarkup(photo, "", { download: false })}</button>`}
+      <button class="icon-button remove-catch-photo" type="button" aria-label="${translate("Remove catch media")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       ${isUsableCoordinates(photo.coordinates) ? html`
         ${taggedPhotos.length > 1 ? html`
           <label class="catch-photo-gps-choice">
@@ -723,10 +724,10 @@ export function renderCatchPhotos(row) {
               value="${photo.id}"
               ${selectedPhoto?.id === photo.id ? "checked" : ""}
             />
-            <span class="catch-photo-gps-copy">Use time and location${catchPhotoCaptureTimeMarkup(photo)}</span>
+            <span class="catch-photo-gps-copy">${translate("Use time and location")}${catchPhotoCaptureTimeMarkup(photo)}</span>
           </label>
-        ` : html`<span class="catch-photo-gps-label"><span>GPS tagged</span>${catchPhotoCaptureTimeMarkup(photo)}</span>`}
-      ` : html`<small>${photo.gpsIgnoredReason === "home" ? "Home location: GPS ignored" : "No GPS metadata"}</small>`}
+        ` : html`<span class="catch-photo-gps-label"><span>${translate("GPS tagged")}</span>${catchPhotoCaptureTimeMarkup(photo)}</span>`}
+      ` : html`<small>${translate(photo.gpsIgnoredReason === "home" ? "Home location: GPS ignored" : "No GPS metadata")}</small>`}
       <label class="catch-photo-hero-choice">
         <input
           type="radio"
@@ -734,7 +735,7 @@ export function renderCatchPhotos(row) {
           value="${photo.id}"
           ${heroPhoto?.id === photo.id ? "checked" : ""}
         />
-        <span>Hero photo</span>
+        <span>${translate("Hero photo")}</span>
       </label>
     </article>
   `), ""));
@@ -794,7 +795,7 @@ export function photoQueueMetadataMarkup(photo) {
   const time = photoQueueTimeText(photo);
   if (time !== "No capture time") metadata.push(time);
   if (!metadata.length) {
-    metadata.push(photo.gpsIgnoredReason === "home" ? "Location hidden for privacy" : "No capture metadata");
+    metadata.push(translate(photo.gpsIgnoredReason === "home" ? "Location hidden for privacy" : "No capture metadata"));
   }
   return joinHtml(metadata.map((value) => html`<span>${value}</span>`), "");
 }
@@ -805,9 +806,11 @@ let queueListed = false;
 
 function updatePhotoQueueCount() {
   const count = queuedPhotos.length;
-  els.photoQueueStatus.textContent = count === 1 ? "1 queued photo" : `${count} queued photos`;
+  els.photoQueueStatus.textContent = translate("{count} queued {photos}")
+    .replace("{count}", String(count))
+    .replace("{photos}", translate(count === 1 ? "photo" : "photos"));
   if (!count) {
-    setHtml(els.photoQueueGrid, html`<div class="empty-state"><p>No queued photos. Upload from your phone, then pick them here while logging.</p></div>`);
+    setHtml(els.photoQueueGrid, html`<div class="empty-state"><p>${translate("No queued photos. Upload from your phone, then pick them here while logging.")}</p></div>`);
   }
 }
 
@@ -816,13 +819,13 @@ function queuedPhotoCard(photo) {
     <article class="photo-queue-card" data-queue-photo="${photo.filename}" ${ui.activePhotoQueueTarget ? html`data-select-queued-photo="${photo.filename}" tabindex="0" role="button"` : ""}>
       <div class="photo-queue-image-wrap">
         ${mediaMarkup(photo, "", { download: false })}
-        <button class="icon-button photo-queue-remove" type="button" data-delete-queued-photo="${photo.filename}" aria-label="Remove queued photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+        <button class="icon-button photo-queue-remove" type="button" data-delete-queued-photo="${photo.filename}" aria-label="${translate("Remove queued photo")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       </div>
       <div class="photo-queue-metadata">
         ${photoQueueMetadataMarkup(photo)}
       </div>
       <div class="photo-queue-card-actions">
-        ${ui.activePhotoQueueTarget ? html`<button class="button primary" type="button" data-select-queued-photo="${photo.filename}">Use Photo</button>` : ""}
+        ${ui.activePhotoQueueTarget ? html`<button class="button primary" type="button" data-select-queued-photo="${photo.filename}">${translate("Use Photo")}</button>` : ""}
       </div>
     </article>
   `;
@@ -855,7 +858,7 @@ export async function openPhotoQueue(target = null) {
   els.photoQueueGrid.replaceChildren();
   const load = { removed: new Set() };
   queueLoad = load;
-  els.photoQueueStatus.textContent = "Loading queue…";
+  els.photoQueueStatus.textContent = translate("Loading queue…");
   if (!els.photoQueueInput.disabled) els.photoQueueUploadStatus.textContent = "";
   try {
     const photos = await loadPhotoQueue();
@@ -872,7 +875,7 @@ export async function openPhotoQueue(target = null) {
   } catch (error) {
     if (queueLoad !== load) return;
     console.error("Could not load photo queue.", error);
-    els.photoQueueStatus.textContent = "Could not load the queue. Close and reopen it to try again.";
+    els.photoQueueStatus.textContent = translate("Could not load the queue. Close and reopen it to try again.");
   } finally {
     if (queueLoad === load) queueLoad = null;
   }
@@ -904,7 +907,9 @@ export async function addPhotosToQueue(event) {
   let finished = 0;
   const failures = [];
   const showProgress = () => {
-    els.photoQueueUploadStatus.textContent = `Uploading to queue… ${finished} of ${files.length} processed`;
+    els.photoQueueUploadStatus.textContent = translate("Uploading to queue… {done} of {total} processed")
+      .replace("{done}", String(finished))
+      .replace("{total}", String(files.length));
   };
   showProgress();
   els.photoQueueUploadButton?.classList.add("is-loading");
@@ -931,9 +936,12 @@ export async function addPhotosToQueue(event) {
     if (failures.length) {
       const error = failures[0];
       const message = error instanceof TypeError || error instanceof SyntaxError
-        ? "Close and reopen the queue to check for these files before retrying."
-        : error.message || "Please try again.";
-      els.photoQueueUploadStatus.textContent = `${failures.length} of ${files.length} uploads could not be confirmed. ${message}`;
+        ? translate("Close and reopen the queue to check for these files before retrying.")
+        : translate(error.message || "Please try again.");
+      els.photoQueueUploadStatus.textContent = translate("{failed} of {total} uploads could not be confirmed. {message}")
+        .replace("{failed}", String(failures.length))
+        .replace("{total}", String(files.length))
+        .replace("{message}", message);
     } else {
       els.photoQueueUploadStatus.textContent = "";
     }

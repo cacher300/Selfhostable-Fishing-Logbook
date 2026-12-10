@@ -5,6 +5,7 @@ import { assignedExperimentIds, assignmentLabels, tripExperimentIds } from "./ex
 import { html, insertHtml, setHtml } from "./html.js";
 import { updateTripField } from "./draft-binding.js";
 import { markTripFormChanged } from "./trip-editor.js";
+import { translate } from "./language.js";
 
 export function renderTripExperimentPicker() {
   const choices = document.querySelector("#tripExperimentChoices");
@@ -16,12 +17,12 @@ export function renderTripExperimentPicker() {
     .filter(experiment => !experiment.archived || selected.has(experiment.id))
     .sort((first, second) => first.name.localeCompare(second.name));
   const names = experiments.filter(experiment => selected.has(experiment.id)).map(experiment => experiment.name);
-  document.querySelector("#tripExperimentSelection").textContent = names.join(", ") || "No experiments selected";
+  document.querySelector("#tripExperimentSelection").textContent = names.join(", ") || translate("No experiments selected");
   setHtml(choices, experiments.length ? html`${experiments.map(experiment =>
     html`<label><input type="checkbox" data-trip-experiment="${experiment.id}"
       ${selected.has(experiment.id) ? "checked" : ""} ${assigned.has(experiment.id) ? "disabled" : ""}>
-      <span>${experiment.name}${experiment.archived ? " (archived)" : ""}${assigned.has(experiment.id) ? " · assigned on setup" : ""}</span></label>`
-  )}` : html`<small>No experiments available. Use New to create one.</small>`);
+      <span>${experiment.name}${experiment.archived ? ` (${translate("archived")})` : ""}${assigned.has(experiment.id) ? ` · ${translate("assigned on setup")}` : ""}</span></label>`
+  )}` : html`<small>${translate("No experiments available. Use New to create one.")}</small>`);
   if (focusedId) {
     const checkbox = [...choices.querySelectorAll("[data-trip-experiment]")].find(item => item.dataset.tripExperiment === focusedId);
     if (checkbox && !checkbox.disabled) checkbox.focus();
@@ -41,7 +42,7 @@ export function renderTripSetupExperiments() {
 function showQuickCreateMessage(message = "") {
   const target = document.querySelector("#experimentQuickCreateMessage");
   if (!target) return;
-  target.textContent = message;
+  target.textContent = translate(message);
   target.classList.toggle("hidden", !message);
 }
 
@@ -53,7 +54,7 @@ export function setupExperimentQuickCreate() {
   form.dataset.bound = "true";
   const name = document.querySelector("#experimentQuickCreateName");
   const variants = document.querySelector("#experimentQuickCreateVariants");
-  const variantInput = index => html`<label><span>Variant ${index}</span><input type="text" ${index <= 2 ? "required" : ""} maxlength="80"></label>`;
+  const variantInput = index => html`<label><span>${translate("Variant")} ${index}</span><input type="text" ${index <= 2 ? "required" : ""} maxlength="80"></label>`;
   const picker = document.querySelector("#tripExperiment");
   picker?.addEventListener("toggle", () => {
     if (picker.open) renderTripExperimentPicker();
@@ -121,9 +122,9 @@ export function renderSetupExperiments(row, line, selected = new Set(tripExperim
   target.hidden = !experiments.length;
   setHtml(target, html`${experiments.map(experiment => {
     const assignment = assignments.find(item => item.experimentId === experiment.id);
-    return html`<fieldset><legend>${experiment.name}${experiment.archived ? " (archived)" : ""}</legend>
-      <label>Variant<select data-setup-experiment="${experiment.id}">
-        <option value="">Unassigned</option>
+    return html`<fieldset><legend>${experiment.name}${experiment.archived ? ` (${translate("archived")})` : ""}</legend>
+      <label>${translate("Variant")}<select data-setup-experiment="${experiment.id}">
+        <option value="">${translate("Unassigned")}</option>
         ${(experiment.variants || []).map(variant => html`<option value="${variant.id}" ${variant.id === assignment?.variantId ? "selected" : ""}>${variant.name}</option>`)}
       </select></label>
     </fieldset>`;

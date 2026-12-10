@@ -4,6 +4,7 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { friendlyTime, greatLakesDepthLabel, greatLakesDepthValueLabel, historyTimeLabel, waterTemperatureLabel } from "./great-lakes-conditions.js";
 import { convertUnitValue, mapUnitPreference as unitPreference } from "./app-units.js";
+import { translate } from "./language.js";
 
 const MODEL_LAKES = { LSOFS: "Lake Superior", LMHOFS: "Lakes Michigan and Huron", LEOFS: "Lake Erie", LOOFS: "Lake Ontario" };
 // Zoom presets in the display unit; only those shallower than the water are offered.
@@ -31,8 +32,8 @@ const toDisplayTemperature = (celsius) => Math.round(convertUnitValue(celsius, "
 // Saved profiles (a past hour) are the conditions as they were, not a forecast.
 function forecastTimeText(validTime, saved = false) {
   const when = saved ? historyTimeLabel(validTime) : friendlyTime(validTime);
-  const source = saved ? "Saved NOAA conditions" : "NOAA forecast";
-  return when ? `${source} for ${when}` : source;
+  const source = translate(saved ? "Saved NOAA conditions" : "NOAA forecast");
+  return when ? `${source} ${translate("for")} ${when}` : source;
 }
 
 // 1, 2, 2.5, or 5 × 10^n: a tick step that gives about `count` ticks.
@@ -89,11 +90,13 @@ export function depthRangeLabel(band) {
 // "11 ft thick"; a band thinner than the depth units read is "a thin layer".
 // Mixed water says so; water that cools gradually (the API's noThermocline "gradual") gets no note.
 export function noThermoclineLabel(profile) {
-  return profile?.noThermocline === "gradual" ? "" : "Mixed top to bottom";
+  return profile?.noThermocline === "gradual" ? "" : translate("Mixed top to bottom");
 }
 
 export function thicknessLabel(band) {
-  return band && toDisplayDepth(band.thickness) >= 1 ? `${greatLakesDepthValueLabel(band.thickness)} thick` : "a thin layer";
+  return band && toDisplayDepth(band.thickness) >= 1
+    ? translate("{thickness} thick").replace("{thickness}", greatLakesDepthValueLabel(band.thickness))
+    : translate("a thin layer");
 }
 
 export function automaticZoom(profile, unit = depthUnit()) {
@@ -114,10 +117,10 @@ function statsHtml(profile, values) {
   const surface = values[0];
   const band = thermoclineBand(profile.thermocline);
   const thermoclineCard = band
-    ? html`<div class="wc-stat"><span>Thermocline</span><strong>${greatLakesDepthLabel(band.top)}</strong><small>To ${greatLakesDepthLabel(band.bottom)} · ${thicknessLabel(band)}</small></div>`
-    : html`<div class="wc-stat"><span>Thermocline</span><strong>None</strong>${noThermoclineLabel(profile) ? html`<small>${noThermoclineLabel(profile)}</small>` : ""}</div>`;
+    ? html`<div class="wc-stat"><span>${translate("Thermocline")}</span><strong>${greatLakesDepthLabel(band.top)}</strong><small>${translate("To")} ${greatLakesDepthLabel(band.bottom)} · ${thicknessLabel(band)}</small></div>`
+    : html`<div class="wc-stat"><span>${translate("Thermocline")}</span><strong>${translate("None")}</strong>${noThermoclineLabel(profile) ? html`<small>${noThermoclineLabel(profile)}</small>` : ""}</div>`;
   return html`<div class="wc-stats">
-    <div class="wc-stat"><span>Surface</span><strong>${waterTemperatureLabel(surface.temperatureC)}</strong></div>
+    <div class="wc-stat"><span>${translate("Surface")}</span><strong>${waterTemperatureLabel(surface.temperatureC)}</strong></div>
     ${thermoclineCard}
   </div>`;
 }
@@ -128,30 +131,30 @@ function zoomHtml(values, zoom) {
   const presets = zoomOptions(maxDepth, unit);
   if (!presets.length) return "";
   const button = (value, label) => html`<button type="button" data-wc-zoom="${value}" aria-pressed="${zoom === value}">${label}</button>`;
-  return html`<div class="wc-zoom" role="group" aria-label="Depth shown">${button(0, "Whole column")}${joinHtml([...presets].reverse().map((preset) => button(preset, `Top ${preset} ${unit}`)), "")}</div>`;
+  return html`<div class="wc-zoom" role="group" aria-label="${translate("Depth shown")}">${button(0, translate("Whole column"))}${joinHtml([...presets].reverse().map((preset) => button(preset, translate("Top {depth} {unit}").replace("{depth}", String(preset)).replace("{unit}", unit))), "")}</div>`;
 }
 
 function tableHtml(values) {
-  return html`<details class="wc-table"><summary>All model levels (${values.length})</summary><table>
-    <thead><tr><th scope="col">Depth</th><th scope="col">Temperature</th></tr></thead>
+  return html`<details class="wc-table"><summary>${translate("All model levels ({count})").replace("{count}", String(values.length))}</summary><table>
+    <thead><tr><th scope="col">${translate("Depth")}</th><th scope="col">${translate("Temperature")}</th></tr></thead>
     <tbody>${joinHtml(values.map((item) => html`<tr><td>${greatLakesDepthLabel(item.depthMeters)}</td><td>${waterTemperatureLabel(item.temperatureC)}</td></tr>`), "")}</tbody>
   </table></details>`;
 }
 
 export function waterColumnDialogHtml(profile, zoom) {
   const values = sortedValues(profile);
-  const lake = MODEL_LAKES[profile.model];
+  const lake = translate(MODEL_LAKES[profile.model]);
   const subtitle = [forecastTimeText(profile.validTime, Boolean(profile.historyTime)), lake].filter(Boolean).join(" · ");
   return html`<dialog class="water-column-dialog" aria-labelledby="waterColumnTitle">
     <header class="wc-header">
-      <div><h3 id="waterColumnTitle">Water column</h3><p>${subtitle}</p></div>
-      <form method="dialog"><button class="icon-button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button></form>
+      <div><h3 id="waterColumnTitle">${translate("Water column")}</h3><p>${subtitle}</p></div>
+      <form method="dialog"><button class="icon-button" aria-label="${translate("Close")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button></form>
     </header>
     ${statsHtml(profile, values)}
     ${zoomHtml(values, zoom)}
-    <div class="wc-chart" data-wc-chart tabindex="0" role="img" aria-label="Water temperature by depth. Use the up and down arrow keys to read each model level."></div>
+    <div class="wc-chart" data-wc-chart tabindex="0" role="img" aria-label="${translate("Water temperature by depth. Use the up and down arrow keys to read each model level.")}"></div>
     ${tableHtml(values)}
-    <p class="wc-note">This is our best estimate of the thermocline’s location based on NOAA data, but it may not be accurate.</p>
+    <p class="wc-note">${translate("This is our best estimate of the thermocline’s location based on NOAA data, but it may not be accurate.")}</p>
   </dialog>`;
 }
 
@@ -189,7 +192,7 @@ export function waterColumnChartSvg(profile, zoom, width, height) {
   const y = (depthMeters) => plot.top + toDisplayDepth(depthMeters) / Math.max(maxDisplayDepth, 1e-9) * (plot.bottom - plot.top);
 
   const depthTicks = niceTicks(0, maxDisplayDepth, Math.max(4, Math.round((plot.bottom - plot.top) / 70)));
-  const depthTick = (display) => display === 0 ? "Surface" : `${Number(display.toFixed(1))} ${unit}`;
+  const depthTick = (display) => display === 0 ? translate("Surface") : `${Number(display.toFixed(1))} ${unit}`;
   const gridY = joinHtml(depthTicks.map((display) => {
     const meters = convertUnitValue(display, unit, "m");
     return html`<line class="wc-grid" x1="${plot.left}" x2="${plot.right}" y1="${y(meters)}" y2="${y(meters)}"/><text class="wc-axis" x="${plot.left - 8}" y="${y(meters) + 4}" text-anchor="end">${depthTick(display)}</text>`;
@@ -207,7 +210,7 @@ export function waterColumnChartSvg(profile, zoom, width, height) {
   // The band is shaded from its top to its bottom (cut at the zoom); the tag sits on the top line.
   const band = thermoclineBand(thermocline);
   const bandBottom = band ? Math.min(band.bottom, maxDepthMeters) : 0;
-  const tagText = band ? `Thermocline ${depthRangeLabel(band)}` : "";
+  const tagText = band ? translate("Thermocline {range}").replace("{range}", depthRangeLabel(band)) : "";
   const tagWidth = Math.round(tagText.length * 6.4 + 18);
   const thermoclineBandShade = band && band.top <= maxDepthMeters && bandBottom > band.top
     ? html`<rect class="wc-thermocline-band" x="${plot.left}" width="${plot.right - plot.left}" y="${y(band.top)}" height="${y(bandBottom) - y(band.top)}"/>`
@@ -219,7 +222,7 @@ export function waterColumnChartSvg(profile, zoom, width, height) {
 
   return html`<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" data-plot-left="${plot.left}" data-plot-right="${plot.right}" data-plot-top="${plot.top}" data-plot-bottom="${plot.bottom}" data-max-depth="${maxDepthMeters}" data-min-temp="${minTemp}" data-max-temp="${maxTemp}" data-uniform-temp="${uniform ? uniformTemp : ""}">
     ${thermoclineBandShade}${gridY}${gridX}${mixedLabel}
-    <text class="wc-axis wc-axis-title" x="${plot.left}" y="13">Temperature (°${tempUnit})</text>
+    <text class="wc-axis wc-axis-title" x="${plot.left}" y="13">${translate("Temperature")} (°${tempUnit})</text>
     <polyline class="wc-line" points="${linePoints.join(" ")}"/>
     ${dots}${thermoclineMarker}
     <g class="wc-cursor" visibility="hidden"><line class="wc-cursor-line" x1="${plot.left}" x2="${plot.right}"/><circle class="wc-cursor-dot" r="6"/></g>
@@ -261,7 +264,7 @@ function showReadout(dialog, depthMeters) {
   cursor.querySelector("circle").setAttribute("cx", cursorX);
   cursor.querySelector("circle").setAttribute("cy", cursorY);
   readout.hidden = false;
-  readout.textContent = `${waterTemperatureLabel(temperature)} at ${greatLakesDepthLabel(depth)}`;
+  readout.textContent = `${waterTemperatureLabel(temperature)} ${translate("at")} ${greatLakesDepthLabel(depth)}`;
   const rect = svg.getBoundingClientRect();
   const scale = rect.width / Number(svg.viewBox.baseVal.width || rect.width);
   readout.style.top = `${Math.max(0, cursorY * scale - 34)}px`;

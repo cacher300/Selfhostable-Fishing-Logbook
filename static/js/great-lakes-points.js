@@ -8,6 +8,7 @@ import {
   paletteColor, waterTemperatureLabel, waveChopLabel, waveDirectionText, waveHeightLabel
 } from "./great-lakes-conditions.js";
 import { directionIconHtml, readingHtml } from "./cards.js";
+import { locale, translate } from "./language.js";
 import { greatLakesAnimationActive } from "./great-lakes-animation.js";
 import {
   RIVERS_STORAGE_KEY, riverMarkerHtml, riverMarkerTitle, riverPopupHtml, riverSeriesHtml, riversStatusMessage
@@ -56,17 +57,19 @@ function toggle(name) {
 
 function setPointsStatus() {
   const node = document.querySelector("[data-gl-points-status]");
-  if (node) node.textContent = [stationsMessage, riversMessage, modelPointsMessage].filter(Boolean).join("\n");
+  if (node) node.textContent = [stationsMessage, riversMessage, modelPointsMessage].filter(Boolean).map(translate).join("\n");
 }
 
 export function relativeTimeLabel(isoTime, now = Date.now()) {
   const time = Date.parse(isoTime);
-  if (Number.isNaN(time)) return "at an unknown time";
+  if (Number.isNaN(time)) return translate("at an unknown time");
   const minutes = Math.max(0, Math.round((now - time) / 60000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return translate("just now");
+  if (minutes < 60) return translate("{count} min ago").replace("{count}", String(minutes));
   const hours = Math.floor(minutes / 60), remainder = minutes % 60;
-  return remainder ? `${hours} h ${remainder} min ago` : `${hours} h ago`;
+  return remainder
+    ? translate("{hours} h {minutes} min ago").replace("{hours}", String(hours)).replace("{minutes}", String(remainder))
+    : translate("{count} h ago").replace("{count}", String(hours));
 }
 
 export function shortTemperatureLabel(temperatureC) {
@@ -101,7 +104,7 @@ export function stationMarkerHtml(station, range) {
   const color = hasTemperature ? paletteColor((temperature - range.minC) / (range.maxC - range.minC), TEMPERATURE_COLOR_STOPS)
     : hasOtherData ? "rgb(217, 70, 239)" : "rgb(148, 163, 184)";
   return html`<span class="great-lakes-station${current ? " has-current" : ""}" style="--station-color: ${color}">
-    <i class="great-lakes-station-dot" aria-hidden="true"></i>${hasTemperature ? html`<b title="${isDepth ? "Water temperature at depth" : "Surface water temperature"}">${shortTemperatureLabel(temperature)}${isDepth ? "↓" : ""}</b>` : ""}${current ? html`<svg class="great-lakes-station-arrow" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${Math.round(current.directionDegrees)}deg)"><path d="M12 2.5 19 20.5 12 16.2 5 20.5Z"/></svg>` : ""}
+    <i class="great-lakes-station-dot" aria-hidden="true"></i>${hasTemperature ? html`<b title="${translate(isDepth ? "Water temperature at depth" : "Surface water temperature")}">${shortTemperatureLabel(temperature)}${isDepth ? "↓" : ""}</b>` : ""}${current ? html`<svg class="great-lakes-station-arrow" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${Math.round(current.directionDegrees)}deg)"><path d="M12 2.5 19 20.5 12 16.2 5 20.5Z"/></svg>` : ""}
   </span>`;
 }
 
@@ -113,40 +116,40 @@ export function stationPopupHtml(station, now = Date.now(), historyHtml = null) 
   const temperatureBlock = temperature ? readingHtml({
     label: "Water temperature",
     value: waterTemperatureLabel(temperature.temperatureC),
-    note: `Measured ${relativeTimeLabel(temperature.observedAt, now)}`
+    note: translate("Measured {age}").replace("{age}", relativeTimeLabel(temperature.observedAt, now))
   }) : "";
   const temperatureAtDepthBlock = temperatureAtDepth ? readingHtml({
     label: Number.isFinite(temperatureAtDepth.depthMeters)
       ? `Water temperature at ${currentProfileDepthLabel(temperatureAtDepth.depthMeters)}` : "Water temperature at depth",
     value: waterTemperatureLabel(temperatureAtDepth.temperatureC),
-    note: `${Number.isFinite(temperatureAtDepth.qualityFlag) ? `QARTOD ${temperatureAtDepth.qualityFlag} · ` : ""}Measured ${relativeTimeLabel(temperatureAtDepth.observedAt, now)}`
+    note: `${Number.isFinite(temperatureAtDepth.qualityFlag) ? `QARTOD ${temperatureAtDepth.qualityFlag} · ` : ""}${translate("Measured {age}").replace("{age}", relativeTimeLabel(temperatureAtDepth.observedAt, now))}`
   }) : "";
   const waves = station.waves;
   const waveDetails = waves ? [
-    Number.isFinite(waves.periodSeconds) ? `${Math.round(waves.periodSeconds)} s period` : "",
+    Number.isFinite(waves.periodSeconds) ? translate("{value} s period").replace("{value}", String(Math.round(waves.periodSeconds))) : "",
     Number.isFinite(waves.directionDegrees) ? waveDirectionText(waves.directionDegrees) : ""
   ].filter(Boolean).join(" · ") : "";
   const chop = waves ? waveChopLabel(waves.heightMeters) : "";
   const wavesBlock = waves ? readingHtml({
     label: chop ? `Waves · ${chop}` : "Waves",
     value: waveHeightLabel(waves.heightMeters),
-    note: `${waveDetails ? `${waveDetails} · ` : ""}Measured ${relativeTimeLabel(waves.observedAt, now)}`
+    note: `${waveDetails ? `${waveDetails} · ` : ""}${translate("Measured {age}").replace("{age}", relativeTimeLabel(waves.observedAt, now))}`
   }) : "";
   const currentRows = current ? joinHtml(current.values.map((value) => {
     const still = value.speedMetersPerSecond < 0.001;
-    const direction = still ? "Still" : `Toward ${currentDirectionLabel(value.directionDegrees)} · ${Math.round(value.directionDegrees) % 360}°`;
+    const direction = still ? translate("Still") : `${translate("Toward")} ${currentDirectionLabel(value.directionDegrees)} · ${Math.round(value.directionDegrees) % 360}°`;
     return html`<div role="listitem"><span>${currentProfileDepthLabel(value.depthMeters)}</span><strong>${currentSpeedLabel(value.speedMetersPerSecond)}</strong><span>${still ? "" : directionIconHtml(value.directionDegrees)}${direction}</span></div>`;
   }), "") : "";
   const currentBlock = current ? html`<section class="gl-reading">
-    <span class="gl-reading-label">Current by depth</span>
+    <span class="gl-reading-label">${translate("Current by depth")}</span>
     <div class="gl-current-table" role="list">${currentRows}</div>
-    <span class="gl-reading-note">Measured ${relativeTimeLabel(current.observedAt, now)}</span>
+    <span class="gl-reading-note">${translate("Measured {age}").replace("{age}", relativeTimeLabel(current.observedAt, now))}</span>
   </section>` : "";
   return html`<article class="gl-card">
     <header class="gl-card-head"><strong class="gl-card-title">${station.name}</strong><span class="gl-card-sub">${details}</span></header>
     ${temperatureBlock}${temperatureAtDepthBlock}${wavesBlock}${currentBlock}
-    <section class="gl-station-history" data-gl-station-history>${historyHtml || html`<span class="gl-reading-label">Past 90 days</span><p class="gl-reading-note">Loading saved readings…</p>`}</section>
-    <a class="gl-card-link" href="${station.url}" target="_blank" rel="noopener noreferrer">NOAA station page<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a>
+    <section class="gl-station-history" data-gl-station-history>${historyHtml || html`<span class="gl-reading-label">${translate("Past 90 days")}</span><p class="gl-reading-note">${translate("Loading saved readings…")}</p>`}</section>
+    <a class="gl-card-link" href="${station.url}" target="_blank" rel="noopener noreferrer">${translate("NOAA station page")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a>
   </article>`;
 }
 
@@ -186,7 +189,7 @@ function withoutExtremeOutliers(points) {
 }
 
 function shortDate(milliseconds) {
-  return new Date(milliseconds).toLocaleDateString([], { month: "short", day: "numeric" });
+  return new Date(milliseconds).toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
 // A small line chart of one station reading over the saved days; `points` are [milliseconds, value], oldest first.
@@ -219,9 +222,9 @@ export function stationSparklineHtml({ label, points, format, selected = null })
     <div class="gl-spark-detailed">
       <div class="gl-spark-y-axis" aria-hidden="true">${valueTicks.map((value) => html`<span>${format(value)}</span>`)}</div>
       <div class="gl-spark-plot">
-        <svg viewBox="0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}" preserveAspectRatio="none" role="img" aria-label="${label} from ${shortDate(first)} to ${shortDate(last)}: ${format(low)} to ${format(high)}">${grid}${marker}<path d="${path}"/></svg>
+        <svg viewBox="0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}" preserveAspectRatio="none" role="img" aria-label="${translate("{label} from {start} to {end}: {low} to {high}").replace("{label}", label).replace("{start}", shortDate(first)).replace("{end}", shortDate(last)).replace("{low}", format(low)).replace("{high}", format(high))}">${grid}${marker}<path d="${path}"/></svg>
         <div class="gl-spark-axis gl-spark-axis--detailed">${timeTicks.map((time) => html`<span>${shortDate(time)}</span>`)}</div>
-        <p class="gl-spark-range">Range: ${format(low)} – ${format(high)}</p>
+        <p class="gl-spark-range">${translate("Range: {low} – {high}").replace("{low}", format(low)).replace("{high}", format(high))}</p>
       </div>
     </div>
   </div>`;
@@ -241,7 +244,7 @@ export function stationHistoryHtml(history, selected = null) {
     depthGroups.get(key).points.push([entry[0] * 1000, entry[1]]);
   });
   const savedDepthCharts = [...depthGroups.values()].map(({ depth, points }) => stationSparklineHtml({
-    label: `Water temperature at depth${depth === null ? "" : ` · ${formatUnitValue(depth, "depth", "m", { decimals: 1 })}`}`,
+    label: `${translate("Water temperature at depth")}${depth === null ? "" : ` · ${formatUnitValue(depth, "depth", "m", { decimals: 1 })}`}`,
     points,
     format: (value) => waterTemperatureLabel(value),
     selected
@@ -255,17 +258,18 @@ export function stationHistoryHtml(history, selected = null) {
       : `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 })}${item.units ? ` ${item.units}` : ""}`;
     const depth = Number.isFinite(item.depthMeters)
       ? ` · ${formatUnitValue(item.depthMeters, "depth", "m", { decimals: 1 })}` : "";
-    return stationSparklineHtml({ label: `${item.label || item.variable || "Measured variable"}${depth}`, points, format, selected });
+    return stationSparklineHtml({ label: `${translate(item.label || item.variable || "Measured variable")}${depth}`, points, format, selected });
   }).filter((chart) => String(chart));
   const charts = [
-    ...(hasReportedWaterTemperature ? [] : [stationSparklineHtml({ label: "Water temperature", points: series(history?.temperature, (entry) => entry[1]), format: waterTemperatureLabel, selected })]),
-    stationSparklineHtml({ label: "Wave height", points: series(history?.waves, (entry) => entry[1]), format: waveHeightLabel, selected }),
-    stationSparklineHtml({ label: "Current (top reading)", points: series(history?.current, (entry) => entry[1]?.[1]), format: currentSpeedLabel, selected }),
+    ...(hasReportedWaterTemperature ? [] : [stationSparklineHtml({ label: translate("Water temperature"), points: series(history?.temperature, (entry) => entry[1]), format: waterTemperatureLabel, selected })]),
+    stationSparklineHtml({ label: translate("Wave height"), points: series(history?.waves, (entry) => entry[1]), format: waveHeightLabel, selected }),
+    stationSparklineHtml({ label: translate("Current (top reading)"), points: series(history?.current, (entry) => entry[1]?.[1]), format: currentSpeedLabel, selected }),
     ...savedDepthCharts,
     ...reportedCharts
   ].filter((chart) => String(chart));
-  if (!charts.length) return html`<span class="gl-reading-label">Past ${history?.days || 90} days</span><p class="gl-reading-note">Not enough saved readings yet.</p>`;
-  return html`<span class="gl-reading-label">Past ${history?.days || 90} days</span>${history?.seriesStatus?.partial ? html`<p class="gl-reading-note">Some source data could not be loaded; available measurements are shown.</p>` : ""}${charts}`;
+  const pastDays = translate("Past {days} days").replace("{days}", String(history?.days || 90));
+  if (!charts.length) return html`<span class="gl-reading-label">${pastDays}</span><p class="gl-reading-note">${translate("Not enough saved readings yet.")}</p>`;
+  return html`<span class="gl-reading-label">${pastDays}</span>${history?.seriesStatus?.partial ? html`<p class="gl-reading-note">${translate("Some source data could not be loaded; available measurements are shown.")}</p>` : ""}${charts}`;
 }
 
 // Saved readings per station, kept a few minutes: the popup's content is rebuilt from it when it opens.
@@ -276,7 +280,7 @@ function savedStationHistoryHtml(station) {
   const saved = stationHistories.get(station.id);
   if (!saved) return null;
   if ("error" in saved) {
-    return html`<span class="gl-reading-label">Past 90 days</span><p class="gl-reading-note">${saved.error === 404 ? "No saved readings for this station yet." : "Saved readings are unavailable right now."}</p>`;
+    return html`<span class="gl-reading-label">${translate("Past 90 days")}</span><p class="gl-reading-note">${translate(saved.error === 404 ? "No saved readings for this station yet." : "Saved readings are unavailable right now.")}</p>`;
   }
   return stationHistoryHtml(saved.history, greatLakesTimeParams().time ? greatLakesHistoryMs : null);
 }
@@ -340,10 +344,14 @@ function renderStations() {
   const withCurrents = stations.filter((station) => station.current).length;
   const past = stationsPayload.historyTime;
   stationsMessage = past
-    ? (stations.length ? `${stations.length} buoys with saved readings for ${historyTimeLabel(past)}${withCurrents ? `, ${withCurrents} with current meters` : ""}.` : `No saved buoy readings for ${historyTimeLabel(past)}.`)
+    ? (stations.length ? translate("{count} buoys with saved readings for {time}{currents}.")
+      .replace("{count}", String(stations.length)).replace("{time}", historyTimeLabel(past)).replace("{currents}", withCurrents ? translate(", {count} with current meters").replace("{count}", String(withCurrents)) : "")
+      : translate("No saved buoy readings for {time}.").replace("{time}", historyTimeLabel(past)))
     : stations.length
-      ? `${stations.length} buoys reporting${withCurrents ? `, ${withCurrents} with current meters` : ""}. Data last received at ${new Date(stationsLoadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
-      : "No buoys are reporting right now.";
+      ? translate("{count} buoys reporting{currents}. Data last received at {time}.")
+        .replace("{count}", String(stations.length)).replace("{currents}", withCurrents ? translate(", {count} with current meters").replace("{count}", String(withCurrents)) : "")
+        .replace("{time}", new Date(stationsLoadedAt).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }))
+      : translate("No buoys are reporting right now.");
   setPointsStatus();
 }
 
@@ -351,7 +359,7 @@ async function loadStations() {
   if (!toggle("stations")?.checked) return;
   stationsRequest?.abort();
   stationsRequest = new AbortController();
-  stationsMessage = "Loading NOAA buoys…";
+  stationsMessage = translate("Loading NOAA buoys…");
   setPointsStatus();
   try {
     stationsPayload = await window.noaaGreatLakesApi.observations({ signal: stationsRequest.signal, ...greatLakesTimeParams() });
@@ -359,7 +367,7 @@ async function loadStations() {
     renderStations();
   } catch (error) {
     if (error.name === "AbortError") return;
-    stationsMessage = "NOAA buoys are unavailable. Try again shortly.";
+    stationsMessage = translate("NOAA buoys are unavailable. Try again shortly.");
     setPointsStatus();
   }
 }
@@ -385,7 +393,7 @@ const RIVER_SERIES_MAX_AGE_MS = 15 * 60 * 1000;
 function savedRiverSeriesHtml(river) {
   const saved = riverSeries.get(river.id);
   if (!saved || saved.loading) return null;
-  if (saved.error) return html`<span class="gl-reading-label">Past 7 days</span><p class="gl-reading-note">The past week of readings is unavailable right now.</p>`;
+  if (saved.error) return html`<span class="gl-reading-label">${translate("Past 7 days")}</span><p class="gl-reading-note">${translate("The past week of readings is unavailable right now.")}</p>`;
   return riverSeriesHtml(saved.payload, stationSparklineHtml);
 }
 
@@ -430,7 +438,7 @@ async function loadRivers() {
   riversRequest?.abort();
   riversRequest = new AbortController();
   if (!riversPayload) {
-    riversMessage = "Loading river gauges…";
+    riversMessage = translate("Loading river gauges…");
     setPointsStatus();
   }
   try {
@@ -439,8 +447,8 @@ async function loadRivers() {
   } catch (error) {
     if (error.name === "AbortError") return;
     riversMessage = riversPayload
-      ? "River gauge readings could not be refreshed; showing the last ones loaded."
-      : "River gauge readings are unavailable right now.";
+      ? translate("River gauge readings could not be refreshed; showing the last ones loaded.")
+      : translate("River gauge readings are unavailable right now.");
     setPointsStatus();
   }
 }
@@ -479,14 +487,14 @@ async function loadModelPoints() {
   if (!map || !toggle("model-points")?.checked) return;
   const models = greatLakesModelsForView(map);
   if (!models.length) {
-    modelPointsMessage = "Move the map over a Great Lake to see model calculation points.";
+    modelPointsMessage = translate("Move the map over a Great Lake to see model calculation points.");
     setPointsStatus();
     return;
   }
   const kind = modelPointKind();
   const bounds = map.getBounds().pad(0.05);
   modelPointsRequest = new AbortController();
-  modelPointsMessage = "Loading model calculation points…";
+  modelPointsMessage = translate("Loading model calculation points…");
   setPointsStatus();
   try {
     const payload = await window.noaaGreatLakesApi.modelPoints({
@@ -494,9 +502,10 @@ async function loadModelPoints() {
       south: Math.max(-90, bounds.getSouth()).toFixed(4), west: Math.max(-180, bounds.getWest()).toFixed(4),
       north: Math.min(90, bounds.getNorth()).toFixed(4), east: Math.min(180, bounds.getEast()).toFixed(4)
     });
-    const label = MODEL_POINT_LABELS[kind];
+    const label = translate(MODEL_POINT_LABELS[kind]);
     if (payload.tooMany) {
-      modelPointsMessage = `Zoom in to see model points: ${payload.count.toLocaleString()} ${label} are in this view.`;
+      modelPointsMessage = translate("Zoom in to see model points: {count} {label} are in this view.")
+        .replace("{count}", payload.count.toLocaleString(locale())).replace("{label}", label);
     } else {
       const points = payload.points || [];
       for (let index = 0; index < points.length; index += 2) {
@@ -505,12 +514,12 @@ async function loadModelPoints() {
           color: "rgba(255, 255, 255, 0.92)", fillColor: "#0b1730", fillOpacity: 0.92
         }).addTo(modelPointsLayer);
       }
-      modelPointsMessage = `${payload.count.toLocaleString()} ${label} in view.`;
+      modelPointsMessage = translate("{count} {label} in view.").replace("{count}", payload.count.toLocaleString(locale())).replace("{label}", label);
     }
     setPointsStatus();
   } catch (error) {
     if (error.name === "AbortError") return;
-    modelPointsMessage = "NOAA model calculation points are unavailable. Try again shortly.";
+    modelPointsMessage = translate("NOAA model calculation points are unavailable. Try again shortly.");
     setPointsStatus();
   }
 }

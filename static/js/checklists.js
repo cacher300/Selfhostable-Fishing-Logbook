@@ -5,6 +5,7 @@ import { replaceChecklists } from "./actions.js";
 import { els } from "./app-elements.js";
 import { settingsUi } from "./settings-core.js";
 import { checklistDraftFromSettings, checklistsFromDraft } from "./settings-draft.js";
+import { language, translate } from "./language.js";
 
 
 export let checklistSaveTimer = null;
@@ -33,14 +34,14 @@ function uniqueChecklistName(name, checklists) {
 
 export function checklistItemMarkup(item = {}, checklistIndex = 0, itemIndex = 0, editing = false) {
   const label = editing
-    ? html`<input class="checklist-item-label" type="text" maxlength="120" value="${item.label || ""}" data-settings-draft="checklistsDraft" data-settings-bind="${checklistIndex}.items.${itemIndex}.label" placeholder="Checklist item" aria-label="Checklist item" />`
+    ? html`<input class="checklist-item-label" type="text" maxlength="120" value="${item.label || ""}" data-settings-draft="checklistsDraft" data-settings-bind="${checklistIndex}.items.${itemIndex}.label" placeholder="${translate("Checklist item")}" aria-label="${translate("Checklist item")}" />`
     : html`<span class="checklist-item-text">${item.label || ""}</span>`;
   return html`
     <li class="checklist-item" data-checklist-item-id="${item.id || createId()}">
-      ${editing ? html`<span class="checklist-drag-handle" aria-hidden="true" title="Drag to reorder">⠿</span>` : ""}
-      <input class="checklist-item-done" type="checkbox" ${item.done ? "checked" : ""} data-settings-draft="checklistsDraft" data-settings-bind="${checklistIndex}.items.${itemIndex}.done" aria-label="Mark checklist item complete" />
+      ${editing ? html`<span class="checklist-drag-handle" aria-hidden="true" title="${translate("Drag to reorder")}">⠿</span>` : ""}
+      <input class="checklist-item-done" type="checkbox" ${item.done ? "checked" : ""} data-settings-draft="checklistsDraft" data-settings-bind="${checklistIndex}.items.${itemIndex}.done" aria-label="${translate("Mark checklist item complete")}" />
       ${label}
-      ${editing ? html`<button class="icon-button" type="button" data-delete-checklist-item aria-label="Delete checklist item">×</button>` : ""}
+      ${editing ? html`<button class="icon-button" type="button" data-delete-checklist-item aria-label="${translate("Delete checklist item")}">×</button>` : ""}
     </li>
   `;
 }
@@ -50,18 +51,18 @@ export function checklistCardMarkup(checklist, index, total) {
   const done = checklist.items.filter((item) => item.done).length;
   const percent = checklist.items.length ? Math.round((done / checklist.items.length) * 100) : 0;
   const title = editing
-    ? html`<input class="checklist-name" type="text" maxlength="60" value="${checklist.name}" data-settings-draft="checklistsDraft" data-settings-bind="${index}.name" aria-label="Checklist name" />`
+    ? html`<input class="checklist-name" type="text" maxlength="60" value="${checklist.name}" data-settings-draft="checklistsDraft" data-settings-bind="${index}.name" aria-label="${translate("Checklist name")}" />`
     : html`<h4 class="checklist-name-display">${checklist.name}</h4>`;
   return html`
     <article class="checklist-card${editing ? " is-editing" : ""}" data-checklist-id="${checklist.id}">
       <header class="checklist-card-header">
-        ${editing ? html`<span class="checklist-drag-handle checklist-card-drag-handle" aria-hidden="true" title="Drag to reorder">⠿</span>` : ""}
+        ${editing ? html`<span class="checklist-drag-handle checklist-card-drag-handle" aria-hidden="true" title="${translate("Drag to reorder")}">⠿</span>` : ""}
         <div class="checklist-title-block">
           ${title}
-          <span class="checklist-progress-label">${done} of ${checklist.items.length} complete</span>
+          <span class="checklist-progress-label">${language() === "fr" ? `${done} sur ${checklist.items.length} terminés` : `${done} of ${checklist.items.length} complete`}</span>
         </div>
         <div class="checklist-card-actions">
-          <button class="icon-button checklist-edit-button" type="button" data-toggle-checklist-edit aria-pressed="${editing}" aria-label="${editing ? "Finish editing" : "Edit"} ${checklist.name}" title="${editing ? "Done" : "Edit checklist"}">
+          <button class="icon-button checklist-edit-button" type="button" data-toggle-checklist-edit aria-pressed="${editing}" aria-label="${translate(editing ? "Finish editing" : "Edit")} ${checklist.name}" title="${translate(editing ? "Done" : "Edit checklist")}">
             ${editing
               ? html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" /></svg>`
               : html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10.8 2.6 2.6 2.6M2.8 13.2l.8-3.1 7.1-7.1a1.8 1.8 0 0 1 2.6 2.6l-7.1 7.1-3.4.5Z" /></svg>`}
@@ -72,12 +73,12 @@ export function checklistCardMarkup(checklist, index, total) {
       <ul class="checklist-items">${joinHtml(checklist.items.map((item, itemIndex) => checklistItemMarkup(item, index, itemIndex, editing)))}</ul>
       <footer class="checklist-card-footer">
         ${editing ? html`
-          <button class="button secondary" type="button" data-add-checklist-item>Add Item</button>
-          <button class="button secondary" type="button" data-reset-checklist ${done ? "" : "disabled"}>Reset Checklist</button>
-          <button class="button secondary" type="button" data-duplicate-checklist>Duplicate</button>
-          <button class="button danger" type="button" data-delete-checklist>Delete</button>
+          <button class="button secondary" type="button" data-add-checklist-item>${translate("Add Item")}</button>
+          <button class="button secondary" type="button" data-reset-checklist ${done ? "" : "disabled"}>${translate("Reset Checklist")}</button>
+          <button class="button secondary" type="button" data-duplicate-checklist>${translate("Duplicate")}</button>
+          <button class="button danger" type="button" data-delete-checklist>${translate("Delete")}</button>
         ` : ""}
-        <span class="checklist-save-status" role="status" aria-live="polite">Saved</span>
+        <span class="checklist-save-status" role="status" aria-live="polite">${translate("Saved")}</span>
       </footer>
     </article>
   `;
@@ -105,7 +106,7 @@ export function checklistsFromDraftState() {
 export function setChecklistSaveStatus(card, message, stateName = "") {
   const status = card?.querySelector(".checklist-save-status");
   if (!status) return;
-  status.textContent = message;
+  status.textContent = translate(message);
   status.classList.toggle("is-saving", stateName === "saving");
   status.classList.toggle("is-error", stateName === "error");
 }
@@ -136,7 +137,7 @@ export function updateChecklistCardProgress(card) {
   const items = checklist?.items || [];
   const done = items.filter((item) => item.done).length;
   const percent = items.length ? Math.round((done / items.length) * 100) : 0;
-  card.querySelector(".checklist-progress-label").textContent = `${done} of ${items.length} complete`;
+  card.querySelector(".checklist-progress-label").textContent = language() === "fr" ? `${done} sur ${items.length} terminés` : `${done} of ${items.length} complete`;
   card.querySelector(".checklist-progress span").style.width = `${percent}%`;
   card.querySelector("[data-reset-checklist]").disabled = done === 0;
 }
@@ -201,7 +202,8 @@ export async function handleChecklistAction(event) {
     return;
   }
   if (event.target.closest("[data-delete-checklist]")) {
-    if (!confirm(`Delete ${checklist.name}?`)) return;
+    const deletePrompt = language() === "fr" ? `Supprimer « ${checklist.name} » ?` : `Delete ${checklist.name}?`;
+    if (!confirm(deletePrompt)) return;
     checklists.splice(checklistIndex, 1);
     await replaceChecklists(checklists);
     editingChecklistIds.delete(checklist.id);
@@ -209,7 +211,8 @@ export async function handleChecklistAction(event) {
     return;
   }
   if (event.target.closest("[data-reset-checklist]")) {
-    if (checklist.items.some((item) => item.done) && !confirm(`Reset all completed items in ${checklist.name}?`)) return;
+    const resetPrompt = language() === "fr" ? `Réinitialiser tous les éléments cochés de « ${checklist.name} » ?` : `Reset all completed items in ${checklist.name}?`;
+    if (checklist.items.some((item) => item.done) && !confirm(resetPrompt)) return;
     checklist.items.forEach((item) => { item.done = false; });
     settingsUi.checklistsDraft = checklists;
     await replaceChecklists(checklistsFromDraftState());
@@ -299,12 +302,12 @@ export function bindChecklistDragEvents() {
 }
 
 export function bindChecklistEvents() {
-  els.newChecklistButton?.addEventListener("click", () => createChecklist().catch((error) => alert(error.message || "The checklist could not be created.")));
-  els.emptyNewChecklistButton?.addEventListener("click", () => createChecklist().catch((error) => alert(error.message || "The checklist could not be created.")));
+  els.newChecklistButton?.addEventListener("click", () => createChecklist().catch((error) => alert(translate(error.message || "The checklist could not be created."))));
+  els.emptyNewChecklistButton?.addEventListener("click", () => createChecklist().catch((error) => alert(translate(error.message || "The checklist could not be created."))));
   els.checklistList?.addEventListener("click", (event) => {
     handleChecklistAction(event).catch((error) => {
       console.error("Checklist action failed.", error);
-      alert(error.message || "The checklist could not be updated.");
+      alert(translate(error.message || "The checklist could not be updated."));
     });
   });
   els.checklistList?.addEventListener("input", (event) => {

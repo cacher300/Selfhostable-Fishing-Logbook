@@ -24,6 +24,7 @@ import { mountBeadRigEditor, refreshBeadRigEditor } from "./bead-rig-editor.js";
 import { BEAD_RIG_FIELDS, beadRigPatch } from "./bead-rig.js";
 import { renderFloatRigFields } from "./float-rig.js";
 import { leaderStrengthInput, leaderStrengthLabel } from "./leader-strength.js";
+import { translate } from "./language.js";
 
 const catchFishingRequestIds = new WeakMap();
 
@@ -72,37 +73,40 @@ export function refreshCatchFishingConditions(row, tripOverride = null) {
   const catchItem = findDraftRecord(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset.catchId) || {};
   const coordinates = fishCoordinatesFromRow(row) || tripLocationCoordinates(trip);
   if (!isUsableCoordinates(coordinates)) {
-    speedInput.value = "No map pin";
-    directionInput.value = "No map pin";
-    speedInput.title = "Add a map pin to the catch or trip location to load current conditions.";
+    speedInput.value = translate("No map pin");
+    directionInput.value = translate("No map pin");
+    speedInput.title = translate("Add a map pin to the catch or trip location to load current conditions.");
     directionInput.title = speedInput.title;
     return;
   }
 
-  speedInput.value = "Loading…";
-  directionInput.value = "Loading…";
+  speedInput.value = translate("Loading…");
+  directionInput.value = translate("Loading…");
   loadSavedFishingConditions(trip, coordinates, catchItem).then((conditions) => {
     if (!row.isConnected || catchFishingRequestIds.get(row) !== requestId) return;
     const values = catchCurrentDisplayValues(conditions || {}, catchItem);
     speedInput.value = values.speed;
     directionInput.value = values.direction;
     const current = conditions?.currentProfile || {};
-    const sampleTime = current.historyTime || conditions?.time || "Saved NOAA sample";
+    const sampleTime = current.historyTime || conditions?.time || translate("Saved NOAA sample");
     const location = current.modelLocation;
     const hasModelLocation = typeof location?.latitude === "number" && Number.isFinite(location.latitude)
       && typeof location?.longitude === "number" && Number.isFinite(location.longitude);
     const hasSampleDistance = typeof current.sampleDistanceKm === "number" && Number.isFinite(current.sampleDistanceKm);
     const modelPoint = hasModelLocation
-      ? `Model cell ${location.latitude.toFixed(3)}, ${location.longitude.toFixed(3)}${hasSampleDistance ? ` (${current.sampleDistanceKm.toFixed(1)} km away)` : ""}`
+      ? translate("Model cell {latitude}, {longitude}{distance}")
+        .replace("{latitude}", location.latitude.toFixed(3))
+        .replace("{longitude}", location.longitude.toFixed(3))
+        .replace("{distance}", hasSampleDistance ? ` (${current.sampleDistanceKm.toFixed(1)} ${translate("km away")})` : "")
       : "";
-    const title = [values.note, modelPoint, sampleTime].filter(Boolean).join(" · ");
+    const title = [translate(values.note), modelPoint, sampleTime].filter(Boolean).join(" · ");
     speedInput.title = title;
     directionInput.title = title;
   }).catch(() => {
     if (!row.isConnected || catchFishingRequestIds.get(row) !== requestId) return;
-    speedInput.value = "Unavailable";
-    directionInput.value = "Unavailable";
-    speedInput.title = "No saved current reading was available for this catch time and location.";
+    speedInput.value = translate("Unavailable");
+    directionInput.value = translate("Unavailable");
+    speedInput.title = translate("No saved current reading was available for this catch time and location.");
     directionInput.title = speedInput.title;
   });
 }
@@ -125,7 +129,7 @@ export function populateCatchSpotSelect(row, catchItem = {}) {
   const automaticLabel = automaticName || "No spot match";
   setHtml(select, joinHtml([
     html`<option value="__automatic__">${automaticLabel}</option>`,
-    html`<option value="__none__">No spot</option>`,
+    html`<option value="__none__">${translate("No spot")}</option>`,
     ...state.spots.map((spot) => html`<option value="${spot.id}">${spot.name}</option>`)
   ]));
   select.value = mode === "automatic" ? "__automatic__" : (state.spots.some((spot) => spot.id === requestedSpotId) ? requestedSpotId : "__none__");
@@ -150,7 +154,7 @@ export function populateCatchDriftSelect(row, fish = {}) {
   const mode = fish.driftAssignmentMode === "manual" ? "manual" : "automatic";
   setHtml(select, joinHtml([
     html`<option value="__automatic__">${driftName(automaticId) || "No drift match"}</option>`,
-    html`<option value="__none__">No drift</option>`,
+    html`<option value="__none__">${translate("No drift")}</option>`,
     ...state.drifts.map((drift) => html`<option value="${drift.id}">${drift.name}</option>`)
   ]));
   select.value = mode === "automatic" ? "__automatic__" : (state.drifts.some((drift) => drift.id === fish.driftId) ? fish.driftId : "__none__");
@@ -684,11 +688,11 @@ export function hasPopulatedTripSetup(trip = ui.tripDraft) {
 export function importLastTrollingSpread() {
   const sourceTrip = previousTrollingTripForTargetSpecies();
   if (!sourceTrip) {
-    alert("No previous trolling trip with this target species has a spread to import.");
+    alert(translate("No previous trolling trip with this target species has a spread to import."));
     return;
   }
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  if (hasPopulatedTripSetup() && !window.confirm("Replace the current setup with the spread from your last matching trip?")) return;
+  if (hasPopulatedTripSetup() && !window.confirm(translate("Replace the current setup with the spread from your last matching trip?"))) return;
 
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);
@@ -795,15 +799,15 @@ export function importLastTripSetup() {
     const method = String(trip.method || "").trim();
     const targetSpecies = String(trip.targetSpecies || "").trim();
     if (!method || !targetSpecies) {
-      alert("Choose a method and target species before importing rods from a previous trip.");
+      alert(translate("Choose a method and target species before importing rods from a previous trip."));
     } else {
-      alert(`No earlier ${method} trip for ${targetSpecies} has rods to import.`);
+      alert(`${translate("No earlier")} ${method} ${translate("trip for")} ${targetSpecies} ${translate("has rods to import.")}`);
     }
     return;
   }
 
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  if (hasPopulatedTripSetup() && !window.confirm(`Replace the current rod setup with the setup from ${formatDate(sourceTrip.date)}?`)) return;
+  if (hasPopulatedTripSetup() && !window.confirm(`${translate("Replace the current rod setup with the setup from")} ${formatDate(sourceTrip.date)}?`)) return;
 
   const existingRows = structuredClone(ui.tripDraft?.gearUsed || []);
   const usedIds = new Set();
@@ -909,7 +913,7 @@ export function populateSetupLineSelect(select, selectedId = "") {
   const selected = selectedId || catchRecord.setupLineValue || catchRecord.setupLineId || select.dataset.selectedSetupLine || "";
   const options = setupLineOptions().filter((option) => (option.available || option.id === selected) && setupLineIsActiveAtTime(option, catchTime));
   select.dataset.selectedSetupLine = "";
-  setHtml(select, html`<option value="">Select rod</option>${joinHtml(options.map((item) => (
+  setHtml(select, html`<option value="">${translate("Select rod")}</option>${joinHtml(options.map((item) => (
     html`<option value="${item.id}" ${item.id === selected ? "selected" : ""} ${item.available ? "" : "disabled"}>${item.label}</option>`
   )), "")}`);
 }
@@ -988,7 +992,7 @@ export function populateCatchRodSelect(select, selectedRodId = "", selectedOptio
     || options.find((item) => item.rodId === selected)?.id
     || "";
   select.dataset.selectedRodId = "";
-  setHtml(select, html`<option value="">Select rod</option>${joinHtml(options.flatMap((item) => {
+  setHtml(select, html`<option value="">${translate("Select rod")}</option>${joinHtml(options.flatMap((item) => {
     const available = !item.rodId || tripRodIsAvailable(item.rodId, ui.tripDraft?.method);
     const selected = item.id === selectedOption;
     if (!available && !selected) return [];

@@ -9,7 +9,7 @@
   <form class="work-ask" id="statsAskForm" role="search" aria-label="Ask your logbook" data-i18n-aria="Ask your logbook">
     <label for="statsAskInput" data-i18n="Ask your logbook">Ask your logbook</label>
     <div class="work-ask-row">
-      <input id="statsAskInput" type="search" autocomplete="off" spellcheck="false" placeholder="Try: biggest walleye · green vs red lures · fish per hour in the morning" aria-describedby="statsAskHelp">
+      <input id="statsAskInput" type="search" autocomplete="off" spellcheck="false" placeholder="Try: biggest walleye · green vs red lures · fish per hour in the morning" data-i18n-placeholder="Try: biggest walleye · green vs red lures · fish per hour in the morning" aria-describedby="statsAskHelp">
       <button class="button primary" type="submit" data-i18n="Show stats">Show stats</button>
     </div>
     <p class="work-ask-examples" id="statsAskHelp"><span data-i18n="Try">Try</span><span id="statsAskExamples"></span></p>
@@ -69,36 +69,36 @@
   <summary><h3 id="workTitle" data-i18n="Advanced Stats">Advanced Stats</h3></summary>
   <section class="work-comparison" aria-labelledby="workTitle">
     <div class="work-tools">
-      <div class="work-topics" id="workTopics" aria-label="Report topics"></div>
-      <label class="work-check advanced-hide-empty"><input type="checkbox" id="workHideEmpty">Hide zero &amp; empty results</label>
+      <div class="work-topics" id="workTopics" aria-label="Report topics" data-i18n-aria="Report topics"></div>
+      <label class="work-check advanced-hide-empty"><input type="checkbox" id="workHideEmpty"><span data-i18n="Hide zero &amp; empty results">Hide zero &amp; empty results</span></label>
       <div class="work-fields">
         <div class="work-parameter-field">
           <label for="statsCompareBySelect" data-i18n="Compare">Compare</label>
           <select id="statsCompareBySelect" aria-describedby="statsCompareByHelp"></select>
-          <small class="work-parameter-help" id="statsCompareByHelp">Choose any supported field. Fields without recorded values may show no results.</small>
+          <small class="work-parameter-help" id="statsCompareByHelp" data-i18n="Choose any supported field. Fields without recorded values may show no results.">Choose any supported field. Fields without recorded values may show no results.</small>
         </div>
         <div class="work-parameter-field" id="statsCompareSubtypeField" hidden>
-          <label for="statsCompareSubtypeType">Show subtypes for</label>
+          <label for="statsCompareSubtypeType" data-i18n="Show subtypes for">Show subtypes for</label>
           <select id="statsCompareSubtypeType" aria-describedby="statsCompareSubtypeHelp"></select>
-          <small class="work-parameter-help" id="statsCompareSubtypeHelp">Optional: select a lure type to compare its subtypes or bait species.</small>
+          <small class="work-parameter-help" id="statsCompareSubtypeHelp" data-i18n="Optional: select a lure type to compare its subtypes or bait species.">Optional: select a lure type to compare its subtypes or bait species.</small>
         </div>
         <div class="work-parameter-field" id="workSplitField">
           <label for="statsCompareSplitSelect" data-i18n="Split by">Split by</label>
           <select id="statsCompareSplitSelect" aria-describedby="statsCompareSplitHelp"></select>
-          <small class="work-parameter-help" id="statsCompareSplitHelp">Optionally break results into subgroups.</small>
+          <small class="work-parameter-help" id="statsCompareSplitHelp" data-i18n="Optionally break results into subgroups.">Optionally break results into subgroups.</small>
         </div>
         <div class="work-parameter-field">
           <label for="statsCompareMetricSelect" data-i18n="Measure">Measure</label>
           <select id="statsCompareMetricSelect" aria-describedby="statsCompareMetricHelp"></select>
-          <small class="work-parameter-help" id="statsCompareMetricHelp">Choose the statistic shown for each group.</small>
+          <small class="work-parameter-help" id="statsCompareMetricHelp" data-i18n="Choose the statistic shown for each group.">Choose the statistic shown for each group.</small>
         </div>
-        <label id="workSizeField">Minimum fish length <span id="workSizeUnit"></span><input id="workSize" type="number" min="0" step="any" placeholder="Enter size"></label>
+        <label id="workSizeField"><span data-i18n="Minimum fish length">Minimum fish length</span> <span id="workSizeUnit"></span><input id="workSize" type="number" min="0" step="any" placeholder="Enter size" data-i18n-placeholder="Enter size"></label>
       </div>
-      <details id="workOptions"><summary>Head-to-head &amp; sample limits</summary><div class="work-fields">
-        <label id="workAField">First group<select id="workA"></select></label><label id="workBField">Second group<select id="workB"></select></label>
-        <label>Min trips<input id="statsMinTripsInput" type="number" min="0" step="1" value="0"></label>
-        <label id="workMinHoursField">Min hours<input id="statsMinHoursInput" type="number" min="0" step="0.25" value="0"></label>
-        <label class="work-check" id="workMatchField"><input type="checkbox" id="workMatched">Only when both setups were fishing</label>
+      <details id="workOptions"><summary data-i18n="Head-to-head &amp; sample limits">Head-to-head &amp; sample limits</summary><div class="work-fields">
+        <label id="workAField"><span data-i18n="First group">First group</span><select id="workA"></select></label><label id="workBField"><span data-i18n="Second group">Second group</span><select id="workB"></select></label>
+        <label><span data-i18n="Min trips">Min trips</span><input id="statsMinTripsInput" type="number" min="0" step="1" value="0"></label>
+        <label id="workMinHoursField"><span data-i18n="Min hours">Min hours</span><input id="statsMinHoursInput" type="number" min="0" step="0.25" value="0"></label>
+        <label class="work-check" id="workMatchField"><input type="checkbox" id="workMatched"><span data-i18n="Only when both setups were fishing">Only when both setups were fishing</span></label>
       </div></details>
     </div>
     <div class="work-result" aria-labelledby="workReportTitle">

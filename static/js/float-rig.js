@@ -1,4 +1,5 @@
 import { html, joinHtml, setHtml } from "./html.js";
+import { translate } from "./language.js";
 
 export const FLOAT_METHOD = "Float Fishing";
 
@@ -28,7 +29,7 @@ export function floatRigError(rig) {
   for (const { key, label, decimal } of fields) {
     const value = String(rig?.[key] ?? "").trim();
     if (decimal && value && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) || !Number.isFinite(Number(value)) || Number(value) <= 0)) {
-      return { key, message: `${label} must be a positive number or blank.` };
+      return { key, message: translate("{label} must be a positive number or blank.").replace("{label}", translate(label)) };
     }
   }
 }
@@ -43,10 +44,10 @@ export function floatRigDetails(rig) {
 export function renderFloatRigFields(container, rig) {
   setHtml(container, joinHtml(fields.map(({ key, label, choices, decimal }) => {
     const value = rig?.[key] ?? "";
-    return html`<label><span>${label}</span>${choices
+    return html`<label><span>${translate(label)}</span>${choices
       ? html`<select data-bind="floatRig.${key}">
-          <option value="">Select</option>
-          ${joinHtml(choices.map(choice => html`<option value="${choice}"${choice === value ? html` selected` : ""}>${choice}</option>`))}
+          <option value="">${translate("Select")}</option>
+          ${joinHtml(choices.map(choice => html`<option value="${choice}"${choice === value ? html` selected` : ""}>${translate(choice)}</option>`))}
         </select>`
       : html`<input type="text" inputmode="${decimal ? "decimal" : "text"}" data-bind="floatRig.${key}" value="${value}" />`}</label>`;
   })));

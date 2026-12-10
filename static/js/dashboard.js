@@ -178,7 +178,7 @@ export function topEntries(map, limit = 4) {
 export function renderBars(container, entries) {
   setHtml(container, html``);
   if (!entries.length) {
-    setHtml(container, html`<p class="muted">No data yet</p>`);
+    setHtml(container, html`<p class="muted">${translate("No data yet")}</p>`);
     return;
   }
 
@@ -288,11 +288,11 @@ export function renderFilters() {
   if (els.weatherFrontFilter) {
     const selected = els.weatherFrontFilter.value || "all";
     const options = [{ value: "all", label: "All fronts" }, { value: "unclassified", label: "Unclassified" }, ...weatherFrontOptions];
-    setHtml(els.weatherFrontFilter, joinHtml(options.map((option) => html`<option value="${option.value}" ${option.value === selected ? "selected" : ""}>${option.label}</option>`), ""));
+    setHtml(els.weatherFrontFilter, joinHtml(options.map((option) => html`<option value="${option.value}" ${option.value === selected ? "selected" : ""}>${translate(option.label)}</option>`), ""));
   }
   const targets = ["All targets", ...new Set(state.trips.map((trip) => trip.targetSpecies).filter(Boolean))];
   const selectedTarget = els.targetFilter.value || "All targets";
-  setHtml(els.targetFilter, joinHtml(targets.map((target, index) => html`<option value="${target}" ${target === selectedTarget ? "selected" : ""}>${index === 0 ? translate("All targets") : target}</option>`), ""));
+  setHtml(els.targetFilter, joinHtml(targets.map((target, index) => html`<option value="${target}" ${target === selectedTarget ? "selected" : ""}>${index === 0 ? translate("All targets") : translate(target)}</option>`), ""));
 
   const uniqueNames = (values) => [...new Set(values.map((value) => String(value || "").trim()).filter(Boolean))]
     .sort((first, second) => first.localeCompare(second, undefined, { sensitivity: "base" }));
@@ -320,7 +320,7 @@ export function renderFilters() {
 
   const methods = ["All methods", ...new Set([...state.methods, ...state.trips.map((trip) => trip.method)].filter(Boolean))];
   const selectedMethod = methods.includes(els.methodFilter.value) ? els.methodFilter.value : "All methods";
-  setHtml(els.methodFilter, joinHtml(methods.map((method, index) => html`<option value="${method}" ${method === selectedMethod ? "selected" : ""}>${index === 0 ? translate("All methods") : method}</option>`), ""));
+  setHtml(els.methodFilter, joinHtml(methods.map((method, index) => html`<option value="${method}" ${method === selectedMethod ? "selected" : ""}>${index === 0 ? translate("All methods") : translate(method)}</option>`), ""));
 
   const years = ["All years", ...new Set(state.trips.map((trip) => new Date(`${trip.date}T12:00:00`).getFullYear()).filter(Boolean))].sort((a, b) => {
     if (a === "All years") return -1;
@@ -377,7 +377,7 @@ export function renderStatsMethodFilter() {
   restoreStatsFilters(methods);
   if (!methods.includes(ui.activeStatsMethod)) ui.activeStatsMethod = "All methods";
   setHtml(els.statsMethodFilter, joinHtml(methods.map((method) => (
-    html`<option value="${method}" ${method === ui.activeStatsMethod ? "selected" : ""}>${method}</option>`
+    html`<option value="${method}" ${method === ui.activeStatsMethod ? "selected" : ""}>${method === "All methods" ? translate(method) : method}</option>`
   )), ""));
 
   const speciesNames = new Set([...catchSpeciesOptions(), ...state.trips.flatMap((trip) => [
@@ -387,7 +387,7 @@ export function renderStatsMethodFilter() {
   const species = ["All species", ...sortSpeciesNames([...speciesNames].filter(Boolean))];
   if (!species.includes(activeStatsFilters.species)) activeStatsFilters.species = "All species";
   setHtml(els.statsSpeciesFilter, joinHtml(species.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.species ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.species ? "selected" : ""}>${translate(item)}</option>`
   )), ""));
 
   const people = ["All people", ...mergePeople(
@@ -396,7 +396,7 @@ export function renderStatsMethodFilter() {
   ).map((person) => person.name)];
   if (!people.includes(activeStatsFilters.person)) activeStatsFilters.person = "All people";
   const peopleOptions = joinHtml(people.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.person ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.person ? "selected" : ""}>${item === "All people" ? translate(item) : item}</option>`
   )), "");
   setHtml(els.statsPersonFilter, peopleOptions);
   setHtml(els.leaderboardPersonFilter, peopleOptions);
@@ -404,49 +404,49 @@ export function renderStatsMethodFilter() {
   const locations = ["All locations", ...new Set([...locationNames(), ...state.trips.map((trip) => trip.location)].filter(Boolean))];
   if (!locations.includes(activeStatsFilters.location)) activeStatsFilters.location = "All locations";
   setHtml(els.statsLocationFilter, joinHtml(locations.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.location ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.location ? "selected" : ""}>${item === "All locations" ? translate(item) : item}</option>`
   )), ""));
 
   const launches = ["All areas", ...new Set(state.trips.map((trip) => trip.launch).filter(Boolean))];
   if (!launches.includes(activeStatsFilters.launch)) activeStatsFilters.launch = "All areas";
   setHtml(els.statsLaunchFilter, joinHtml(launches.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.launch ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.launch ? "selected" : ""}>${item === "All areas" ? translate(item) : item}</option>`
   )), ""));
 
   const lures = ["All lures", ...state.lures.map(lureNameWithBaitType).filter(Boolean)];
   if (!lures.includes(activeStatsFilters.lure)) activeStatsFilters.lure = "All lures";
   setHtml(els.statsLureFilter, joinHtml(lures.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.lure ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.lure ? "selected" : ""}>${item === "All lures" ? translate(item) : item}</option>`
   )), ""));
 
   const flashers = ["All flashers", ...state.flashers.map((flasher) => flasher.name).filter(Boolean)];
   if (!flashers.includes(activeStatsFilters.flasher)) activeStatsFilters.flasher = "All flashers";
   setHtml(els.statsFlasherFilter, joinHtml(flashers.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.flasher ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.flasher ? "selected" : ""}>${item === "All flashers" ? translate(item) : item}</option>`
   )), ""));
 
   const clarity = ["All clarity", ...optionLabels("waterClarities")];
   if (!clarity.includes(activeStatsFilters.waterClarity)) activeStatsFilters.waterClarity = "All clarity";
   setHtml(els.statsWaterClarityFilter, joinHtml(clarity.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.waterClarity ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.waterClarity ? "selected" : ""}>${item === "All clarity" ? translate(item) : item}</option>`
   )), ""));
 
   const weather = ["All weather", ...optionLabels("weatherTypes")];
   if (!weather.includes(activeStatsFilters.weather)) activeStatsFilters.weather = "All weather";
   setHtml(els.statsWeatherFilter, joinHtml(weather.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.weather ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.weather ? "selected" : ""}>${translate(item)}</option>`
   )), ""));
 
   const months = ["All months", ...statsMonthNames];
   if (!months.includes(activeStatsFilters.month)) activeStatsFilters.month = "All months";
   setHtml(els.statsMonthFilter, joinHtml(months.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.month ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.month ? "selected" : ""}>${item === "All months" ? translate(item) : item}</option>`
   )), ""));
 
   const ratings = ["All ratings", "Bad", "Mediocre", "Good", "Outstanding"];
   if (!ratings.includes(activeStatsFilters.rating)) activeStatsFilters.rating = "All ratings";
   setHtml(els.statsRatingFilter, joinHtml(ratings.map((item) => (
-    html`<option value="${item}" ${item === activeStatsFilters.rating ? "selected" : ""}>${item}</option>`
+    html`<option value="${item}" ${item === activeStatsFilters.rating ? "selected" : ""}>${translate(item)}</option>`
   )), ""));
 }
 
@@ -609,7 +609,7 @@ export function renderTrips() {
         ${trip.launch ? html`<small>${trip.launch}</small>` : ""}
       </span>
       <span>
-        ${tripNeedsReview(trip) ? html`<span class="trip-review-dot" role="img" aria-label="Needs final review" title="Needs final review"></span>` : ""}
+        ${tripNeedsReview(trip) ? html`<span class="trip-review-dot" role="img" aria-label="${translate("Needs final review")}" title="${translate("Needs final review")}"></span>` : ""}
         ${tripTitleWithSpecies(trip, state.trips)}
       </span>
       <span class="trip-pill-stack">
@@ -617,7 +617,7 @@ export function renderTrips() {
         ${tripIntent(trip) === "experimental" ? html`<span class="intent-pill experimental">${translate("Experimental")}</span>` : ""}
         ${!isRunningTrip(trip) ? html`<span class="rating-pill ${tripRatingClass(tripRatingValue(trip))}">${translate(tripRatingLabel(tripRatingValue(trip)))}</span>` : ""}
       </span>
-      <span class="method-pill">${trip.method || "Unknown"}</span>
+      <span class="method-pill">${translate(trip.method || "Unknown")}</span>
       <span>${SUMMARY_NUMBER_FORMATTER.format(tripHours(trip))}</span>
       <span>${totalCaught(trip)}</span>
       <span>${SUMMARY_NUMBER_FORMATTER.format(catchRate(trip))}</span>
@@ -660,8 +660,8 @@ export function populateOptionSelect(select, options, placeholder) {
   if (!select) return;
   const current = select.value;
   const normalizedOptions = options.includes(current) || !current ? options : [...options, current];
-  setHtml(select, html`<option value="">${placeholder}</option>${joinHtml(normalizedOptions.map((item) => (
-    html`<option value="${item}" ${item === current ? "selected" : ""}>${item}</option>`
+  setHtml(select, html`<option value="">${translate(placeholder)}</option>${joinHtml(normalizedOptions.map((item) => (
+    html`<option value="${item}" ${item === current ? "selected" : ""}>${translate(item)}</option>`
   )), "")}`);
 }
 
@@ -671,8 +671,8 @@ export function populateChoiceSelect(select, options, placeholder, selectedValue
   const normalizedOptions = options.some((item) => item.value === current) || !current
     ? options
     : [...options, { value: current, label: current }];
-  setHtml(select, html`<option value="">${placeholder}</option>${joinHtml(normalizedOptions.map((item) => (
-    html`<option value="${item.value}" ${item.value === current ? "selected" : ""}>${item.label}</option>`
+  setHtml(select, html`<option value="">${translate(placeholder)}</option>${joinHtml(normalizedOptions.map((item) => (
+    html`<option value="${item.value}" ${item.value === current ? "selected" : ""}>${translate(item.label)}</option>`
   )), "")}`);
 }
 

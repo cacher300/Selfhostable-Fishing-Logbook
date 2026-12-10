@@ -1,6 +1,7 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { activeStatsChartMetric, activeStatsTableSort } from "./app-state.js";
 import { statsNumericValue } from "./stats.js";
+import { translate, translateMetricLabel } from "./language.js";
 
 
 export function renderStatsTable(container, headers, rows) {
@@ -9,7 +10,7 @@ export function renderStatsTable(container, headers, rows) {
   const chartMarkup = statsChartMarkup(container, headers, displayRows, metricIndexes);
   ensureStatsCardControls(container, chartMarkup, headers, metricIndexes);
   if (!displayRows.length) {
-    setHtml(container, html`<div class="empty-state"><p>No data yet</p></div>`);
+    setHtml(container, html`<div class="empty-state"><p>${translate("No data yet")}</p></div>`);
     return;
   }
 
@@ -48,15 +49,15 @@ export function statsSortValue(value) {
 export function statsHeaderMarkup(container, header, index) {
   const sort = activeStatsTableSort[container.id];
   const active = sort?.index === index;
-  const direction = active && sort.direction === "asc" ? "low to high" : "high to low";
+  const direction = translate(active && sort.direction === "asc" ? "low to high" : "high to low");
   const title = statsHeaderTitle(header);
   const marker = active
     ? html`<svg class="stats-sort-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3m0 0L4.5 6.5M8 3l3.5 3.5"${sort.direction === "asc" ? "" : html` transform="rotate(180 8 8)"`}></path></svg>`
     : "";
   return html`
     <th title="${title}">
-      <button class="stats-sort-heading" type="button" data-stats-sort="${index}" title="${title}" aria-label="Sort ${header} ${direction}">
-        <span>${header}</span>
+      <button class="stats-sort-heading" type="button" data-stats-sort="${index}" title="${title}" aria-label="${translate("Sort by")} ${translateMetricLabel(header)} ${direction}">
+        <span>${translateMetricLabel(header)}</span>
         ${marker}
       </button>
     </th>
@@ -103,7 +104,7 @@ export function statsHeaderTitle(header) {
     "Strikes / hr": "Landed plus lost fish per hour.",
     Overall: "All results for this row, regardless of the split."
   };
-  return titles[header] || `Sort by ${header}`;
+  return translate(titles[header] || `${translate("Sort by")} ${translateMetricLabel(header)}`);
 }
 
 export function statsCellMarkup(cell, header) {
@@ -112,13 +113,13 @@ export function statsCellMarkup(cell, header) {
   const title = statsHeaderTitle(header);
   if (["Over", "Vs Avg"].includes(header) && text.startsWith("+")) return html`<span class="stats-positive" title="${title}">${text}</span>`;
   if (["Over", "Vs Avg"].includes(header) && text.startsWith("-")) return html`<span class="stats-negative" title="${title}">${text}</span>`;
-  if (header === "Sample") return html`<span class="stats-sample stats-sample-${text.toLowerCase()}" title="${title}">${text}</span>`;
+  if (header === "Sample") return html`<span class="stats-sample stats-sample-${text.toLowerCase()}" title="${title}">${translate(text)}</span>`;
   return html`<span title="${title}">${cell}</span>`;
 }
 
 export function renderStatsMessage(container, message) {
   ensureStatsCardControls(container, "", [], []);
-  setHtml(container, html`<div class="empty-state"><p>${message}</p></div>`);
+  setHtml(container, html`<div class="empty-state"><p>${translate(message)}</p></div>`);
 }
 
 export function ensureStatsCardControls(container, chartMarkup, headers, metricIndexes) {
@@ -138,8 +139,8 @@ export function ensureStatsCardControls(container, chartMarkup, headers, metricI
     toggle = document.createElement("div");
     toggle.className = "stats-view-toggle";
     setHtml(toggle, html`
-      <button class="is-active" type="button" data-stats-view="table">Table</button>
-      <button type="button" data-stats-view="chart">Chart</button>
+      <button class="is-active" type="button" data-stats-view="table">${translate("Table")}</button>
+      <button type="button" data-stats-view="chart">${translate("Chart")}</button>
     `);
     header.appendChild(toggle);
   }
@@ -159,9 +160,9 @@ export function ensureStatsCardControls(container, chartMarkup, headers, metricI
       ? activeStatsChartMetric[container.id]
       : defaultIndex;
     setHtml(metricControl, html`
-      <span>Chart by</span>
-      <select data-stats-chart-metric="${container.id}" aria-label="Chart ${heading.textContent.trim()} by metric">
-        ${joinHtml(metricIndexes.map((index) => html`<option value="${index}" ${index === selectedIndex ? "selected" : ""}>${headers[index]}</option>`), "")}
+      <span>${translate("Chart by")}</span>
+      <select data-stats-chart-metric="${container.id}" aria-label="${translate("Chart")} ${translate(heading.textContent.trim())} ${translate("by metric")}">
+        ${joinHtml(metricIndexes.map((index) => html`<option value="${index}" ${index === selectedIndex ? "selected" : ""}>${translateMetricLabel(headers[index])}</option>`), "")}
       </select>
     `);
     metricControl.hidden = false;
@@ -193,7 +194,7 @@ export function statsChartMarkup(container, headers, rows, metricIndexes = stats
 
 export function statsChartDescription(id) {
   if (id === "lureShareStatsTable") {
-    return "Compare time on the water with fish produced. When Fish % is higher than Time %, that lure produced more than its share of the catch.";
+    return translate("Compare time on the water with fish produced. When Fish % is higher than Time %, that lure produced more than its share of the catch.");
   }
   return "";
 }
@@ -307,10 +308,10 @@ export function chartRowsFor(headers, rows, config) {
   const valueIndex = config.valueIndex;
   return rows
     .map((row) => ({
-      label: row[0],
+      label: config.orderLabels?.includes(row[0]) ? translate(row[0]) : row[0],
       value: statsNumericValue(row[valueIndex]),
       valueLabel: row[valueIndex],
-      metric: headers[valueIndex] || ""
+      metric: translateMetricLabel(headers[valueIndex] || "")
     }))
     .filter((row) => row.value !== null)
     .sort((a, b) => b.value - a.value)
@@ -322,7 +323,7 @@ export function barChartMarkup(headers, rows, config) {
   if (!chartRows.length) return "";
   const max = Math.max(...chartRows.map((row) => row.value), 1);
   return html`
-    <div class="stats-chart stats-chart-bars" aria-label="Bar chart view">
+    <div class="stats-chart stats-chart-bars" aria-label="${translate("Bar chart view")}">
       ${joinHtml(chartRows.map((row, index) => html`
         <div class="stats-chart-row">
           <span class="stats-chart-label" title="${row.label}">${row.label}</span>
@@ -347,9 +348,9 @@ export function stackedBarChartMarkup(headers, rows, config) {
     .slice(0, config.limit || 10);
   if (!chartRows.length) return "";
   return html`
-    <div class="stats-chart stats-chart-stacked" aria-label="Stacked bar chart view">
+    <div class="stats-chart stats-chart-stacked" aria-label="${translate("Stacked bar chart view")}">
       <div class="stats-chart-legend">
-        ${joinHtml(config.seriesLabels.map((label, index) => html`<span><i class="stats-chart-color-${index}"></i>${label}</span>`), "")}
+        ${joinHtml(config.seriesLabels.map((label, index) => html`<span><i class="stats-chart-color-${index}"></i>${translate(label)}</span>`), "")}
       </div>
       ${joinHtml(chartRows.map((row) => html`
         <div class="stats-chart-row">
@@ -375,9 +376,9 @@ export function groupedBarChartMarkup(headers, rows, config) {
   if (!chartRows.length) return "";
   const max = Math.max(...chartRows.flatMap((row) => row.values.map((value) => value || 0)), 1);
   return html`
-    <div class="stats-chart stats-chart-grouped" aria-label="Grouped bar chart view">
+    <div class="stats-chart stats-chart-grouped" aria-label="${translate("Grouped bar chart view")}">
       <div class="stats-chart-legend">
-        ${joinHtml(config.seriesLabels.map((label, index) => html`<span><i class="stats-chart-color-${index}"></i>${label}</span>`), "")}
+        ${joinHtml(config.seriesLabels.map((label, index) => html`<span><i class="stats-chart-color-${index}"></i>${translate(label)}</span>`), "")}
       </div>
       ${joinHtml(chartRows.map((row) => html`
         <div class="stats-chart-row stats-chart-grouped-row">
@@ -411,12 +412,12 @@ export function donutChartMarkup(headers, rows, config) {
     return segment;
   });
   return html`
-    <div class="stats-chart stats-donut-chart" aria-label="Donut chart view">
-      <svg viewBox="0 0 42 42" role="img" aria-label="${headers[config.valueIndex]} share">
+    <div class="stats-chart stats-donut-chart" aria-label="${translate("Donut chart view")}">
+      <svg viewBox="0 0 42 42" role="img" aria-label="${translateMetricLabel(headers[config.valueIndex])} ${translate("share")}">
         <circle class="stats-donut-bg" cx="21" cy="21" r="15.915"></circle>
         ${joinHtml(segments)}
         <text x="21" y="20" text-anchor="middle">${total}</text>
-        <text x="21" y="25" text-anchor="middle">${headers[config.valueIndex]}</text>
+        <text x="21" y="25" text-anchor="middle">${translateMetricLabel(headers[config.valueIndex])}</text>
       </svg>
       <div class="stats-chart-legend">
         ${joinHtml(chartRows.map((row, index) => html`<span><i class="stats-chart-color-${index % 8}"></i>${row.label}: ${row.valueLabel}</span>`), "")}
@@ -445,23 +446,24 @@ export function lineChartMarkup(headers, rows, config) {
   const polylines = valueIndexes.map((_, seriesIndex) => chartRows.map((row, index) => `${xFor(index)},${yFor(row.values[seriesIndex])}`).join(" "));
   const xLabelInterval = Math.max(1, Math.ceil(chartRows.length / 5));
   const shortLabel = (label) => String(label).replace(/,\s*\d{4}$/, "");
+  const displayLabel = (label) => config.orderLabels?.includes(label) ? translate(label) : label;
   return html`
-    <div class="stats-chart stats-line-chart" aria-label="Line chart view">
-      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${`${headers[0]} by ${config.seriesLabels.join(" and ")}`}">
+    <div class="stats-chart stats-line-chart" aria-label="${translate("Line chart view")}">
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${`${translateMetricLabel(headers[0])} ${translate("by")} ${config.seriesLabels.map(translate).join(` ${translate("and")} `)}`}">
         <line class="stats-line-axis" x1="${plot.left}" y1="${height - plot.bottom}" x2="${width - plot.right}" y2="${height - plot.bottom}"></line>
         <line class="stats-line-axis" x1="${plot.left}" y1="${plot.top}" x2="${plot.left}" y2="${height - plot.bottom}"></line>
         <text class="stats-line-axis-label stats-line-axis-label-y" x="${plot.left - 6}" y="${plot.top + 4}" text-anchor="end">${String(max)}</text>
         <text class="stats-line-axis-label stats-line-axis-label-y" x="${plot.left - 6}" y="${height - plot.bottom + 4}" text-anchor="end">0</text>
-        <text class="stats-line-axis-title" x="${plot.left}" y="11">Fish</text>
+        <text class="stats-line-axis-title" x="${plot.left}" y="11">${translate("Fish")}</text>
         ${joinHtml(polylines.map((points, index) => html`<polyline class="stats-line stats-chart-stroke-${index}" points="${points}"></polyline>`), "")}
-        ${joinHtml(chartRows.map((row, rowIndex) => joinHtml(valueIndexes.map((_, seriesIndex) => html`<circle class="stats-line-point stats-chart-fill-${seriesIndex}" cx="${xFor(rowIndex)}" cy="${yFor(row.values[seriesIndex])}" r="3"><title>${`${row.label}: ${config.seriesLabels[seriesIndex]} ${row.values[seriesIndex]}`}</title></circle>`))))}
+        ${joinHtml(chartRows.map((row, rowIndex) => joinHtml(valueIndexes.map((_, seriesIndex) => html`<circle class="stats-line-point stats-chart-fill-${seriesIndex}" cx="${xFor(rowIndex)}" cy="${yFor(row.values[seriesIndex])}" r="3"><title>${`${displayLabel(row.label)}: ${translate(config.seriesLabels[seriesIndex])} ${row.values[seriesIndex]}`}</title></circle>`))))}
         ${joinHtml(chartRows.map((row, index) => (index % xLabelInterval === 0 || index === chartRows.length - 1)
-          ? html`<text class="stats-line-axis-label stats-line-axis-label-x" x="${xFor(index)}" y="${height - 18}" text-anchor="middle">${shortLabel(row.label)}</text>`
+          ? html`<text class="stats-line-axis-label stats-line-axis-label-x" x="${xFor(index)}" y="${height - 18}" text-anchor="middle">${shortLabel(displayLabel(row.label))}</text>`
           : ""), "")}
-        <text class="stats-line-axis-title stats-line-axis-title-x" x="${(plot.left + width - plot.right) / 2}" y="${height - 3}" text-anchor="middle">${headers[0]}</text>
+        <text class="stats-line-axis-title stats-line-axis-title-x" x="${(plot.left + width - plot.right) / 2}" y="${height - 3}" text-anchor="middle">${translateMetricLabel(headers[0])}</text>
       </svg>
       <div class="stats-chart-legend">
-        ${joinHtml(config.seriesLabels.map((label, index) => html`<span><i class="stats-chart-color-${index}"></i>${label}</span>`), "")}
+        ${joinHtml(config.seriesLabels.map((label, index) => html`<span><i class="stats-chart-color-${index}"></i>${translate(label)}</span>`), "")}
       </div>
     </div>
   `;

@@ -2,6 +2,7 @@ import { catalog, clock, colorFamilies, contextFor, launch, lureSubtypeValue, me
 import { convertUnitValue } from "./measurement-conversion.js";
 import { calendarDate, dateKey, datePresets, hourLabel, inDateRange, monthName, shortDate, statsDateWindow, statsMonthNames, weekdayName } from "./stats-calendar.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
+import { translate } from "./language.js";
 
 const options = values => [...new Set(values.map(text).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 export const statsLureSubtypeTypes = book => options((book.lures || []).filter(lure => lureSubtypeValue(lure)).map(lure => lure.type));
@@ -378,20 +379,20 @@ function reportRows(facts, d, split, c, opts) {
     : d.chart === "histogram" ? parseFloat(a.name) - parseFloat(b.name) || a.secondary.localeCompare(b.secondary)
     : (b.values[metric] ?? -Infinity) - (a.values[metric] ?? -Infinity) || a.name.localeCompare(b.name, undefined, { numeric: true }) || a.secondary.localeCompare(b.secondary));
   const productionNotes = [];
-  if (ids.includes("gender")) productionNotes.push("Catch share is calculated from landed fish with a recorded gender.");
-  if (ids.some(id => ["gpsSpeed","ballSpeed","directionSpeed","speedDelta"].includes(id))) productionNotes.push("Speed is recorded on individual fish; GPS and ball reports use 0.5-unit bands. Per-trip rates use only trips with a logged event in that band because time at each speed is not recorded.");
-  if (ids.includes("deepestRigger")) productionNotes.push("Compares catches marked as the deepest main downrigger with other main downriggers; cheater catches are excluded.");
-  const note = d.kind === "profile" ? "Saved probe readings, grouped by depth. Model-imported and manual profiles are included."
-    : d.id === "sizes" ? "Each recorded measurement counts once. Missing lengths and weights are excluded, not treated as zero."
-    : d.id === "angler" ? "Attributed fish on trips with at least two known anglers. Select two people to use only their shared trips."
-    : matched ? "Only overlapping, explicitly timed deployments and timed bites count. Trips with unallocated idle time are excluded."
+  if (ids.includes("gender")) productionNotes.push(translate("Catch share is calculated from landed fish with a recorded gender."));
+  if (ids.some(id => ["gpsSpeed","ballSpeed","directionSpeed","speedDelta"].includes(id))) productionNotes.push(translate("Speed is recorded on individual fish; GPS and ball reports use 0.5-unit bands. Per-trip rates use only trips with a logged event in that band because time at each speed is not recorded."));
+  if (ids.includes("deepestRigger")) productionNotes.push(translate("Compares catches marked as the deepest main downrigger with other main downriggers; cheater catches are excluded."));
+  const note = d.kind === "profile" ? translate("Saved probe readings, grouped by depth. Model-imported and manual profiles are included.")
+    : d.id === "sizes" ? translate("Each recorded measurement counts once. Missing lengths and weights are excluded, not treated as zero.")
+    : d.id === "angler" ? translate("Attributed fish on trips with at least two known anglers. Select two people to use only their shared trips.")
+    : matched ? translate("Only overlapping, explicitly timed deployments and timed bites count. Trips with unallocated idle time are excluded.")
     : productionNotes.length ? productionNotes.join(" ")
     : isFish ? ""
-    : isLine ? "Each hour of timed setup effort counts separately. Rates use attributable fish on timed setups, including setups that caught nothing."
-    : win ? "Rates use only clock windows with fully accounted fishing time. Unknown catch times and unallocated idle time cannot be assigned to a window."
-    : "Rates use landed fish on timed trips divided by their net fishing hours. Trips with no landed fish still count.";
+    : isLine ? translate("Each hour of timed setup effort counts separately. Rates use attributable fish on timed setups, including setups that caught nothing.")
+    : win ? translate("Rates use only clock windows with fully accounted fishing time. Unknown catch times and unallocated idle time cannot be assigned to a window.")
+    : translate("Rates use landed fish on timed trips divided by their net fishing hours. Trips with no landed fish still count.");
   return { rows, columns: availableColumns.map(id => ({ id, label: columnLabel(id) })), metric, names: options([...names]), pairEnabled, overlappingGroups,
-    note: isLine ? "" : missingEffort ? `${note} No attributable hours in this selection; showing counts instead.` : note };
+    note: isLine ? "" : missingEffort ? `${note} ${translate("No attributable hours in this selection; showing counts instead.")}` : note };
 }
 
 function scopedStats(book, scope, today, includeSeason = false) {
@@ -784,13 +785,13 @@ export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
   // A multi-year custom range can overlap its own comparison period.
   const reportFacts = reportFactsFor(d);
   const report = evaluate(d,split,opts);
-  if (d.id === "season") report.note = "Same calendar dates, one year apart. " + report.note;
-  if (d.id === "lureColorFamily" || split?.id === "lureColorFamily") report.note += " Multicolor lures contribute to each family; shares are of category credits, not distinct fish.";
-  if (valueOf(scope.species)) report.note += " Catch species filters outcomes, not trips or fishing hours; use Trip target to restrict effort.";
+  if (d.id === "season") report.note = `${translate("Same calendar dates, one year apart.")} ${report.note}`;
+  if (d.id === "lureColorFamily" || split?.id === "lureColorFamily") report.note += ` ${translate("Multicolor lures contribute to each family; shares are of category credits, not distinct fish.")}`;
+  if (valueOf(scope.species)) report.note += ` ${translate("Catch species filters outcomes, not trips or fishing hours; use Trip target to restrict effort.")}`;
   const narrowed = kind => (scope.where || []).some(item => whereDimension(item.report)?.kind === kind);
-  if (narrowed("fish") && !valueOf(scope.species)) report.note += " Catch filters narrow the fish counted, not trips or fishing hours.";
+  if (narrowed("fish") && !valueOf(scope.species)) report.note += ` ${translate("Catch filters narrow the fish counted, not trips or fishing hours.")}`;
   const personal = valueOf(scope.person) || gearFilters.some(key => valueOf(scope[key])) || narrowed("line");
-  if (personal) report.note += " Summary hours are whole-trip hours, not individual angler or gear time.";
+  if (personal) report.note += ` ${translate("Summary hours are whole-trip hours, not individual angler or gear time.")}`;
   return { ...overview, evidence: reportFacts.map(f => f.t), reports, compareOptions, splits, active: d,
     split: split?.id || "", chart: split || report.rows.length <= 1 ? "table" : d.chart === "histogram" ? "bar" : d.chart, ...report };
 }

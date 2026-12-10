@@ -2,23 +2,23 @@
       <div class="photo-queue-shell">
         <div class="dialog-header">
           <div>
-            <h2 id="photoQueueTitle">Photo Queue</h2>
+            <h2 id="photoQueueTitle" data-i18n="Photo Queue">Photo Queue</h2>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div class="photo-queue-actions">
           <label class="button primary file-button" id="photoQueueUploadButton">
-            Upload to Queue
+            <span data-i18n="Upload to Queue">Upload to Queue</span>
             <input id="photoQueueInput" type="file" accept="image/*,.heic,.heif,video/*" multiple />
           </label>
           <div class="map-summary">
-            <div id="photoQueueStatus" role="status">No queued photos loaded</div>
+            <div id="photoQueueStatus" role="status" data-i18n="No queued photos loaded">No queued photos loaded</div>
             <div id="photoQueueUploadStatus" role="status"></div>
           </div>
         </div>
         <div id="photoQueueGrid" class="photo-queue-grid"></div>
         <div class="dialog-actions end-only">
-          <button class="button secondary" type="button" data-close-dialog>Close</button>
+          <button class="button secondary" type="button" data-close-dialog data-i18n="Close">Close</button>
         </div>
       </div>
     </dialog>

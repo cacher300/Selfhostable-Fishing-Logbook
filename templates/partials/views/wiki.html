@@ -1,38 +1,38 @@
 <section class="wiki-page hidden" id="wikiPanel" aria-labelledby="wikiHeading">
   <header class="wiki-hero">
-    <h3 id="wikiHeading">Logbook feature guide</h3>
-    <p>This is a practical guide to every feature in the app.</p>
+    <h3 id="wikiHeading" data-i18n="Logbook feature guide">Logbook feature guide</h3>
+    <p data-i18n="This is a practical guide to every feature in the app.">This is a practical guide to every feature in the app.</p>
     <div class="wiki-search-row">
       <label class="wiki-search-control" for="wikiSearch">
-        <span class="visually-hidden">Search the Wiki</span>
-        <input id="wikiSearch" type="search" placeholder="Search trips, weather, photos, gear, stats…" autocomplete="off" />
+        <span class="visually-hidden" data-i18n="Search the Wiki">Search the Wiki</span>
+        <input id="wikiSearch" type="search" placeholder="Search trips, weather, photos, gear, stats…" data-i18n-placeholder="Search trips, weather, photos, gear, stats…" autocomplete="off" />
       </label>
-      <button class="button secondary" id="wikiExpandAllButton" type="button">Expand all</button>
-      <button class="button secondary" id="wikiCollapseAllButton" type="button">Collapse all</button>
+      <button class="button secondary" id="wikiExpandAllButton" type="button" data-i18n="Expand all">Expand all</button>
+      <button class="button secondary" id="wikiCollapseAllButton" type="button" data-i18n="Collapse all">Collapse all</button>
     </div>
     <p class="wiki-search-status" id="wikiSearchStatus" aria-live="polite"></p>
   </header>
 
   <div class="wiki-layout">
-    <nav class="wiki-index" aria-label="Wiki topics">
-      <strong>On this page</strong>
-      <a href="#wiki-start">Start here</a>
-      <a href="#wiki-trips">Trips and catches</a>
-      <a href="#wiki-summary">Trip review and sharing</a>
-      <a href="#wiki-planning">Planning and libraries</a>
-      <a href="#wiki-map">Maps and conditions</a>
-      <a href="#wiki-results">Stats and records</a>
-      <a href="#wiki-media">Photos, video, and Gallery</a>
-      <a href="#wiki-mobile">Mobile-only features</a>
-      <a href="#wiki-settings">Settings and data</a>
+    <nav class="wiki-index" aria-label="Wiki topics" data-i18n-aria="Wiki topics">
+      <strong data-i18n="On this page">On this page</strong>
+      <a href="#wiki-start" data-i18n="Start here">Start here</a>
+      <a href="#wiki-trips" data-i18n="Trips and catches">Trips and catches</a>
+      <a href="#wiki-summary" data-i18n="Trip review and sharing">Trip review and sharing</a>
+      <a href="#wiki-planning" data-i18n="Planning and libraries">Planning and libraries</a>
+      <a href="#wiki-map" data-i18n="Maps and conditions">Maps and conditions</a>
+      <a href="#wiki-results" data-i18n="Stats and records">Stats and records</a>
+      <a href="#wiki-media" data-i18n="Photos, video, and Gallery">Photos, video, and Gallery</a>
+      <a href="#wiki-mobile" data-i18n="Mobile-only features">Mobile-only features</a>
+      <a href="#wiki-settings" data-i18n="Settings and data">Settings and data</a>
     </nav>
 
     <div class="wiki-topics" id="wikiTopics">
       <details class="wiki-topic" id="wiki-start" data-wiki-topic open>
-        <summary><span>Start here: log a useful first trip</span><small>Quick start</small></summary>
-        <div class="wiki-topic-body">
+        <summary><span data-i18n="Start here: log a useful first trip">Start here: log a useful first trip</span><small data-i18n="Quick start">Quick start</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-start">
           <ol class="wiki-steps">
-            <li>Choose <strong>New Trip</strong>.</li>
+            <li>Choose <strong data-i18n="New Trip">New Trip</strong>.</li>
             <li>Enter the date, select a waterbody, and choose a target species. These are the only three fields needed for a normal save.</li>
             <li>Add a start/end time, method, people, catches, and notes whenever you know them. Leave anything uncertain blank rather than guessing.</li>
             <li>Save the trip, then open it from the Trips list to review its summary, map, timeline, and sharing options.</li>
@@ -44,8 +44,8 @@
       </details>
 
       <details class="wiki-topic" id="wiki-trips" data-wiki-topic open>
-        <summary><span>Trips and catches</span><small>Record the day</small></summary>
-        <div class="wiki-topic-body">
+        <summary><span data-i18n="Trips and catches">Trips and catches</span><small data-i18n="Record the day">Record the day</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-trips">
           <h4>Trips list</h4>
           <p>Use the Trips screen to search your history by location, target or caught species, lure name, or notes. Filter by location, area, target species, method, weather front, year, or month, then sort by date, catch rate, fish count, hours, or any sortable column. Select a trip to open its full summary; use its Edit action to return to the form.</p>
           <h4>Trip basics</h4>
@@ -54,68 +54,68 @@
           <details class="wiki-reference">
             <summary>Trip Basics field guide</summary>
             <div class="wiki-field-list">
-              <div><strong>Trip title</strong><span>Optional label. If blank, the app makes a title from the target species, method, and sequence number, such as “Chinook Salmon Trolling Trip #5”.</span></div>
+              <div><strong data-i18n="Trip title">Trip title</strong><span>Optional label. If blank, the app makes a title from the target species, method, and sequence number, such as “Chinook Salmon Trolling Trip #5”.</span></div>
               <div><strong>Date, waterbody, target species</strong><span>The only fields required for a normal save. Add waterbodies and areas with the nearby plus buttons if they are not listed.</span></div>
-              <div><strong>Area</strong><span>Optional place beneath the chosen waterbody. Its pin is the first choice for weather and NOAA profile lookups.</span></div>
+              <div><strong data-i18n="Area">Area</strong><span>Optional place beneath the chosen waterbody. Its pin is the first choice for weather and NOAA profile lookups.</span></div>
               <div><strong>Start, end, idle time</strong><span>Optional inputs used for hours and catch-rate calculations. Idle time is subtracted from the span between start and end.</span></div>
               <div><strong>Intent and rating</strong><span>Personal context for later filtering: Serious or Experimental, plus Bad through Outstanding.</span></div>
-              <div><strong>Conditions</strong><span>Optional water temperature, clarity, FOW range, weather label, and wave height. Keep wording consistent if you want cleaner Stats comparisons.</span></div>
+              <div><strong data-i18n="Conditions">Conditions</strong><span>Optional water temperature, clarity, FOW range, weather label, and wave height. Keep wording consistent if you want cleaner Stats comparisons.</span></div>
             </div>
           </details>
           <div class="wiki-callout"><span class="wiki-label wiki-label-automatic">Automatic</span><p>When you save, the app can enrich the trip with weather, waves, sun, and moon data. Your manually entered wave height is kept; a fetched wave height fills in only when you left it blank.</p></div>
           <h4>Save, draft, warnings, and editing</h4>
-          <p><strong>Save</strong> checks the three essentials and may show non-blocking reminders for blank start/end time, method, a trip outside its expedition dates, a trolling setup that has no rods, setup rows with incomplete or implausible deployment times, and fish records missing person, species, time, or a trolling rod. You may still choose <strong>Save anyway</strong>. <strong>Save Draft</strong> skips those normal required-field checks and reminders so you can capture an unfinished record. Closing an edited trip asks before discarding unsaved changes. You can delete a saved trip from its editor.</p>
-          <h4>People</h4>
+          <p><strong data-i18n="Save">Save</strong> checks the three essentials and may show non-blocking reminders for blank start/end time, method, a trip outside its expedition dates, a trolling setup that has no rods, setup rows with incomplete or implausible deployment times, and fish records missing person, species, time, or a trolling rod. You may still choose <strong>Save anyway</strong>. <strong data-i18n="Save Draft">Save Draft</strong> skips those normal required-field checks and reminders so you can capture an unfinished record. Closing an edited trip asks before discarding unsaved changes. You can delete a saved trip from its editor.</p>
+          <h4 data-i18n="People">People</h4>
           <p>Add everyone who fished. People you save become reusable choices and can be selected on catches and missed fish. Set default people in Settings to preselect them on future new trips; this does not change past trips.</p>
           <h4>Setup timeline</h4>
           <p>Add rods and gear used during the trip. Each row can represent a timed change, and you can connect it to a rod/reel combo, lure, flasher, presentation, side, and line details. A setup can be broad or very specific; fill only what you know. New setup rows inherit the trip start and end times when those are available. The live spread drawing helps you check the layout.</p>
-          <div class="wiki-callout"><span class="wiki-label wiki-label-trolling">Trolling-only</span><p>Trolling trips show presentation, side, leadcore, cheater, flasher, and spread tools. <strong>Pick Spread</strong> applies one of your named saved spreads to the setup timeline. <strong>Import Last Spread</strong> remains separate and copies the full setup from the previous matching trolling trip, including its lures. New trolling trips start with the Trolling default you choose in Settings.</p></div>
-          <p>Other fishing methods can use <strong>Select setup</strong> to apply a saved rod/reel setup. These setups are managed separately from trolling spreads and can be saved multiple times for the same method.</p>
+          <div class="wiki-callout"><span class="wiki-label wiki-label-trolling">Trolling-only</span><p>Trolling trips show presentation, side, leadcore, cheater, flasher, and spread tools. <strong data-i18n="Pick Spread">Pick Spread</strong> applies one of your named saved spreads to the setup timeline. <strong data-i18n="Import Last Spread">Import Last Spread</strong> remains separate and copies the full setup from the previous matching trolling trip, including its lures. New trolling trips start with the Trolling default you choose in Settings.</p></div>
+          <p>Other fishing methods can use <strong data-i18n="Select setup">Select setup</strong> to apply a saved rod/reel setup. These setups are managed separately from trolling spreads and can be saved multiple times for the same method.</p>
           <details class="wiki-reference">
             <summary>Setup field guide</summary>
             <div class="wiki-field-list">
               <div><strong>Timing and note</strong><span>Use start/stop time to tell Stats how long a lure or flasher was in use. Add a note for a change you want to remember.</span></div>
               <div><strong>Rod/reel combo, lure, flasher</strong><span>Reusable gear selections. Create a new lure or flasher inline without abandoning the trip form.</span></div>
               <div><strong>Line side and rod label</strong><span>Trolling-only identifiers used in the spread drawing and side-performance analysis.</span></div>
-              <div><strong>Presentation</strong><span>Trolling-only choice: downrigger, flatline, planer board/leadcore, or Dipsey Diver. It controls which related detail fields are relevant.</span></div>
+              <div><strong data-i18n="Presentation">Presentation</strong><span>Trolling-only choice: downrigger, flatline, planer board/leadcore, or Dipsey Diver. It controls which related detail fields are relevant.</span></div>
               <div><strong>Leadcore and cheater</strong><span>Leadcore applies to compatible presentations. A cheater can be added only to a downrigger and may have its own lure.</span></div>
             </div>
           </details>
           <h4>Landed catches and missed fish</h4>
           <p>Add each landed catch or missed fish separately. A completely blank row is ignored when you save. Once a row contains information, the app retains it even if species, length, or weight are blank; normal Save shows a reminder for missing person, species, time, or trolling rod instead of blocking the trip. Use this flexibility for honest partial records, not estimates you do not trust.</p>
-          <p>For a landed catch, select species, length, weight, and the <strong>Kept</strong> checkbox when applicable. An unchecked Kept box records the fish as released. Missed fish use <strong>Possible species</strong> instead and have no kept/released, length, or weight result. Both types can carry a spot, FOW, depth down, structure, time, location, equipment, notes, and media.</p>
-          <p>A new fish row uses the trip start time when one exists. Choose <strong>Unknown time</strong> to clear and disable the time. <strong>Details unknown</strong> is for a landed fish when you only trust its core identity/size: turning it on clears optional person, timing, result, location, equipment, media, and notes, then hides those fields.</p>
+          <p>For a landed catch, select species, length, weight, and the <strong data-i18n="Kept">Kept</strong> checkbox when applicable. An unchecked Kept box records the fish as released. Missed fish use <strong data-i18n="Possible species">Possible species</strong> instead and have no kept/released, length, or weight result. Both types can carry a spot, FOW, depth down, structure, time, location, equipment, notes, and media.</p>
+          <p>A new fish row uses the trip start time when one exists. Choose <strong data-i18n="Unknown time">Unknown time</strong> to clear and disable the time. <strong data-i18n="Details unknown">Details unknown</strong> is for a landed fish when you only trust its core identity/size: turning it on clears optional person, timing, result, location, equipment, media, and notes, then hides those fields.</p>
           <p>For a trolling catch, selecting a setup line carries its gear and presentation context into later analysis and limits the choice to lines active at the catch time. Mark an eligible main-downrigger catch as the deepest rigger when it matters. Casting catches instead expose retrieve, rigging, and rig-detail fields. Duplicate a catch when the next record is similar; its time and photos are cleared so you can update them independently.</p>
           <div class="wiki-callout"><span class="wiki-label wiki-label-automatic">Automatic</span><p>A catch photo can supply capture time and coordinates. A manual catch coordinate overrides photo coordinates. If a catch falls inside a saved fishing-spot radius, it can be assigned automatically; a manual spot or explicit “no spot” choice stays in control.</p></div>
           <div class="wiki-callout"><span class="wiki-label wiki-label-automatic">Automatic</span><p>Use the lock icons beside catch time, location, or FOW to keep the currently imported photo metadata from being replaced when you add or choose another photo. With a usable catch coordinate, the app can also look up nearby bathymetry and apply your lake calibration to FOW.</p></div>
-          <h4>Probe temperature profile</h4>
+          <h4 data-i18n="Probe temperature profile">Probe temperature profile</h4>
           <p>Enter water temperature at each depth to draw a profile. A filled marker shows the fish’s recorded or estimated fishing depth. A hollow marker in the separate FOW column shows the water depth at the catch when the fish’s depth is unknown; it does not indicate the fish’s temperature. Catches with neither depth are counted below the chart. Select a marker in the trip summary to open that catch.</p>
-          <div class="wiki-callout"><div class="wiki-callout-labels"><span class="wiki-label wiki-label-trolling">Trolling / Great Lakes Jigging</span><span class="wiki-label wiki-label-connected">Needs a mapped location or internet</span></div><p>The profile section is available for Trolling trips and Great Lakes Jigging trips when Fish Hawk is enabled in Settings. <strong>Use NOAA profile</strong> replaces the current readings only after confirmation. By default it uses the selected area pin, then the waterbody pin. Choose <strong>Choose map point</strong> to use a temporary point instead; it does not move the trip’s saved pins, and <strong>Use area pin</strong> restores the default source. Unavailable data leaves existing readings unchanged.</p></div>
+          <div class="wiki-callout"><div class="wiki-callout-labels"><span class="wiki-label wiki-label-trolling">Trolling / Great Lakes Jigging</span><span class="wiki-label wiki-label-connected">Needs a mapped location or internet</span></div><p>The profile section is available for Trolling trips and Great Lakes Jigging trips when Fish Hawk is enabled in Settings. <strong data-i18n="Use NOAA profile">Use NOAA profile</strong> replaces the current readings only after confirmation. By default it uses the selected area pin, then the waterbody pin. Choose <strong data-i18n="Choose map point">Choose map point</strong> to use a temporary point instead; it does not move the trip’s saved pins, and <strong data-i18n="Use area pin">Use area pin</strong> restores the default source. Unavailable data leaves existing readings unchanged.</p></div>
         </div>
       </details>
 
       <details class="wiki-topic" id="wiki-summary" data-wiki-topic>
-        <summary><span>Trip review and sharing</span><small>Understand a finished trip</small></summary>
-        <div class="wiki-topic-body">
+        <summary><span data-i18n="Trip review and sharing">Trip review and sharing</span><small data-i18n="Understand a finished trip">Understand a finished trip</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-summary">
           <p>The Trip Summary shows the trip’s time and location in the header, followed by key totals and notes. Trip details lists the area, target species, method, crew, intent, and color-coded rating when recorded. Scan Conditions for on-water readings, or open <strong>Weather details</strong> for pressure, fronts, humidity, precipitation, and moon information. In the catch timeline, the <strong>Media</strong> column shows a larger preview when a catch has a photo. Select the row to see its details, or use the filters to focus on kept, released, or lost fish.</p>
           <p>For trolling trips, the spread diagram shows line sides, presentations, gear labels, and the catch or missed-fish results attributed to each setup. Probe profiles and catch-depth markers appear here when Fish Hawk is enabled and profile readings exist.</p>
           <p>In catch details, select a thumbnail to view that photo or video. The green border marks the item currently on display.</p>
-          <h4>Share Trip</h4>
+          <h4 data-i18n="Share Trip">Share Trip</h4>
           <p>Build a shareable image or text report without changing your saved trip. Image reports can include landed, lost, biggest fish, fish/hour, hours, water depth, notes, conditions, highlights, timeline, best lure, and best flasher. Choose a report photo, flip the best-lure image, and set accent, background, card, and text colors. Text reports have their own notes, conditions, highlights, missed-fish, and per-column timeline controls.</p>
           <p>Review the live preview, then copy it or download a JPG, PNG, or TXT file. You can save a named appearance preset for reuse. Share-report choices and presets are stored in this browser, not in the trip itself, so another browser or device will not automatically have them.</p>
         </div>
       </details>
 
       <details class="wiki-topic" id="wiki-planning" data-wiki-topic>
-        <summary><span>Planning and fishing libraries</span><small>Reuse what you know</small></summary>
-        <div class="wiki-topic-body">
+        <summary><span data-i18n="Planning and fishing libraries">Planning and fishing libraries</span><small data-i18n="Reuse what you know">Reuse what you know</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-planning">
           <h4>Expeditions and checklists</h4>
           <p>Create an expedition for a multi-day outing, give it a name, dates, destination, and notes, then assign individual trips from the trip form. Its page summarizes member trips, days, hours, fish, catch rate, and species. A trip may belong to one expedition; a warning appears if its date falls outside the expedition range. Deleting an expedition is a separate action—check its assigned trips before removing it.</p>
           <p>Checklists are reusable preparation lists for fishing day, safety, tackle, or any routine. Create items, reorder lists or their items by dragging, mark them complete, duplicate a list, reset completion, or delete it. Text changes and completion state autosave shortly after you make them. A duplicate starts with its items unchecked, which makes it suitable for the next outing.</p>
           <h4>Waterbodies, areas, structures, and spots</h4>
           <p>Manage waterbodies in Settings, including named areas and map pins. A waterbody and every area requires a name and map pin when you create or edit them. Use the plus buttons beside trip location fields to add an item while logging. You cannot delete a waterbody or area that an existing trip still uses.</p>
           <p>Fishing spots are named radius circles. Create them in Settings, set their centre and radius, then use them to group catches and missed fish by area. The catch Spot selector starts in automatic mode, which chooses the nearest matching circle; explicitly choose a spot or No spot to make that choice stick. Structures are reusable labels available from fish rows; add a new one from the inline option when needed.</p>
-          <h4>Gear</h4>
+          <h4 data-i18n="Gear">Gear</h4>
           <p>Gear is a reusable library, not a required setup step. The tab filter can search by a chosen field and offers matching suggestions. Maintain lures/baits, flashers, rods, reels, named rod/reel combos, and a Line Tracker. Item details, quantity, notes, media, usage, and outcome history are there to help you identify the exact item later.</p>
           <p>Lure type reveals useful type-specific fields: crankbaits have diving depth, worm harnesses and spinnerbaits have blade type, spoons have spoon size, beads have bead size, material, and finish/opacity, and soft plastics have a style such as paddle tail, fluke, or worm. Edit the soft-plastic style choices in Settings → Categories. Select a Bead lure in a trip setup or fish record to record one, two, or three beads, attachment, nearest-bead-to-hook distance, and spacing. The main lure is bead 1; the other bead selectors can use the same or different saved beads. Reels hold style, capacity, ratio, drag, purchase, and maintenance details; rods hold length, power, action, rating, purchase, and use-case details. Use a combo to select a rod/reel pair at once in a setup. The Line Tracker records each spool with type, brand/name, weight, diameter, color, backing, date, and notes.</p>
           <p>Use Queue is available for gear photos. Deleting gear clears its stored references where the app can do so; review trips and combinations if you need to preserve historical context before deleting an item.</p>
@@ -123,13 +123,13 @@
       </details>
 
       <details class="wiki-topic" id="wiki-map" data-wiki-topic>
-        <summary><span>Maps, weather, and water conditions</span><small>Use place and conditions together</small></summary>
-        <div class="wiki-topic-body">
-          <h4>Map</h4>
+        <summary><span data-i18n="Maps, weather, and water conditions">Maps, weather, and water conditions</span><small data-i18n="Use place and conditions together">Use place and conditions together</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-map">
+          <h4 data-i18n="Map">Map</h4>
           <p>The global Map can show catch locations, geotagged trip media, and saved fishing spots. Filter by species, lake, method, direction, person, and year. The year filter can be hidden when you want all years. In Map &gt; Layers, choose a map style and map display units, then toggle NOAA charts, depth contours, or contour lines. The unit choice changes map labels only; it does not change saved logbook measurements. Depth shading from NOAA NCEI bathymetry is always drawn beneath every other map layer; depth contours add stepped depth bands, and contour lines show bottom-depth lines. These options are separate from Great Lakes Conditions, which displays forecast model layers. You can also toggle trip photos, spots, and direction arrows. Clear filters returns the map controls to their defaults. Select a marker to inspect its record or open the related trip.</p>
           <p>A Trip Summary has a focused trip map, with filters for catch species and trip photos. Saved coordinates remain useful even when map tiles cannot load.</p>
           <h4>Weather and marine data</h4>
-          <div class="wiki-callout"><span class="wiki-label wiki-label-connected">Needs a mapped location or internet</span><p>Weather preview and saving need a trip date plus a saved area or waterbody pin. The area pin is preferred over the waterbody pin. Use <strong>Resync</strong> to retry a lookup. Provider data is helpful context, not a requirement for saving a trip.</p></div>
+          <div class="wiki-callout"><span class="wiki-label wiki-label-connected">Needs a mapped location or internet</span><p>Weather preview and saving need a trip date plus a saved area or waterbody pin. The area pin is preferred over the waterbody pin. Use <strong data-i18n="Resync">Resync</strong> to retry a lookup. Provider data is helpful context, not a requirement for saving a trip.</p></div>
           <p>For timed catches, the app can save the nearest hourly conditions, preferring the catch’s coordinates. Weather analysis can use wind, pressure, cloud, temperature, fronts, sun/moon, and marine values when they were available for the trip.</p>
           <p>Great Lakes Conditions is separate from NOAA chart overlays. In Map &gt; Layers, choose a lake and one model layer: surface temperature, thermocline depth, or underwater currents. Then choose the forecast time and depth, up to 1,040 ft (317 m). Currents can appear as animated flow or static arrows, with density and speed controls; reduced-motion preference avoids animated flow. When a flow grid is unavailable, sampled arrows remain on the map.</p>
           <p>With Underwater currents selected, press a point on the lake to open the depth popup. It shows FOW when a depth lookup succeeds and a <strong>View current profile</strong> button. Press the button to open the current graphic; it does not open on the first map press. Each row gives modeled speed and flow direction at a different depth, from shallow to deep. The shaded row is nearest the depth selected in Layers. Some model depths are approximate. NOAA data may be unavailable for a point or forecast, so treat the profile as modeled context rather than a reading from your boat.</p>
@@ -138,65 +138,65 @@
       </details>
 
       <details class="wiki-topic" id="wiki-results" data-wiki-topic>
-        <summary><span>Stats, personal bests, and leaderboards</span><small>Find repeatable patterns</small></summary>
-        <div class="wiki-topic-body">
+        <summary><span data-i18n="Stats, personal bests, and leaderboards">Stats, personal bests, and leaderboards</span><small data-i18n="Find repeatable patterns">Find repeatable patterns</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-results">
           <p>The sidebar gives a quick logbook snapshot: trips, fish, hours, waterbodies, catch rate, pounds/hour, days since the last trip, top species, and top lures. The main Stats screen turns the details you recorded into comparisons.</p>
-          <h4>Stats</h4>
-          <p>Choose a year you fished, a preset, or <strong>Custom range</strong> and pick both calendar dates. The end date is included. The method filter lists only methods on completed trips. <strong>Trip target</strong> limits which trips count; <strong>Catch species</strong> filters fish, not hours. Completed fishless trips stay in scope. Landing rate is landed fish divided by landed plus logged lost fish; skunk rate is the share of trips with no landed fish in scope.</p>
-          <p><strong>All time</strong> combines matching month/day dates across years. For example, August 5 counts once for each year you fished that date in <strong>Days fished</strong>, counts every outing in <strong>Trips</strong>, and adds catch quantities in <strong>Fish landed</strong>. Select a year in the Date range filter above for its weekday calendar. Custom ranges longer than a year also use the month/day grid, counting only dates inside the range. Choose a <strong>Month</strong> under More filters to show only that month's days.</p>
-          <p>Under <strong>Compare your fishing</strong>, choose a topic, comparison and measure. Trolling opens the spread; drifting opens named drifts; casting opens retrieves; fly fishing opens fly presentation. Try lure color split by clarity, depth down over total water depth, or the same dates this season and last. Use bars for rankings, trend lines for time, probe depth or other measured ranges, and tables for exact measurements. Choose <strong>Pie chart</strong> to see shares of a total, such as landed fish by species or fishing hours by lake. Rates and overlapping groups don't form a pie. Select a slice, legend entry, bar or table value to see the trips behind it. You can also type a chart into <strong>Ask your logbook</strong>, such as “pie chart of species”, “line graph of fish by year” or “histogram of fish length”.</p>
+          <h4 data-i18n="Stats">Stats</h4>
+          <p>Choose a year you fished, a preset, or <strong data-i18n="Custom range">Custom range</strong> and pick both calendar dates. The end date is included. The method filter lists only methods on completed trips. <strong data-i18n="Trip target">Trip target</strong> limits which trips count; <strong data-i18n="Catch species">Catch species</strong> filters fish, not hours. Completed fishless trips stay in scope. Landing rate is landed fish divided by landed plus logged lost fish; skunk rate is the share of trips with no landed fish in scope.</p>
+          <p><strong data-i18n="All time">All time</strong> combines matching month/day dates across years. For example, August 5 counts once for each year you fished that date in <strong data-i18n="Days fished">Days fished</strong>, counts every outing in <strong data-i18n="Trips">Trips</strong>, and adds catch quantities in <strong data-i18n="Fish landed">Fish landed</strong>. Select a year in the Date range filter above for its weekday calendar. Custom ranges longer than a year also use the month/day grid, counting only dates inside the range. Choose a <strong data-i18n="Month">Month</strong> under More filters to show only that month's days.</p>
+          <p>Under <strong>Compare your fishing</strong>, choose a topic, comparison and measure. Trolling opens the spread; drifting opens named drifts; casting opens retrieves; fly fishing opens fly presentation. Try lure color split by clarity, depth down over total water depth, or the same dates this season and last. Use bars for rankings, trend lines for time, probe depth or other measured ranges, and tables for exact measurements. Choose <strong data-i18n="Pie chart">Pie chart</strong> to see shares of a total, such as landed fish by species or fishing hours by lake. Rates and overlapping groups don't form a pie. Select a slice, legend entry, bar or table value to see the trips behind it. You can also type a chart into <strong data-i18n="Ask your logbook">Ask your logbook</strong>, such as “pie chart of species”, “line graph of fish by year” or “histogram of fish length”.</p>
           <p>In a table, select any column title to sort all filtered rows. Numbers start highest first and names start A–Z. Select the title again to reverse the arrow. Missing measurements (—) stay last in either direction.</p>
-          <p>Turn on <strong>Hide zero &amp; empty results</strong> under the date filters to hide summary cards with no recorded nonzero value and groups with none for the selected measure. Tables also hide statistics that are zero or missing throughout. In a head-to-head, a statistic stays if either group has a nonzero value. Totals, catch rates and the heatmap still include quiet trips.</p>
-          <p>For a head-to-head, choose two groups. In a timed gear comparison, <strong>Only when both setups were fishing</strong> compares their overlapping deployment intervals on the same trips. A line-hour is one setup fishing for an hour, not an hour of trip time. Speeds, retrieves, spots, and depths recorded at a bite show observations, not rates for time that was never logged. A dash means unavailable; zero with recorded effort means nothing was landed.</p>
+          <p>Turn on <strong data-i18n="Hide zero &amp; empty results">Hide zero &amp; empty results</strong> under the date filters to hide summary cards with no recorded nonzero value and groups with none for the selected measure. Tables also hide statistics that are zero or missing throughout. In a head-to-head, a statistic stays if either group has a nonzero value. Totals, catch rates and the heatmap still include quiet trips.</p>
+          <p>For a head-to-head, choose two groups. In a timed gear comparison, <strong data-i18n="Only when both setups were fishing">Only when both setups were fishing</strong> compares their overlapping deployment intervals on the same trips. A line-hour is one setup fishing for an hour, not an hour of trip time. Speeds, retrieves, spots, and depths recorded at a bite show observations, not rates for time that was never logged. A dash means unavailable; zero with recorded effort means nothing was landed.</p>
           <h4>Personal Bests and Leaderboard</h4>
           <p>Personal Bests ranks landed fish by size and weight, with year, month, and ranking filters plus per-species progression. The Leaderboard ranks people and gear by landed/lost fish, landing rate, catch share, catches per trip, and last use. Open a gear row for its details and media.</p>
         </div>
       </details>
 
       <details class="wiki-topic" id="wiki-media" data-wiki-topic>
-        <summary><span>Photos, video, and Gallery</span><small>Keep media organized</small></summary>
-        <div class="wiki-topic-body">
+        <summary><span data-i18n="Photos, video, and Gallery">Photos, video, and Gallery</span><small data-i18n="Keep media organized">Keep media organized</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-media">
           <p>Attach photos or video to trips, catches, missed fish, and gear. Image capture time and GPS may be read automatically, and compatible HEIC/HEIF images can receive a usable JPEG preview. Unsupported images may save without a preview.</p>
-          <h4>Gallery</h4>
+          <h4 data-i18n="Gallery">Gallery</h4>
           <p>Gallery searches and filters all uploaded media by type and source. Sort by date, type, or size; change the page size; open media in the lightbox; download one item or a selection; and remove items that are not attached to the logbook. Attached files are protected from deletion.</p>
           <div class="wiki-callout"><span class="wiki-label wiki-label-automatic">Automatic</span><p>Private home-location radii protect your privacy during upload: matching media lose their map coordinates and capture timestamps before they appear in the logbook map.</p></div>
         </div>
       </details>
 
       <details class="wiki-topic" id="wiki-mobile" data-wiki-topic>
-        <summary><span>Mobile-only features</span><small>Capture from your phone</small></summary>
-        <div class="wiki-topic-body">
-          <h4>Photo Queue</h4>
+        <summary><span data-i18n="Mobile-only features">Mobile-only features</span><small data-i18n="Capture from your phone">Capture from your phone</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-mobile">
+          <h4 data-i18n="Photo Queue">Photo Queue</h4>
           <p>The Photo Queue is the phone-first workflow. On your phone, open <strong>Settings &gt; Photo Queue</strong> and upload photos or video while you are on the water. It holds those files until you are ready to organize them on desktop.</p>
-          <p>Later, use <strong>Use Queue</strong> from a trip, catch, or gear editor to move an item into that record. The target receives a managed copy, and that item is no longer available in the queue.</p>
-          <p><strong>Autofill from Queue</strong> is different: for the trip’s selected date, it finds queued photos with usable capture times, groups photos taken within three minutes of one another, creates one catch row per group, copies the files into those rows, and keeps the queue originals. It can carry time, GPS, and available depth context into the new rows. Photos on the correct date but without usable capture times are not grouped.</p>
+          <p>Later, use <strong data-i18n="Use Queue">Use Queue</strong> from a trip, catch, or gear editor to move an item into that record. The target receives a managed copy, and that item is no longer available in the queue.</p>
+          <p><strong data-i18n="Autofill from Queue">Autofill from Queue</strong> is different: for the trip’s selected date, it finds queued photos with usable capture times, groups photos taken within three minutes of one another, creates one catch row per group, copies the files into those rows, and keeps the queue originals. It can carry time, GPS, and available depth context into the new rows. Photos on the correct date but without usable capture times are not grouped.</p>
         </div>
       </details>
 
       <details class="wiki-topic" id="wiki-settings" data-wiki-topic>
-        <summary><span>Settings, defaults, privacy, and backups</span><small>Make the app yours</small></summary>
-        <div class="wiki-topic-body">
+        <summary><span data-i18n="Settings, defaults, privacy, and backups">Settings, defaults, privacy, and backups</span><small data-i18n="Make the app yours">Make the app yours</small></summary>
+        <div class="wiki-topic-body" data-i18n-html="wiki-settings">
           <h4>Display and categories</h4>
           <p>Choose light or dark theme, 12/24-hour display, and measurement units for depth, distance, speed, pressure, temperature, precipitation, waves, length, and weight. Unit changes alter how values are shown; use them before entering lots of comparable measurements.</p>
           <p>Categories manages the reusable lists behind form selections: species, methods, rigging, water clarity, structures, weather, lure/flasher/reel/rod/line types, blade types, spoon sizes, trolling presentations, directions, and setup sides. Add, rename, or delete list choices there. Changing a list does not erase text already saved on older records.</p>
           <h4>Defaults and trolling setup</h4>
-          <p>Choose default people for new trips and enable/disable Fish Hawk features. In <strong>Trolling Spread</strong>, create named reusable spreads with rod/reel combos, sides, and presentations, preview them, and choose one Trolling default for new trolling trips. In <strong>Saved Setups</strong>, create multiple rod/reel setups for each non-trolling method and choose an optional default for each method. The saved <strong>Default home lake</strong> preference is retained in Settings but does not currently prefill the waterbody on a new trip.</p>
+          <p>Choose default people for new trips and enable/disable Fish Hawk features. In <strong data-i18n="Trolling Spread">Trolling Spread</strong>, create named reusable spreads with rod/reel combos, sides, and presentations, preview them, and choose one Trolling default for new trolling trips. In <strong data-i18n="Saved Setups">Saved Setups</strong>, create multiple rod/reel setups for each non-trolling method and choose an optional default for each method. The saved <strong data-i18n="Default home lake">Default home lake</strong> preference is retained in Settings but does not currently prefill the waterbody on a new trip.</p>
           <h4>Locations, privacy, and calibration</h4>
           <p>Set home/private photo locations and their radius to keep at-home media off the map. Adjust Great Lakes FOW calibration for each supported lake when bathymetry depth needs a local correction. Configure chop ranges to convert wave height into the labels that make sense to you.</p>
           <h4>Backup and import</h4>
           <p>Export a portable archive before a major change or when moving data. The archive includes the SQLite database and uploaded media. Import validates the archive and <strong>replaces the current logbook and media</strong>, so export a current backup first. Direct-file standalone mode stores data in that browser and does not support server uploads, Gallery, or server-backed weather and map services.</p>
-          <h4>Logbook Sync</h4>
-          <p><strong>Start:</strong> In <strong>Settings &gt; Logbook Sync</strong>, click <strong>Start syncing</strong> on one device.</p>
-          <p><strong>Add a device:</strong> On the device already syncing, click <strong>Add a device</strong>. On Mobile, tap <strong>Scan QR code</strong>; on Desktop, enter the code. Choose <strong>Merge</strong> to keep both logbooks, or <strong>Replace</strong> to use the synced logbook on this device.</p>
-          <p><strong>Share changes:</strong> Sync is manual. After a change, click <strong>Sync now</strong> on the device where you made it, then on the other device. After a new device joins, click <strong>Sync now</strong> on the device that showed the code, then on the new device.</p>
-          <p>If both devices changed the same field, choose which value to keep. Your choice syncs now; click <strong>Sync now</strong> on your other devices to receive it. Remove a lost device under <strong>Devices</strong>. <strong>Disconnect</strong> stops syncing but keeps the logbook on this computer. Export an archive before using <strong>Fix a sync problem</strong>; it replaces a logbook.</p>
+          <h4 data-i18n="Logbook Sync">Logbook Sync</h4>
+          <p><strong>Start:</strong> In <strong>Settings &gt; Logbook Sync</strong>, click <strong data-i18n="Start syncing">Start syncing</strong> on one device.</p>
+          <p><strong>Add a device:</strong> On the device already syncing, click <strong data-i18n="Add a device">Add a device</strong>. On Mobile, tap <strong>Scan QR code</strong>; on Desktop, enter the code. Choose <strong>Merge</strong> to keep both logbooks, or <strong>Replace</strong> to use the synced logbook on this device.</p>
+          <p><strong>Share changes:</strong> Sync is manual. After a change, click <strong data-i18n="Sync now">Sync now</strong> on the device where you made it, then on the other device. After a new device joins, click <strong data-i18n="Sync now">Sync now</strong> on the device that showed the code, then on the new device.</p>
+          <p>If both devices changed the same field, choose which value to keep. Your choice syncs now; click <strong data-i18n="Sync now">Sync now</strong> on your other devices to receive it. Remove a lost device under <strong data-i18n="Devices">Devices</strong>. <strong data-i18n="Disconnect">Disconnect</strong> stops syncing but keeps the logbook on this computer. Export an archive before using <strong data-i18n="Fix a sync problem">Fix a sync problem</strong>; it replaces a logbook.</p>
           <div class="wiki-callout"><span class="wiki-label wiki-label-connected">Needs internet</span><p>While the website holds a copy, it is not end-to-end encrypted. Files larger than the website's size limit stay on the device that added them.</p></div>
         </div>
       </details>
 
       <div class="wiki-empty hidden" id="wikiEmpty" role="status">
-        <h4>No matching topics</h4>
-        <p>Try a broader word such as “trip,” “photo,” “map,” “gear,” or “settings.”</p>
+        <h4 data-i18n="No matching topics">No matching topics</h4>
+        <p data-i18n="Try a broader word such as “trip,” “photo,” “map,” “gear,” or “settings.”">Try a broader word such as “trip,” “photo,” “map,” “gear,” or “settings.”</p>
       </div>
     </div>
   </div>

@@ -2,50 +2,50 @@
       <form id="expeditionForm" method="dialog" novalidate>
         <div class="dialog-header">
           <div>
-            <h2 id="expeditionDialogTitle">New Expedition</h2>
-            <p class="trip-dialog-meta">Group the trips from a multi-day fishing vacation.</p>
+            <h2 id="expeditionDialogTitle" data-i18n="New Expedition">New Expedition</h2>
+            <p class="trip-dialog-meta" data-i18n="Group the trips from a multi-day fishing vacation.">Group the trips from a multi-day fishing vacation.</p>
           </div>
-          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+          <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <input id="expeditionId" type="hidden" />
         <div class="form-message hidden" id="expeditionFormMessage" role="alert"></div>
         <div class="form-grid expedition-form-grid">
           <label class="expedition-name-field">
-            <span>Name</span>
-            <input id="expeditionName" type="text" required maxlength="120" placeholder="Lake Erie Summer Week" />
+            <span data-i18n="Name">Name</span>
+            <input id="expeditionName" type="text" required maxlength="120" placeholder="Lake Erie Summer Week" data-i18n-placeholder="Lake Erie Summer Week" />
           </label>
           <label>
-            <span>Start date</span>
+            <span data-i18n="Start date">Start date</span>
             <div class="styled-date-field" data-calendar-field="expeditionStartDateValue">
-              <input id="expeditionStartDate" class="styled-date-display" type="text" inputmode="numeric" autocomplete="off" required placeholder="mm/dd/yyyy" aria-label="Start date" />
+              <input id="expeditionStartDate" class="styled-date-display" type="text" inputmode="numeric" autocomplete="off" required placeholder="mm/dd/yyyy" aria-label="Start date" data-i18n-aria="Start date" data-i18n-placeholder="mm/dd/yyyy"/>
               <input id="expeditionStartDateValue" class="styled-date-value" type="date" tabindex="-1" aria-hidden="true" />
-              <button class="calendar-trigger" type="button" data-calendar-trigger="expeditionStartDateValue" aria-label="Open start date calendar">▾</button>
+              <button class="calendar-trigger" type="button" data-calendar-trigger="expeditionStartDateValue" aria-label="Open start date calendar" data-i18n-aria="Open start date calendar">▾</button>
               <div class="calendar-popover hidden" data-calendar-popover="expeditionStartDateValue"></div>
             </div>
           </label>
           <label>
-            <span>End date</span>
+            <span data-i18n="End date">End date</span>
             <div class="styled-date-field" data-calendar-field="expeditionEndDateValue">
-              <input id="expeditionEndDate" class="styled-date-display" type="text" inputmode="numeric" autocomplete="off" required placeholder="mm/dd/yyyy" aria-label="End date" />
+              <input id="expeditionEndDate" class="styled-date-display" type="text" inputmode="numeric" autocomplete="off" required placeholder="mm/dd/yyyy" aria-label="End date" data-i18n-aria="End date" data-i18n-placeholder="mm/dd/yyyy"/>
               <input id="expeditionEndDateValue" class="styled-date-value" type="date" tabindex="-1" aria-hidden="true" />
-              <button class="calendar-trigger" type="button" data-calendar-trigger="expeditionEndDateValue" aria-label="Open end date calendar">▾</button>
+              <button class="calendar-trigger" type="button" data-calendar-trigger="expeditionEndDateValue" aria-label="Open end date calendar" data-i18n-aria="Open end date calendar">▾</button>
               <div class="calendar-popover hidden" data-calendar-popover="expeditionEndDateValue"></div>
             </div>
           </label>
           <label class="expedition-destination-field">
-            <span>Destination</span>
-            <input id="expeditionDestination" type="text" maxlength="160" placeholder="Lake Erie · Barcelona, NY" />
+            <span data-i18n="Destination">Destination</span>
+            <input id="expeditionDestination" type="text" maxlength="160" placeholder="Lake Erie · Barcelona, NY" data-i18n-placeholder="Lake Erie · Barcelona, NY" />
           </label>
           <label class="expedition-notes-field">
-            <span>Notes</span>
-            <textarea id="expeditionNotes" rows="5" placeholder="Who came, what you targeted, and what made the week memorable"></textarea>
+            <span data-i18n="Notes">Notes</span>
+            <textarea id="expeditionNotes" rows="5" placeholder="Who came, what you targeted, and what made the week memorable" data-i18n-placeholder="Who came, what you targeted, and what made the week memorable"></textarea>
           </label>
         </div>
         <div class="dialog-actions">
-          <button class="button danger hidden" id="deleteExpeditionButton" type="button">Delete</button>
+            <button class="button danger hidden" id="deleteExpeditionButton" type="button" data-i18n="Delete">Delete</button>
           <div>
-            <button class="button secondary" value="cancel" type="button" data-close-dialog>Cancel</button>
-            <button class="button primary" type="submit">Save Expedition</button>
+            <button class="button secondary" value="cancel" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+            <button class="button primary" type="submit" data-i18n="Save Expedition">Save Expedition</button>
           </div>
         </div>
       </form>

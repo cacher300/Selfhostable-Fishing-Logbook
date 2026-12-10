@@ -2,6 +2,7 @@ import { readingHtml } from "./cards.js";
 import { formatMapUnitValue } from "./app-units.js";
 import { createParticleLayer, savedWindParticleColor, windParticleColorParts } from "./great-lakes-conditions.js";
 import { windParticleFields } from "./wind-fields.js";
+import { locale, translate } from "./language.js";
 
 export { windParticleFields } from "./wind-fields.js";
 
@@ -23,8 +24,8 @@ export function windReading(value) {
   const direction = value.directionDegrees;
   const cardinal = direction === null ? "Calm" : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(direction / 45) % 8];
   return readingHtml({ label: "Wind at 10 m", value: windSpeedLabel(value.speedMetersPerSecond),
-    note: direction === null ? cardinal : `From ${cardinal} (${Math.round(direction)}°)`,
-    rows: [["Gusts", windSpeedLabel(value.gustMetersPerSecond)], ["Forecast time", new Date(value.validTime).toLocaleString()]] });
+    note: direction === null ? cardinal : translate("From {direction} ({degrees}°)").replace("{direction}", cardinal).replace("{degrees}", String(Math.round(direction))),
+    rows: [["Gusts", windSpeedLabel(value.gustMetersPerSecond)], ["Forecast time", new Date(value.validTime).toLocaleString(locale())]] });
 }
 
 function draw() {
@@ -50,7 +51,7 @@ export function setupWind(map, getState) {
 export async function refreshWind() {
   const state = forecastState();
   const status = document.querySelector("[data-gl-wind-status]");
-  const setStatus = (text) => { if (status) status.textContent = text; };
+  const setStatus = (text) => { if (status) status.textContent = translate(text); };
   if (!windEnabled() || state.history || state.animation) {
     ++revision;
     request?.abort();
@@ -79,7 +80,7 @@ export async function refreshWind() {
     payload = result;
     lastKey = key;
     draw();
-    setStatus(`NOAA GFS · 10 m wind · ${new Date(result.metadata.validTime).toLocaleString()}`);
+    setStatus(translate("NOAA GFS · 10 m wind · {time}").replace("{time}", new Date(result.metadata.validTime).toLocaleString(locale())));
     return result;
   } catch (error) {
     if (version === revision && error.name !== "AbortError") setStatus("NOAA wind forecast unavailable. Try again shortly.");

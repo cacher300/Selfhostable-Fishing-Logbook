@@ -2,6 +2,7 @@ import { state, ui } from "./app-state.js";
 import { previewImage } from "./app-media.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { rankLuresByTripHistory } from "./lure-history.js";
+import { translate } from "./language.js";
 
 let dialog = null;
 let active = null;
@@ -14,23 +15,23 @@ function createDialog() {
   setHtml(picker, html`
     <div class="lure-picker-shell">
       <header class="dialog-header">
-        <h2 id="lurePickerTitle">Select lure</h2>
-        <button class="icon-button" type="button" data-lure-picker-close aria-label="Close lure picker">
+        <h2 id="lurePickerTitle">${translate("Select lure")}</h2>
+        <button class="icon-button" type="button" data-lure-picker-close aria-label="${translate("Close lure picker")}">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
         </button>
       </header>
       <div class="lure-picker-controls">
-        <label><span class="visually-hidden">Search lures</span><input type="search" id="lurePickerSearch" placeholder="Search lures by name, color, type, or brand" autocomplete="off" autofocus /></label>
-        <label><span class="visually-hidden">Lure type</span><select id="lurePickerType"></select></label>
+        <label><span class="visually-hidden">${translate("Search lures")}</span><input type="search" id="lurePickerSearch" placeholder="${translate("Search lures by name, color, type, or brand")}" autocomplete="off" autofocus /></label>
+        <label><span class="visually-hidden">${translate("Lure type")}</span><select id="lurePickerType"></select></label>
       </div>
       <div class="lure-picker-results">
         <section class="lure-picker-common" aria-labelledby="commonLuresTitle" hidden>
-          <h3 id="commonLuresTitle">Common lures</h3>
+          <h3 id="commonLuresTitle">${translate("Common lures")}</h3>
           <div class="lure-picker-grid" data-common-lures></div>
         </section>
         <section aria-labelledby="lureLibraryTitle">
           <div class="lure-picker-library-heading">
-            <h3 id="lureLibraryTitle">Lure library</h3>
+            <h3 id="lureLibraryTitle">${translate("Lure library")}</h3>
             <span data-lure-count role="status"></span>
           </div>
           <div class="lure-picker-grid" data-lure-library></div>
@@ -38,8 +39,8 @@ function createDialog() {
         </section>
       </div>
       <footer class="dialog-actions lure-picker-actions">
-        <button class="button secondary" type="button" data-clear-lure>Clear selection</button>
-        <button class="button secondary" type="button" data-lure-picker-close>Cancel</button>
+        <button class="button secondary" type="button" data-clear-lure>${translate("Clear selection")}</button>
+        <button class="button secondary" type="button" data-lure-picker-close>${translate("Cancel")}</button>
       </footer>
     </div>`);
   picker.querySelector("#lurePickerSearch").addEventListener("input", renderResults);
@@ -68,13 +69,13 @@ function createDialog() {
 function lureCard(lure) {
   const photo = previewImage(lure);
   const selected = lure.id === active.selectedId;
-  const detail = [lure.type, lure.brand].filter(Boolean).join(" · ");
+  const detail = [lure.type ? translate(lure.type) : "", lure.brand].filter(Boolean).join(" · ");
   return html`<button type="button" class="lure-picker-card${selected ? " is-selected" : ""}" data-lure-choice="${lure.id}">
     ${photo ? html`<img src="${photo}" alt="" loading="lazy" decoding="async" />` : ""}
     <span class="lure-picker-card-copy">
-      <strong>${[lure.name || "Lure", lure.color].filter(Boolean).join(" · ")}</strong>
+      <strong>${[lure.name || translate("Lure"), lure.color].filter(Boolean).join(" · ")}</strong>
       ${detail ? html`<small>${detail}</small>` : ""}
-      ${selected ? html`<small class="lure-picker-selected">Selected</small>` : ""}
+      ${selected ? html`<small class="lure-picker-selected">${translate("Selected")}</small>` : ""}
     </span>
   </button>`;
 }
@@ -93,10 +94,11 @@ function renderResults() {
   dialog.querySelector(".lure-picker-common").hidden = !common.length;
   setHtml(dialog.querySelector("[data-common-lures]"), joinHtml(common.map(lureCard)));
   setHtml(dialog.querySelector("[data-lure-library]"), joinHtml(matches.map(lureCard)));
-  dialog.querySelector("[data-lure-count]").textContent = `${matches.length} ${matches.length === 1 ? "lure" : "lures"}`;
+  dialog.querySelector("[data-lure-count]").textContent = translate("{count} {lures}")
+    .replace("{count}", String(matches.length)).replace("{lures}", translate(matches.length === 1 ? "lure" : "lures"));
   const empty = dialog.querySelector(".lure-picker-empty");
   empty.hidden = Boolean(matches.length);
-  empty.textContent = active.lures.length ? "No lures match these filters." : "No saved lures to choose from.";
+  empty.textContent = translate(active.lures.length ? "No lures match these filters." : "No saved lures to choose from.");
   dialog.querySelector(".lure-picker-results").scrollTop = 0;
 }
 
@@ -110,7 +112,7 @@ export function openLurePicker({ lures, selectedId, preferredType, trigger, onCh
   active = { lures: sorted, selectedId, trigger, onChoose, ranked };
   const types = [...new Set(sorted.map((lure) => String(lure.type || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const type = dialog.querySelector("#lurePickerType");
-  setHtml(type, html`<option value="">All lure types</option>${joinHtml(types.map((name) => html`<option value="${name}">${name}</option>`))}`);
+  setHtml(type, html`<option value="">${translate("All lure types")}</option>${joinHtml(types.map((name) => html`<option value="${name}">${name}</option>`))}`);
   type.value = types.includes(preferredType) ? preferredType : "";
   const search = dialog.querySelector("#lurePickerSearch");
   search.value = "";

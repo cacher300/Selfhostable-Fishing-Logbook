@@ -16,6 +16,7 @@ import { draftRecordForRow, updateTripField, updateTripRow } from "./draft-bindi
 import { markTripFormChanged, refreshTripEnvironmentalConditions } from "./trip-editor.js";
 import { checkGreatLakesHomePort, greatLakeNameAt, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
 import { waterbodyTypes } from "./waterbody-types.js";
+import { translate } from "./language.js";
 
 
 export const LOCATION_FOCUS_ZOOM = 15;
@@ -110,7 +111,7 @@ export function populateLocationSelect(selectedId = els.tripLocation?.value || "
   if (!els.tripLocation) return;
   const selectedLocation = state.locations.find((location) => location.id === selectedId)
     || state.locations.find((location) => location.name === selectedId);
-  setHtml(els.tripLocation, html`<option value="">Select location</option>${joinHtml(state.locations.map((location) => (
+  setHtml(els.tripLocation, html`<option value="">${translate("Select location")}</option>${joinHtml(state.locations.map((location) => (
     html`<option value="${location.id}" ${location.id === selectedLocation?.id ? "selected" : ""}>${location.name}</option>`
   )), "")}`);
   populateLaunchSelect(els.tripLaunch?.value || "");
@@ -122,7 +123,7 @@ export function populateLaunchSelect(selectedId = "") {
   const location = state.locations.find((item) => item.id === els.tripLocation.value);
   const selectedLaunch = findLaunchByIdOrName(location, selectedId, selectedId);
   const launches = location?.launches || [];
-  setHtml(els.tripLaunch, html`<option value="">No area selected</option>${joinHtml(launches.map((launch) => (
+  setHtml(els.tripLaunch, html`<option value="">${translate("No area selected")}</option>${joinHtml(launches.map((launch) => (
     html`<option value="${launch.id}" ${launch.id === selectedLaunch?.id ? "selected" : ""}>${launch.name}</option>`
   )), "")}`);
   updateLocationControls();
@@ -190,8 +191,8 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
   if (!state.locations.length) {
     setHtml(els.locationManagerList, html`
       <div class="empty-state compact-empty">
-        <p><strong>No waterbodies yet</strong></p>
-        <p>Add one to pick it quickly when recording a trip.</p>
+        <p><strong>${translate("No waterbodies yet")}</strong></p>
+        <p>${translate("Add one to pick it quickly when recording a trip.")}</p>
       </div>
     `);
     observeLocationManagerCardSizes();
@@ -205,7 +206,7 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
     ].some((value) => String(value || "").toLowerCase().includes(query)))
     : state.locations;
   if (!locations.length) {
-    setHtml(els.locationManagerList, html`<div class="empty-state compact-empty"><p>No waterbodies match that search.</p></div>`);
+    setHtml(els.locationManagerList, html`<div class="empty-state compact-empty"><p>${translate("No waterbodies match that search.")}</p></div>`);
     observeLocationManagerCardSizes();
     return;
   }
@@ -217,11 +218,11 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
         <div class="location-manager-title-row">
           <div>
             <strong>${location.name}</strong>
-            <span>${[waterbodyTypes[location.waterbodyType], `${launches.length} ${launches.length === 1 ? "area" : "areas"}`].filter(Boolean).join(" · ")}</span>
+            <span>${[translate(waterbodyTypes[location.waterbodyType]), translate("{count} {areas}").replace("{count}", String(launches.length)).replace("{areas}", translate(launches.length === 1 ? "area" : "areas"))].filter(Boolean).join(" · ")}</span>
           </div>
         </div>
         <div class="location-manager-actions">
-          <button class="location-manager-action" type="button" data-edit-managed-location="${location.id}">Edit</button>
+          <button class="location-manager-action" type="button" data-edit-managed-location="${location.id}">${translate("Edit")}</button>
         </div>
       </div>
       <div class="location-manager-content">
@@ -233,15 +234,15 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
               <div class="location-manager-launch-row">
                 <span>${launch.name}</span>
                 <div class="location-manager-row-actions">
-                  <button class="location-manager-action" type="button" data-location-id="${location.id}" data-home-launch="${launch.id}" ${homePortSavePending ? "disabled" : ""}>${isHomePort ? "Clear Home Port" : "Set as Home Port"}</button>
-                  <button class="location-manager-action" type="button" data-location-id="${location.id}" data-edit-managed-launch="${launch.id}">Edit</button>
+                  <button class="location-manager-action" type="button" data-location-id="${location.id}" data-home-launch="${launch.id}" ${homePortSavePending ? "disabled" : ""}>${translate(isHomePort ? "Clear Home Port" : "Set as Home Port")}</button>
+                  <button class="location-manager-action" type="button" data-location-id="${location.id}" data-edit-managed-launch="${launch.id}">${translate("Edit")}</button>
                 </div>
               </div>
             `;
           }), "")}
         </div>
-      ` : html`<p class="location-manager-empty">No areas yet.</p>`}
-        <button class="button secondary location-manager-add-launch" type="button" data-add-managed-launch="${location.id}">Add area</button>
+      ` : html`<p class="location-manager-empty">${translate("No areas yet.")}</p>`}
+        <button class="button secondary location-manager-add-launch" type="button" data-add-managed-launch="${location.id}">${translate("Add area")}</button>
       </div>
     </article>
   `;
@@ -256,7 +257,7 @@ export async function toggleHomeLaunch(locationId, launchId) {
   if (!launch) return;
   const selected = state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId;
   if (!selected && !checkGreatLakesHomePort(launch.coordinates)) {
-    alert("The Home Port must be on a Great Lake at least 1 km offshore.");
+    alert(translate("The Home Port must be on a Great Lake at least 1 km offshore."));
     return;
   }
   const nextHomePort = selected ? null : { locationId, launchId };
@@ -529,7 +530,7 @@ export function openCatchLocationDialog(row) {
 
 export function saveCatchLocationFromPicker() {
   if (!ui.activeCatchLocationRow || !ui.catchLocationPickerMarker) {
-    alert("Pick a spot on the map first.");
+    alert(translate("Pick a spot on the map first."));
     return;
   }
   const latLng = ui.catchLocationPickerMarker.getLatLng();
@@ -553,13 +554,13 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
   const location = state.locations.find((item) => item.id === locationId);
   const launch = launchId ? findLaunchByIdOrName(location, launchId, "") : null;
   const editingLaunch = mode === "launch";
-  els.locationDialogTitle.textContent = editingLaunch ? (launch ? "Edit Area" : "Add Area") : (location ? "Edit Location" : "Add Location");
+  els.locationDialogTitle.textContent = translate(editingLaunch ? (launch ? "Edit Area" : "Add Area") : (location ? "Edit Location" : "Add Location"));
   els.locationParentRow.classList.toggle("hidden", !editingLaunch);
   document.querySelector("#locationWaterbodyTypeField").classList.toggle("hidden", editingLaunch);
   const typeSelect = document.querySelector("#locationWaterbodyType");
   if (!editingLaunch) {
     const type = location ? location.waterbodyType || "" : "lake";
-    setHtml(typeSelect, html`${type ? "" : html`<option value="" disabled>Select type</option>`}${joinHtml(Object.entries(waterbodyTypes).map(([value, label]) => html`<option value="${value}">${label}</option>`))}`);
+    setHtml(typeSelect, html`${type ? "" : html`<option value="" disabled>${translate("Select type")}</option>`}${joinHtml(Object.entries(waterbodyTypes).map(([value, label]) => html`<option value="${value}">${translate(label)}</option>`))}`);
     typeSelect.value = type;
   }
   ui.locationGreatLakesOverrideTouched = false;
@@ -612,7 +613,7 @@ export async function saveLocationPin(event) {
   const name = els.locationName.value.trim();
   const coordinates = locationFormCoordinates();
   if (!name || !coordinates) {
-    alert("Add a name and drop a valid map pin.");
+    alert(translate("Add a name and drop a valid map pin."));
     return;
   }
 
@@ -623,7 +624,7 @@ export async function saveLocationPin(event) {
     const existing = launchId ? findLaunchByIdOrName(location, launchId, "") : null;
     const launches = location.launches || [];
     if (!existing && findLaunchByIdOrName(location, "", name)) {
-      alert("An area with that name already exists for this waterbody.");
+      alert(translate("An area with that name already exists for this waterbody."));
       return;
     }
     const newId = slugId(`${location.id}-launch`, name);
@@ -634,7 +635,7 @@ export async function saveLocationPin(event) {
       coordinates
     };
     if (state.settings?.homePort?.locationId === location.id && state.settings?.homePort?.launchId === launch.id && !checkGreatLakesHomePort(coordinates)) {
-      alert("The Home Port must be on a Great Lake at least 1 km offshore. Clear its Home Port designation before moving it.");
+      alert(translate("The Home Port must be on a Great Lake at least 1 km offshore. Clear its Home Port designation before moving it."));
       return;
     }
     try {
@@ -649,7 +650,7 @@ export async function saveLocationPin(event) {
   } else {
     const existing = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId);
     if (!existing && state.locations.some(item => item.name.toLowerCase() === name.toLowerCase())) {
-      alert("A waterbody with that name already exists.");
+      alert(translate("A waterbody with that name already exists."));
       return;
     }
     const greatLakesOverride = ui.locationGreatLakesOverrideTouched
@@ -693,13 +694,14 @@ export function tripUsesLaunch(trip, location, launch) {
 export async function deleteManagedLocation(locationId) {
   const location = state.locations.find((item) => item.id === locationId);
   if (!location) return false;
-  if (state.settings?.homePort?.locationId === locationId) { alert("Clear or change the Home Port before deleting this waterbody."); return false; }
+  if (state.settings?.homePort?.locationId === locationId) { alert(translate("Clear or change the Home Port before deleting this waterbody.")); return false; }
   const usedTrips = state.trips.filter((trip) => tripUsesLocation(trip, location));
   if (usedTrips.length) {
-    alert(`This waterbody is used by ${usedTrips.length} saved trip${usedTrips.length === 1 ? "" : "s"}. Edit those trips before deleting it.`);
+    const message = usedTrips.length === 1 ? "This waterbody is used by one saved trip. Edit that trip before deleting it." : "This waterbody is used by {count} saved trips. Edit those trips before deleting it.";
+    alert(translate(message).replace("{count}", String(usedTrips.length)));
     return false;
   }
-  if (!confirm(`Delete ${location.name}?`)) return false;
+  if (!confirm(`${translate("Delete")} ${location.name}?`)) return false;
   await deleteLocation(location.id);
   populateLocationSelect();
   renderLocationManager();
@@ -711,13 +713,14 @@ export async function deleteManagedLaunch(locationId, launchId) {
   const location = state.locations.find((item) => item.id === locationId);
   const launch = findLaunchByIdOrName(location, launchId, "");
   if (!location || !launch) return false;
-  if (state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId) { alert("Clear or change the Home Port before deleting this area."); return false; }
+  if (state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId) { alert(translate("Clear or change the Home Port before deleting this area.")); return false; }
   const usedTrips = state.trips.filter((trip) => tripUsesLaunch(trip, location, launch));
   if (usedTrips.length) {
-    alert(`This area is used by ${usedTrips.length} saved trip${usedTrips.length === 1 ? "" : "s"}. Edit those trips before deleting it.`);
+    const message = usedTrips.length === 1 ? "This area is used by one saved trip. Edit that trip before deleting it." : "This area is used by {count} saved trips. Edit those trips before deleting it.";
+    alert(translate(message).replace("{count}", String(usedTrips.length)));
     return false;
   }
-  if (!confirm(`Delete ${launch.name}?`)) return false;
+  if (!confirm(`${translate("Delete")} ${launch.name}?`)) return false;
   await deleteLaunch(location.id, launch.id);
   populateLocationSelect(location.id);
   populateLaunchSelect();

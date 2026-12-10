@@ -26,6 +26,7 @@ import { renderTripExperimentPicker, renderTripSetupExperiments } from "./experi
 
 import { closeGalleryLightbox, deleteGalleryItems, findGalleryItem, galleryCategoryLabels, gallerySelectionMode, galleryUi, openGalleryLightbox, renderGallery, selectGalleryRange, stepGalleryLightbox, toggleGallerySelection } from "./gallery.js";
 import { openRiggingDialog, openStructureDialog } from "./app-control-events.js";
+import { translate } from "./language.js";
 
 function selectFishingSpot(spotId) {
   ui.activeFishingSpotId = spotId;
@@ -69,7 +70,7 @@ export function setup() {
       event.preventDefault();
       deleteGalleryItems([findGalleryItem(galleryDelete.dataset.galleryDelete)].filter(Boolean)).catch((error) => {
         console.error("Could not delete gallery media.", error);
-        alert(error.message || "Selected media could not be deleted.");
+        alert(error.message ? translate(error.message) : translate("Selected media could not be deleted."));
       });
     }
   
@@ -272,8 +273,8 @@ export function setup() {
     const removeCatch = event.target.closest(".remove-catch");
     if (removeCatch) {
       const catchRow = removeCatch.closest(".catch-row");
-      const label = catchRow?.classList.contains("lost-fish-row") ? "missed fish" : "catch";
-      if (!window.confirm(`Remove this ${label}?`)) return;
+      const label = translate(catchRow?.classList.contains("lost-fish-row") ? "missed fish" : "catch");
+      if (!window.confirm(`${translate("Remove this")} ${label}?`)) return;
       if (catchRow?.dataset.catchId) removeDraftRecord(catchRow.classList.contains("lost-fish-row") ? "lostFish" : "catches", catchRow.dataset.catchId);
       catchRow?.remove();
       updateAllRowSummaries();
@@ -473,14 +474,14 @@ export function setup() {
       event.preventDefault();
       event.stopPropagation();
       deleteManagedLocation(deleteManagedLocationButton.dataset.deleteManagedLocation)
-        .catch((error) => alert(error.message || "The waterbody could not be deleted."));
+        .catch((error) => alert(error.message ? translate(error.message) : translate("The waterbody could not be deleted.")));
     }
   
     const homeLaunch = event.target.closest("[data-home-launch]");
     if (homeLaunch) {
       event.preventDefault();
       event.stopPropagation();
-      toggleHomeLaunch(homeLaunch.dataset.locationId, homeLaunch.dataset.homeLaunch).catch(error => alert(error.message || "Could not update Home Port."));
+      toggleHomeLaunch(homeLaunch.dataset.locationId, homeLaunch.dataset.homeLaunch).catch(error => alert(error.message ? translate(error.message) : translate("Could not update Home Port.")));
     }
 
     const editManagedLaunch = event.target.closest("[data-edit-managed-launch]");
@@ -530,7 +531,7 @@ export function setup() {
       event.preventDefault();
       event.stopPropagation();
       deleteManagedLaunch(deleteManagedLaunchButton.dataset.locationId, deleteManagedLaunchButton.dataset.deleteManagedLaunch)
-        .catch((error) => alert(error.message || "The area could not be deleted."));
+        .catch((error) => alert(error.message ? translate(error.message) : translate("The area could not be deleted.")));
     }
   
     const deleteFishingSpotButton = event.target.closest("[data-delete-fishing-spot]");
@@ -542,11 +543,11 @@ export function setup() {
       const automaticCount = assignedFish.filter((fish) => fish.spotAssignmentMode !== "manual").length;
       const manualCount = assignedFish.filter((fish) => fish.spotAssignmentMode === "manual").length;
       const impact = [
-        "Catch and lost-fish records will be kept",
-        automaticCount ? `${automaticCount} automatic ${automaticCount === 1 ? "assignment will be recalculated" : "assignments will be recalculated"}` : "",
-        manualCount ? `${manualCount} manual ${manualCount === 1 ? "assignment will be cleared" : "assignments will be cleared"}` : ""
+        translate("Catch and lost-fish records will be kept"),
+        automaticCount ? `${automaticCount} ${translate(automaticCount === 1 ? "automatic assignment will be recalculated" : "automatic assignments will be recalculated")}` : "",
+        manualCount ? `${manualCount} ${translate(manualCount === 1 ? "manual assignment will be cleared" : "manual assignments will be cleared")}` : ""
       ].filter(Boolean).join(". ");
-      if (confirm(`Delete “${spot?.name || "this spot"}”? ${impact}.`)) {
+      if (confirm(`${translate("Delete")} “${spot?.name || translate("this spot")}”? ${impact}.`)) {
         const next = collectFishingSpotSettings().filter((item) => item.id !== spotId);
         ui.activeFishingSpotId = "";
         ui.editingFishingSpotId = "";
@@ -1018,7 +1019,7 @@ export function setup() {
     const clearProbeProfileButton = event.target.closest("[data-clear-probe-profile]");
     if (clearProbeProfileButton) {
       const inputs = [...document.querySelectorAll("#probeTemperatureGrid [data-probe-depth-feet]")];
-      if (inputs.some((input) => input.value.trim()) && confirm("Clear all probe temperature readings?")) {
+      if (inputs.some((input) => input.value.trim()) && confirm(translate("Clear all probe temperature readings?"))) {
         inputs.forEach((input) => { input.value = ""; });
         if (ui.tripDraft) ui.tripDraft.probeTemperatureProfile = [];
         renderProbeTemperatureProfileChart([]);

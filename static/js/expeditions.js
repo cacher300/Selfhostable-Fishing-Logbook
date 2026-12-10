@@ -8,7 +8,7 @@ import { ExpeditionAnalytics } from "./expedition-analytics.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { trimNumber } from "./form-utils.js";
 import { updateTripField } from "./draft-binding.js";
-import { locale } from "./language.js";
+import { language, locale, translate } from "./language.js";
 
 import { navigate } from "./router.js";
 
@@ -77,7 +77,8 @@ export function renderCalendar(inputId) {
   const month = monthDate.getUTCMonth();
   const firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const monthLabel = new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month, 1)));
-  const dayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const dayNames = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(locale(), { weekday: "short", timeZone: "UTC" })
+    .format(new Date(Date.UTC(2023, 0, 1 + index))));
   const cells = [];
   for (let index = 0; index < 42; index += 1) {
     const dayOffset = index - firstDay + 1;
@@ -91,11 +92,11 @@ export function renderCalendar(inputId) {
   setHtml(popover, html`
     <div class="calendar-header">
       <strong>${monthLabel}</strong>
-      <div><button type="button" class="calendar-nav" data-calendar-step="-1" aria-label="Previous month">↑</button><button type="button" class="calendar-nav" data-calendar-step="1" aria-label="Next month">↓</button></div>
+      <div><button type="button" class="calendar-nav" data-calendar-step="-1" aria-label="${translate("Previous month")}">↑</button><button type="button" class="calendar-nav" data-calendar-step="1" aria-label="${translate("Next month")}">↓</button></div>
     </div>
     <div class="calendar-weekdays">${joinHtml(dayNames.map((day) => html`<span>${day}</span>`), "")}</div>
     <div class="calendar-grid">${joinHtml(cells)}</div>
-    <div class="calendar-footer"><button type="button" data-calendar-clear>Clear</button><button type="button" data-calendar-today>Today</button></div>`);
+    <div class="calendar-footer"><button type="button" data-calendar-clear>${translate("Clear")}</button><button type="button" data-calendar-today>${translate("Today")}</button></div>`);
 }
 
 export function closeCalendars() {
@@ -127,7 +128,7 @@ export function expeditionMemberTrips(expeditionId) {
 export function populateTripExpeditionSelect(selectedValue = els.tripExpedition?.value || "") {
   if (!els.tripExpedition) return;
   const expeditions = ExpeditionAnalytics.sortedExpeditions(state.expeditions, "start-desc");
-  setHtml(els.tripExpedition, html`<option value="">No expedition</option>${joinHtml(expeditions.map((expedition) => (
+  setHtml(els.tripExpedition, html`<option value="">${translate("No expedition")}</option>${joinHtml(expeditions.map((expedition) => (
     html`<option value="${expedition.id}" ${expedition.id === selectedValue ? "selected" : ""}>${expedition.name}</option>`
   )), "")}`);
 }
@@ -142,8 +143,8 @@ export function renderExpeditionList(expeditions) {
   if (!expeditions.length) {
     setHtml(els.expeditionList, html`
       <div class="expedition-filter-empty">
-        <h3>No matches</h3>
-        <p>Try a different expedition search.</p>
+        <h3>${translate("No matches")}</h3>
+        <p>${translate("Try a different expedition search.")}</p>
       </div>`);
     return;
   }
@@ -155,13 +156,13 @@ export function renderExpeditionList(expeditions) {
           <strong>${expedition.name}</strong>
           <small>${expeditionDateRange(expedition)}</small>
         </span>
-        <span class="expedition-list-count"><strong>${summary.tripCount}</strong><small>${summary.tripCount === 1 ? "Trip" : "Trips"}</small></span>
+        <span class="expedition-list-count"><strong>${summary.tripCount}</strong><small>${translate(summary.tripCount === 1 ? "Trip" : "Trips")}</small></span>
       </button>`;
   }), ""));
 }
 
 export function expeditionMetric(label, value, detail = "") {
-  return html`<div class="expedition-metric"><span>${label}</span><strong>${value}</strong>${detail ? html`<small>${detail}</small>` : ""}</div>`;
+  return html`<div class="expedition-metric"><span>${translate(label)}</span><strong>${value}</strong>${detail ? html`<small>${detail}</small>` : ""}</div>`;
 }
 
 export function renderExpeditionTripTable(trips) {
@@ -170,26 +171,26 @@ export function renderExpeditionTripTable(trips) {
       <div class="expedition-member-empty">
         <div class="expedition-empty-icon" aria-hidden="true">i</div>
         <div>
-          <h4>No trips in this expedition yet.</h4>
-          <p>Trips can be assigned to an expedition from the trip editor.</p>
-          <button class="button secondary compact-action" type="button" data-go-to-trips>Go to Trips</button>
+          <h4>${translate("No trips in this expedition yet.")}</h4>
+          <p>${translate("Trips can be assigned to an expedition from the trip editor.")}</p>
+          <button class="button secondary compact-action" type="button" data-go-to-trips>${translate("Go to Trips")}</button>
         </div>
       </div>`;
   }
   return html`
     <div class="expedition-trip-table-wrap">
       <table class="expedition-trip-table">
-        <thead><tr><th>Date</th><th>Location</th><th>Title</th><th>Target</th><th>Method</th><th>Hours</th><th>Fish</th><th>Rate</th></tr></thead>
+        <thead><tr><th>${translate("Date")}</th><th>${translate("Location")}</th><th>${translate("Title")}</th><th>${translate("Target")}</th><th>${translate("Method")}</th><th>${translate("Hours")}</th><th>${translate("Fish")}</th><th>${translate("Rate")}</th></tr></thead>
         <tbody>${joinHtml(trips.map((trip) => html`
           <tr data-expedition-open-trip="${trip.id}" tabindex="0">
-            <td data-label="Date">${formatDate(trip.date)}</td>
-            <td data-label="Location">${trip.location || "—"}</td>
-            <td data-label="Title"><strong>${trip.title || "Untitled trip"}</strong></td>
-            <td data-label="Target">${trip.targetSpecies || "—"}</td>
-            <td data-label="Method">${trip.method || "—"}</td>
-            <td data-label="Hours">${trimNumber(tripHours(trip))}</td>
-            <td data-label="Fish">${totalCaught(trip)}</td>
-            <td data-label="Rate">${trimNumber(catchRate(trip))}</td>
+            <td data-label="${translate("Date")}">${formatDate(trip.date)}</td>
+            <td data-label="${translate("Location")}">${trip.location || "—"}</td>
+            <td data-label="${translate("Title")}"><strong>${trip.title || translate("Untitled trip")}</strong></td>
+            <td data-label="${translate("Target")}">${trip.targetSpecies || "—"}</td>
+            <td data-label="${translate("Method")}">${trip.method || "—"}</td>
+            <td data-label="${translate("Hours")}">${trimNumber(tripHours(trip))}</td>
+            <td data-label="${translate("Fish")}">${totalCaught(trip)}</td>
+            <td data-label="${translate("Rate")}">${trimNumber(catchRate(trip))}</td>
           </tr>`), "")}</tbody>
       </table>
     </div>`;
@@ -213,8 +214,8 @@ export function renderExpeditionDetail(expedition) {
   if (!expedition) {
     setHtml(els.expeditionDetail, html`
       <div class="expedition-detail-empty">
-        <h3>Select an expedition</h3>
-        <p>Choose a fishing vacation to review its trips and totals.</p>
+        <h3>${translate("Select an expedition")}</h3>
+        <p>${translate("Choose a fishing vacation to review its trips and totals.")}</p>
       </div>`);
     return;
   }
@@ -223,22 +224,22 @@ export function renderExpeditionDetail(expedition) {
     <header class="expedition-detail-header">
       <div>
         <h3>${expedition.name}</h3>
-        <p class="expedition-detail-dates">${expeditionDateRange(expedition)} (${summary.days} ${summary.days === 1 ? "day" : "days"})</p>
+        <p class="expedition-detail-dates">${expeditionDateRange(expedition)} (${summary.days} ${translate(summary.days === 1 ? "day" : "days")})</p>
         ${expedition.destination ? html`<p class="expedition-detail-destination">${expedition.destination}</p>` : ""}
         ${expedition.notes ? html`<p class="expedition-detail-notes">${expedition.notes}</p>` : ""}
       </div>
-      <button class="button secondary" type="button" data-edit-expedition="${expedition.id}">Edit</button>
+      <button class="button secondary" type="button" data-edit-expedition="${expedition.id}">${translate("Edit")}</button>
     </header>
-    <div class="expedition-metrics" aria-label="Expedition statistics">
+    <div class="expedition-metrics" aria-label="${translate("Expedition statistics")}">
       ${expeditionMetric("Trips", summary.tripCount)}
       ${expeditionMetric("Days", summary.days)}
       ${expeditionMetric("Hours Fished", trimNumber(summary.hours))}
       ${expeditionMetric("Fish Caught", summary.fish)}
-      ${expeditionMetric("Catch Rate", trimNumber(summary.catchRate), "Fish / Hour")}
+      ${expeditionMetric("Catch Rate", trimNumber(summary.catchRate), translate("Fish / Hour"))}
       ${expeditionMetric("Species", summary.species)}
     </div>
     <section class="expedition-member-section">
-      <h4>Member Trips</h4>
+      <h4>${translate("Member Trips")}</h4>
       ${renderExpeditionTripTable(summary.trips)}
     </section>`);
   bindExpeditionTripRows();
@@ -259,7 +260,7 @@ export function renderExpeditions() {
 }
 
 export function showExpeditionFormMessage(message) {
-  els.expeditionFormMessage.textContent = message;
+  els.expeditionFormMessage.textContent = translate(message);
   els.expeditionFormMessage.classList.toggle("hidden", !message);
 }
 
@@ -275,7 +276,7 @@ export function openExpeditionDialog(expedition = null, options = {}) {
   els.expeditionEndDate.value = displayDateForCalendar(els.expeditionEndDateValue.value);
   els.expeditionDestination.value = expedition?.destination || "";
   els.expeditionNotes.value = expedition?.notes || "";
-  els.expeditionDialogTitle.textContent = expedition ? "Edit Expedition" : "New Expedition";
+  els.expeditionDialogTitle.textContent = translate(expedition ? "Edit Expedition" : "New Expedition");
   els.deleteExpeditionButton.classList.toggle("hidden", !expedition);
   els.expeditionDialog.showModal();
   els.expeditionName.focus();
@@ -299,7 +300,10 @@ export async function saveExpedition(event) {
     return;
   }
   const outsideTrips = expeditionMemberTrips(expedition.id).filter((trip) => ExpeditionAnalytics.tripOutsideRange(trip, expedition));
-  if (outsideTrips.length && !confirm(`${outsideTrips.length} assigned ${outsideTrips.length === 1 ? "trip falls" : "trips fall"} outside this date range. Save anyway?`)) return;
+  const outsideTripsPrompt = language() === "fr"
+    ? `${outsideTrips.length} ${outsideTrips.length === 1 ? "sortie assignée se trouve" : "sorties assignées se trouvent"} hors de cette période. Enregistrer quand même ?`
+    : `${outsideTrips.length} assigned ${outsideTrips.length === 1 ? "trip falls" : "trips fall"} outside this date range. Save anyway?`;
+  if (outsideTrips.length && !confirm(outsideTripsPrompt)) return;
   try {
     await saveExpeditionRecord(expedition);
     activeExpeditionId = expedition.id;
@@ -319,8 +323,14 @@ export async function deleteActiveExpedition() {
   const expedition = state.expeditions.find((item) => item.id === expeditionId);
   if (!expedition) return;
   const memberTrips = expeditionMemberTrips(expeditionId);
-  const detail = memberTrips.length ? ` Its ${memberTrips.length} ${memberTrips.length === 1 ? "trip" : "trips"} will be kept and unassigned.` : "";
-  if (!confirm(`Delete “${expedition.name}”?${detail}`)) return;
+  const detail = memberTrips.length
+    ? language() === "fr" ? memberTrips.length === 1
+      ? " Cette sortie restera enregistrée, mais ne sera plus associée à l’expédition."
+      : ` Ces ${memberTrips.length} sorties resteront enregistrées, mais ne seront plus associées à l’expédition.`
+      : ` Its ${memberTrips.length} ${memberTrips.length === 1 ? "trip" : "trips"} will be kept and unassigned.`
+    : "";
+  const deletePrompt = language() === "fr" ? `Supprimer « ${expedition.name} » ?${detail}` : `Delete “${expedition.name}”?${detail}`;
+  if (!confirm(deletePrompt)) return;
   try {
     await deleteExpeditionRecord(expeditionId);
     activeExpeditionId = "";

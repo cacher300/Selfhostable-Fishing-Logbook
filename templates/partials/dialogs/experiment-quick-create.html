@@ -2,23 +2,23 @@
   <form id="experimentQuickCreateForm" novalidate>
     <div class="dialog-header">
       <div>
-        <h2 id="experimentQuickCreateTitle">New experiment</h2>
+        <h2 id="experimentQuickCreateTitle" data-i18n="New experiment">New experiment</h2>
       </div>
-      <button class="icon-button" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+      <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
     </div>
     <div id="experimentQuickCreateMessage" class="form-message hidden" role="alert"></div>
     <label>
-      <span>Experiment name</span>
+      <span data-i18n="Experiment name">Experiment name</span>
       <input id="experimentQuickCreateName" type="text" required maxlength="120" autocomplete="off" />
     </label>
     <fieldset class="experiment-quick-variants">
-      <legend>Variants</legend>
+      <legend data-i18n="Variants">Variants</legend>
       <div id="experimentQuickCreateVariants"></div>
-      <button class="button secondary" id="experimentQuickAddVariant" type="button">Add variant</button>
+      <button class="button secondary" id="experimentQuickAddVariant" type="button" data-i18n="Add variant">Add variant</button>
     </fieldset>
     <div class="dialog-actions">
-      <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-      <button class="button primary" id="experimentQuickCreateSave" type="submit">Create experiment</button>
+      <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+      <button class="button primary" id="experimentQuickCreateSave" type="submit" data-i18n="Create experiment">Create experiment</button>
     </div>
   </form>
 </dialog>

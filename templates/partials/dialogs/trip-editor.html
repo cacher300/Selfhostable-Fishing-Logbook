@@ -2,8 +2,8 @@
       <form id="tripForm" method="dialog" novalidate>
         <div class="dialog-header">
           <div>
-            <h2 id="tripDialogTitle">New Trip</h2>
-            <p class="trip-dialog-meta" id="tripDialogMeta">Today's trip</p>
+            <h2 id="tripDialogTitle" data-i18n="New Trip">New Trip</h2>
+            <p class="trip-dialog-meta" id="tripDialogMeta" data-i18n="Today's trip">Today's trip</p>
           </div>
           <nav class="trip-section-nav" aria-label="Trip form sections" data-i18n-aria="Trip form sections">
             <a href="#tripBasicsSection" class="is-active" data-i18n="Basics">Basics</a>
@@ -35,13 +35,13 @@
           <div class="form-grid">
             <label>
               <span data-i18n="Trip title">Trip title</span>
-              <input id="tripTitle" type="text" placeholder="Chinook Salmon Trolling Trip #5" />
+              <input id="tripTitle" type="text" placeholder="Chinook Salmon Trolling Trip #5" data-i18n-placeholder="Chinook Salmon Trolling Trip #5" />
             </label>
             <label>
               <span data-i18n="Date">Date</span>
               <div class="trip-date-field-row">
                 <div class="styled-date-field" data-calendar-field="tripDateValue">
-                  <input id="tripDate" class="styled-date-display" type="text" inputmode="numeric" autocomplete="off" required placeholder="mm/dd/yyyy" aria-label="Trip date" data-i18n-aria="Trip date" />
+                  <input id="tripDate" class="styled-date-display" type="text" inputmode="numeric" autocomplete="off" required placeholder="mm/dd/yyyy" data-i18n-placeholder="mm/dd/yyyy" aria-label="Trip date" data-i18n-aria="Trip date" />
                   <input id="tripDateValue" class="styled-date-value" type="date" tabindex="-1" aria-hidden="true" />
                   <button class="calendar-trigger" type="button" data-calendar-trigger="tripDateValue" aria-label="Open trip date calendar" data-i18n-aria="Open trip date calendar">▾</button>
                   <div class="calendar-popover hidden" data-calendar-popover="tripDateValue"></div>
@@ -53,7 +53,7 @@
               <span data-i18n="Expedition">Expedition</span>
               <div class="inline-control-row">
                 <select id="tripExpedition">
-                  <option value="">No expedition</option>
+                  <option value="" data-i18n="No expedition">No expedition</option>
                 </select>
                 <button class="button secondary compact-action" id="addExpeditionFromTripButton" type="button" aria-label="Create new expedition" data-i18n-aria="Create new expedition" data-i18n="New">New</button>
               </div>
@@ -62,7 +62,7 @@
               <span id="tripExperimentLabel" data-i18n="Experiments">Experiments</span>
               <div class="inline-control-row">
                 <details id="tripExperiment">
-                  <summary aria-labelledby="tripExperimentLabel tripExperimentSelection"><span id="tripExperimentSelection">No experiments selected</span></summary>
+                  <summary aria-labelledby="tripExperimentLabel tripExperimentSelection"><span id="tripExperimentSelection" data-i18n="No experiments selected">No experiments selected</span></summary>
                   <div id="tripExperimentChoices"></div>
                 </details>
                 <button class="button secondary compact-action" id="addExperimentFromTripButton" type="button" aria-label="Create new experiment" data-i18n-aria="Create new experiment" data-i18n="New">New</button>
@@ -110,11 +110,11 @@
             <div class="trip-basics-water-fields">
               <div class="trip-temperature-depth">
                 <label>
-                  <span data-unit-label="waterTemperature" data-unit-label-text="Water temperature">Water temperature</span>
+                  <span data-unit-label="waterTemperature" data-unit-label-text="Water temperature" data-i18n="Water temperature">Water temperature</span>
                   <input id="waterTemp" type="text" placeholder="54 F" />
                 </label>
                 <label class="thermocline-depth-field">
-                  <span data-unit-label="depth" data-unit-label-text="Thermocline depth">Thermocline depth</span>
+                  <span data-unit-label="depth" data-unit-label-text="Thermocline depth" data-i18n="Thermocline depth">Thermocline depth</span>
                   <input id="tripThermoclineDepth" type="text" inputmode="decimal" />
                 </label>
               </div>
@@ -122,10 +122,10 @@
                 <span data-i18n="Water clarity">Water clarity</span>
                 <select id="waterClarity"></select>
               </label>
-              <label class="fly-trip-field hidden"><span>Hatch / food activity</span><input id="flyHatch" type="text" placeholder="BWO hatch, sparse" /></label>
-              <label class="hidden"><span>Water level</span><select id="waterLevel"></select></label>
+              <label class="fly-trip-field hidden"><span data-i18n="Hatch / food activity">Hatch / food activity</span><input id="flyHatch" type="text" placeholder="BWO hatch, sparse" data-i18n-placeholder="Hatch example" /></label>
+              <label class="hidden"><span data-i18n="Water level">Water level</span><select id="waterLevel"></select></label>
               <label class="fow-range-field">
-                <span data-unit-label="depth" data-unit-label-text="FOW range">FOW range</span>
+                <span data-unit-label="depth" data-unit-label-text="FOW range" data-i18n="FOW range">FOW range</span>
                 <input id="structure" type="text" placeholder="40-60 FOW" />
               </label>
             </div>
@@ -143,7 +143,7 @@
             <div class="trip-rating-control">
               <div class="rating-heading">
                 <span data-i18n="Trip rating">Trip rating</span>
-                <strong id="tripRatingLabel">Bad</strong>
+                <strong id="tripRatingLabel" data-i18n="Bad">Bad</strong>
               </div>
               <input id="tripRating" type="range" min="1" max="4" step="1" value="1" />
               <div class="rating-scale" aria-hidden="true">
@@ -163,15 +163,15 @@
                 <h4 data-i18n="Weather">Weather</h4>
               </div>
               <div class="weather-card-source">
-                <span id="weatherSummaryLocation">Select location</span>
-                <button id="resyncWeatherButton" type="button">Resync <span aria-hidden="true">&#8635;</span></button>
+                <span id="weatherSummaryLocation" data-i18n="Select location">Select location</span>
+                <button id="resyncWeatherButton" type="button"><span data-i18n="Resync">Resync</span> <span aria-hidden="true">&#8635;</span></button>
               </div>
             </header>
-            <p class="weather-card-status" id="weatherFetchStatus">Choose a mapped location and date</p>
+            <p class="weather-card-status" id="weatherFetchStatus" data-i18n="Choose a mapped location and date">Choose a mapped location and date</p>
             <div class="weather-summary" id="weatherSummary" aria-live="polite">
               <div class="weather-data-row"><span data-i18n="Temperature">Temperature</span><b id="weatherSummaryTemperature">-</b></div>
               <label class="weather-data-row weather-control-row"><span data-i18n="Weather">Weather</span><select id="weather"></select></label>
-              <div class="weather-data-row"><span data-i18n="Weather front">Weather front</span><b id="weatherFront">Unclassified</b></div>
+              <div class="weather-data-row"><span data-i18n="Weather front">Weather front</span><b id="weatherFront" data-i18n="Unclassified">Unclassified</b></div>
               <div class="weather-data-row"><span data-i18n="Wind">Wind</span><b id="weatherSummaryWind">-</b></div>
               <div class="weather-data-row"><span data-i18n="Gusts">Gusts</span><b id="weatherSummaryGusts">-</b></div>
               <div class="weather-data-row"><span data-i18n="Cloud Cover">Cloud Cover</span><b id="weatherSummaryCloudCover">-</b></div>
@@ -179,7 +179,7 @@
               <div class="weather-data-row"><span data-i18n="Pressure">Pressure</span><b id="weatherSummaryPressure">-</b></div>
               <label class="weather-data-row weather-control-row">
                 <span data-unit-label="waveHeight" data-unit-label-text="Wave height">Wave Height</span>
-                <input id="waveHeight" type="text" placeholder="Not available" />
+                <input id="waveHeight" type="text" placeholder="Not available" data-i18n-placeholder="Not available" />
               </label>
             </div>
             <small class="weather-summary-updated" id="weatherSummaryUpdated"></small>
@@ -192,40 +192,40 @@
               <svg viewBox="0 0 16 16"><path d="m3.5 6 4.5 4 4.5-4" /></svg>
             </span>
             <div>
-              <h4 id="probeTemperatureHeading">Water temperature profile</h4>
+              <h4 id="probeTemperatureHeading" data-i18n="Water temperature profile">Water temperature profile</h4>
             </div>
           </summary>
           <div class="probe-temperature-content">
             <div class="probe-temperature-actions">
-              <button class="button secondary compact-action" type="button" data-choose-probe-profile-location>Choose map point</button>
-              <button class="button secondary compact-action hidden" type="button" data-clear-probe-profile-location>Use area pin</button>
-              <button class="button secondary compact-action" type="button" data-import-noaa-probe-profile>Use NOAA profile</button>
-              <button class="button secondary compact-action" type="button" data-clear-probe-profile>Clear readings</button>
+              <button class="button secondary compact-action" type="button" data-choose-probe-profile-location data-i18n="Choose map point">Choose map point</button>
+              <button class="button secondary compact-action hidden" type="button" data-clear-probe-profile-location data-i18n="Use area pin">Use area pin</button>
+              <button class="button secondary compact-action" type="button" data-import-noaa-probe-profile data-i18n="Use NOAA profile">Use NOAA profile</button>
+              <button class="button secondary compact-action" type="button" data-clear-probe-profile data-i18n="Clear readings">Clear readings</button>
             </div>
-            <p id="probeProfileSourceNote" class="probe-temperature-source-note">NOAA uses the selected area pin by default. If it has no pin, it uses the waterbody pin.</p>
+            <p id="probeProfileSourceNote" class="probe-temperature-source-note" data-i18n="NOAA uses the selected area pin by default. If it has no pin, it uses the waterbody pin.">NOAA uses the selected area pin by default. If it has no pin, it uses the waterbody pin.</p>
             <p id="probeProfileImportStatus" class="probe-temperature-import-status" role="status" aria-live="polite"></p>
             <div class="probe-temperature-layout">
             <div class="probe-temperature-editor">
               <div class="probe-temperature-editor-heading" aria-hidden="true">
-                <span data-unit-label="depth" data-unit-label-text="Depth">Depth</span>
-                <span data-unit-label="waterTemperature" data-unit-label-text="Temperature">Temperature</span>
+                <span data-unit-label="depth" data-unit-label-text="Depth" data-i18n="Depth">Depth</span>
+                <span data-unit-label="waterTemperature" data-unit-label-text="Temperature" data-i18n="Temperature">Temperature</span>
               </div>
-              <div id="probeTemperatureGrid" class="probe-temperature-grid" aria-label="Probe temperature readings by depth"></div>
+              <div id="probeTemperatureGrid" class="probe-temperature-grid" aria-label="Probe temperature readings by depth" data-i18n-aria="Probe temperature readings by depth"></div>
               <div class="probe-temperature-editor-footer">
-                <button class="button secondary compact-action" type="button" data-add-probe-depth>+ Add deeper depth</button>
+                <button class="button secondary compact-action" type="button" data-add-probe-depth data-i18n="+ Add deeper depth">+ Add deeper depth</button>
               </div>
             </div>
             <section class="probe-temperature-chart-panel" aria-labelledby="probeTemperatureChartHeading">
               <div class="probe-temperature-chart-heading">
                 <div>
-                  <h5 id="probeTemperatureChartHeading">Temperature profile</h5>
-                  <p data-unit-label="waterTemperature" data-unit-label-text="Water temperature">Water temperature vs. depth</p>
+                  <h5 id="probeTemperatureChartHeading" data-i18n="Temperature profile">Temperature profile</h5>
+                  <p data-i18n="Water temperature vs. depth">Water temperature vs. depth</p>
                 </div>
               </div>
-              <div id="probeTemperatureChart" class="probe-temperature-chart" aria-label="Probe temperature profile chart"></div>
-              <div id="probeTemperatureChartLegend" class="probe-temperature-chart-legend" aria-label="Chart legend">
-                <span><i class="probe-temperature-legend-line" aria-hidden="true"></i>Temperature profile</span>
-                <span><i class="probe-temperature-legend-dot" aria-hidden="true"></i>Fish caught depth</span>
+              <div id="probeTemperatureChart" class="probe-temperature-chart" aria-label="Probe temperature profile chart" data-i18n-aria="Probe temperature profile chart"></div>
+              <div id="probeTemperatureChartLegend" class="probe-temperature-chart-legend" aria-label="Chart legend" data-i18n-aria="Chart legend">
+                <span><i class="probe-temperature-legend-line" aria-hidden="true"></i><span data-i18n="Temperature profile">Temperature profile</span></span>
+                <span><i class="probe-temperature-legend-dot" aria-hidden="true"></i><span data-i18n="Fish caught depth">Fish caught depth</span></span>
               </div>
               <p id="probeTemperatureChartSummary" class="visually-hidden" aria-live="polite"></p>
             </section>
@@ -233,7 +233,7 @@
           </div>
         </details>
 
-        <p id="tripContinuationMessage" class="trip-continuation-message" role="status" aria-live="polite">Fill out these fields to continue: Date, Waterbody, and Method.</p>
+        <p id="tripContinuationMessage" class="trip-continuation-message" role="status" aria-live="polite" data-i18n="Fill out these fields to continue: Date, Waterbody, and Method.">Fill out these fields to continue: Date, Waterbody, and Method.</p>
         <div id="tripContinuationSections" class="trip-continuation-sections hidden" inert aria-hidden="true">
         <section class="trip-form-section people-editor" id="tripPeopleSection">
           <div class="section-heading">
@@ -254,7 +254,7 @@
             </div>
             <div class="section-actions">
               <button class="button secondary non-trolling-field" id="pickSavedSetupButton" type="button" data-i18n="Select setup">Select setup</button>
-              <button class="button secondary non-trolling-field" id="importLastTripSetupButton" type="button" title="Import rods from the latest earlier trip with the same method and target species." data-i18n="Import from Last Trip">Import from Last Trip</button>
+              <button class="button secondary non-trolling-field" id="importLastTripSetupButton" type="button" title="Import rods from the latest earlier trip with the same method and target species." data-i18n-title="Import rods from the latest earlier trip with the same method and target species." data-i18n="Import from Last Trip">Import from Last Trip</button>
               <button class="button secondary trolling-field" id="pickTrollingSpreadButton" type="button" data-i18n="Pick Spread">Pick Spread</button>
               <button class="button secondary trolling-field" id="importLastTrollingSpreadButton" type="button" data-i18n="Import Last Spread">Import Last Spread</button>
               <button class="button secondary" id="addTripGearButton" type="button" data-i18n="Add Rod">Add Rod</button>
@@ -302,18 +302,18 @@
             <div class="section-actions">
               <label class="button file-button catch-media-action">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-                Upload Media
+                <span data-i18n="Upload Media">Upload Media</span>
                 <input id="notePhotoInput" type="file" accept="image/*,.heic,.heif,video/*" multiple />
               </label>
               <button class="button catch-media-action" type="button" data-use-photo-queue="trip-photos">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4h8v8H4zM6 2h4M6 14h4" /></svg>
-                Use Queue
+                <span data-i18n="Use Queue">Use Queue</span>
               </button>
             </div>
           </div>
           <label class="wide-label">
             <span data-i18n="Trip notes">Trip notes</span>
-            <textarea id="tripNotes" rows="4" placeholder="Pattern, timing, fishing notes, what you would change next time"></textarea>
+            <textarea id="tripNotes" rows="4" placeholder="Pattern, timing, fishing notes, what you would change next time" data-i18n-placeholder="Pattern, timing, fishing notes, what you would change next time"></textarea>
           </label>
           <div id="notePhotoGrid" class="note-photo-grid"></div>
         </section>
@@ -340,7 +340,7 @@
             <h2 id="tripValidationDialogTitle" data-i18n="Complete your trip details">Complete your trip details</h2>
             <p id="tripValidationDialogDescription" data-i18n="Add the required details below before saving this trip.">Add the required details below before saving this trip.</p>
           </div>
-          <button class="icon-button" type="submit" aria-label="Close validation message">
+          <button class="icon-button" type="submit" aria-label="Close validation message" data-i18n-aria="Close validation message">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
           </button>
         </div>

@@ -8,6 +8,7 @@ import { rodTypeMatchesMethod } from "./rod-method.js";
 import { openLurePicker } from "./lure-picker.js";
 import { isFlyFishingTrip } from "./form-utils.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
+import { translate } from "./language.js";
 
 const RIGGING_DETAILS_LABELS = new Map([
   ["jighead", "Jighead weight"],
@@ -58,14 +59,14 @@ export function renderLurePreview(row) {
     return;
   }
   const image = gearPhotos(lure).length ? mediaMarkup(gearPhotos(lure)[0], "", { download: false }) : "";
-  const details = isRoeBag(lure.type) ? [lure.type, lure.color, lure.roeBagStyle, lure.roeBagSize].filter(Boolean).join(" / ")
-    : isBaitLureType(lure.type) ? lure.type : [lure.type, lure.brand, lure.color].filter(Boolean).join(" / ");
+  const details = isRoeBag(lure.type) ? [translate(lure.type), lure.color, translate(lure.roeBagStyle), translate(lure.roeBagSize)].filter(Boolean).join(" / ")
+    : isBaitLureType(lure.type) ? translate(lure.type) : [translate(lure.type), lure.brand, lure.color].filter(Boolean).join(" / ");
   setHtml(preview, html`
-    <button class="lure-preview-card" type="button" data-preview-lure-id="${lure.id}" aria-label="Open preview for ${lure.name || "lure"}">
+    <button class="lure-preview-card" type="button" data-preview-lure-id="${lure.id}" aria-label="${translate("Open preview for {name}").replace("{name}", lure.name || translate("lure"))}">
       ${image}
       <div>
         <strong>${lure.name}</strong>
-        <span>${details || "Saved lure"}</span>
+        <span>${details || translate("Saved lure")}</span>
       </div>
     </button>
   `);
@@ -80,13 +81,13 @@ export function renderFlasherPreview(row) {
     return;
   }
   const image = gearPhotos(flasher).length ? mediaMarkup(gearPhotos(flasher)[0], "", { download: false }) : "";
-  const details = [flasher.type, flasher.brand, flasher.color].filter(Boolean).join(" / ");
+  const details = [translate(flasher.type), flasher.brand, flasher.color].filter(Boolean).join(" / ");
   setHtml(preview, html`
-    <button class="flasher-preview-card" type="button" data-preview-flasher-id="${flasher.id}" aria-label="Open preview for ${flasher.name || "flasher"}">
+    <button class="flasher-preview-card" type="button" data-preview-flasher-id="${flasher.id}" aria-label="${translate("Open preview for {name}").replace("{name}", flasher.name || translate("flasher"))}">
       ${image}
       <div>
         <strong>${flasher.name}</strong>
-        <span>${details || "Saved flasher"}</span>
+        <span>${details || translate("Saved flasher")}</span>
       </div>
     </button>
   `);
@@ -116,11 +117,11 @@ export function populateGearSelect(select, items, selectedId, placeholder, label
 }
 
 export function populateRodSelect(select, selectedId = "") {
-  populateGearSelect(select, state.rods, selectedId, "No rod selected", (rod) => gearDisplayName(rod, "Rod"));
+  populateGearSelect(select, state.rods, selectedId, translate("No rod selected"), (rod) => gearDisplayName(rod, translate("Rod")));
 }
 
 export function populateReelSelect(select, selectedId = "") {
-  populateGearSelect(select, state.reels, selectedId, "No reel selected", (reel) => reel.shortName || gearDisplayName(reel, "Reel"));
+  populateGearSelect(select, state.reels, selectedId, translate("No reel selected"), (reel) => reel.shortName || gearDisplayName(reel, translate("Reel")));
 }
 
 export function tripRodIsAvailable(rodId, method) {
@@ -128,7 +129,7 @@ export function tripRodIsAvailable(rodId, method) {
 }
 
 export function populateComboSelect(select, selectedId = "", method = "") {
-  populateGearSelect(select, state.rodReelCombos, selectedId, "No combo selected", (combo) => comboName(combo.id) || "Combo",
+  populateGearSelect(select, state.rodReelCombos, selectedId, translate("No combo selected"), (combo) => comboName(combo.id) || translate("Combo"),
     (combo) => tripRodIsAvailable(combo.rodId, method));
 }
 
@@ -186,7 +187,7 @@ export function gearPickerOptionMarkup(item, type, selected) {
       ${media}
       <span>
         <strong>${gearPickerLabel(item, type === "lure" ? "Lure" : "Flasher")}</strong>
-        <small>${[item.type, item.brand].filter(Boolean).join(" / ") || "Saved gear"}</small>
+        <small>${[item.type, item.brand].filter(Boolean).join(" / ") || translate("Saved gear")}</small>
       </span>
       <span class="gear-picker-check" aria-hidden="true">✓</span>
     </button>
@@ -198,7 +199,7 @@ export function renderGearPicker(select, type) {
   if (!picker) return;
   const items = type === "lure" ? luresForPicker(select) : state.flashers;
   const selected = items.find((item) => item.id === select.value);
-  const placeholder = type === "lure" ? "Select lure" : "No flasher";
+  const placeholder = translate(type === "lure" ? "Select lure" : "No flasher");
   const trigger = picker.querySelector(".gear-picker-trigger");
   const cardButton = picker.querySelector(".gear-picker-card-button");
   const menu = picker.querySelector(".gear-picker-options");
@@ -211,7 +212,8 @@ export function renderGearPicker(select, type) {
   if (cardButton) {
     cardButton.classList.toggle("hidden", !hasPhoto);
     cardButton.setAttribute(`data-preview-${type}-id`, hasPhoto ? selected.id : "");
-    if (hasPhoto) cardButton.setAttribute("aria-label", `Open ${type} card for ${gearPickerLabel(selected, type)}`);
+    if (hasPhoto) cardButton.setAttribute("aria-label", translate("Open {type} card for {name}")
+      .replace("{type}", translate(type)).replace("{name}", gearPickerLabel(selected, type)));
     setHtml(cardButton, hasPhoto ? pickerMedia : "");
   }
   empty?.classList.add("hidden");
@@ -220,7 +222,7 @@ export function renderGearPicker(select, type) {
       ${pickerMedia && !hasPhoto ? html`<span class="gear-picker-trigger-media">${pickerMedia}</span>` : ""}
       <span class="gear-picker-trigger-copy">
         <strong>${selected ? gearPickerLabel(selected, placeholder) : placeholder}</strong>
-        ${selected ? html`<small>${[selected.type, isBaitLureType(selected.type) ? "" : selected.brand].filter(Boolean).join(" / ") || "Saved gear"}</small>` : ""}
+        ${selected ? html`<small>${[selected.type, isBaitLureType(selected.type) ? "" : selected.brand].filter(Boolean).join(" / ") || translate("Saved gear")}</small>` : ""}
       </span>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
     `);
@@ -230,10 +232,11 @@ export function renderGearPicker(select, type) {
   const filteredItems = query
     ? items.filter((item) => [item.name, item.color, item.type, item.brand].filter(Boolean).join(" ").toLowerCase().includes(query))
     : items;
-  if (count) count.textContent = `${filteredItems.length} ${query ? "found" : "saved"}`;
+  if (count) count.textContent = translate("{count} {state}")
+    .replace("{count}", String(filteredItems.length)).replace("{state}", translate(query ? "found" : "saved"));
   setHtml(menu, html`
     <button class="gear-picker-option gear-picker-option-empty ${selected ? "" : "is-selected"}" type="button" role="option" aria-selected="${String(!selected)}" data-gear-picker-option="">
-      <span><strong>Clear selection</strong></span>
+      <span><strong>${translate("Clear selection")}</strong></span>
     </button>
     ${joinHtml(filteredItems.map((item) => gearPickerOptionMarkup(item, type, selected)))}
   `);
@@ -253,15 +256,15 @@ export function enhanceGearSelect(select, type) {
     select.tabIndex = -1;
     select.setAttribute("aria-hidden", "true");
     insertHtml(picker, "beforeend", html`
-      <button class="gear-picker-trigger-media gear-picker-card-button hidden" type="button" aria-haspopup="dialog" title="Open ${type} card"></button>
+      <button class="gear-picker-trigger-media gear-picker-card-button hidden" type="button" aria-haspopup="dialog" title="${translate("Open {type} card").replace("{type}", translate(type))}"></button>
       <button class="gear-picker-trigger" type="button" aria-haspopup="${type === "lure" ? "dialog" : "listbox"}"${type === "flasher" ? html` aria-expanded="false"` : ""}></button>
       ${type === "flasher" ? html`<div class="gear-picker-menu hidden">
         <div class="gear-picker-search-row">
-          <input class="gear-picker-search" type="search" placeholder="Search saved ${type}s…" aria-label="Search saved ${type}s" />
+          <input class="gear-picker-search" type="search" placeholder="${translate("Search saved {type}s…").replace("{type}", translate(type))}" aria-label="${translate("Search saved {type}s").replace("{type}", translate(type))}" />
           <span class="gear-picker-count"></span>
         </div>
-        <div class="gear-picker-options" role="listbox" aria-label="Saved ${type}s"></div>
-        <p class="gear-picker-empty hidden">No matching ${type}s.</p>
+        <div class="gear-picker-options" role="listbox" aria-label="${translate("Saved {type}s").replace("{type}", translate(type))}"></div>
+        <p class="gear-picker-empty hidden">${translate("No matching {type}s.").replace("{type}", translate(type))}</p>
       </div>` : ""}
     `);
   }
@@ -269,7 +272,7 @@ export function enhanceGearSelect(select, type) {
 }
 
 export function populateLureSelect(select, selectedId = "") {
-  setHtml(select, html`<option value="">Select lure</option>${joinHtml(luresForPicker(select).map((lure) => {
+  setHtml(select, html`<option value="">${translate("Select lure")}</option>${joinHtml(luresForPicker(select).map((lure) => {
     const label = isBaitLureType(lure.type) ? lureNameWithBaitType(lure) : [lure.name, lure.color].filter(Boolean).join(" - ");
     return html`<option value="${lure.id}" ${lure.id === selectedId ? "selected" : ""}>${label}</option>`;
   }), "")}`);
@@ -277,7 +280,7 @@ export function populateLureSelect(select, selectedId = "") {
 }
 
 export function populateFlasherSelect(select, selectedId = "") {
-  setHtml(select, html`<option value="">No flasher</option>${joinHtml(state.flashers.map((flasher) => {
+  setHtml(select, html`<option value="">${translate("No flasher")}</option>${joinHtml(state.flashers.map((flasher) => {
     const label = [flasher.name, flasher.color].filter(Boolean).join(" - ");
     return html`<option value="${flasher.id}" ${flasher.id === selectedId ? "selected" : ""}>${label}</option>`;
   }), "")}`);

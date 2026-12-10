@@ -2,19 +2,19 @@
   <form id="importArchiveUrlForm">
     <div class="dialog-header">
       <div>
-        <h2>Import from URL</h2>
-        <p class="dialog-supporting-text">Download a logbook backup from a direct link.</p>
+        <h2 data-i18n="Import from URL">Import from URL</h2>
+        <p class="dialog-supporting-text" data-i18n="Download a logbook backup from a direct link.">Download a logbook backup from a direct link.</p>
       </div>
-      <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+      <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
     </div>
     <div class="structure-form-body">
-      <label for="importArchiveUrlInput">Backup URL</label>
+      <label for="importArchiveUrlInput" data-i18n="Backup URL">Backup URL</label>
       <input id="importArchiveUrlInput" type="url" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" required placeholder="https://example.com/fishing-logbook.logbook" aria-describedby="importArchiveUrlHint" />
-      <p class="structure-field-hint" id="importArchiveUrlHint">Use a direct link to a .logbook or .zip archive. For links from another site, that host must allow browser access.</p>
+      <p class="structure-field-hint" id="importArchiveUrlHint" data-i18n="Use a direct link to a .logbook or .zip archive. For links from another site, that host must allow browser access.">Use a direct link to a .logbook or .zip archive. For links from another site, that host must allow browser access.</p>
     </div>
     <div class="dialog-actions">
-      <button class="button secondary" value="cancel" type="button" data-close-dialog>Cancel</button>
-      <button class="button primary" type="submit">Download backup</button>
+      <button class="button secondary" value="cancel" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+      <button class="button primary" type="submit" data-i18n="Download backup">Download backup</button>
     </div>
   </form>
 </dialog>

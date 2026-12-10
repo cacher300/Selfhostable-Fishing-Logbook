@@ -8,7 +8,7 @@ import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { openInventoryItemInfo } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { leaderStrengthRows } from "./stats-workbench-model.js";
-import { locale } from "./language.js";
+import { language, locale, translate } from "./language.js";
 
 const leaderboardSorts = new Map();
 const defaultLeaderboardSort = { key: "rank", direction: "asc" };
@@ -197,7 +197,7 @@ export function leaderboardGearAvatar(row) {
     ? previewImage(row.item)
     : "";
   if (source) {
-    return html`<button class="leaderboard-avatar leaderboard-equipment-avatar leaderboard-preview-button" type="button" data-leaderboard-preview-type="${row.gearType}" data-leaderboard-preview-id="${row.id}" aria-label="Open details for ${row.name}"><img src="${source}" alt=""></button>`;
+    return html`<button class="leaderboard-avatar leaderboard-equipment-avatar leaderboard-preview-button" type="button" data-leaderboard-preview-type="${row.gearType}" data-leaderboard-preview-id="${row.id}" aria-label="${translate("Open details for")} ${row.name}"><img src="${source}" alt=""></button>`;
   }
   return "";
 }
@@ -210,8 +210,8 @@ export function leaderboardPersonAvatar(row) {
 export function leaderboardEmpty(message, detail) {
   return html`
     <div class="leaderboard-empty">
-      <strong>${message}</strong>
-      <span>${detail}</span>
+      <strong>${translate(message)}</strong>
+      <span>${translate(detail)}</span>
     </div>
   `;
 }
@@ -254,7 +254,7 @@ export function bindLeaderboardPreviews() {
 }
 
 export function leaderboardRowMarkup(row, rank, kind) {
-  const tripsLabel = `${row.trips} trip${row.trips === 1 ? "" : "s"}`;
+  const tripsLabel = language() === "fr" ? `${row.trips} ${row.trips === 1 ? "sortie" : "sorties"}` : `${row.trips} trip${row.trips === 1 ? "" : "s"}`;
   const subtitle = tripsLabel;
   const avatar = kind === "gear" ? leaderboardGearAvatar(row) : kind === "angler" ? leaderboardPersonAvatar(row) : "";
 
@@ -269,7 +269,7 @@ export function leaderboardRowMarkup(row, rank, kind) {
       data-sort-catches-per-trip="${row.catchesPerTrip}"
       data-sort-trips="${row.trips}"
       style="--leaderboard-delay: ${Math.min(rank, 8) * 35}ms">
-      <span class="leaderboard-rank" aria-label="Rank ${rank}">${String(rank).padStart(2, "0")}</span>
+      <span class="leaderboard-rank" aria-label="${translate("Rank")} ${rank}">${String(rank).padStart(2, "0")}</span>
       <div class="leaderboard-identity${avatar ? "" : " leaderboard-identity--text-only"}">
         ${avatar}
         <div>
@@ -294,16 +294,20 @@ export function leaderboardRowMarkup(row, rank, kind) {
 function leaderboardSortButton(listId, key, label, sort) {
   const active = sort.key === key;
   const direction = sort.direction === "asc" ? "ascending" : "descending";
-  const ariaLabel = active ? `${label}, sorted ${direction}` : `Sort by ${label}`;
+  const translatedLabel = translate(label);
+  const ariaLabel = language() === "fr"
+    ? active ? `${translatedLabel}, ${translate(direction === "ascending" ? "sorted ascending" : "sorted descending")}` : `${translate("Sort by")} ${translatedLabel}`
+    : active ? `${translatedLabel}, sorted ${direction}` : `Sort by ${translatedLabel}`;
   return html`
     <button type="button" class="leaderboard-sort" data-leaderboard-list="${listId}" data-leaderboard-sort="${key}"
       aria-label="${ariaLabel}" aria-pressed="${active}" ${active ? html`data-sort-direction="${direction}"` : ""}>
-      <span>${label}</span>${sortIndicator}
+      <span>${translatedLabel}</span>${sortIndicator}
     </button>
   `;
 }
 
 function leaderboardColumnsMarkup(listId, itemLabel, gear, sort) {
+  const translatedItemLabel = translate(itemLabel);
   const metrics = [
     ["landed", "Landed"],
     ["lost", "Lost"],
@@ -313,10 +317,10 @@ function leaderboardColumnsMarkup(listId, itemLabel, gear, sort) {
   metrics.push(["catchShare", "Catch share"], ["catchesPerTrip", "Catches / trip"]);
 
   return html`
-    <div class="leaderboard-columns" role="group" aria-label="Sortable ${itemLabel} leaderboard columns">
+    <div class="leaderboard-columns" role="group" aria-label="${language() === "fr" ? `Colonnes triables du classement : ${translatedItemLabel}` : `Sortable ${itemLabel} leaderboard columns`}">
       ${leaderboardSortButton(listId, "rank", "Rank", sort)}
       ${leaderboardSortButton(listId, "name", itemLabel, sort)}
-      <div class="leaderboard-column-metrics${gear ? "" : " leaderboard-column-metrics--angler"}" role="group" aria-label="Sort by statistics">
+      <div class="leaderboard-column-metrics${gear ? "" : " leaderboard-column-metrics--angler"}" role="group" aria-label="${translate("Sort by statistics")}">
         ${joinHtml(metrics.map(([key, label]) => leaderboardSortButton(listId, key, label, sort)))}
       </div>
     </div>
@@ -363,7 +367,7 @@ function sortLeaderboardList(container, sort) {
     const rank = row.querySelector(".leaderboard-rank");
     if (rank) {
       rank.textContent = String(index + 1).padStart(2, "0");
-      rank.setAttribute("aria-label", `Rank ${index + 1}`);
+      rank.setAttribute("aria-label", `${translate("Rank")} ${index + 1}`);
     }
   });
   container.querySelectorAll("[data-leaderboard-sort]").forEach((button) => {
@@ -371,9 +375,9 @@ function sortLeaderboardList(container, sort) {
     const direction = sort.direction === "asc" ? "ascending" : "descending";
     const label = button.querySelector("span")?.textContent || "leaderboard column";
     button.setAttribute("aria-pressed", String(active));
-    button.setAttribute("aria-label", active
-      ? `${label}, sorted ${direction}`
-      : `Sort by ${label}`);
+    button.setAttribute("aria-label", language() === "fr"
+      ? active ? `${label}, ${translate(direction === "ascending" ? "sorted ascending" : "sorted descending")}` : `${translate("Sort by")} ${label}`
+      : active ? `${label}, sorted ${direction}` : `Sort by ${label}`);
     if (active) button.dataset.sortDirection = direction;
     else delete button.dataset.sortDirection;
   });

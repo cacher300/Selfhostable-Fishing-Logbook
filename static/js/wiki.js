@@ -1,3 +1,5 @@
+import { translate } from "./language.js";
+
 export function wikiTopics() {
   return [...document.querySelectorAll("[data-wiki-topic]")];
 }
@@ -23,7 +25,10 @@ export function filterWikiTopics() {
   const empty = document.querySelector("#wikiEmpty");
   const status = document.querySelector("#wikiSearchStatus");
   empty?.classList.toggle("hidden", matches !== 0);
-  if (status) status.textContent = query ? `${matches} topic${matches === 1 ? "" : "s"} found for “${query}”.` : "";
+  if (status) status.textContent = query
+    ? translate("{count} {topics} found for “{query}”.")
+      .replace("{count}", String(matches)).replace("{topics}", translate(matches === 1 ? "topic" : "topics")).replace("{query}", query)
+    : "";
 }
 
 export function setup() {

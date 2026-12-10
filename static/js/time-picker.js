@@ -1,5 +1,6 @@
 import { html, insertHtml, setHtml } from "./html.js";
 import { timeFormatPreference } from "./app-units.js";
+import { translate } from "./language.js";
 
 let nextTimePickerId = 0;
 let activePicker = null;
@@ -33,7 +34,7 @@ function displayHour(hour) {
 }
 
 function fieldLabel(input) {
-  return input.closest("label")?.querySelector(":scope > span")?.textContent?.trim() || "time";
+  return input.closest("label")?.querySelector(":scope > span")?.textContent?.trim() || translate("time");
 }
 
 function enhanceTimeInput(input) {
@@ -51,7 +52,7 @@ function enhanceTimeInput(input) {
   input.style.pointerEvents = "none";
 
   insertHtml(label, "beforeend", html`
-    <button class="time-picker-trigger" id="${triggerId}" type="button" data-time-picker-trigger="${id}" aria-label="Choose ${name}" aria-haspopup="dialog" aria-expanded="false" aria-controls="${id}">
+    <button class="time-picker-trigger" id="${triggerId}" type="button" data-time-picker-trigger="${id}" aria-label="${translate("Choose {field}").replace("{field}", name)}" aria-haspopup="dialog" aria-expanded="false" aria-controls="${id}">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 5.8v4.5l3 1.8"/></svg>
     </button>`);
 }
@@ -81,26 +82,26 @@ function renderPicker() {
 
   setHtml(popover, html`
     <header class="time-picker-header">
-      <div><span>Choose ${fieldLabel(input).toLowerCase()}</span><strong aria-live="polite">${displayTime({ hour, minute })}</strong></div>
+      <div><span>${translate("Choose {field}").replace("{field}", fieldLabel(input).toLowerCase())}</span><strong aria-live="polite">${displayTime({ hour, minute })}</strong></div>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>
     </header>
     <div class="time-picker-columns">
-      <section class="time-picker-column" aria-label="Hour">
-        <h4>Hour</h4>
+      <section class="time-picker-column" aria-label="${translate("Hour").replace(/^./, (letter) => letter.toLocaleUpperCase())}">
+        <h4>${translate("Hour").replace(/^./, (letter) => letter.toLocaleUpperCase())}</h4>
         <div class="time-picker-hour-list">${hourButtons}</div>
-        ${usesTwelveHourClock ? html`<div class="time-picker-periods" aria-label="AM or PM">
+        ${usesTwelveHourClock ? html`<div class="time-picker-periods" aria-label="${translate("AM or PM")}">
           <button type="button" data-time-period="AM" aria-pressed="${hour < 12}" tabindex="${hour < 12 ? 0 : -1}">AM</button>
           <button type="button" data-time-period="PM" aria-pressed="${hour >= 12}" tabindex="${hour >= 12 ? 0 : -1}">PM</button>
         </div>` : ""}
       </section>
-      <section class="time-picker-column" aria-label="Minute">
-        <h4>Minute</h4>
+      <section class="time-picker-column" aria-label="${translate("Minute")}">
+        <h4>${translate("Minute")}</h4>
         <div class="time-picker-minute-list">${minuteButtons}</div>
       </section>
     </div>
     <footer class="time-picker-footer">
-      <button type="button" class="button secondary" data-time-clear>Clear</button>
-      <div><button type="button" class="button secondary" data-time-now>Now</button><button type="button" class="button primary time-picker-done" data-time-done>Done</button></div>
+      <button type="button" class="button secondary" data-time-clear>${translate("Clear")}</button>
+      <div><button type="button" class="button secondary" data-time-now>${translate("Now")}</button><button type="button" class="button primary time-picker-done" data-time-done>${translate("Done")}</button></div>
     </footer>`);
 
   positionPopover();

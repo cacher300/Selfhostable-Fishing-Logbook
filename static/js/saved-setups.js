@@ -13,6 +13,7 @@ import { gearSelectOptions, tripRodIsAvailable } from "./gear-pickers.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { isTrollingTrip } from "./form-utils.js";
 import { preferencesDraftFromSettings, savedSetupFromDraft } from "./settings-draft.js";
+import { translate } from "./language.js";
 
 
 export let activeSavedSetupEditorId = "";
@@ -59,13 +60,13 @@ export function savedSetupRowMarkup(item = {}, { disabled = false, sourceIndex =
   return html`
     <div class="saved-setup-row"${sourceIndex === "" ? "" : html` data-source-index="${sourceIndex}"`}>
       <label>
-        <span>Rod / reel combo</span>
+        <span>${translate("Rod / reel combo")}</span>
         <select class="saved-setup-combo" ${setupIndex === null ? "" : html`data-settings-draft="savedSetupsDraft"`} data-settings-bind="${bindPath}"${disabled ? " disabled" : ""}>
-          <option value="">Select rod / reel combo</option>
+          <option value="">${translate("Select rod / reel combo")}</option>
           ${comboOptions}
         </select>
       </label>
-      ${disabled ? "" : html`<button class="button danger remove-saved-setup-row" type="button">Remove</button>`}
+      ${disabled ? "" : html`<button class="button danger remove-saved-setup-row" type="button">${translate("Remove")}</button>`}
     </div>
   `;
 }
@@ -83,23 +84,23 @@ export function renderSavedSetupCard(item, { draft = false, index = 0 } = {}) {
       data-saved-setup-toggle>
       <div class="saved-setup-card-header">
         <label class="settings-control saved-setup-name-control">
-          <span>Setup name</span>
-          <input class="saved-setup-name" type="text" maxlength="60" value="${item.name || ""}" data-settings-draft="savedSetupsDraft" data-settings-bind="${index}.name" placeholder="Light Jigging"${editing ? "" : " readonly"} />
+          <span>${translate("Setup name")}</span>
+          <input class="saved-setup-name" type="text" maxlength="60" value="${item.name || ""}" data-settings-draft="savedSetupsDraft" data-settings-bind="${index}.name" placeholder="${translate("Light Jigging")}"${editing ? "" : " readonly"} />
         </label>
         <div class="saved-setup-card-actions">
-          ${editing && !draft ? html`<button class="button secondary finish-saved-setup-edit" type="button">Done</button>` : !editing ? html`<button class="button secondary edit-saved-setup" type="button">Edit</button>` : ""}
-          ${draft ? html`<button class="button secondary cancel-saved-setup" type="button">Cancel</button>` : html`<button class="button danger delete-saved-setup" type="button">Delete</button>`}
+          ${editing && !draft ? html`<button class="button secondary finish-saved-setup-edit" type="button">${translate("Done")}</button>` : !editing ? html`<button class="button secondary edit-saved-setup" type="button">${translate("Edit")}</button>` : ""}
+          ${draft ? html`<button class="button secondary cancel-saved-setup" type="button">${translate("Cancel")}</button>` : html`<button class="button danger delete-saved-setup" type="button">${translate("Delete")}</button>`}
         </div>
       </div>
       <div class="saved-setup-card-body"${editing ? "" : " hidden"}>
         <div class="saved-setup-card-section-heading">
           <div>
-            <strong>Rods</strong>
+            <strong>${translate("Rods")}</strong>
           </div>
-          ${editing ? html`<button class="button secondary add-saved-setup-row" type="button">Add Rod</button>` : ""}
+          ${editing ? html`<button class="button secondary add-saved-setup-row" type="button">${translate("Add Rod")}</button>` : ""}
         </div>
         <div class="saved-setup-list">
-          ${rows.length ? joinHtml(rows.map((row, rowIndex) => savedSetupRowMarkup(row, { disabled: !editing, sourceIndex: rowIndex, setupIndex: index }))) : html`<p class="saved-setup-empty-rows">Add at least one rod to save this setup.</p>`}
+          ${rows.length ? joinHtml(rows.map((row, rowIndex) => savedSetupRowMarkup(row, { disabled: !editing, sourceIndex: rowIndex, setupIndex: index }))) : html`<p class="saved-setup-empty-rows">${translate("Add at least one rod to save this setup.")}</p>`}
         </div>
       </div>
     </article>
@@ -128,17 +129,17 @@ export function renderSavedSetupMethodSection(method, setups, methodIndex = 0) {
           <label class="settings-control">
             <span>${method} default</span>
             <select class="saved-setup-default" data-saved-setup-method="${method}" data-settings-draft="preferencesDraft" data-settings-bind="defaultSavedSetupIds.${method}">
-              <option value="">No ${method} default</option>
+              <option value="">${translate("No {method} default").replace("{method}", translate(method))}</option>
               ${methodOptions}
             </select>
           </label>
-          <button class="button secondary add-saved-setup" type="button" data-saved-setup-new-method="${method}">New Setup</button>
+          <button class="button secondary add-saved-setup" type="button" data-saved-setup-new-method="${method}">${translate("New Setup")}</button>
         </div>
       </div>
       <div class="saved-setup-list" id="${contentId}" data-saved-setup-list="${method}"${collapsed ? " hidden" : ""}>
         ${methodSetups.length
           ? joinHtml(methodSetups.map((setup) => renderSavedSetupCard(setup, { draft: setup === savedSetupDraft, index: setups.findIndex((item) => item.id === setup.id) })))
-          : html`<p class="saved-setup-empty-state">No saved setups for this method yet.</p>`}
+          : html`<p class="saved-setup-empty-state">${translate("No saved setups for this method yet.")}</p>`}
       </div>
     </section>
   `;
@@ -153,7 +154,7 @@ export function renderSavedSetupSettings() {
   const methods = savedSetupMethods();
   setHtml(els.savedSetupMethodSections, methods.length
     ? joinHtml(methods.map((method, index) => renderSavedSetupMethodSection(method, visibleSetups, index)))
-    : html`<p class="saved-setup-empty-state">Add a non-trolling method in Settings → Categories to create saved setups.</p>`);
+    : html`<p class="saved-setup-empty-state">${translate("Add a non-trolling method in Settings → Categories to create saved setups.")}</p>`);
 }
 
 export function addSavedSetup(method) {
@@ -317,7 +318,7 @@ export async function saveSavedSetupCard(card, options = {}) {
 
 export async function deleteSavedSetup(setupId) {
   const setup = currentSavedSetups().find((item) => item.id === setupId);
-  if (!setup || !confirm(`Delete the ${setup.name} setup?`)) return;
+  if (!setup || !confirm(`${translate("Delete the saved setup")} ${setup.name}?`)) return;
   const setups = currentSavedSetups().filter((item) => item.id !== setupId);
   const defaults = { ...(state.settings?.defaultSavedSetupIds || {}) };
   Object.entries(defaults).forEach(([method, id]) => {
@@ -401,7 +402,7 @@ export function applySavedSetup(setupId) {
   const setup = savedSetupForCurrentMethod(setupId);
   if (!setup) return;
   const rows = [...els.tripGearRows.querySelectorAll(".gear-used-row")];
-  if (hasPopulatedTripSetup() && !window.confirm(`Replace the current setup with ${setup.name}?`)) return;
+  if (hasPopulatedTripSetup() && !window.confirm(`${translate("Replace the current setup with")} ${setup.name}?`)) return;
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);
   setup.rows.forEach((row) => addTripGearRow({

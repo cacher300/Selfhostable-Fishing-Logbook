@@ -1,5 +1,6 @@
 import { windParticleFields } from "./wind-fields.js";
 import { html, setHtml } from "./html.js";
+import { locale, translate } from "./language.js";
 import { L } from "./vendor.js";
 import {
   announceGreatLakesLayer,
@@ -156,15 +157,15 @@ export function greatLakesTimelineHtml() {
   const speed = savedAnimationSpeed();
   const speedLabel = ANIMATION_SPEEDS[speed].label;
   return html`<div class="great-lakes-timeline" data-gl-timeline>
-    <button type="button" class="great-lakes-play" data-gl-play aria-label="Play the forecast" aria-pressed="false" title="Play the forecast">${playIconHtml(false)}</button>
-    <button type="button" class="great-lakes-timeline-speed" data-gl-animation-speed-choice value="${speed}" aria-label="Animation speed: ${speedLabel}. Click to change." title="Change animation speed">${speedLabel}</button>
+    <button type="button" class="great-lakes-play" data-gl-play aria-label="${translate("Play the forecast")}" aria-pressed="false" title="${translate("Play the forecast")}">${playIconHtml(false)}</button>
+    <button type="button" class="great-lakes-timeline-speed" data-gl-animation-speed-choice value="${speed}" aria-label="${translate("Animation speed: {label}. Click to change.").replace("{label}", speedLabel)}" title="${translate("Change animation speed")}">${speedLabel}</button>
     <div class="great-lakes-timeline-track">
-      <input type="range" data-gl-frame min="0" max="40" step="1" value="0" disabled aria-label="Forecast time" />
+      <input type="range" data-gl-frame min="0" max="40" step="1" value="0" disabled aria-label="${translate("Forecast time")}" />
       <div class="great-lakes-timeline-meta">
-        <span class="great-lakes-timeline-label" data-gl-frame-label aria-live="off">${ANIMATION_IDLE_LABEL}</span>
+        <span class="great-lakes-timeline-label" data-gl-frame-label aria-live="off">${translate(ANIMATION_IDLE_LABEL)}</span>
       </div>
     </div>
-    <button type="button" class="great-lakes-timeline-stop" data-gl-animation-stop aria-label="Stop the animation" title="Back to the forecast choice" hidden>×</button>
+    <button type="button" class="great-lakes-timeline-stop" data-gl-animation-stop aria-label="${translate("Stop the animation")}" title="${translate("Back to the forecast choice")}" hidden>×</button>
   </div>`;
 }
 
@@ -177,10 +178,10 @@ function playIconHtml(playing) {
 // "Now · 7 PM", "Sat 3 AM": short enough to sit under the slider.
 export function animationFrameLabel(validTime, index = 0) {
   const date = new Date(validTime);
-  if (Number.isNaN(date.getTime())) return index === 0 ? "Now" : "";
-  const time = date.toLocaleTimeString([], date.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
-  if (index === 0) return `Now · ${time}`;
-  return `${date.toLocaleDateString([], { weekday: "short" })} ${time}`;
+  if (Number.isNaN(date.getTime())) return index === 0 ? translate("Now") : "";
+  const time = date.toLocaleTimeString(locale(), date.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
+  if (index === 0) return translate("Now · {time}").replace("{time}", time);
+  return `${date.toLocaleDateString(locale(), { weekday: "short" })} ${time}`;
 }
 
 // The frame nearest a valid time, so a reload (new layer, depth, or data) keeps the time on screen.
@@ -235,8 +236,8 @@ export function setupGreatLakesTimeline(host, reload) {
     const label = ANIMATION_SPEEDS[speed].label;
     button.value = speed;
     button.textContent = label;
-    button.setAttribute("aria-label", `Animation speed: ${label}. Click to change.`);
-    button.title = `Animation speed: ${label}`;
+    button.setAttribute("aria-label", translate("Animation speed: {label}. Click to change.").replace("{label}", label));
+    button.title = translate("Animation speed: {label}").replace("{label}", label);
     try { localStorage.setItem(ANIMATION_SPEED_STORAGE_KEY, speed); } catch { /* storage unavailable */ }
     applyFadeDuration();
     if (state.playing) scheduleNextFrame();
@@ -260,7 +261,7 @@ export function syncTimelineControls() {
   if (play) {
     setHtml(play, playIconHtml(state.playing));
     play.setAttribute("aria-pressed", String(state.playing));
-    const action = state.playing ? "Pause the forecast" : "Play the forecast";
+    const action = translate(state.playing ? "Pause the forecast" : "Play the forecast");
     play.setAttribute("aria-label", action);
     play.title = action;
   }
@@ -273,7 +274,7 @@ export function syncTimelineControls() {
   }
   if (label && !state.active) {
     const layer = document.querySelector("[data-gl-layer]")?.value;
-    label.textContent = layer === "radar" ? RADAR_ANIMATION_IDLE_LABEL : ["waves", "air-temperature"].includes(layer) ? WAVE_ANIMATION_IDLE_LABEL : ANIMATION_IDLE_LABEL;
+    label.textContent = translate(layer === "radar" ? RADAR_ANIMATION_IDLE_LABEL : ["waves", "air-temperature"].includes(layer) ? WAVE_ANIMATION_IDLE_LABEL : ANIMATION_IDLE_LABEL);
   }
 }
 
@@ -351,7 +352,7 @@ async function animationIndex(layer, depth, signal, isCurrent) {
     if (index.error) throw new Error(index.error);
     if (!isCurrent()) throw new DOMException("Superseded", "AbortError");
     const { done = 0, total = 0 } = index.progress || {};
-    setGreatLakesStatus(`Preparing the forecast animation… ${total ? Math.round((done / total) * 100) : 0}%`);
+    setGreatLakesStatus(translate("Preparing the forecast animation… {percent}%").replace("{percent}", String(total ? Math.round((done / total) * 100) : 0)));
     await sleep(ANIMATION_POLL_MS, signal);
   }
 }
@@ -400,7 +401,7 @@ export async function loadGreatLakesAnimation(map, { layer, depth, signal, isCur
     const payloads = await mapLimit(urls, ANIMATION_FETCH_CONCURRENCY, async (url) => {
       const payload = await framePayload(url, signal);
       loaded += 1;
-      if (isCurrent()) setGreatLakesStatus(`Loading the forecast animation… ${loaded} of ${urls.length}`);
+      if (isCurrent()) setGreatLakesStatus(translate("Loading the forecast animation… {loaded} of {total}").replace("{loaded}", String(loaded)).replace("{total}", String(urls.length)));
       return payload;
     });
     if (!isCurrent()) return false;
@@ -716,7 +717,7 @@ function showFrame(index, { fade = true, preserveWaveArrows = false, preserveCur
   const models = [...(metadata.models || []), ...(state.backgroundPayloads?.[state.index]?.metadata?.models || [])];
   const unavailable = metadata.available === false || models.some((model) => !model.available);
   const shownDepth = ["air-temperature", "bottom-temperature", "thermocline", "waves", "upwelling"].includes(state.layer) ? null : modelDepthShown(state.backgroundPayloads?.[state.index]?.metadata || metadata);
-  setGreatLakesStatus(`${state.layer === "radar" ? "NOAA HRRR simulated radar reflectivity · dBZ. " : state.layer === "air-temperature" ? "NOAA HRRR · 2 m air temperature. " : ""}${unavailable ? "Data is missing in this frame. " : ""}${modelDepthNote(state.depth, shownDepth)}${tooShallowNote(models)}`, unavailable);
+  setGreatLakesStatus(`${state.layer === "radar" ? `${translate("NOAA HRRR simulated radar reflectivity · dBZ.")} ` : state.layer === "air-temperature" ? `${translate("NOAA HRRR · 2 m air temperature.")} ` : ""}${unavailable ? `${translate("Data is missing in this frame.")} ` : ""}${modelDepthNote(state.depth, shownDepth)}${tooShallowNote(models)}`, unavailable);
   const temperatureMetadata = state.backgroundPayloads?.[state.index]?.metadata || (state.layer === "temperature" ? metadata : null);
   document.dispatchEvent(new CustomEvent("great-lakes-frame-shown", { detail: { layer: state.layer, metadata: { ...metadata, validTime: frame.validTime }, temperatureMetadata, depth: state.depth } }));
 }

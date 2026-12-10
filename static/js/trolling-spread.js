@@ -7,13 +7,14 @@ import { comboName, flasherName, lureName, reelName, rodName } from "./gear-core
 import { setupLineCheaterFishCount, setupLineCounts } from "./trip-timeline.js";
 import { presentationLabel } from "./stats.js";
 import { isTrollingTrip } from "./form-utils.js";
+import { translate } from "./language.js";
 
 export function isTrollingTripRecord(trip) {
   return String(trip?.method || "").toLowerCase() === "trolling";
 }
 
 export function setupLineSideLabel(value) {
-  return choiceLabel("setupLineSides", value) || "";
+  return translate(choiceLabel("setupLineSides", value) || "");
 }
 
 export function setupLineForRecord(record) {
@@ -28,11 +29,11 @@ export function gearComboName(lureId, flasherId) {
 export function setupLineAutoLabel(gearItem, index = 0) {
   const pieces = [
     setupLineSideLabel(gearItem.side),
-    presentationLabel(gearItem.presentation) || `Rod ${index + 1}`
+    translate(presentationLabel(gearItem.presentation) || "Rod {number}").replace("{number}", String(index + 1))
   ].filter(Boolean);
   const rodReel = comboName(gearItem.comboId) || [rodName(gearItem.rodId), reelName(gearItem.reelId)].filter(Boolean).join(" + ");
   const gear = gearComboName(gearItem.lureId, gearItem.flasherId);
-  return [pieces.join(" "), rodReel || gear].filter(Boolean).join(": ") || `Rod ${index + 1}`;
+  return [pieces.join(" "), rodReel || gear].filter(Boolean).join(": ") || translate("Rod {number}").replace("{number}", String(index + 1));
 }
 
 export function resolveTripLineRecord(record) {
@@ -231,8 +232,8 @@ export function getSpreadLayout(groups = []) {
 
 export function spreadGroupStats(group) {
   const stats = [
-    group.fishCount > 0 ? `${group.fishCount} fish` : "",
-    group.lostCount > 0 ? `${group.lostCount} lost` : ""
+    group.fishCount > 0 ? translate("{count} fish").replace("{count}", String(group.fishCount)) : "",
+    group.lostCount > 0 ? translate("{count} lost").replace("{count}", String(group.lostCount)) : ""
   ].filter(Boolean).join(" \u00b7 ");
   return stats;
 }
@@ -293,8 +294,8 @@ export function renderCheater(group) {
     yPct: midpoint.yPct + (group.side === "port" ? -9 : 9)
   };
   const cheaterText = [
-    group.cheaterSummary ? `Cheater: ${group.cheaterSummary}` : "Cheater",
-    group.cheaterFishCount > 0 ? `${group.cheaterFishCount} fish` : ""
+    group.cheaterSummary ? translate("Cheater: {name}").replace("{name}", group.cheaterSummary) : translate("Cheater"),
+    group.cheaterFishCount > 0 ? translate("{count} fish").replace("{count}", String(group.cheaterFishCount)) : ""
   ].filter(Boolean).join(" \u00b7 ");
   const cheaterContent = group.cheaterLureIds.length === 1
     ? html`<button class="spread-lure-link" type="button" data-spread-lure-id="${group.cheaterLureIds[0]}">${cheaterText}</button>`
@@ -336,16 +337,17 @@ export function renderSpreadDiagram(rods = [], options = {}) {
     const gearMarkup = spreadGearMarkup(group);
     const hasDetails = group.rods.length > 1 || gearMarkup || stats;
     const lineLabel = options.labelWithCombo ? spreadGroupComboLabel(group) : group.label;
+    const visibleLineLabel = lineLabel === group.label ? translate(lineLabel) : lineLabel;
     return html`
       <div class="spread-group spread-${group.side} spread-${group.markerType}" data-spread-slot="${group.slot}">
         ${group.boomStart ? spreadCssLine(group.boomStart, group.start, "spread-downrigger-boom") : ""}
         ${renderMainSpreadLine(group)}
         ${renderCheater(group)}
         ${spreadMarkerMarkup(group)}
-        <strong class="spread-inline-name" style="${percentPointStyle(spreadNamePoint(group))}">${lineLabel}</strong>
+        <strong class="spread-inline-name" style="${percentPointStyle(spreadNamePoint(group))}">${visibleLineLabel}</strong>
         ${hasDetails ? html`
           <div class="spread-html-label" style="${percentPointStyle(group.labelPoint)}">
-            ${group.rods.length > 1 ? html`<span>${group.rods.length} rods</span>` : ""}
+            ${group.rods.length > 1 ? html`<span>${translate("{count} rods").replace("{count}", String(group.rods.length))}</span>` : ""}
             ${group.rods.length > 1 && gearMarkup ? html`<span class="spread-detail-separator">·</span>` : ""}
             ${gearMarkup ? html`<span class="spread-gear-list">${gearMarkup}</span>` : ""}
             ${stats ? html`<span class="spread-stat-text">${stats}</span>` : ""}
@@ -357,7 +359,7 @@ export function renderSpreadDiagram(rods = [], options = {}) {
 
   return html`
     <div class="spread-diagram-wrap">
-      <div class="spread-diagram" role="img" aria-label="Trolling spread diagram">
+      <div class="spread-diagram" role="img" aria-label="${translate("Trolling spread diagram")}">
         <div class="spread-water">
           <div class="spread-design-stage">
             <img class="spread-boat-image" src="/static/img/boat_rotated_90ccw_bg_223_243_251.png" alt="" />

@@ -3,6 +3,7 @@ import { html, setHtml } from "./html.js";
 import { L } from "./vendor.js";
 import { currentDirectionLabel } from "./great-lakes-conditions.js";
 import { unitPreference } from "./app-units.js";
+import { translate } from "./language.js";
 
 // The logbook sets units one by one; distances follow the depth unit.
 const currentUnitSystem = () => (unitPreference("depth") === "m" ? "metric" : "imperial");
@@ -155,7 +156,7 @@ export function addMeasureControl(map, { position = "bottomright" } = {}) {
     button.setAttribute("aria-pressed", "true");
     hint = L.DomUtil.create("div", "measure-hint", map.getContainer());
     hint.setAttribute("role", "status");
-    setHtml(hint, html`<span data-measure-text></span><button type="button" data-measure-done>Done</button>`);
+    setHtml(hint, html`<span data-measure-text></span><button type="button" data-measure-done>${translate("Done")}</button>`);
     L.DomEvent.disableClickPropagation(hint);
     hint.querySelector("[data-measure-done]").addEventListener("click", stop);
     updateHint();
@@ -189,8 +190,8 @@ export function addMeasureControl(map, { position = "bottomright" } = {}) {
       const container = L.DomUtil.create("div", "leaflet-bar glc-tool glc-measure");
       button = L.DomUtil.create("button", "", container);
       button.type = "button";
-      button.title = "Measure distance";
-      button.setAttribute("aria-label", "Measure distance");
+      button.title = translate("Measure distance");
+      button.setAttribute("aria-label", translate("Measure distance"));
       button.setAttribute("aria-pressed", "false");
       setHtml(button, RULER_ICON);
       L.DomEvent.disableClickPropagation(container);

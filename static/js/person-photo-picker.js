@@ -4,6 +4,7 @@ import { canonicalMediaRef, isVideoMedia, mediaEditSession, previewImage, trackC
 import { galleryCategoryLabels } from "./gallery.js";
 import { markTripFormChanged, setPersonPhotoForRow } from "./trip-editor.js";
 import { updateTripRow } from "./draft-binding.js";
+import { translate } from "./language.js";
 
 let pickerDialog = null;
 let activePersonRow = null;
@@ -26,20 +27,20 @@ function pickerMarkup() {
     <form method="dialog" novalidate>
       <header class="dialog-header">
         <div>
-          <h2>Choose person photo</h2>
-          <p class="dialog-supporting-text">Pick any photo from your gallery.</p>
+          <h2>${translate("Choose person photo")}</h2>
+          <p class="dialog-supporting-text">${translate("Pick any photo from your gallery.")}</p>
         </div>
-        <button class="button secondary compact-action" type="button" data-person-photo-picker-close>Close</button>
+        <button class="button secondary compact-action" type="button" data-person-photo-picker-close>${translate("Close")}</button>
       </header>
       <label class="person-photo-picker-search">
-        <span>Search gallery</span>
-        <input type="search" data-person-photo-picker-search placeholder="Name, file, or category" autocomplete="off" />
+        <span>${translate("Search gallery")}</span>
+        <input type="search" data-person-photo-picker-search placeholder="${translate("Name, file, or category")}" autocomplete="off" />
       </label>
-      <p class="person-photo-picker-status" data-person-photo-picker-status role="status" aria-live="polite">Loading gallery photos…</p>
-      <div class="person-photo-picker-grid" data-person-photo-picker-grid aria-label="Gallery photos"></div>
+      <p class="person-photo-picker-status" data-person-photo-picker-status role="status" aria-live="polite">${translate("Loading gallery photos…")}</p>
+      <div class="person-photo-picker-grid" data-person-photo-picker-grid aria-label="${translate("Gallery photos")}"></div>
       <footer class="dialog-actions">
-        <button class="button secondary" type="button" data-person-photo-picker-upload>Upload new photo</button>
-        <button class="button secondary" type="button" data-person-photo-picker-cancel>Cancel</button>
+        <button class="button secondary" type="button" data-person-photo-picker-upload>${translate("Upload new photo")}</button>
+        <button class="button secondary" type="button" data-person-photo-picker-cancel>${translate("Cancel")}</button>
       </footer>
     </form>`;
 }
@@ -102,15 +103,17 @@ function setSelectionBusy(busy, name = "") {
   });
   pickerDialog.querySelector("[data-person-photo-picker-search]").disabled = busy;
   pickerDialog.querySelector("[data-person-photo-picker-status]").textContent = busy
-    ? `Adding ${name || "photo"}…`
-    : `${pickerPhotos.length} ${pickerPhotos.length === 1 ? "photo" : "photos"} in your gallery.`;
+    ? translate("Adding {name}…").replace("{name}", name || translate("photo"))
+    : translate("{count} {photos} in your gallery.")
+      .replace("{count}", String(pickerPhotos.length))
+      .replace("{photos}", translate(pickerPhotos.length === 1 ? "photo" : "photos"));
 }
 
 async function copyQueuedPhotoForPerson(item, row) {
   if (selectingPhoto) return;
   const session = mediaEditSession("trip");
   if (!session) {
-    pickerDialog.querySelector("[data-person-photo-picker-status]").textContent = "Reopen the trip editor before choosing a queued photo.";
+    pickerDialog.querySelector("[data-person-photo-picker-status]").textContent = translate("Reopen the trip editor before choosing a queued photo.");
     return;
   }
 
@@ -136,7 +139,7 @@ async function copyQueuedPhotoForPerson(item, row) {
   } catch (error) {
     if (requestId !== pickerRequestId || !pickerDialog.open) return;
     setSelectionBusy(false);
-    pickerDialog.querySelector("[data-person-photo-picker-status]").textContent = error.message || "Could not add this photo.";
+    pickerDialog.querySelector("[data-person-photo-picker-status]").textContent = translate(error.message || "Could not add this photo.");
   }
 }
 
@@ -160,11 +163,11 @@ function renderPickerPhotos() {
     : "";
   const cards = matching.map((item) => {
     const index = pickerPhotos.indexOf(item);
-    const name = item.name || item.filename || "Gallery photo";
-    const category = galleryCategoryLabels[item.category] || item.category || "Photo";
+    const name = item.name || item.filename || translate("Gallery photo");
+    const category = galleryCategoryLabels[item.category] || item.category || translate("Photo");
     const key = `${item.category}/${item.filename}`;
     return html`
-      <button class="person-photo-choice${key === currentKey ? " is-current" : ""}" type="button" data-person-photo-choice="${index}" aria-label="Select ${name} from ${category}" aria-pressed="${key === currentKey}">
+      <button class="person-photo-choice${key === currentKey ? " is-current" : ""}" type="button" data-person-photo-choice="${index}" aria-label="${translate("Select")} ${name} ${translate("from")} ${category}" aria-pressed="${key === currentKey}">
         <img src="${previewImage(item)}" alt="" loading="lazy" />
         <span class="person-photo-choice-name">${name}</span>
         <span class="person-photo-choice-category">${category}</span>
@@ -173,10 +176,12 @@ function renderPickerPhotos() {
 
   const status = pickerDialog.querySelector("[data-person-photo-picker-status]");
   status.textContent = matching.length
-    ? `${matching.length} ${matching.length === 1 ? "photo" : "photos"}${query ? " found" : " in your gallery"}.`
+    ? translate(query ? "{count} {photos} found." : "{count} {photos} in your gallery.")
+      .replace("{count}", String(matching.length))
+      .replace("{photos}", translate(matching.length === 1 ? "photo" : "photos"))
     : pickerPhotos.length
-      ? "No gallery photos match that search."
-      : "No uploaded photos are available yet. You can upload one below.";
+      ? translate("No gallery photos match that search.")
+      : translate("No uploaded photos are available yet. You can upload one below.");
   setHtml(pickerDialog.querySelector("[data-person-photo-picker-grid]"), joinHtml(cards));
 }
 
@@ -189,7 +194,7 @@ export async function openPersonPhotoPicker(row) {
   pickerPhotos = [];
   const requestId = ++pickerRequestId;
   dialog.querySelector("[data-person-photo-picker-search]").value = "";
-  dialog.querySelector("[data-person-photo-picker-status]").textContent = "Loading gallery photos…";
+  dialog.querySelector("[data-person-photo-picker-status]").textContent = translate("Loading gallery photos…");
   setHtml(dialog.querySelector("[data-person-photo-picker-grid]"), html``);
   dialog.showModal();
   dialog.querySelector("[data-person-photo-picker-search]").focus();
@@ -206,7 +211,7 @@ export async function openPersonPhotoPicker(row) {
     renderPickerPhotos();
   } catch (error) {
     if (requestId !== pickerRequestId || !dialog.open) return;
-    dialog.querySelector("[data-person-photo-picker-status]").textContent = error.message || "The gallery could not be loaded.";
+    dialog.querySelector("[data-person-photo-picker-status]").textContent = translate(error.message || "The gallery could not be loaded.");
     setHtml(dialog.querySelector("[data-person-photo-picker-grid]"), html``);
   }
 }

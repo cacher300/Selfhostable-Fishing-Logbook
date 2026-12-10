@@ -9,6 +9,7 @@ import { renderSettings } from "./settings.js";
 import { renderAll, renderTrips } from "./dashboard.js";
 import { trimNumber } from "./form-utils.js";
 import { chopRangesDraftFromState, chopRangesFromDraft, predefinedFieldsDraftFromState, predefinedFieldsFromDraft } from "./settings-draft.js";
+import { translate } from "./language.js";
 
 
 export const predefinedFieldGroups = [
@@ -47,34 +48,35 @@ export function predefinedFieldValue(item) {
 }
 
 function predefinedFieldGroupMarkup(group, items, { open = false } = {}) {
-  const summary = [group.label, ...items.map((item) => predefinedFieldValue(item))].join(" ").toLocaleLowerCase();
+  const groupLabel = translate(group.label);
+  const summary = [groupLabel, ...items.map((item) => predefinedFieldValue(item))].join(" ").toLocaleLowerCase();
   return html`
     <details class="predefined-field-group" name="predefined-field-groups" data-predefined-key="${group.key}" data-settings-draft-root="predefinedFieldsDraft" data-category-search="${summary}" ${open ? "open" : ""}>
       <summary class="predefined-field-summary">
         <span>
-          <strong>${group.label}</strong>
+          <strong>${groupLabel}</strong>
           <small>${items.slice(0, 3).map((item) => predefinedFieldValue(item)).join(", ")}${items.length > 3 ? "..." : ""}</small>
         </span>
-        <span class="predefined-field-count">${items.length} ${items.length === 1 ? "item" : "items"}</span>
+        <span class="predefined-field-count">${items.length} ${translate(items.length === 1 ? "item" : "items")}</span>
       </summary>
       <div class="predefined-field-body">
         <div class="predefined-option-actions predefined-option-actions--top">
-          <button class="button secondary add-predefined-option" type="button">Add</button>
+          <button class="button secondary add-predefined-option" type="button">${translate("Add")}</button>
         </div>
         <div class="predefined-option-list">
           ${joinHtml(items.map((item, index) => html`
             <div class="predefined-option-row" data-option-index="${index}">
-              <input class="predefined-option-delete-select" type="checkbox" aria-label="Select ${predefinedFieldValue(item)} for deletion" />
-              <input class="predefined-option-label" type="text" value="${predefinedFieldValue(item)}" data-settings-bind="${group.key}.${index}.label" aria-label="${group.label} option" />
+              <input class="predefined-option-delete-select" type="checkbox" aria-label="${translate("Select {name} for deletion").replace("{name}", predefinedFieldValue(item))}" />
+              <input class="predefined-option-label" type="text" value="${predefinedFieldValue(item)}" data-settings-bind="${group.key}.${index}.label" aria-label="${translate("{category} option").replace("{category}", groupLabel)}" />
             </div>
           `), "")}
         </div>
         <div class="predefined-option-actions predefined-option-actions--bottom">
-          <button class="button secondary add-predefined-option" type="button">Add</button>
+          <button class="button secondary add-predefined-option" type="button">${translate("Add")}</button>
           <div class="predefined-delete-actions">
             <p class="predefined-delete-hint hidden" aria-live="polite"></p>
-            <button class="button danger predefined-delete-entries" type="button" aria-label="Delete entries from ${group.label}" ${items.length ? "" : "disabled"}>Delete Entries</button>
-            <button class="button secondary predefined-delete-cancel hidden" type="button">Cancel</button>
+            <button class="button danger predefined-delete-entries" type="button" aria-label="${translate("Delete entries from {category}").replace("{category}", groupLabel)}" ${items.length ? "" : "disabled"}>${translate("Delete Entries")}</button>
+            <button class="button secondary predefined-delete-cancel hidden" type="button">${translate("Cancel")}</button>
           </div>
         </div>
       </div>
@@ -101,7 +103,7 @@ export function updatePredefinedFieldCount(group) {
   if (!group) return;
   const count = group.querySelectorAll(".predefined-option-row").length;
   const label = group.querySelector(".predefined-field-count");
-  if (label) label.textContent = `${count} ${count === 1 ? "item" : "items"}`;
+  if (label) label.textContent = `${count} ${translate(count === 1 ? "item" : "items")}`;
 }
 
 export function syncPredefinedFieldSummary(group) {
@@ -111,7 +113,7 @@ export function syncPredefinedFieldSummary(group) {
     .map((input) => input.value.trim())
     .filter(Boolean);
   const preview = group.querySelector(".predefined-field-summary small");
-  if (preview) preview.textContent = `${values.slice(0, 3).join(", ")}${values.length > 3 ? "..." : ""}`;
+  if (preview) preview.textContent = `${values.slice(0, 3).map(translate).join(", ")}${values.length > 3 ? "..." : ""}`;
   group.setAttribute("data-category-search", [label, ...values].join(" ").toLocaleLowerCase());
 }
 
@@ -195,15 +197,16 @@ export function syncPredefinedDeleteControls(group) {
   const deleteButton = group.querySelector(".predefined-delete-entries");
   if (deleteButton) {
     deleteButton.disabled = deleteMode ? selectedCount === 0 : rowCount === 0;
+    const category = group.querySelector(".predefined-field-summary strong")?.textContent || translate("category");
     deleteButton.setAttribute("aria-label", deleteMode
-      ? `Delete selected entries from ${group.querySelector(".predefined-field-summary strong")?.textContent || "category"}`
-      : `Select entries to delete from ${group.querySelector(".predefined-field-summary strong")?.textContent || "category"}`);
+      ? translate("Delete selected entries from {category}").replace("{category}", category)
+      : translate("Select entries to delete from {category}").replace("{category}", category));
   }
   group.querySelector(".predefined-delete-cancel")?.classList.toggle("hidden", !deleteMode);
   const hint = group.querySelector(".predefined-delete-hint");
   if (hint) {
     hint.textContent = deleteMode
-      ? (selectedCount ? `${selectedCount} selected` : "Select entries to delete")
+      ? (selectedCount ? translate("{count} selected").replace("{count}", String(selectedCount)) : translate("Select entries to delete"))
       : "";
     hint.classList.toggle("hidden", !deleteMode);
   }
@@ -223,7 +226,11 @@ export function handlePredefinedEntryDeleteClick(group) {
   const groupLabel = group.querySelector(".predefined-field-summary strong")?.textContent?.trim() || "category";
   const count = selectedRows.length;
   const entryLabel = count === 1 ? "entry" : "entries";
-  if (!window.confirm(`Delete ${count} selected ${groupLabel.toLocaleLowerCase()} ${entryLabel}?`)) return false;
+  const confirmMessage = translate("Delete {count} selected {category} {entries}?")
+    .replace("{count}", String(count))
+    .replace("{category}", translate(groupLabel).toLocaleLowerCase())
+    .replace("{entries}", translate(entryLabel));
+  if (!window.confirm(confirmMessage)) return false;
 
   const indices = selectedRows.map((input) => Number(input.closest(".predefined-option-row")?.dataset.optionIndex));
   removePredefinedOptions(group.dataset.predefinedKey || "", indices);
@@ -254,12 +261,12 @@ export function renderChopRangeSettings() {
   if (!settingsUi.chopRangesDraft) settingsUi.chopRangesDraft = chopRangesDraftFromState(currentChopRanges());
   const ranges = settingsUi.chopRangesEditing ? settingsUi.chopRangesDraft : currentChopRanges();
   if (els.editChopRangesButton) {
-    els.editChopRangesButton.textContent = settingsUi.chopRangesEditing ? "Done Editing" : "Edit Chop Ranges";
+    els.editChopRangesButton.textContent = translate(settingsUi.chopRangesEditing ? "Done Editing" : "Edit Chop Ranges");
   }
   els.cancelChopRangesButton?.classList.toggle("hidden", !settingsUi.chopRangesEditing);
   if (!settingsUi.chopRangesEditing) {
     const lastBoundedRange = [...ranges].reverse().find((range) => range.maxFeet !== null);
-    const overflowText = lastBoundedRange ? `> ${trimNumber(lastBoundedRange.maxFeet)} ft` : "Above previous range";
+    const overflowText = lastBoundedRange ? `> ${trimNumber(lastBoundedRange.maxFeet)} ft` : translate("Above previous range");
     setHtml(els.chopRangeRows, html`
       <div class="chop-range-list">
         ${joinHtml(ranges.map((range) => html`
@@ -276,20 +283,20 @@ export function renderChopRangeSettings() {
     <table data-settings-draft-root="chopRangesDraft">
       <thead>
         <tr>
-          <th>Condition</th>
-          <th>Max wave height</th>
+          <th>${translate("Condition")}</th>
+          <th>${translate("Max wave height")}</th>
         </tr>
       </thead>
       <tbody>
         ${joinHtml(ranges.map((range, index) => html`
           <tr class="chop-range-row" data-range-index="${index}">
             <td>
-              <input class="chop-range-label" type="text" value="${range.label}" data-settings-bind="${index}.label" aria-label="Chop condition label" />
+              <input class="chop-range-label" type="text" value="${range.label}" data-settings-bind="${index}.label" aria-label="${translate("Chop condition label")}" />
             </td>
             <td>
               ${range.maxFeet === null
-                ? html`<span class="range-overflow-label">Above previous range</span>`
-                : html`<div class="unit-input"><input class="chop-range-max" type="number" min="0" step="0.1" value="${range.maxFeet}" data-settings-bind="${index}.maxFeet" aria-label="Maximum wave height in feet" /><span>ft</span></div>`}
+                ? html`<span class="range-overflow-label">${translate("Above previous range")}</span>`
+                : html`<div class="unit-input"><input class="chop-range-max" type="number" min="0" step="0.1" value="${range.maxFeet}" data-settings-bind="${index}.maxFeet" aria-label="${translate("Maximum wave height in feet")}" /><span>ft</span></div>`}
             </td>
           </tr>
         `), "")}
@@ -326,7 +333,7 @@ export async function saveChopRanges(options = {}) {
   try {
     ranges = chopRangesFromDraft(settingsUi.chopRangesDraft || chopRangesDraftFromState(current), current);
   } catch (error) {
-    alert(error.message || "Check the chop ranges before saving.");
+    alert(translate(error.message || "Check the chop ranges before saving."));
     return;
   }
   try {

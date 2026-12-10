@@ -289,14 +289,15 @@ export function galleryCard(item, index) {
   const key = galleryItemKey(item);
   const selected = selectedGalleryItems.has(key);
   const downloadName = item.name || item.filename || "download";
+  const mediaLabel = item.name || item.filename;
   const caption = galleryCaptionText(item);
   return html`
     <article class="gallery-card${selected ? " is-selected" : ""}${gallerySelectionMode ? " is-selecting" : ""}" data-gallery-key="${key}">
-      <label class="gallery-select-control" aria-label="Select ${downloadName}">
+      <label class="gallery-select-control" aria-label="${mediaLabel ? translate("Select {name}").replace("{name}", mediaLabel) : translate("Select this media item")}">
         <input type="checkbox" data-gallery-select="${key}" ${selected ? "checked" : ""}>
         <span></span>
       </label>
-      <button class="gallery-thumb-button" type="button" data-gallery-open="${String(index)}" aria-label="Open ${downloadName}">
+      <button class="gallery-thumb-button" type="button" data-gallery-open="${String(index)}" aria-label="${mediaLabel ? translate("Open {name}").replace("{name}", mediaLabel) : translate("Open this media item")}">
         <span class="gallery-media">
           ${galleryPreviewMarkup(item)}
           ${caption ? html`<span class="gallery-caption">${caption}</span>` : ""}
@@ -306,16 +307,16 @@ export function galleryCard(item, index) {
         </span>
       </button>
       <div class="gallery-hover-overlay" aria-hidden="true">
-        <button type="button" data-gallery-open="${String(index)}" title="View" aria-label="View"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.25-4 6.5-4 6.5 4 6.5 4-2.25 4-6.5 4-6.5-4-6.5-4z" /><circle cx="8" cy="8" r="2" /></svg></button>
-        <a href="${item.downloadUrl || originalMediaUrl(item)}" download="${downloadName}" title="Download Original" aria-label="Download Original"><svg viewBox="0 0 16 16"><path d="M8 2v7m0 0 3-3m-3 3L5 6M3 12.5h10" /></svg></a>
-        <button type="button" data-gallery-delete="${key}" title="Delete" aria-label="Delete"><svg viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.75h4V4m-5 2v6m3-6v6m3-6v6M4.5 4l.5 9h6l.5-9" /></svg></button>
+        <button type="button" data-gallery-open="${String(index)}" title="${translate("View")}" aria-label="${translate("View")}"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.25-4 6.5-4 6.5 4 6.5 4-2.25 4-6.5 4-6.5-4-6.5-4z" /><circle cx="8" cy="8" r="2" /></svg></button>
+        <a href="${item.downloadUrl || originalMediaUrl(item)}" download="${downloadName}" title="${translate("Download Original")}" aria-label="${translate("Download Original")}"><svg viewBox="0 0 16 16"><path d="M8 2v7m0 0 3-3m-3 3L5 6M3 12.5h10" /></svg></a>
+        <button type="button" data-gallery-delete="${key}" title="${translate("Delete")}" aria-label="${translate("Delete")}"><svg viewBox="0 0 16 16"><path d="M3 4h10M6 4V2.75h4V4m-5 2v6m3-6v6m3-6v6M4.5 4l.5 9h6l.5-9" /></svg></button>
       </div>
       <details class="gallery-more-actions">
-        <summary aria-label="More actions"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1" /><circle cx="8" cy="8" r="1" /><circle cx="12.5" cy="8" r="1" /></svg></summary>
+        <summary aria-label="${translate("More actions")}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1" /><circle cx="8" cy="8" r="1" /><circle cx="12.5" cy="8" r="1" /></svg></summary>
         <div>
-          <button type="button" data-gallery-open="${String(index)}">View</button>
-          <a href="${item.downloadUrl || originalMediaUrl(item)}" download="${downloadName}">Download Original</a>
-          <button type="button" data-gallery-delete="${key}">Delete</button>
+          <button type="button" data-gallery-open="${String(index)}">${translate("View")}</button>
+          <a href="${item.downloadUrl || originalMediaUrl(item)}" download="${downloadName}">${translate("Download Original")}</a>
+          <button type="button" data-gallery-delete="${key}">${translate("Delete")}</button>
         </div>
       </details>
       <div class="gallery-card-body">
@@ -421,25 +422,25 @@ export function galleryLightboxMarkup(item, index) {
     ["MIME type", item.mimeType || "Not available"]
   ];
   return html`
-    <div class="gallery-lightbox" role="dialog" aria-modal="true" aria-label="Media viewer">
-      <button class="gallery-lightbox-close" type="button" data-gallery-lightbox-close aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
-      <button class="gallery-lightbox-nav previous" type="button" data-gallery-lightbox-prev aria-label="Previous media" ${index <= 0 ? "disabled" : ""}><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" /></svg></button>
+    <div class="gallery-lightbox" role="dialog" aria-modal="true" aria-label="${translate("Media viewer")}">
+      <button class="gallery-lightbox-close" type="button" data-gallery-lightbox-close aria-label="${translate("Close")}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+      <button class="gallery-lightbox-nav previous" type="button" data-gallery-lightbox-prev aria-label="${translate("Previous media")}" ${index <= 0 ? "disabled" : ""}><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" /></svg></button>
       <figure class="gallery-lightbox-stage">
         ${isVideoMedia(item)
           ? html`<video src="${originalMediaUrl(item)}" controls autoplay playsinline></video>`
           : html`<img src="${originalMediaUrl(item)}" alt="">`}
       </figure>
-      <button class="gallery-lightbox-nav next" type="button" data-gallery-lightbox-next aria-label="Next media" ${index >= galleryVisibleItems.length - 1 ? "disabled" : ""}><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg></button>
+      <button class="gallery-lightbox-nav next" type="button" data-gallery-lightbox-next aria-label="${translate("Next media")}" ${index >= galleryVisibleItems.length - 1 ? "disabled" : ""}><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg></button>
       <aside class="gallery-lightbox-details">
         <div>
-          <p>${`${index + 1} of ${galleryVisibleItems.length}`}</p>
+          <p>${`${index + 1} ${translate("of")} ${galleryVisibleItems.length}`}</p>
           <h4>${downloadName}</h4>
         </div>
         <dl>
-          ${joinHtml(details.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`), "")}
+          ${joinHtml(details.map(([label, value]) => html`<div><dt>${translate(label)}</dt><dd>${value}</dd></div>`), "")}
         </dl>
         <div class="gallery-lightbox-actions">
-          <button class="button danger" type="button" data-gallery-delete="${galleryItemKey(item)}">Delete</button>
+          <button class="button danger" type="button" data-gallery-delete="${galleryItemKey(item)}">${translate("Delete")}</button>
         </div>
       </aside>
     </div>
@@ -488,11 +489,11 @@ export function downloadGalleryItems(items) {
 export async function deleteGalleryItems(items) {
   const deletable = items.filter((item) => item.category !== "queue");
   if (!deletable.length) {
-    alert("Queue media can be removed from the Photo Queue.");
+    alert(translate("Queue media can be removed from the Photo Queue."));
     return;
   }
   const label = deletable.length === 1 ? (deletable[0].name || deletable[0].filename) : `${deletable.length} items`;
-  if (!confirm(`Delete ${label}? Media attached to the logbook will be protected.`)) return;
+  if (!confirm(`${translate("Delete")} ${label}? ${translate("Media attached to the logbook will be protected.")}`)) return;
   for (const item of deletable) {
     const response = await protectedFetch(`/api/uploads/${encodeURIComponent(item.category)}/${encodeURIComponent(item.filename)}`, { method: "DELETE" });
     if (!response.ok) {

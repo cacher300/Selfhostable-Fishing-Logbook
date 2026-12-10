@@ -2,7 +2,7 @@
           <nav class="settings-tabs" aria-label="Settings sections" data-i18n-aria="Settings sections">
             <button class="settings-tab is-active" type="button" data-settings-tab="general" aria-selected="true" data-i18n="General">General</button>
             <button class="settings-tab" type="button" data-settings-tab="map-pins" aria-selected="false" data-i18n="Map Pins">Map Pins</button>
-            <button class="settings-tab" id="settingsWikiButton" type="button">Wiki</button>
+            <button class="settings-tab" id="settingsWikiButton" type="button" data-i18n="Wiki">Wiki</button>
             <button class="settings-tab" type="button" data-settings-tab="trolling-spread" aria-selected="false" data-i18n="Trolling Spread">Trolling Spread</button>
             <button class="settings-tab" type="button" data-settings-tab="saved-setups" aria-selected="false" data-i18n="Saved Setups">Saved Setups</button>
             <button class="settings-tab" type="button" data-settings-tab="measurements" aria-selected="false" data-i18n="Measurements">Measurements</button>
@@ -50,7 +50,7 @@
                 </div>
                 <div class="settings-field-grid">
                   <fieldset class="settings-radio-group">
-                    <label><input id="fishHawkToggle" type="checkbox" /> Show probe temperature and depth profiles in trips</label>
+                    <label><input id="fishHawkToggle" type="checkbox" /> <span data-i18n="Show probe temperature and depth profiles in trips">Show probe temperature and depth profiles in trips</span></label>
                   </fieldset>
                   <fieldset class="settings-radio-group">
                     <legend data-i18n="Theme">Theme</legend>
@@ -77,12 +77,12 @@
                   <label class="settings-control">
                     <span data-i18n="Default home lake">Default home lake</span>
                     <select id="defaultHomeLakeSelect">
-                      <option value="">All lakes</option>
-                      <option value="Superior">Lake Superior</option>
-                      <option value="Michigan">Lake Michigan</option>
-                      <option value="Huron">Lake Huron</option>
-                      <option value="Erie">Lake Erie</option>
-                      <option value="Ontario">Lake Ontario</option>
+                      <option value="" data-i18n="All lakes">All lakes</option>
+                      <option value="Superior" data-i18n="Lake Superior">Lake Superior</option>
+                      <option value="Michigan" data-i18n="Lake Michigan">Lake Michigan</option>
+                      <option value="Huron" data-i18n="Lake Huron">Lake Huron</option>
+                      <option value="Erie" data-i18n="Lake Erie">Lake Erie</option>
+                      <option value="Ontario" data-i18n="Lake Ontario">Lake Ontario</option>
                     </select>
                   </label>
                   <fieldset class="settings-radio-group default-people-setting">
@@ -107,76 +107,76 @@
               </section>
               <section class="settings-section" aria-labelledby="accountSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="accountSettingsHeading">Account</h4>
-                  <p>Sign-in is optional. Your local logbook remains on this computer unless you explicitly connect it to an account-owned synced logbook.</p>
+                  <h4 id="accountSettingsHeading" data-i18n="Account">Account</h4>
+                  <p data-i18n="Sign-in is optional. Your local logbook remains on this computer unless you explicitly connect it to an account-owned synced logbook.">Sign-in is optional. Your local logbook remains on this computer unless you explicitly connect it to an account-owned synced logbook.</p>
                 </div>
                 <div class="settings-row database-backup-actions">
-                  <span id="logbookAccountStatus" role="status" aria-live="polite">Checking account…</span>
-                  <button class="button secondary" id="logbookAccountSignInButton" type="button">Sign in</button>
-                  <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden>Connect account logbook</button>
-                  <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden>Assign synced logbook to account</button>
-                  <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden>Sign out</button>
+                  <span id="logbookAccountStatus" role="status" aria-live="polite" data-i18n="Checking account…">Checking account…</span>
+                  <button class="button secondary" id="logbookAccountSignInButton" type="button" data-i18n="Sign in">Sign in</button>
+                  <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Connect account logbook">Connect account logbook</button>
+                  <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
+                  <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
                 </div>
                 <div class="logbook-sync-pairing" id="logbookAccountVerification" hidden></div>
               </section>
               <section class="settings-section logbook-sync-section" aria-labelledby="logbookSyncSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="logbookSyncSettingsHeading">Logbook Sync</h4>
-                  <p>Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now first on the device where you made it, then on the other device.</p>
+                  <h4 id="logbookSyncSettingsHeading" data-i18n="Logbook Sync">Logbook Sync</h4>
+                  <p data-i18n="Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now first on the device where you made it, then on the other device.">Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now first on the device where you made it, then on the other device.</p>
                 </div>
                 <div class="logbook-sync">
                   <div class="logbook-sync-setup" id="logbookSyncSetup" hidden>
                     <label class="settings-control">
-                      <span>Name for this computer</span>
+                      <span data-i18n="Name for this computer">Name for this computer</span>
                       <input id="logbookSyncDeviceName" type="text" maxlength="64" autocomplete="off" />
                     </label>
                     <div class="logbook-sync-choice">
                       <div>
-                        <strong>New synced logbook</strong>
-                        <span>Click Start syncing here. Then connect your other devices.</span>
+                        <strong data-i18n="New synced logbook">New synced logbook</strong>
+                        <span data-i18n="Click Start syncing here. Then connect your other devices.">Click Start syncing here. Then connect your other devices.</span>
                       </div>
                       <div class="settings-row database-backup-actions">
-                        <button class="button secondary" id="logbookSyncCreateButton" type="button">Start syncing</button>
+                        <button class="button secondary" id="logbookSyncCreateButton" type="button" data-i18n="Start syncing">Start syncing</button>
                       </div>
                     </div>
                     <div class="logbook-sync-choice">
                       <div>
-                        <strong>Join a synced logbook</strong>
-                        <span>On the device already syncing, click Add a device. Then enter its code here.</span>
+                        <strong data-i18n="Join a synced logbook">Join a synced logbook</strong>
+                        <span data-i18n="On the device already syncing, click Add a device. Then enter its code here.">On the device already syncing, click Add a device. Then enter its code here.</span>
                       </div>
                       <label class="settings-control">
-                        <span>Pairing code</span>
+                        <span data-i18n="Pairing code">Pairing code</span>
                         <input id="logbookSyncCodeInput" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" />
                       </label>
                       <fieldset class="settings-radio-group">
-                        <legend>This computer's current logbook</legend>
-                        <label><input type="radio" name="logbookSyncJoinStrategy" value="merge" checked /> Merge it into the synced logbook</label>
-                        <label><input type="radio" name="logbookSyncJoinStrategy" value="use-remote" /> Replace it with the synced logbook</label>
+                        <legend data-i18n="This computer's current logbook">This computer's current logbook</legend>
+                        <label><input type="radio" name="logbookSyncJoinStrategy" value="merge" checked /> <span data-i18n="Merge it into the synced logbook">Merge it into the synced logbook</span></label>
+                        <label><input type="radio" name="logbookSyncJoinStrategy" value="use-remote" /> <span data-i18n="Replace it with the synced logbook">Replace it with the synced logbook</span></label>
                       </fieldset>
                       <div class="settings-row database-backup-actions">
-                        <button class="button secondary" id="logbookSyncJoinButton" type="button">Join</button>
+                        <button class="button secondary" id="logbookSyncJoinButton" type="button" data-i18n="Join">Join</button>
                       </div>
                     </div>
                   </div>
                   <div class="logbook-sync-connected" id="logbookSyncConnected" hidden>
                     <div class="logbook-sync-summary" id="logbookSyncSummary"></div>
                     <div class="settings-row database-backup-actions">
-                      <button class="button secondary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span>Sync now</span></button>
-                      <button class="button secondary" id="logbookSyncPairButton" type="button">Add a device</button>
-                      <button class="button secondary" id="logbookSyncDisconnectButton" type="button">Disconnect</button>
+                      <button class="button secondary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span data-i18n="Sync now">Sync now</span></button>
+                      <button class="button secondary" id="logbookSyncPairButton" type="button" data-i18n="Add a device">Add a device</button>
+                      <button class="button secondary" id="logbookSyncDisconnectButton" type="button" data-i18n="Disconnect">Disconnect</button>
                     </div>
                     <div class="logbook-sync-pairing" id="logbookSyncPairing" hidden></div>
                     <div class="logbook-sync-conflicts" id="logbookSyncConflicts"></div>
                     <details class="logbook-sync-details" id="logbookSyncDevicesDetails">
-                      <summary>Devices</summary>
+                      <summary data-i18n="Devices">Devices</summary>
                       <div class="logbook-sync-devices" id="logbookSyncDevices"></div>
                     </details>
                     <details class="logbook-sync-details">
-                      <summary>Fix a sync problem</summary>
-                      <p>Use these only if the logbooks should not be merged. The replaced logbook cannot be recovered unless you exported a .logbook archive first.</p>
+                      <summary data-i18n="Fix a sync problem">Fix a sync problem</summary>
+                      <p data-i18n="Use these only if the logbooks should not be merged. The replaced logbook cannot be recovered unless you exported a .logbook archive first.">Use these only if the logbooks should not be merged. The replaced logbook cannot be recovered unless you exported a .logbook archive first.</p>
                       <div class="settings-row database-backup-actions">
-                        <button class="button secondary" id="logbookSyncUseRemoteButton" type="button">Replace this computer's logbook</button>
-                        <button class="button secondary" id="logbookSyncUseLocalButton" type="button">Replace the synced logbook</button>
+                        <button class="button secondary" id="logbookSyncUseRemoteButton" type="button" data-i18n="Replace this computer's logbook">Replace this computer's logbook</button>
+                        <button class="button secondary" id="logbookSyncUseLocalButton" type="button" data-i18n="Replace the synced logbook">Replace the synced logbook</button>
                       </div>
                     </details>
                   </div>
@@ -185,19 +185,19 @@
               </section>
               <section class="settings-section" aria-labelledby="sharedTripSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="sharedTripSettingsHeading">Shared Trips</h4>
-                  <p>Import a .trip ZIP shared by another logbook without replacing your database.</p>
+                  <h4 id="sharedTripSettingsHeading" data-i18n="Shared Trips">Shared Trips</h4>
+                  <p data-i18n="Import a .trip ZIP shared by another logbook without replacing your database.">Import a .trip ZIP shared by another logbook without replacing your database.</p>
                 </div>
                 <div class="settings-row database-backup-actions">
-                  <button class="button secondary" id="importSharedTripButton" type="button">Import .trip</button>
+                  <button class="button secondary" id="importSharedTripButton" type="button" data-i18n="Import .trip">Import .trip</button>
                 </div>
               </section>
             </div>
             <div class="settings-tab-panel" data-settings-panel="map-pins" hidden>
               <section class="settings-section settings-section--map-pins" aria-labelledby="mapPinSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="mapPinSettingsHeading">Map pin colors</h4>
-                  <p>Choose the color used for each species on the Fish Map and in its legend. Changes save automatically.</p>
+                  <h4 id="mapPinSettingsHeading" data-i18n="Map pin colors">Map pin colors</h4>
+                  <p data-i18n="Choose the color used for each species on the Fish Map and in its legend. Changes save automatically.">Choose the color used for each species on the Fish Map and in its legend. Changes save automatically.</p>
                 </div>
                 <div class="map-pin-settings-content">
                   <div class="map-pin-settings-list" id="speciesMapColorRows"></div>
@@ -208,18 +208,18 @@
               <section class="settings-section trolling-spread-settings-section" aria-labelledby="trollingSpreadSettingsHeading">
                 <div class="settings-section-copy">
                   <div>
-                    <h4 id="trollingSpreadSettingsHeading">Saved Trolling Spreads</h4>
-                    <p>Create reusable named spreads, then choose which one should start every new trolling trip. Spread changes save automatically.</p>
+                    <h4 id="trollingSpreadSettingsHeading" data-i18n="Saved Trolling Spreads">Saved Trolling Spreads</h4>
+                    <p data-i18n="Create reusable named spreads, then choose which one should start every new trolling trip. Spread changes save automatically.">Create reusable named spreads, then choose which one should start every new trolling trip. Spread changes save automatically.</p>
                   </div>
                 </div>
                 <div class="trolling-spread-settings-controls">
                   <label class="settings-control">
-                    <span>Trolling default</span>
+                    <span data-i18n="Trolling default">Trolling default</span>
                     <select id="defaultTrollingSpreadId">
-                      <option value="">No Trolling default</option>
+                      <option value="" data-i18n="No Trolling default">No Trolling default</option>
                     </select>
                   </label>
-                  <button class="button secondary" id="addTrollingSpreadButton" type="button">New Spread</button>
+                  <button class="button secondary" id="addTrollingSpreadButton" type="button" data-i18n="New Spread">New Spread</button>
                 </div>
                 <div class="form-message hidden" id="trollingSpreadSettingsMessage" role="alert"></div>
                 <div class="trolling-spread-settings-list" id="defaultTrollingSpreadRows"></div>
@@ -228,8 +228,8 @@
             <div class="settings-tab-panel" data-settings-panel="saved-setups" hidden>
               <section class="settings-section saved-setups-settings-section" aria-labelledby="savedSetupsSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="savedSetupsSettingsHeading">Saved Setups</h4>
-                  <p>Save rod and reel combinations for casting, jigging, and your other fishing methods. Setup changes save automatically.</p>
+                  <h4 id="savedSetupsSettingsHeading" data-i18n="Saved Setups">Saved Setups</h4>
+                  <p data-i18n="Save rod and reel combinations for casting, jigging, and your other fishing methods. Setup changes save automatically.">Save rod and reel combinations for casting, jigging, and your other fishing methods. Setup changes save automatically.</p>
                 </div>
                 <div class="saved-setups-settings-content">
                   <div class="form-message hidden" id="savedSetupSettingsMessage" role="alert"></div>
@@ -240,23 +240,23 @@
             <div class="settings-tab-panel" data-settings-panel="measurements" hidden>
               <section class="settings-section" aria-labelledby="measurementSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="measurementSettingsHeading">Measurements</h4>
-                  <p>Choose how values are displayed throughout the app.</p>
+                  <h4 id="measurementSettingsHeading" data-i18n="Measurements">Measurements</h4>
+                  <p data-i18n="Choose how values are displayed throughout the app.">Choose how values are displayed throughout the app.</p>
                 </div>
                 <div class="unit-settings-grid" id="unitSettingsFields"></div>
               </section>
               <section class="settings-section" aria-labelledby="chopRangeSettingsHeading">
                 <div class="settings-section-copy settings-section-copy--action">
                   <div>
-                    <h4 id="chopRangeSettingsHeading">Chop Ranges</h4>
-                    <p>Review the labels used when wave height is converted into fishing conditions.</p>
+                    <h4 id="chopRangeSettingsHeading" data-i18n="Chop Ranges">Chop Ranges</h4>
+                    <p data-i18n="Review the labels used when wave height is converted into fishing conditions.">Review the labels used when wave height is converted into fishing conditions.</p>
                   </div>
                   <div class="settings-inline-actions">
                     <button class="button secondary settings-button-with-icon" id="editChopRangesButton" type="button">
                       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12.5 4 9l6.5-6.5 3 3L7 12zM9.5 3.5l3 3" /></svg>
-                      Edit Chop Ranges
+                      <span data-i18n="Edit Chop Ranges">Edit Chop Ranges</span>
                     </button>
-                    <button class="button secondary hidden" id="cancelChopRangesButton" type="button">Cancel</button>
+                    <button class="button secondary hidden" id="cancelChopRangesButton" type="button" data-i18n="Cancel">Cancel</button>
                   </div>
                 </div>
                 <div class="settings-table" id="chopRangeRows"></div>
@@ -265,9 +265,9 @@
             <div class="settings-tab-panel" data-settings-panel="fow-calibration" hidden>
               <section class="settings-section" aria-labelledby="fowCalibrationSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="fowCalibrationSettingsHeading">FOW Calibration</h4>
-                  <p>Match calculated FOW to the lake's water level and your fishfinder.</p>
-                  <p>The adjustment blends in from 0 at 30 ft to its full value at 80 ft. Changes save automatically and affect future bathymetry lookups; existing catch and missed-fish FOW values are not recalculated.</p>
+                  <h4 id="fowCalibrationSettingsHeading" data-i18n="FOW Calibration">FOW Calibration</h4>
+                  <p data-i18n="Match calculated FOW to the lake's water level and your fishfinder.">Match calculated FOW to the lake's water level and your fishfinder.</p>
+                  <p data-i18n="The adjustment blends in from 0 at 30 ft to its full value at 80 ft. Changes save automatically and affect future bathymetry lookups; existing catch and missed-fish FOW values are not recalculated.">The adjustment blends in from 0 at 30 ft to its full value at 80 ft. Changes save automatically and affect future bathymetry lookups; existing catch and missed-fish FOW values are not recalculated.</p>
                 </div>
                 <div class="unit-settings-grid" id="fowCalibrationFields"></div>
               </section>
@@ -276,32 +276,32 @@
               <section class="settings-section settings-section--categories" aria-labelledby="predefinedFieldSettingsHeading">
                 <div class="categories-header">
                   <div class="settings-section-copy">
-                    <h4 id="predefinedFieldSettingsHeading">Categories</h4>
-                    <p>Organize and browse your fishing data</p>
+                    <h4 id="predefinedFieldSettingsHeading" data-i18n="Categories">Categories</h4>
+                    <p data-i18n="Organize and browse your fishing data">Organize and browse your fishing data</p>
                   </div>
                   <label class="category-search">
-                    <span class="visually-hidden">Search categories</span>
-                    <input id="categorySearch" type="search" placeholder="Search categories..." autocomplete="off" />
+                    <span class="visually-hidden" data-i18n="Search categories">Search categories</span>
+                    <input id="categorySearch" type="search" placeholder="Search categories..." data-i18n-placeholder="Search categories..." autocomplete="off" />
                   </label>
                 </div>
                 <div class="predefined-field-settings" id="predefinedFieldSettings"></div>
-                <p class="category-search-empty" id="categorySearchEmpty" role="status" hidden>No categories match that search.</p>
+                <p class="category-search-empty" id="categorySearchEmpty" role="status" hidden data-i18n="No categories match that search.">No categories match that search.</p>
               </section>
             </div>
             <div class="settings-tab-panel" data-settings-panel="waterbodies" hidden>
               <section class="settings-section settings-section--waterbodies" aria-labelledby="waterbodySettingsHeading">
                 <div class="settings-section-header">
                   <div class="settings-section-copy">
-                    <h4 id="waterbodySettingsHeading">Waterbodies</h4>
-                    <p>Add lakes, rivers, and named areas on each waterbody.</p>
+                    <h4 id="waterbodySettingsHeading" data-i18n="Waterbodies">Waterbodies</h4>
+                    <p data-i18n="Add lakes, rivers, and named areas on each waterbody.">Add lakes, rivers, and named areas on each waterbody.</p>
                   </div>
                   <div class="waterbody-settings-actions">
                     <label class="settings-control location-manager-search">
-                      <span>Search waterbodies</span>
-                      <input id="locationManagerSearch" type="search" placeholder="Search waterbodies..." />
+                      <span data-i18n="Search waterbodies">Search waterbodies</span>
+                      <input id="locationManagerSearch" type="search" placeholder="Search waterbodies..." data-i18n-placeholder="Search waterbodies..." />
                     </label>
                     <button class="button primary settings-button-with-icon" id="settingsAddLocationButton" type="button">
-                      Add Waterbody
+                      <span data-i18n="Add Waterbody">Add Waterbody</span>
                     </button>
                   </div>
                 </div>
@@ -310,23 +310,23 @@
               <section class="settings-section fishing-area-overview-section fishing-area-settings-section" aria-labelledby="fishingSpotSettingsHeading">
                 <div class="settings-section-header">
                   <div class="settings-section-copy">
-                    <h4 id="fishingSpotSettingsHeading">Fishing Spots</h4>
-                    <p>Save named radius circles or draw polygon boundaries to match catches and missed fish to a spot.</p>
+                    <h4 id="fishingSpotSettingsHeading" data-i18n="Fishing Spots">Fishing Spots</h4>
+                    <p data-i18n="Save named radius circles or draw polygon boundaries to match catches and missed fish to a spot.">Save named radius circles or draw polygon boundaries to match catches and missed fish to a spot.</p>
                   </div>
                   <button class="button primary settings-button-with-icon" data-add-fishing-area="spot" type="button">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
-                    Add Spot
+                    <span data-i18n="Add Spot">Add Spot</span>
                   </button>
                 </div>
                 <div class="fishing-area-settings-content">
                   <div class="fishing-area-settings-map-column">
-                    <div id="fishingSpotOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved fishing spots"></div>
-                    <div class="fishing-area-overview-controls"><button class="button secondary" type="button" data-fit-fishing-area-overview="spot">Fit map</button></div>
-                    <ul class="fishing-area-map-legend" aria-label="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--spot" aria-hidden="true"></span>Fishing spots</li></ul>
-                    <p class="fishing-area-overview-empty" id="fishingSpotOverviewEmpty" role="status" hidden>No fishing spots saved.</p>
+                    <div id="fishingSpotOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved fishing spots" data-i18n-aria="Map of saved fishing spots"></div>
+                    <div class="fishing-area-overview-controls"><button class="button secondary" type="button" data-fit-fishing-area-overview="spot" data-i18n="Fit map">Fit map</button></div>
+                    <ul class="fishing-area-map-legend" aria-label="Map legend" data-i18n-aria="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--spot" aria-hidden="true"></span><span data-i18n="Fishing spots">Fishing spots</span></li></ul>
+                    <p class="fishing-area-overview-empty" id="fishingSpotOverviewEmpty" role="status" hidden data-i18n="No fishing spots saved.">No fishing spots saved.</p>
                   </div>
                   <div class="fishing-area-settings-list-column">
-                    <label class="fishing-area-search-label"><span>Find a spot</span><input id="fishingSpotSearch" type="search" placeholder="Search spots or waterbodies" /></label>
+                    <label class="fishing-area-search-label"><span data-i18n="Find a spot">Find a spot</span><input id="fishingSpotSearch" type="search" placeholder="Search spots or waterbodies" data-i18n-placeholder="Search spots or waterbodies" /></label>
                     <div class="fishing-area-list" id="areaSpotList"></div>
                   </div>
                 </div>
@@ -334,20 +334,20 @@
               <section class="settings-section fishing-area-overview-section fishing-area-settings-section" aria-labelledby="driftSettingsHeading">
                 <div class="settings-section-header">
                   <div class="settings-section-copy">
-                    <h4 id="driftSettingsHeading">Drifts</h4>
-                    <p>Approximate starting areas from the Lower Niagara maps can be adjusted. Add your own drifts anywhere.</p>
+                    <h4 id="driftSettingsHeading" data-i18n="Drifts">Drifts</h4>
+                    <p data-i18n="Approximate starting areas from the Lower Niagara maps can be adjusted. Add your own drifts anywhere.">Approximate starting areas from the Lower Niagara maps can be adjusted. Add your own drifts anywhere.</p>
                   </div>
-                  <button class="button primary settings-button-with-icon" data-add-fishing-area="drift" type="button">Add Drift</button>
+                  <button class="button primary settings-button-with-icon" data-add-fishing-area="drift" type="button" data-i18n="Add Drift">Add Drift</button>
                 </div>
                 <div class="fishing-area-settings-content">
                   <div class="fishing-area-settings-map-column">
-                    <div id="driftOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved drifts"></div>
-                    <div class="fishing-area-overview-controls"><button class="button secondary" type="button" data-fit-fishing-area-overview="drift">Fit map</button></div>
-                    <ul class="fishing-area-map-legend" aria-label="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--drift" aria-hidden="true"></span>Drifts</li></ul>
-                    <p class="fishing-area-overview-empty" id="driftOverviewEmpty" role="status" hidden>No drifts saved.</p>
+                    <div id="driftOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved drifts" data-i18n-aria="Map of saved drifts"></div>
+                    <div class="fishing-area-overview-controls"><button class="button secondary" type="button" data-fit-fishing-area-overview="drift" data-i18n="Fit map">Fit map</button></div>
+                    <ul class="fishing-area-map-legend" aria-label="Map legend" data-i18n-aria="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--drift" aria-hidden="true"></span><span data-i18n="Drifts">Drifts</span></li></ul>
+                    <p class="fishing-area-overview-empty" id="driftOverviewEmpty" role="status" hidden data-i18n="No drifts saved.">No drifts saved.</p>
                   </div>
                   <div class="fishing-area-settings-list-column">
-                    <label class="fishing-area-search-label"><span>Find a drift</span><input id="driftSearch" type="search" placeholder="Search drifts or waterbodies" /></label>
+                    <label class="fishing-area-search-label"><span data-i18n="Find a drift">Find a drift</span><input id="driftSearch" type="search" placeholder="Search drifts or waterbodies" data-i18n-placeholder="Search drifts or waterbodies" /></label>
                     <div class="fishing-area-list" id="areaDriftList"></div>
                   </div>
                 </div>
@@ -355,37 +355,37 @@
               <section class="settings-section fishing-area-overview-section fishing-area-settings-section" aria-labelledby="homeLocationSettingsHeading">
                 <div class="settings-section-header">
                   <div class="settings-section-copy">
-                    <h4 id="homeLocationSettingsHeading">Home Location</h4>
-                    <p>Photos taken within a home location’s radius are excluded from the fish map.</p>
+                    <h4 id="homeLocationSettingsHeading" data-i18n="Home Location">Home Location</h4>
+                    <p data-i18n="Photos taken within a home location’s radius are excluded from the fish map.">Photos taken within a home location’s radius are excluded from the fish map.</p>
                   </div>
                   <button class="button primary settings-button-with-icon" id="addPrivatePhotoLocationButton" data-add-fishing-area="home" type="button">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" /></svg>
-                    Add Home Location
+                    <span data-i18n="Add Home Location">Add Home Location</span>
                   </button>
                 </div>
                 <div class="fishing-area-settings-content">
                   <div class="fishing-area-settings-map-column">
-                    <div id="homeLocationOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved home locations and radii"></div>
-                    <div class="fishing-area-overview-controls"><button class="button secondary" type="button" data-fit-fishing-area-overview="home">Fit map</button></div>
-                    <ul class="fishing-area-map-legend" aria-label="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--home" aria-hidden="true"></span>Home locations and radii</li></ul>
-                    <p class="fishing-area-overview-empty" id="homeLocationOverviewEmpty" role="status" hidden>No home locations saved.</p>
+                    <div id="homeLocationOverviewMap" class="fish-map fishing-area-overview-map" role="application" aria-label="Map of saved home locations and radii" data-i18n-aria="Map of saved home locations and radii"></div>
+                    <div class="fishing-area-overview-controls"><button class="button secondary" type="button" data-fit-fishing-area-overview="home" data-i18n="Fit map">Fit map</button></div>
+                    <ul class="fishing-area-map-legend" aria-label="Map legend" data-i18n-aria="Map legend"><li><span class="fishing-area-map-swatch fishing-area-map-swatch--home" aria-hidden="true"></span><span data-i18n="Home locations and radii">Home locations and radii</span></li></ul>
+                    <p class="fishing-area-overview-empty" id="homeLocationOverviewEmpty" role="status" hidden data-i18n="No home locations saved.">No home locations saved.</p>
                   </div>
                   <div class="fishing-area-settings-list-column">
-                    <label class="fishing-area-search-label"><span>Find a home location</span><input id="homeLocationSearch" type="search" placeholder="Search home locations" /></label>
+                    <label class="fishing-area-search-label"><span data-i18n="Find a home location">Find a home location</span><input id="homeLocationSearch" type="search" placeholder="Search home locations" data-i18n-placeholder="Search home locations" /></label>
                     <div class="fishing-area-list" id="privatePhotoLocationList"></div>
                   </div>
                 </div>
               </section>
             </div>
             <dialog id="fishingAreaDialog" class="fishing-area-dialog" aria-labelledby="fishingAreaDialogTitle">
-              <div class="fishing-area-dialog-head"><h3 id="fishingAreaDialogTitle">Edit fishing area</h3><button type="button" class="button secondary" data-close-fishing-area>Close</button></div>
+              <div class="fishing-area-dialog-head"><h3 id="fishingAreaDialogTitle" data-i18n="Edit fishing area">Edit fishing area</h3><button type="button" class="button secondary" data-close-fishing-area data-i18n="Close">Close</button></div>
               <p id="fishingAreaMessage" role="status" aria-live="polite"></p>
               <div class="fishing-area-dialog-layout">
                 <div id="fishingAreaFields" class="fishing-area-fields"></div>
-                <div class="fishing-area-map-wrap"><div id="fishingAreaMap" class="fish-map fishing-area-map" role="region" aria-label="Area editor map" aria-describedby="fishingAreaMapHint"></div><p id="fishingAreaMapHint" class="fishing-area-hint"></p></div>
+                <div class="fishing-area-map-wrap"><div id="fishingAreaMap" class="fish-map fishing-area-map" role="region" aria-label="Area editor map" data-i18n-aria="Area editor map" aria-describedby="fishingAreaMapHint"></div><p id="fishingAreaMapHint" class="fishing-area-hint"></p></div>
               </div>
-              <div class="fishing-area-actions"><button type="button" class="button danger" data-delete-fishing-area>Delete</button><button type="button" class="button secondary" data-close-fishing-area>Cancel</button><button type="button" class="button primary" data-save-fishing-area>Save area</button></div>
+              <div class="fishing-area-actions"><button type="button" class="button danger" data-delete-fishing-area data-i18n="Delete">Delete</button><button type="button" class="button secondary" data-close-fishing-area data-i18n="Cancel">Cancel</button><button type="button" class="button primary" data-save-fishing-area data-i18n="Save area">Save area</button></div>
             </dialog>
-            <span class="visually-hidden" id="settingsSaveStatus" aria-live="polite">Autosave on</span>
+            <span class="visually-hidden" id="settingsSaveStatus" aria-live="polite" data-i18n="Autosave on">Autosave on</span>
           </div>
         </section>

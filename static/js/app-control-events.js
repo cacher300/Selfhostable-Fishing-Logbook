@@ -26,6 +26,7 @@ import { renderAdvancedStats } from "./stats.js";
 import { reportForMethod } from "./stats-workbench-model.js";
 import { renderPersonalBests } from "./personal-bests.js";
 import { populateStructureSelect } from "./form-utils.js";
+import { translate } from "./language.js";
 
 import { deleteGalleryItems, downloadGalleryItems, gallerySelectionMode, galleryUi, renderGallery, selectedGalleryPayload, setGalleryPage, setGallerySelectionMode, syncGallerySearchSort, toggleGalleryOrphanScan } from "./gallery.js";
 import { bindChecklistEvents } from "./checklists.js";
@@ -50,22 +51,22 @@ function closeDialogOnBackdropClick(dialog) {
 
 export function setStructureFormMessage(message = "") {
   if (!els.structureFormMessage) return;
-  els.structureFormMessage.textContent = message;
+  els.structureFormMessage.textContent = translate(message);
   els.structureFormMessage.classList.toggle("hidden", !message);
 }
 
 function setListOptionDialogCopy(key) {
   const isRigging = key === "riggings";
-  els.structureDialog.querySelector(".dialog-header h2").textContent = isRigging ? "Add rigging" : "Add structure";
+  els.structureDialog.querySelector(".dialog-header h2").textContent = translate(isRigging ? "Add rigging" : "Add structure");
   els.structureDialog.querySelector(".dialog-supporting-text").textContent = isRigging
-    ? "Create a reusable rigging option for catches and gear setups."
-    : "Create a reusable label for this catch.";
-  els.structureDialog.querySelector('label[for="structureName"]').textContent = isRigging ? "Rigging name" : "Structure name";
-  els.structureNameInput.placeholder = isRigging ? "e.g. Jika" : "e.g. Drop-off";
+    ? translate("Create a reusable rigging option for catches and gear setups.")
+    : translate("Create a reusable label for this catch.");
+  els.structureDialog.querySelector('label[for="structureName"]').textContent = translate(isRigging ? "Rigging name" : "Structure name");
+  els.structureNameInput.placeholder = translate(isRigging ? "e.g. Jika" : "e.g. Drop-off");
   els.structureDialog.querySelector("#structureNameHint").textContent = isRigging
-    ? "This rigging will be available in future catch and gear setup forms."
-    : "This option will be available in future catch forms.";
-  els.structureDialog.querySelector('button[type="submit"]').textContent = isRigging ? "Add rigging" : "Add structure";
+    ? translate("This rigging will be available in future catch and gear setup forms.")
+    : translate("This option will be available in future catch forms.");
+  els.structureDialog.querySelector('button[type="submit"]').textContent = translate(isRigging ? "Add rigging" : "Add structure");
 }
 
 function openListOptionDialog(select, key) {
@@ -100,7 +101,7 @@ export async function saveListOption(event) {
   event.preventDefault();
   const value = String(els.structureNameInput.value || "").trim();
   if (!value) {
-    setStructureFormMessage(`Enter a ${activeListOption?.key === "riggings" ? "rigging" : "structure"} name to continue.`);
+    setStructureFormMessage(activeListOption?.key === "riggings" ? "Enter a rigging name to continue." : "Enter a structure name to continue.");
     els.structureNameInput.focus();
     return;
   }
@@ -114,7 +115,7 @@ export async function saveListOption(event) {
     await addListValue(key, savedValue);
   } catch (error) {
     console.error(`Could not save ${label} option.`, error);
-    setStructureFormMessage(error.message || `Could not save this ${label} option.`);
+    setStructureFormMessage(error.message || (key === "riggings" ? "Could not save this rigging option." : "Could not save this structure option."));
     return;
   }
 
@@ -202,7 +203,7 @@ export function setup() {
       updateTripRow("people", row.dataset.personId, { photo });
       markTripFormChanged();
     } catch (error) {
-      alert(error.message || "The person photo could not be uploaded.");
+      alert(translate(error.message || "The person photo could not be uploaded."));
     } finally {
       input.value = "";
       button.disabled = false;
@@ -259,7 +260,7 @@ export function setup() {
   els.structureDialog.addEventListener("close", resetListOptionDialog);
 
   els.deleteLocationDialogButton?.addEventListener("click", () => {
-    deleteActiveLocationFromDialog().catch((error) => alert(error.message || "The location could not be deleted."));
+    deleteActiveLocationFromDialog().catch((error) => alert(translate(error.message || "The location could not be deleted.")));
   });
 
   els.tripRating.addEventListener("input", updateTripRatingLabel);
@@ -881,7 +882,7 @@ export function setup() {
       await deleteGalleryItems(selectedGalleryPayload());
     } catch (error) {
       console.error("Could not delete gallery media.", error);
-      alert(error.message || "Selected media could not be deleted.");
+      alert(translate(error.message || "Selected media could not be deleted."));
     }
   });
 

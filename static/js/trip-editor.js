@@ -42,7 +42,7 @@ export function clearTripFormMessage() {
 }
 
 export function showTripFormMessage(message, fields = []) {
-  els.tripFormMessage.textContent = message;
+  els.tripFormMessage.textContent = translate(message);
   els.tripFormMessage.classList.remove("hidden");
   fields.forEach((field) => field.setAttribute("aria-invalid", "true"));
   fields[0]?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -54,12 +54,12 @@ export function showTripValidationDialog({ intro, items }) {
   items.forEach((item) => item.field?.setAttribute("aria-invalid", "true"));
   if (!els.tripValidationDialog || !els.tripValidationList) return;
 
-  els.tripValidationDialogIntro.textContent = intro;
+  els.tripValidationDialogIntro.textContent = translate(intro);
   setHtml(els.tripValidationList, joinHtml(items.map((item) => html`
     <button class="trip-validation-field" type="button" data-validation-field="${item.field.id}">
       <span class="trip-validation-field-copy">
-        <strong>${item.label}</strong>
-        <small>${item.detail || "Required"}</small>
+        <strong>${translate(item.label)}</strong>
+        <small>${translate(item.detail || "Required")}</small>
       </span>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
     </button>
@@ -194,7 +194,7 @@ export function closeTripDialog({ force = false } = {}) {
   const closeMessage = tripSaveFailed
     ? "The last save failed. Your changes are still unsaved. Discard them?"
     : "Discard unsaved trip changes?";
-  if (!force && isTripFormDirty() && !confirm(closeMessage)) return false;
+  if (!force && isTripFormDirty() && !confirm(translate(closeMessage))) return false;
   if (force && tripSaveInProgress) setTripSaveLoading(false);
   ui.tripFormInitialSnapshot = "";
   ui.tripFormUserChanged = false;
@@ -252,7 +252,7 @@ export function validateFloatRigFields() {
     row?.classList.remove("collapsed");
     row?.querySelector("[data-toggle-row]")?.setAttribute("aria-expanded", "true");
     const field = row?.querySelector(`[data-bind="floatRig.${error.key}"]`);
-    showTripFormMessage(`Rod ${index + 1}: ${error.message}`, field ? [field] : []);
+    showTripFormMessage(translate("Rod {number}: {message}").replace("{number}", String(index + 1)).replace("{message}", error.message), field ? [field] : []);
     return false;
   }
   return true;
@@ -303,10 +303,10 @@ export function tripSaveWarnings() {
   ].forEach(({ record, label, lost }) => {
     const detailsUnknown = record.detailsUnknown && !lost;
     const unknownTime = Boolean(record.timeUnknown);
-    if (!detailsUnknown && !record.personId) warnings.push(`${label} has no person selected.`);
-    if (!String(lost ? record.possibleSpecies : record.species || "").trim()) warnings.push(`${label} has no species selected.`);
-    if (!detailsUnknown && !unknownTime && !String(record.time || "").trim()) warnings.push(`${label} has no time.`);
-    if (!detailsUnknown && trolling && !(record.setupLineValue || record.setupLineId)) warnings.push(`${label} has no rod selected.`);
+    if (!detailsUnknown && !record.personId) warnings.push(`${label} ${translate("has no person selected.")}`);
+    if (!String(lost ? record.possibleSpecies : record.species || "").trim()) warnings.push(`${label} ${translate("has no species selected.")}`);
+    if (!detailsUnknown && !unknownTime && !String(record.time || "").trim()) warnings.push(`${label} ${translate("has no time.")}`);
+    if (!detailsUnknown && trolling && !(record.setupLineValue || record.setupLineId)) warnings.push(`${label} ${translate("has no rod selected.")}`);
   });
   return warnings;
 }
@@ -314,7 +314,7 @@ export function tripSaveWarnings() {
 export function confirmTripSaveWarnings() {
   const warnings = tripSaveWarnings();
   if (!warnings.length) return true;
-  return confirm(`Please review before saving:\n\n${warnings.map((warning) => `• ${warning}`).join("\n")}\n\nSave anyway?`);
+  return confirm(`${translate("Please review before saving:")}\n\n${warnings.map((warning) => `• ${warning}`).join("\n")}\n\n${translate("Save anyway?")}`);
 }
 
 export function tripDeleteTitle(trip) {
@@ -323,11 +323,11 @@ export function tripDeleteTitle(trip) {
 
 export function confirmTripDeletion(trip) {
   const title = tripDeleteTitle(trip);
-  if (!confirm(`Delete "${title}"?\n\nThis permanently removes the trip, catches, notes, and saved trip media references.`)) return false;
-  if (!confirm(`Second check: are you absolutely sure you want to delete "${title}"?`)) return false;
-  const typed = prompt(`Final check: type the trip title exactly to delete it.\n\n${title}`);
+  if (!confirm(`${translate("Delete")} "${title}"?\n\n${translate("This permanently removes the trip, catches, notes, and saved trip media references.")}`)) return false;
+  if (!confirm(`${translate("Second check: are you absolutely sure you want to delete")} "${title}"?`)) return false;
+  const typed = prompt(`${translate("Final check: type the trip title exactly to delete it.")}\n\n${title}`);
   if (typed !== title) {
-    alert("Trip title did not match. The trip was not deleted.");
+    alert(translate("Trip title did not match. The trip was not deleted."));
     return false;
   }
   return true;
@@ -375,7 +375,7 @@ export function ensureProbeTemperatureProfileDisclosure() {
   }
   section.dataset.disclosureReady = "true";
   const title = heading.querySelector("#probeTemperatureHeading");
-  if (title) title.textContent = "Water temperature profile";
+  if (title) title.textContent = translate("Water temperature profile");
   [...heading.querySelectorAll("p")]
     .filter((paragraph) => paragraph.textContent.trim() === "Enter water temperature at each depth")
     .forEach((paragraph) => paragraph.remove());
@@ -606,7 +606,7 @@ export function noaaProbeTemperatureProfileEntries(profile = {}) {
 export function setProbeProfileImportStatus(message = "", isError = false) {
   const status = document.querySelector("#probeProfileImportStatus");
   if (!status) return;
-  status.textContent = message;
+  status.textContent = translate(message);
   status.classList.toggle("is-error", Boolean(message) && isError);
 }
 
@@ -783,7 +783,7 @@ export async function importNoaaProbeTemperatureProfile(button) {
   }
   const { coordinates } = source;
 
-  if (collectProbeTemperatureProfile().length && !confirm("Replace the current probe temperature readings with the NOAA profile?")) {
+  if (collectProbeTemperatureProfile().length && !confirm(translate("Replace the current probe temperature readings with the NOAA profile?"))) {
     setProbeProfileImportStatus("NOAA import cancelled.");
     return;
   }
@@ -791,7 +791,7 @@ export async function importNoaaProbeTemperatureProfile(button) {
   const originalLabel = button.textContent;
   button.disabled = true;
   button.setAttribute?.("aria-busy", "true");
-  button.textContent = "Loading NOAA…";
+  button.textContent = translate("Loading NOAA…");
   setProbeProfileImportStatus("Loading NOAA water-column profile…");
   try {
     const time = tripConditionsTime(ui.tripDraft || {});
@@ -815,7 +815,7 @@ export async function importNoaaProbeTemperatureProfile(button) {
     renderProbeTemperatureProfile(importedProfile, { exactDepths: true });
     markTripFormChanged();
     clearTripFormMessage();
-    setProbeProfileImportStatus(`Imported ${importedProfile.length} NOAA temperature reading${importedProfile.length === 1 ? "" : "s"} at the model's exact depths.`);
+    setProbeProfileImportStatus(translate("Imported {count} NOAA temperature readings at the model's exact depths.").replace("{count}", String(importedProfile.length)));
   } catch {
     setProbeProfileImportStatus("NOAA water-column data is unavailable for this location. Your current readings were not changed.", true);
   } finally {
@@ -844,7 +844,7 @@ export function renderProbeTemperatureProfile(profile = [], options = {}) {
     return html`
       <label class="probe-temperature-cell">
         <span class="probe-temperature-depth">${depthLabel}</span>
-        <input type="text" inputmode="decimal" data-probe-depth-feet="${depthFeet}" data-probe-temperature-raw="${rawTemperature}" data-probe-temperature-display="${displayTemperature}" value="${displayTemperature}" placeholder="—" aria-label="Probe temperature at ${depthLabel}" />
+        <input type="text" inputmode="decimal" data-probe-depth-feet="${depthFeet}" data-probe-temperature-raw="${rawTemperature}" data-probe-temperature-display="${displayTemperature}" value="${displayTemperature}" placeholder="—" aria-label="${translate("Probe temperature at {depth}").replace("{depth}", depthLabel)}" />
       </label>
     `;
   }), ""));
@@ -909,12 +909,12 @@ export function probeTemperatureChartLegendItemsMarkup(catchDepths = [], missing
   const species = [...new Set(catchDepths.map(probeCatchSpecies))];
   const keys = ["catch", "water"].flatMap(kind =>
     [...new Set(catchDepths.filter(entry => entry.kind === kind).map(probeCatchSpecies))].map(name =>
-      html`<span><i class="probe-temperature-legend-dot" data-depth-kind="${kind}" style="--probe-catch-color: ${probeCatchColor(name, species)}" aria-hidden="true"></i>${name} · ${kind === "water" ? "water depth only (FOW)" : "fish depth"}</span>`));
-  return html`<span><i class="probe-temperature-legend-line" aria-hidden="true"></i>Temperature profile</span>${joinHtml(keys)}${missing ? html`<span>${missingProbeDepthNote(missing)}</span>` : ""}`;
+      html`<span><i class="probe-temperature-legend-dot" data-depth-kind="${kind}" style="--probe-catch-color: ${probeCatchColor(name, species)}" aria-hidden="true"></i>${name} · ${translate(kind === "water" ? "water depth only (FOW)" : "fish depth")}</span>`));
+  return html`<span><i class="probe-temperature-legend-line" aria-hidden="true"></i>${translate("Temperature profile")}</span>${joinHtml(keys)}${missing ? html`<span>${missingProbeDepthNote(missing)}</span>` : ""}`;
 }
 
 export function probeTemperatureChartLegendMarkup(catchDepths = [], missing = 0) {
-  return html`<div class="probe-temperature-chart-legend" aria-label="Chart legend">${probeTemperatureChartLegendItemsMarkup(catchDepths, missing)}</div>`;
+  return html`<div class="probe-temperature-chart-legend" aria-label="${translate("Chart legend")}">${probeTemperatureChartLegendItemsMarkup(catchDepths, missing)}</div>`;
 }
 
 export function probeTemperatureReadings(profile = []) {
@@ -1080,7 +1080,7 @@ export function renderProbeTemperatureProfileChartMarkup(readings, options = {})
       : probeMarkerX(entry, x(temperature), plot.left + 6, plotRight - 6);
     const color = probeCatchColor(species, speciesList);
     const catchDetailsAttributes = options.catchDetails && Number.isInteger(entry.catchIndex)
-      ? html`data-summary-catch-index="${entry.catchIndex}" data-summary-catch-type="catch" role="button" aria-label="Open details: ${label}"`
+      ? html`data-summary-catch-index="${entry.catchIndex}" data-summary-catch-type="catch" role="button" aria-label="${translate("Open details: {details}").replace("{details}", label)}"`
       : "";
     return html`${!waterOnly && entry.peers > 1 ? html`<line class="probe-catch-depth-connector" x1="${x(temperature).toFixed(2)}" y1="${y(depthFeet).toFixed(2)}" x2="${markerX.toFixed(2)}" y2="${y(depthFeet).toFixed(2)}" style="--probe-catch-color: ${color}" aria-hidden="true" />` : ""}
       <circle class="probe-catch-depth-marker" data-chart-point="catch" data-depth-kind="${kind}" ${withinProfile ? html`data-chart-temperature="${temperature}"` : ""} data-chart-depth="${depthFeet}" ${catchDetailsAttributes} cx="${markerX.toFixed(2)}" cy="${y(depthFeet).toFixed(2)}" r="6" tabindex="0" style="--probe-catch-color: ${color}"><title>${label}</title></circle>`;
@@ -1089,21 +1089,21 @@ export function renderProbeTemperatureProfileChartMarkup(readings, options = {})
   const depthUnit = unitSymbol("depth");
   const titleId = `${options.idPrefix || "probeTemperatureChart"}Title`;
   const descriptionId = `${options.idPrefix || "probeTemperatureChart"}Description`;
-  const catchDescription = `${catchDepths.length ? ` ${catchDepths.length} catch markers.` : ""}${hasWaterOnly ? " Hollow markers in the FOW column show water depth only, not fish depth or temperature." : ""}`;
+  const catchDescription = `${catchDepths.length ? ` ${translate("{count} catch markers.").replace("{count}", String(catchDepths.length))}` : ""}${hasWaterOnly ? ` ${translate("Hollow markers in the FOW column show water depth only, not fish depth or temperature.")}` : ""}`;
   return html`
     <svg class="probe-temperature-chart-svg" viewBox="0 0 ${width} ${height}" data-chart-scale-min="${scale.min}" data-chart-scale-max="${scale.max}" data-chart-depth-max="${depthMax}" data-chart-plot-left="${plot.left}" data-chart-plot-top="${plot.top}" data-chart-plot-width="${plotWidth}" data-chart-plot-height="${plotHeight}" role="${options.catchDetails ? "group" : "img"}" aria-labelledby="${titleId} ${descriptionId}">
-      <title id="${titleId}">Probe temperature profile</title>
-      <desc id="${descriptionId}">Water temperature in ${axisUnit} plotted against depth in ${depthUnit}; depth increases downward.${catchDescription}</desc>
+      <title id="${titleId}">${translate("Probe temperature profile")}</title>
+      <desc id="${descriptionId}">${translate("Water temperature in {temperatureUnit} plotted against depth in {depthUnit}; depth increases downward.{details}").replace("{temperatureUnit}", axisUnit).replace("{depthUnit}", depthUnit).replace("{details}", catchDescription)}</desc>
       <g class="probe-temperature-grid-lines">${horizontalGrid}${verticalGrid}</g>
       <line class="probe-temperature-axis" x1="${plot.left}" y1="${plot.top}" x2="${plotRight}" y2="${plot.top}" />
       <g class="probe-temperature-axis-labels">${xLabels}${yLabels}</g>
       ${hasWaterOnly ? html`<text class="probe-temperature-axis-title" x="${waterX}" y="18" text-anchor="middle">FOW</text>` : ""}
-      <text class="probe-temperature-axis-title" x="${plot.left + plotWidth / 2}" y="${height - 7}" text-anchor="middle">Temperature (${axisUnit})</text>
-      <text class="probe-temperature-axis-title" transform="translate(14 ${height / 2}) rotate(-90)" text-anchor="middle">Depth (${depthUnit})</text>
+      <text class="probe-temperature-axis-title" x="${plot.left + plotWidth / 2}" y="${height - 7}" text-anchor="middle">${translate("Temperature ({unit})").replace("{unit}", axisUnit)}</text>
+      <text class="probe-temperature-axis-title" transform="translate(14 ${height / 2}) rotate(-90)" text-anchor="middle">${translate("Depth ({unit})").replace("{unit}", depthUnit)}</text>
       ${readings.length > 1 ? html`<polygon class="probe-temperature-area" points="${areaPoints}" />` : ""}
       ${readings.length > 1 ? html`<polyline class="probe-temperature-line" data-chart-line="true" points="${points}" />` : ""}
       <g class="probe-temperature-points">${dots}</g>
-      <g class="probe-catch-depth-points" aria-label="Landed catches">${catchMarkers}</g>
+      <g class="probe-catch-depth-points" aria-label="${translate("Landed catches")}">${catchMarkers}</g>
     </svg>
   `;
 }
@@ -1120,13 +1120,19 @@ export function renderProbeTemperatureProfileChart(profile = []) {
   const summary = document.querySelector("#probeTemperatureChartSummary");
   if (summary) {
     summary.textContent = readings.length
-      ? `Profile has ${readings.length} reading${readings.length === 1 ? "" : "s"}, from ${displayProbeDepth(readings[0].depthFeet)} to ${displayProbeDepth(readings.at(-1).depthFeet)}. ${catchDepths.length} catch markers.`
-      : "Add probe temperatures to see the profile chart.";
+      ? translate(readings.length === 1
+        ? "Profile has one reading, from {start} to {end}. {markers} catch markers."
+        : "Profile has {count} readings, from {start} to {end}. {markers} catch markers.")
+        .replace("{count}", String(readings.length))
+        .replace("{start}", displayProbeDepth(readings[0].depthFeet))
+        .replace("{end}", displayProbeDepth(readings.at(-1).depthFeet))
+        .replace("{markers}", String(catchDepths.length))
+      : translate("Add probe temperatures to see the profile chart.");
   }
   if (!readings.length) {
     setHtml(chart, html`
       <div class="probe-temperature-chart-empty">
-        <span>Add at least two readings to see the temperature line.</span>
+        <span>${translate("Add at least two readings to see the temperature line.")}</span>
       </div>
     `);
     return;
@@ -1285,7 +1291,7 @@ export function populatePersonSelect(select, selectedId = "", { autoAssign = tru
     ? (people.some((person) => person.id === selectedId) ? selectedId : "")
     : (autoAssign && people.length === 1 ? people[0].id : "");
   setHtml(select, joinHtml([
-    html`<option value="">Select person</option>`,
+    html`<option value="">${translate("Select person")}</option>`,
     ...people.map((person) => html`<option value="${person.id}">${person.name}</option>`)
   ]));
   select.value = assignedPersonId;
@@ -1320,11 +1326,11 @@ export function populatePersonRowSelects() {
     const hasExistingSelection = allPeople.some((person) => person.id === selectedId);
     const addingNew = isAddingNew || (!hasExistingSelection && customName);
     setHtml(select, joinHtml([
-      html`<option value="">Select person</option>`,
+      html`<option value="">${translate("Select person")}</option>`,
       ...allPeople.map((person) => (
         html`<option value="${person.id}" ${person.id === selectedId ? "selected" : ""}>${person.name}</option>`
       )),
-      html`<option value="__new__" ${addingNew ? "selected" : ""}>Add new person...</option>`
+      html`<option value="__new__" ${addingNew ? "selected" : ""}>${translate("Add new person...")}</option>`
     ]));
     input.classList.toggle("hidden", select.value !== "__new__");
   });
