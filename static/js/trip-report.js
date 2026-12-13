@@ -1,6 +1,8 @@
+import { customFieldRows, riggingLabel } from "./logbook-customization.js";
 import { beadRigDetails } from "./bead-rig.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
+import { jigheadColor } from "./stats-dimensions.js";
 import { html, insertHtml, joinHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { storageKey } from "./app-config.js";
@@ -172,7 +174,8 @@ function renderReportOverview(trip) {
     ["People", joinHtml((trip.people || []).filter(person => person.name).map(person =>
       html`${reportPersonLink(trip, person.id, reportPersonName(trip, person.id))}`), ", ")],
     ["Intent", displayTitleText(trip.intent)],
-    ["Rating", trip.tripRating && !isRunningTrip(trip) ? html`<span class="rating-pill ${tripRatingClass(trip.tripRating)}">${tripRatingLabel(trip.tripRating)}</span>` : ""]
+    ["Rating", trip.tripRating && !isRunningTrip(trip) ? html`<span class="rating-pill ${tripRatingClass(trip.tripRating)}">${tripRatingLabel(trip.tripRating)}</span>` : ""],
+    ...customFieldRows(state.settings, trip)
   ]);
   const conditions = renderReportFacts([
     ["Weather", displayTitleText(trip.weather)],
@@ -274,17 +277,19 @@ export function renderReportSetupTable(trip) {
   const rows = trip.gearUsed || [];
   const trolling = isTrollingTripRecord(trip);
   const floatFishing = isFloatFishing(trip.method);
-  const columns = ["#", "Start", "End", "Side", "Line", "Combo", "Rod", "Reel", "Leader strength", "Lure", "Bead rig", ...(floatFishing ? ["Float rig"] : []), ...(trolling ? ["Flasher", "Presentation", "Distance Behind", "Dipsey Diver Color", "Leadcore", "Cheater", "Cheater Lure", "Lure Minutes", "Flasher Minutes"] : []), "Change Note"];
+  const columns = ["#", "Start", "End", "Duration", "Side", "Line", "Combo", "Rod", "Reel", "Leader strength", "Lure", "Rigging", "Rig details", "Bead rig", ...(floatFishing ? ["Float rig"] : []), ...(trolling ? ["Flasher", "Presentation", "Distance Behind", "Dipsey Diver Color", "Leadcore", "Cheater", "Cheater Lure", "Lure Minutes", "Flasher Minutes"] : ["Jighead color"]), "Change Note", "Custom fields"];
   const values = (gearItem, index) => [
-    index + 1, gearItem.startTime ? formatTimelineDisplayTime(gearItem.startTime) : "", gearItem.endTime ? formatTimelineDisplayTime(gearItem.endTime) : "",
+    index + 1, gearItem.startTime ? formatTimelineDisplayTime(gearItem.startTime) : "", gearItem.endTime ? formatTimelineDisplayTime(gearItem.endTime) : "", Number(gearItem.durationHours) > 0 ? `${gearItem.durationHours} hr` : "",
     translate(setupLineSideLabel(gearItem.side)), gearItem.lineLabel, comboName(gearItem.comboId), rodName(gearItem.rodId), reelName(gearItem.reelId),
-    leaderStrengthLabel(gearItem.leaderStrengthLb), lureName(gearItem.lureId), beadRigDetails(gearItem, lureName).map(([label, value]) => `${translate(label)}: ${value}`).join(" · "),
+    leaderStrengthLabel(gearItem.leaderStrengthLb), lureName(gearItem.lureId), translate(riggingLabel(state.settings, gearItem.rigging || "")), gearItem.riggingDetails,
+    beadRigDetails(gearItem, lureName).map(([label, value]) => `${translate(label)}: ${value}`).join(" · "),
     ...(floatFishing ? [floatRigDetails(gearItem.floatRig).map(([label, value]) => `${translate(label)}: ${value}`).join(" · ")] : []),
     ...(trolling ? [
       flasherName(gearItem.flasherId), translate(presentationLabel(gearItem.presentation)), reportDepthValue(gearItem.distanceBehind), translate(gearItem.dipseyDiverColor || ""),
       translate(gearItem.hasLeadcore ? "Yes" : "No"), translate(gearItem.hasCheater ? "Yes" : "No"), lureName(gearItem.cheaterLureId),
       gearItem.lureMinutes, gearItem.flasherMinutes
-    ] : []), displaySentenceText(gearItem.changeNote || "")
+    ] : [jigheadColor(gearItem)]), displaySentenceText(gearItem.changeNote || ""),
+    customFieldRows(state.settings, gearItem).map(([label, value]) => `${label}: ${value}`).join(" · ")
   ];
   const rowValues = rows.map((gearItem, index) => values(gearItem, index));
   const visibleIndexes = rows.length

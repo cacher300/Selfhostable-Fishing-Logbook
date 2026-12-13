@@ -244,8 +244,6 @@ export function renderFishingSpotMap() {
       await saveFishingSpots(next);
     });
   });
-  const active = spots.find((spot) => spot.id === ui.activeFishingSpotId);
-  if (active) ui.fishingSpotMap.setView([active.coordinates.latitude, active.coordinates.longitude], ui.fishingSpotMap.getZoom());
 }
 
 export function privateLocationRadiusUnit() {

@@ -1,4 +1,4 @@
-import { catalog, clock, colorFamilies, contextFor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, waterbodyTypeLabel, windowEdges } from "./stats-dimensions.js";
+import { catalog, clock, colorFamilies, contextFor, jigheadColor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, waterbodyTypeLabel, windowEdges } from "./stats-dimensions.js";
 import { convertUnitValue } from "./measurement-conversion.js";
 import { calendarDate, dateKey, datePresets, hourLabel, inDateRange, monthName, shortDate, statsDateWindow, statsMonthNames, weekdayName } from "./stats-calendar.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
@@ -16,7 +16,7 @@ const completed = t => !t.isDraft && t.liveStatus !== "active" && t.liveStatus !
 const labels = (dim, t, r, c) => {
   const v = dim.read(t, r, c);
   const names = (Array.isArray(v) ? v : [v]).filter(x => x !== false && text(x)).map(text);
-  if (!["lureColor","flasherColor","lureFlasherColor","dipseyColor"].includes(dim.id)) return names;
+  if (!["lureColor","flasherColor","lureFlasherColor","dipseyColor","jigheadColor"].includes(dim.id)) return names;
   return names.map(name => {
     const clean = name.replace(/\s+/g," ").replace(/\s*\/\s*/g,"/"), key = pairKey(dim.id,clean.toLowerCase());
     if (!c.colorLabels.has(key)) c.colorLabels.set(key,clean);
@@ -104,8 +104,9 @@ function tripFacts(t, scope, c) {
     if (l && typeof l.hasLeadcore === "boolean") e.hasLeadcore = l.hasLeadcore;
     if (!text(e.rigging) && text(l?.rigging)) e.rigging = l.rigging;
     if (!text(e.riggingDetails) && text(l?.riggingDetails) && e.rigging === l.rigging) e.riggingDetails = l.riggingDetails;
+    e.jigheadColor ??= jigheadColor(l);
     if (!numeric(r.beadCount) && l) {
-      for (const key of ["beadCount","secondBeadLureId","thirdBeadLureId","beadAttachment","beadSpacing","thirdBeadSpacing","beadToHookDistance"]) {
+      for (const key of ["beadCount","secondBeadLureId","thirdBeadLureId","thirdBeadSpacing"]) {
         if (!text(e[key]) && text(l[key])) e[key] = l[key];
       }
     }
@@ -201,7 +202,7 @@ function finish(g, cuts = {}) {
     minTemp: g.temperatures.length ? Math.min(...g.temperatures) : null, maxTemp: g.temperatures.length ? Math.max(...g.temperatures) : null };
 }
 function legMinutes(l, ids) {
-  const duration = l.span ? l.span[1] - l.span[0] : 0;
+  const duration = l.span ? l.span[1] - l.span[0] : Math.max(0, numeric(l.durationHours) || 0) * 60;
   if (ids.includes("leaderStrength")) return duration;
   const lure = Math.max(0, numeric(l.lureMinutes) || duration), flasher = Math.max(0, numeric(l.flasherMinutes) || duration);
   if (ids.some(id => id.startsWith("lureFlasher")) || (ids.some(id => id.startsWith("flasher")) && ids.some(id => id.startsWith("lure")))) return Math.min(lure, flasher);

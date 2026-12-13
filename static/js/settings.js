@@ -17,6 +17,7 @@ import { comboName } from "./gear-core.js";
 import { renderSpreadDiagram } from "./trolling-spread.js";
 import { renderFishMap } from "./maps.js";
 import { translate } from "./language.js";
+import { renderLogbookFieldSettings } from "./logbook-field-settings.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { syncFishHawkVisibility, trimNumber } from "./form-utils.js";
 import {
@@ -39,6 +40,7 @@ export function renderSettings() {
   renderUnitSettings();
   renderFowCalibrationSettings();
   renderPredefinedFieldSettings();
+  renderLogbookFieldSettings();
   syncUnitLabels();
   renderChopRangeSettings();
   renderFishingAreas();

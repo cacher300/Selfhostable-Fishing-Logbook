@@ -9,7 +9,7 @@ const { setState } = await import("../static/js/app-state.js");
 const appState = { settings: { units: {} }, locations: [], rodReelCombos: [], lures: [1, 2, 3].map(id => ({ id: `bead-${id}`, type: "Bead" })) };
 setState(appState);
 
-const rig = { beadCount: 3, secondBeadLureId: "bead-2", thirdBeadLureId: "bead-3", beadAttachment: "Pegged", beadToHookDistance: "2 in", beadSpacing: "10 in", thirdBeadSpacing: "12 in" };
+const rig = { beadCount: 3, secondBeadLureId: "bead-2", thirdBeadLureId: "bead-3", thirdBeadSpacing: "12 in" };
 const source = {
   id: "trip-beads", method: "Drifting", date: "2026-10-01", launchTime: "08:00", linesPulledTime: "10:00", people: [],
   gearUsed: [{ id: "setup", startTime: "08:00", lureId: "bead-1", personId: "angler", ...rig, additive: { keep: true } }],
@@ -28,7 +28,6 @@ assert.equal(edited.catches[0].thirdBeadLureId, "bead-3");
 assert.equal(edited.gearUsed[0].personId, "angler");
 assert.equal(beadRigPatch({ ...rig, beadCount: "2" }).thirdBeadLureId, "");
 assert.equal(beadRigPatch({ ...rig, beadCount: "1" }).secondBeadLureId, "");
-assert.equal(beadRigPatch({ ...rig, beadCount: "1" }).beadSpacing, "");
 assert.deepEqual(beadRigPatch({ lureId: "old-lure" }), {});
 assert.ok(beadRigDetails(rig, id => id).some(([label, value]) => label === "Bead 3" && value === "bead-3"));
 assert.equal(lureFromDraft({ type: "Bead", beadMaterial: " Glass ", beadFinish: " Translucent " }).beadMaterial, "Glass");

@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { finishTripSave, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 test("desktop saves catch gender and compares known landed fish in Basic and Advanced Stats", async ({ page }) => {
   const base = await freshLogbook(page);
@@ -39,9 +39,8 @@ test("desktop saves catch gender and compares known landed fish in Basic and Adv
     const newCatch = editor.locator('[data-draft-collection="catches"]').last();
     await expect(newCatch.getByRole("combobox", { name: "Gender", exact: true })).toHaveValue("unknown");
     await newCatch.getByRole("combobox", { name: "Species", exact: true }).selectOption({ label: "Walleye" });
-    page.on("dialog", dialog => dialog.accept());
     await editor.locator("[data-trip-save]").first().click();
-    await expect(editor).toBeHidden();
+    await finishTripSave(page);
 
     const saved = (await readLogbook(page)).trips[0];
     expect(saved.catches.map(({ gender }) => gender)).toEqual(["female", "male", "unknown", "unknown"]);
@@ -51,7 +50,7 @@ test("desktop saves catch gender and compares known landed fish in Basic and Adv
     await tripRow.click();
     const report = page.locator("#tripSummaryDialog");
     await report.locator('tr[data-summary-catch-index="0"][data-summary-catch-type="catch"]').locator("td").first().click();
-    await expect(page.locator("#catchDetailPopout").locator("dt", { hasText: "Gender" }).locator("+ dd")).toHaveText("Female");
+    await expect(page.locator("#catchDetailPopout")).toContainText("Gender: Female");
 
     await page.goto("/stats");
     await expect(page).toHaveTitle("Fishing Logbook");

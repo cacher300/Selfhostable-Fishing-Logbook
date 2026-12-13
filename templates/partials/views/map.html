@@ -61,7 +61,7 @@
                       <span data-i18n="Map styles">Map styles</span>
                       <select id="mapBasemap" aria-label="Map styles" data-i18n-aria="Map styles">
                         <option value="standard" data-i18n="Standard">Standard</option>
-                        <option value="dark" data-i18n="Dark">Dark</option>
+                        <option value="dark" data-i18n="Dark" selected>Dark</option>
                         <option value="minimal" data-i18n="Minimal">Minimal</option>
                         <option value="satellite">Satellite</option>
                       </select>
@@ -127,7 +127,9 @@
                   <fieldset class="great-lakes-points-options" aria-label="Data point layers" data-i18n-aria="Data point layers">
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-stations /> <span data-i18n="Buoys">Buoys</span></label>
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-rivers /> <span data-i18n="Rivers">Rivers</span></label>
+                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-shipwrecks /> <span data-i18n="Shipwrecks">Shipwrecks</span></label>
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-model-points /> <span data-i18n="NOAA Model calculation points">NOAA Model calculation points</span></label>
+                    <p class="gl-shipwreck-status" data-gl-shipwrecks-status role="status" aria-live="polite" hidden></p>
                     <p data-gl-points-status role="status" aria-live="polite"></p>
                   </fieldset>
                 </div>

@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, readLogbook, resetLogbook, seededLocation } = require("./helpers");
+const { finishTripSave, freshLogbook, readLogbook, resetLogbook, seededLocation } = require("./helpers");
 
 async function resetWithNoopTrip(page, trip) {
   await resetLogbook(page, await freshLogbook(page, {
@@ -25,9 +25,8 @@ async function resetWithNoopTrip(page, trip) {
 async function saveOpenTrip(page, tripId) {
   await page.locator(`.table-row[data-view-trip="${tripId}"]`).click();
   await page.getByRole("button", { name: "Edit Trip", exact: true }).click();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
 }
 
 async function openTripEditor(page, tripId) {
@@ -128,8 +127,7 @@ test("title-only edits preserve kept and released catch flags", async ({ page })
   await page.goto("/trips", { waitUntil: "domcontentloaded" });
   await openTripEditor(page, trip.id);
   await page.locator("#tripTitle").fill(`${trip.title} x`);
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   expect((await readLogbook(page)).trips[0]).toEqual(titleEditedTrip(trip));
 });

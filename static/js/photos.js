@@ -595,7 +595,7 @@ export function applyPhotoCaptureTimeToCatch(row, photos) {
 }
 
 export function applyPhotoLocationToCatch(row, photo) {
-  if (isCatchMetadataLocked(row, "location") || !isUsableCoordinates(photo?.coordinates)) return false;
+  if (isCatchMetadataLocked(row, "location") || !isUsableCoordinates(photo?.coordinates) || shouldIgnorePhotoCoordinates(photo.coordinates)) return false;
   const previousCoordinates = fishCoordinatesFromRow(row);
   setCatchLocationForRow(row, null);
   row.dataset.photoLocationId = photo.id || "";
@@ -612,7 +612,7 @@ export function applyPhotoLocationToCatch(row, photo) {
 }
 
 export function gpsTaggedCatchPhotos(row) {
-  return (row?.catchPhotos || []).filter((photo) => isUsableCoordinates(photo.coordinates));
+  return (row?.catchPhotos || []).filter((photo) => isUsableCoordinates(photo.coordinates) && !shouldIgnorePhotoCoordinates(photo.coordinates));
 }
 
 export function catchPhotoLocationById(row, photoId = row?.dataset.photoLocationId || "") {
@@ -686,7 +686,7 @@ export async function addCatchPhotos(event) {
     row.catchPhotos = [...(row.catchPhotos || []), ...photos];
     const draft = draftRecordForRow(row);
     if (draft) draft.photos = collectCatchPhotos(row);
-    const selectedPhoto = selectedCatchPhotoLocation(row);
+    const selectedPhoto = defaultCatchPhotoLocation({ catchPhotos: photos });
     if (selectedPhoto) applyPhotoLocationToCatch(row, selectedPhoto);
     applyPhotoCaptureTimeToCatch(row, selectedPhoto ? [selectedPhoto] : photos);
     event.target.value = "";
@@ -715,7 +715,7 @@ export function renderCatchPhotos(row) {
         ? mediaMarkup(photo, "", { download: false })
         : html`<button class="catch-photo-open" type="button" data-catch-photo-open="${photo.id}" aria-label="${translate("Enlarge")} ${displayPhotoTitle(photo)}">${mediaMarkup(photo, "", { download: false })}</button>`}
       <button class="icon-button remove-catch-photo" type="button" aria-label="${translate("Remove catch media")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
-      ${isUsableCoordinates(photo.coordinates) ? html`
+      ${taggedPhotos.includes(photo) ? html`
         ${taggedPhotos.length > 1 ? html`
           <label class="catch-photo-gps-choice">
             <input
@@ -727,7 +727,7 @@ export function renderCatchPhotos(row) {
             <span class="catch-photo-gps-copy">${translate("Use time and location")}${catchPhotoCaptureTimeMarkup(photo)}</span>
           </label>
         ` : html`<span class="catch-photo-gps-label"><span>${translate("GPS tagged")}</span>${catchPhotoCaptureTimeMarkup(photo)}</span>`}
-      ` : html`<small>${translate(photo.gpsIgnoredReason === "home" ? "Home location: GPS ignored" : "No GPS metadata")}</small>`}
+      ` : html`<small>${translate(photo.gpsIgnoredReason === "home" || isUsableCoordinates(photo.coordinates) ? "Home location: GPS ignored" : "No GPS metadata")}</small>`}
       <label class="catch-photo-hero-choice">
         <input
           type="radio"
@@ -735,7 +735,7 @@ export function renderCatchPhotos(row) {
           value="${photo.id}"
           ${heroPhoto?.id === photo.id ? "checked" : ""}
         />
-        <span>${translate("Hero photo")}</span>
+        <span>${translate("Cover photo")}</span>
       </label>
     </article>
   `), ""));
@@ -980,9 +980,8 @@ export async function claimQueuedPhoto(filename) {
       row.catchPhotos = [...(row.catchPhotos || []), photoItem];
       const draft = draftRecordForRow(row);
       if (draft) draft.photos = collectCatchPhotos(row);
-      const selectedPhoto = selectedCatchPhotoLocation(row);
-      if (selectedPhoto) applyPhotoLocationToCatch(row, selectedPhoto);
-      applyPhotoCaptureTimeToCatch(row, selectedPhoto ? [selectedPhoto] : [photoItem]);
+      applyPhotoLocationToCatch(row, photoItem);
+      applyPhotoCaptureTimeToCatch(row, [photoItem]);
       renderCatchPhotos(row);
       updateCatchLocationSummary(row);
       updateCatchFowFromLocation(row);

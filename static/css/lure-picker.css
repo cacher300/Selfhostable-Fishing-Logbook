@@ -27,7 +27,7 @@
 
 .lure-picker-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(152px, 220px);
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(140px, 190px));
   gap: 12px;
   padding: 0 24px 16px;
   border-bottom: 1px solid var(--line);

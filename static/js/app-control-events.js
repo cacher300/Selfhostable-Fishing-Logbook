@@ -1,20 +1,22 @@
 import { createId } from "./app-defaults.js";
 import { activePersonalBestsFilters, activeStatsFilters, returnToTripDialog, saveMapNoaaChartsPreference, state, ui } from "./app-state.js";
-import { addListValue } from "./actions.js";
+import { addListValue, updateLogbook } from "./actions.js";
 import { els } from "./app-elements.js";
 import { canonicalMediaRef, finishMediaEditSession } from "./app-media.js";
 import { autofillWaterbodyTypeFromName, clearActiveCatchLocation, deleteActiveLocationFromDialog, handleLocationManagerDragEnd, handleLocationManagerDragOver, handleLocationManagerDragStart, handleLocationManagerDrop, openLocationDialog, renderLocationManager, saveCatchLocationFromPicker, saveLocationPin } from "./locations.js";
 import { markTripWaterClarityManual, markTripWaterTemperatureManual, resyncTripWeather } from "./location-weather.js";
 import { exportArchive, importArchive, importArchiveFromUrl, scheduleSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
+import { bindLogbookFieldSettings } from "./logbook-field-settings.js";
 import { addTrollingSpread, addTrollingSpreadRowToCard, cancelTrollingSpreadDraft, deleteTrollingSpread, editTrollingSpread, finishTrollingSpreadEdit, refreshTrollingSpreadCardPreview, saveDefaultHomeLake, saveDefaultPeople, saveDefaultTrollingSpreadId, saveFishHawkPreference, saveSpeciesMapColors, saveThemePreference, saveTimeFormatPreference, saveUnitSettings, scheduleTrollingSpreadAutosave, setSettingsTab, setTrollingSpreadSettingsMessage, syncSpeciesMapColorPreview, syncTrollingSpreadRowFields } from "./settings.js";
 import { openSavedSetupPicker } from "./saved-setups.js";
 import { cancelChopRangeEditing, filterPredefinedFieldSettings, savePredefinedFieldSettings, syncPredefinedDeleteControls, syncPredefinedFieldSummary, toggleChopRangeEditing } from "./settings-fields.js";
 import { collectFishingSpotSettings, fishingSpotDefaultCoordinates, fishingSpotRadiusMeters, fishingSpotRadiusText, nextFishingSpotName, saveFishingSpots, updateFishingSpotRadiusControl, updateFishingSpotSummary } from "./settings-locations.js";
-import { populateOptionSelect, renderTrips, tripSortFromSelect } from "./dashboard.js";
+import { renderTrips, tripSortFromSelect } from "./dashboard.js";
 import { addNotePhotos, addPhotosToQueue, openPhotoQueue, restoreDialogAfterPhotoQueue, uploadImageFile } from "./photos.js";
 import { addPersonRow, closeTripDialog, focusTripValidationField, getValue, isTripFormDirty, isTripSaveInProgress, markTripFormChanged, openTripDialog, setPersonPhotoForRow, syncTripContinuationGate, updateTripRatingLabel } from "./trip-editor.js";
 import { updateTripRow } from "./draft-binding.js";
-import { addCatchRow, addLostFishRow, addTripGearRow, expandAndRevealTripRow, importLastTrollingSpread, importLastTripSetup, syncCatchRiggingFromSetupLine, updateRowSummary } from "./trip-rows.js";
+import { addCatchRow, addLostFishRow, addTripGearRow, expandAndRevealTripRow, importLastTrollingSpread, importLastTripSetup, populateRiggingSelect, syncCatchRiggingFromSetupLine, updateRowSummary } from "./trip-rows.js";
+import { editRiggingOption, riggingLabel, riggingNames, riggingVisible } from "./logbook-customization.js";
 import { deleteActiveTrip, saveTrip, saveTripAsDraft } from "./trip-save.js";
 import { autofillCatchesFromPhotoQueue } from "./photo-queue-autofill.js";
 import { renderLurePreview, restoreTripDialogAfterInlineGear } from "./gear-pickers.js";
@@ -108,11 +110,15 @@ export async function saveListOption(event) {
 
   if (!activeListOption) return;
   const { select, key } = activeListOption;
-  const existing = (Array.isArray(state[key]) ? state[key] : []).find((item) => String(item).trim().toLocaleLowerCase() === value.toLocaleLowerCase());
+  const existing = key === "riggings"
+    ? riggingNames(state).find(item => riggingVisible(state.settings, item) && riggingLabel(state.settings, item).toLowerCase() === value.toLowerCase())
+    : state[key].find(item => item.trim().toLowerCase() === value.toLowerCase());
   const savedValue = existing || value;
   const label = key === "riggings" ? "rigging" : "structure";
   try {
-    await addListValue(key, savedValue);
+    if (key === "riggings") {
+      if (!existing) await updateLogbook(draft => editRiggingOption(draft, "", value));
+    } else await addListValue(key, savedValue);
   } catch (error) {
     console.error(`Could not save ${label} option.`, error);
     setStructureFormMessage(error.message || (key === "riggings" ? "Could not save this rigging option." : "Could not save this structure option."));
@@ -127,8 +133,7 @@ export async function saveListOption(event) {
   } else if (key === "riggings") {
     document.querySelectorAll(".catch-rigging, .trip-gear-rigging").forEach((riggingSelect) => {
       const selectedValue = riggingSelect === select ? savedValue : riggingSelect.value;
-      populateOptionSelect(riggingSelect, state.riggings, "Select rigging");
-      riggingSelect.value = selectedValue;
+      populateRiggingSelect(riggingSelect, selectedValue);
     });
     const row = select?.closest(".catch-row, .gear-used-row");
     if (row) {
@@ -271,7 +276,7 @@ export function setup() {
 
   els.autofillQueueCatchesButton?.addEventListener("click", () => autofillCatchesFromPhotoQueue());
 
-  els.addLostFishButton.addEventListener("click", () => addLostFishRow());
+  els.addLostFishButton.addEventListener("click", () => expandAndRevealTripRow(addLostFishRow()));
 
   els.addTripGearButton.addEventListener("click", () => expandAndRevealTripRow(addTripGearRow()));
 
@@ -555,6 +560,7 @@ export function setup() {
     }
   });
 
+  bindLogbookFieldSettings();
   document.querySelectorAll("[data-settings-tab]").forEach((tab) => {
     tab.addEventListener("click", () => setSettingsTab(tab.dataset.settingsTab));
   });

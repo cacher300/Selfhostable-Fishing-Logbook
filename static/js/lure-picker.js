@@ -2,6 +2,7 @@ import { state, ui } from "./app-state.js";
 import { previewImage } from "./app-media.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { rankLuresByTripHistory } from "./lure-history.js";
+import { lureSubtypeField } from "./lure-subtypes.js";
 import { translate } from "./language.js";
 
 let dialog = null;
@@ -23,6 +24,7 @@ function createDialog() {
       <div class="lure-picker-controls">
         <label><span class="visually-hidden">${translate("Search lures")}</span><input type="search" id="lurePickerSearch" placeholder="${translate("Search lures by name, color, type, or brand")}" autocomplete="off" autofocus /></label>
         <label><span class="visually-hidden">${translate("Lure type")}</span><select id="lurePickerType"></select></label>
+        <label hidden><span class="visually-hidden">${translate("Subtype")}</span><select id="lurePickerSubtype"></select></label>
       </div>
       <div class="lure-picker-results">
         <section class="lure-picker-common" aria-labelledby="commonLuresTitle" hidden>
@@ -44,7 +46,11 @@ function createDialog() {
       </footer>
     </div>`);
   picker.querySelector("#lurePickerSearch").addEventListener("input", renderResults);
-  picker.querySelector("#lurePickerType").addEventListener("change", renderResults);
+  picker.querySelector("#lurePickerType").addEventListener("change", () => {
+    syncSubtypeFilter(true);
+    renderResults();
+  });
+  picker.querySelector("#lurePickerSubtype").addEventListener("change", renderResults);
   picker.addEventListener("click", (event) => {
     if (event.target.closest("[data-lure-picker-close]")) {
       picker.close();
@@ -84,8 +90,11 @@ function renderResults() {
   if (!active) return;
   const query = dialog.querySelector("#lurePickerSearch").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const type = dialog.querySelector("#lurePickerType").value;
+  const subtype = dialog.querySelector("#lurePickerSubtype").value;
+  const subtypeField = lureSubtypeField(type);
   const matches = active.lures.filter((lure) => {
     if (type && String(lure.type || "").trim() !== type) return false;
+    if (subtype && String(lure[subtypeField] || "").trim() !== subtype) return false;
     const text = [lure.name, lure.color, lure.type, lure.brand].filter(Boolean).join(" ").toLowerCase();
     return query.every((word) => text.includes(word));
   });
@@ -102,6 +111,21 @@ function renderResults() {
   dialog.querySelector(".lure-picker-results").scrollTop = 0;
 }
 
+function syncSubtypeFilter(reset = false) {
+  if (!active || !dialog) return;
+  const select = dialog.querySelector("#lurePickerSubtype");
+  const type = dialog.querySelector("#lurePickerType").value;
+  const field = lureSubtypeField(type);
+  const values = [...new Set(active.lures
+    .filter((lure) => String(lure.type || "").trim() === type)
+    .map((lure) => String(lure[field] || "").trim()).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right));
+  const previous = reset ? "" : select.value;
+  setHtml(select, html`<option value="">${translate("All subtypes")}</option>${joinHtml(values.map((value) => html`<option value="${value}">${value}</option>`))}`);
+  select.value = values.includes(previous) ? previous : "";
+  select.closest("label").hidden = !field || !values.length;
+}
+
 export function openLurePicker({ lures, selectedId, preferredType, trigger, onChoose }) {
   dialog ||= createDialog();
   const sorted = [...lures].sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))
@@ -114,6 +138,7 @@ export function openLurePicker({ lures, selectedId, preferredType, trigger, onCh
   const type = dialog.querySelector("#lurePickerType");
   setHtml(type, html`<option value="">${translate("All lure types")}</option>${joinHtml(types.map((name) => html`<option value="${name}">${name}</option>`))}`);
   type.value = types.includes(preferredType) ? preferredType : "";
+  syncSubtypeFilter(true);
   const search = dialog.querySelector("#lurePickerSearch");
   search.value = "";
   dialog.querySelector("[data-clear-lure]").disabled = !selectedId;

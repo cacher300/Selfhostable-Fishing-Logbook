@@ -2,6 +2,7 @@
 // flow, water level, water temperature and turbidity where a gauge measures them.
 // Kept in step with the Great Lakes Trolling site's rivers layer.
 import { html, joinHtml, safeUrl } from "./html.js";
+import { cardRows } from "./cards.js";
 import { convertUnitValue, mapUnitPreference, savedMapUnitSystem } from "./app-units.js";
 import { locale, translate } from "./language.js";
 
@@ -187,7 +188,43 @@ export function riverSeriesHtml(payload, sparkline) {
   return html`<span class="gl-reading-label">${translate("Past 7 days")}</span>${charts.length ? charts : html`<p class="gl-reading-note">${translate("No readings from the past week.")}</p>`}`;
 }
 
-export function riverPopupHtml(river, now = Date.now(), seriesHtml = null) {
+const HYDRO_RIVER_BANDS = Object.freeze(["<5 m³/s", "5–20 m³/s", "20–80 m³/s", "80–300 m³/s", "300+ m³/s"]);
+
+function modelledRiverFactsHtml(flowline) {
+  if (!flowline) return "";
+  const flowClass = Math.max(0, Math.min(HYDRO_RIVER_BANDS.length - 1, Number(flowline.flowClass) || 0));
+  const area = Number(flowline.drainageAreaKm2);
+  const length = Number(flowline.longestBranchKm);
+  const rows = cardRows([
+    ["Average river flow", riverValueLabel("flow", Number(flowline.averageFlowM3s))],
+    ["This reach", HYDRO_RIVER_BANDS[flowClass]],
+    ["Drainage area", Number.isFinite(area) ? `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(area)} km²` : ""],
+    ["Longest branch", Number.isFinite(length) ? distanceText(length) : ""],
+  ]);
+  const hydroRivers = safeUrl("https://www.hydrosheds.org/products/hydrorivers");
+  const wikidata = /^Q\d+$/.test(String(flowline.wikidataId || ""))
+    ? safeUrl(`https://www.wikidata.org/wiki/${flowline.wikidataId}`)
+    : "";
+  return html`<section class="gl-reading gl-river-model-facts">
+    <span class="gl-reading-label">${translate("Long-term model estimates")}</span>
+    ${rows}
+    <span class="gl-reading-note">${translate("Line width shows average flow by river reach.")}</span>
+    <span class="gl-reading-note"><a href="${hydroRivers}" target="_blank" rel="noopener noreferrer">HydroRIVERS v1.0 · Lehner &amp; Grill (2013)</a>${wikidata ? html` · ${translate("Name:")} <a href="${wikidata}" target="_blank" rel="noopener noreferrer">Wikidata</a>` : ""}</span>
+  </section>`;
+}
+
+export function riverFlowlinePopupHtml(flowline) {
+  return html`<article class="gl-card gl-station-card gl-river-card">
+    <header class="gl-card-head">
+      <h2 class="gl-card-title">${flowline.name || translate("Great Lakes river")}</h2>
+      <span class="gl-card-sub">${translate("River course · flows into")} ${flowline.lake || translate("the Great Lakes")}</span>
+    </header>
+    ${modelledRiverFactsHtml(flowline)}
+    <p class="gl-station-message"><span class="gl-reading-note">${flowline.gaugeName ? `${translate("Gauge reference ·")} ${flowline.gaugeName}` : translate("No gauge reference is attached to this river course.")}</span></p>
+  </article>`;
+}
+
+export function riverPopupHtml(river, now = Date.now(), seriesHtml = null, flowline = null) {
   const rows = RIVER_MEASURES.filter((kind) => river.readings?.[kind]).map((kind) => {
     const reading = river.readings[kind];
     const change = riverChangeLabel(kind, reading);
@@ -203,8 +240,9 @@ export function riverPopupHtml(river, now = Date.now(), seriesHtml = null) {
   const unread = rows.length ? "" : html`<section class="gl-reading"><span class="gl-reading-label">${translate("Gauges")}</span>${joinHtml((river.gauges || []).map((gauge) => html`<span class="gl-reading-note">${gaugeLink(gauge)}${distanceLabel(gauge) ? `, ${distanceLabel(gauge)}` : ""}</span>`), "")}</section>`;
   const source = credit(river);
   return html`<article class="gl-card gl-river-card">
-    <header class="gl-card-head"><strong class="gl-card-title">${river.name}</strong><span class="gl-card-sub">${translate("River mouth")}${sub ? ` · ${sub}` : ""}</span></header>
+    <header class="gl-card-head"><strong class="gl-card-title">${river.name}</strong><span class="gl-card-sub">${flowline ? `${translate("River course · flows into")} ${flowline.lake || sub}` : `${translate("River mouth")}${sub ? ` · ${sub}` : ""}`}</span></header>
     ${notes.length ? html`<div class="gl-river-message" role="status">${joinHtml(notes.map((note) => html`<p class="gl-reading-note">${note}</p>`), "")}</div>` : ""}
+    ${modelledRiverFactsHtml(flowline)}
     ${rows.length ? html`<section class="gl-reading">
       <span class="gl-reading-label">${translate("Latest · 24 h change")}</span>
       <div class="gl-river-table" role="list">${joinHtml(rows, "")}</div>

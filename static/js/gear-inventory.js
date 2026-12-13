@@ -11,6 +11,7 @@ import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { gearPerformanceStats } from "./leaderboard.js";
 import { isBaitLureType, isRoeBag } from "./bait-lures.js";
 import { translate, translateMetricLabel } from "./language.js";
+import { lureSubtypeField } from "./lure-subtypes.js";
 
 export function renderInventoryTable(container, headers, rows, emptyText) {
   if (!container) return;
@@ -73,16 +74,6 @@ function syncGearLureTypeFilter() {
   select.value = activeGearLureType;
   select.closest("label")?.classList.toggle("hidden", ui.activeGearTab !== "baits");
   syncGearLureSubtypeFilter();
-}
-
-function lureSubtypeField(type) {
-  switch (String(type || "").trim().toLowerCase()) {
-    case "soft plastic": return "softPlasticType";
-    case "meat rig": return "meatRigType";
-    case "worm harness":
-    case "spinnerbait": return "bladeType";
-    default: return "";
-  }
 }
 
 function syncGearLureSubtypeFilter() {
@@ -364,11 +355,10 @@ export function renderBaitInventory() {
       String(!bait && lure.brand || "-"),
       String(!bait && lure.model || "-"),
       String((!bait || isRoeBag(lure.type)) && lure.color || "-"),
-      String(bait || lure.quantityAvailable === "" || lure.quantityAvailable === null || lure.quantityAvailable === undefined ? "-" : lure.quantityAvailable),
       html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${lure.id}">${translate("Edit")}</button>`
     ]);
   });
-  renderInventoryTable(els.baitInventoryTable, ["Photo", "Lure", "Fish caught", "Last used", "Type", "Brand", "Model", "Color", "Owned", ""], rows, "No saved lures yet.");
+  renderInventoryTable(els.baitInventoryTable, ["Photo", "Lure", "Fish caught", "Last used", "Type", "Brand", "Model", "Color", ""], rows, "No saved lures yet.");
 }
 
 export function renderFlyInventory() {
@@ -380,10 +370,9 @@ export function renderFlyInventory() {
     String(fly.flyPattern ? translate(fly.flyPattern) : "-"),
     String(fly.flyHookSize || "-"),
     String(fly.color || "-"),
-    String(fly.quantityAvailable === "" || fly.quantityAvailable === null || fly.quantityAvailable === undefined ? "-" : fly.quantityAvailable),
     html`<button class="button secondary inventory-edit-action" type="button" data-edit-lure="${fly.id}">${translate("Edit")}</button>`
   ]));
-  renderInventoryTable(els.flyInventoryTable, ["Photo", "Fly", "Fish caught", "Last used", "Fly subtype", "Pattern", "Hook size", "Color", "Owned", ""], rows, "No saved flies yet.");
+  renderInventoryTable(els.flyInventoryTable, ["Photo", "Fly", "Fish caught", "Last used", "Fly subtype", "Pattern", "Hook size", "Color", ""], rows, "No saved flies yet.");
 }
 
 export function renderFlasherInventory() {

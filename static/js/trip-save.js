@@ -55,7 +55,7 @@ export async function persistTrip(event, { draft = false } = {}) {
     showTripFormMessage(`Enter a positive leader strength in pounds for Rod ${invalidLeader + 1}, or leave it blank.`);
     return;
   }
-  if (!draft && !confirmTripSaveWarnings()) return;
+  if (!draft && !await confirmTripSaveWarnings()) return;
   setTripSaveLoading(true, draft ? "draft" : "save");
 
   try {

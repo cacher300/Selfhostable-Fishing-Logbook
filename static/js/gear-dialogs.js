@@ -341,7 +341,6 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
     model: lure?.model || "",
     color: lure?.color || "",
     weight: lure?.weight || "",
-    quantityAvailable: lure?.quantityAvailable ?? "",
     glow: Boolean(lure?.glow),
     notes: lure?.notes || ""
   });
@@ -371,7 +370,6 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   setValue("lureModel", lure?.model || "");
   setValue("lureColor", lure?.color || "");
   setValue("lureWeight", lure?.weight || "");
-  setValue("lureQuantityAvailable", lure?.quantityAvailable ?? "");
   document.querySelector("#lureGlow").checked = Boolean(lure?.glow);
   setValue("lureNotes", lure?.notes || "");
   els.deleteLureButton.classList.toggle("hidden", !editing);
@@ -417,8 +415,7 @@ export function openLureInfoDialog(lure, pendingRowId = "") {
     ["Brand", lure.brand],
     ["Model", lure.model],
     ["Color", lure.color],
-    ["Lure weight", lure.weight],
-    ["Quantity owned", lure.quantityAvailable],
+    ["Lure weight", hasBeadSize || hasSoftPlasticType ? "" : lure.weight],
     ["Glow", lure.glow ? "Yes" : "No"]
   ];
   const details = [
@@ -464,6 +461,7 @@ export function updateLureFields() {
   document.querySelector("#lureBladeTypeField").classList.toggle("hidden", !isBladeLureType(lureType));
   document.querySelector("#lureSpoonSizeField").classList.toggle("hidden", !isSpoonType(lureType));
   document.querySelectorAll("#lureBeadSizeField, #lureBeadMaterialField, #lureBeadFinishField").forEach((field) => field.classList.toggle("hidden", !isBeadType(lureType)));
+  document.querySelector("#lureWeightField").classList.toggle("hidden", isBeadType(lureType) || isSoftPlasticType(lureType));
   document.querySelector("#lureMeatRigTypeField").classList.toggle("hidden", !isMeatRigType(lureType));
   document.querySelector("#lureSoftPlasticTypeField").classList.toggle("hidden", !isSoftPlasticType(lureType));
   document.querySelectorAll("#flyCategoryField, #flyPatternField, #flyHookSizeField").forEach((field) => field.classList.toggle("hidden", !fly));

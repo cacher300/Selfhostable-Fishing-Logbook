@@ -656,9 +656,9 @@ export function populateDatalist(datalist, options) {
   setHtml(datalist, joinHtml(options.map((item) => html`<option value="${item}"></option>`), ""));
 }
 
-export function populateOptionSelect(select, options, placeholder) {
+export function populateOptionSelect(select, options, placeholder, selectedValue = select?.value || "") {
   if (!select) return;
-  const current = select.value;
+  const current = selectedValue;
   const normalizedOptions = options.includes(current) || !current ? options : [...options, current];
   setHtml(select, html`<option value="">${translate(placeholder)}</option>${joinHtml(normalizedOptions.map((item) => (
     html`<option value="${item}" ${item === current ? "selected" : ""}>${translate(item)}</option>`

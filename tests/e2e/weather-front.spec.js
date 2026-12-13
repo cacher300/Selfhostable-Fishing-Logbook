@@ -1,7 +1,7 @@
 const { expect, test } = require("@playwright/test");
 const path = require("node:path");
 const os = require("node:os");
-const { fillDate, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { finishTripSave, fillDate, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 for (const [value, label, method] of [
   ["pre-front", "Pre-front", "Casting"],
@@ -34,7 +34,7 @@ for (const [value, label, method] of [
     await expect(page.locator("#weatherFront")).toHaveText(label);
     await expect(page.locator("#weatherFront")).not.toHaveJSProperty("tagName", "SELECT");
     await page.locator("#tripDialog [data-trip-save]").first().click();
-    await expect(page.locator("#tripDialog")).toBeHidden();
+    await finishTripSave(page);
     expect((await readLogbook(page)).trips[0].weatherFront).toBe(value);
     await page.locator(`.table-row[data-view-trip="${trip.id}"]`).click();
     await page.getByRole("button", { name: "Edit Trip", exact: true }).click();
@@ -63,7 +63,7 @@ test("older trips without an automatic classification stay unclassified while re
   await page.getByRole("button", { name: "Edit Trip", exact: true }).click();
   await expect(page.locator("#weatherFront")).toHaveText("Unclassified");
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   const saved = (await readLogbook(page)).trips[0];
   expect(saved.weatherFront).toBeUndefined();
   expect(saved.custom).toEqual(trip.custom);
@@ -143,7 +143,7 @@ test("Open-Meteo estimates automatically and refreshes the read-only classificat
   await page.locator("#resyncWeatherButton").click();
   await expect(page.locator("#weatherFront")).toHaveText("Pre-front");
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   const trip = (await readLogbook(page)).trips[0];
   expect(trip.weatherFront).toBe("pre-front");
   expect(trip.weatherFrontSource).toBe("automatic");

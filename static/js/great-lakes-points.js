@@ -11,8 +11,9 @@ import { directionIconHtml, readingHtml } from "./cards.js";
 import { locale, translate } from "./language.js";
 import { greatLakesAnimationActive } from "./great-lakes-animation.js";
 import {
-  RIVERS_STORAGE_KEY, riverMarkerHtml, riverMarkerTitle, riverPopupHtml, riverSeriesHtml, riversStatusMessage
+  RIVERS_STORAGE_KEY, riverFlowlinePopupHtml, riverMarkerHtml, riverMarkerTitle, riverPopupHtml, riverSeriesHtml, riversStatusMessage
 } from "./rivers.js";
+import { setupShipwreckLayer } from "./shipwreck-layer.js";
 
 // Where Great Lakes values come from: live NOAA buoy/shore measurements, and
 // the forecast model's own calculation points (FVCOM mesh nodes for
@@ -42,6 +43,11 @@ let riversPayload = null;
 let riversRequest = null;
 let riversRefreshTimer = null;
 let riversMessage = "";
+let riverLinesLayer = null;
+let riverLinesRenderer = null;
+let riverLinesData = null;
+let riverLinesPromise = null;
+let riverLinesMessage = "";
 
 function stored(key) {
   try { return localStorage.getItem(key) === "1"; } catch { return false; }
@@ -57,7 +63,7 @@ function toggle(name) {
 
 function setPointsStatus() {
   const node = document.querySelector("[data-gl-points-status]");
-  if (node) node.textContent = [stationsMessage, riversMessage, modelPointsMessage].filter(Boolean).map(translate).join("\n");
+  if (node) node.textContent = [stationsMessage, riversMessage, riverLinesMessage, modelPointsMessage].filter(Boolean).map(translate).join("\n");
 }
 
 export function relativeTimeLabel(isoTime, now = Date.now()) {
@@ -433,6 +439,84 @@ function renderRivers() {
   setPointsStatus();
 }
 
+function riverForFlowline(flowline) {
+  if (!flowline?.gaugeId || !riversPayload) return null;
+  const match = /^(wsc|usgs):(.+)$/i.exec(flowline.gaugeId);
+  if (!match) return null;
+  const agency = match[1].toLowerCase() === "wsc" ? "ECCC" : "USGS";
+  const gaugeId = match[2];
+  return (riversPayload.rivers || []).find((river) =>
+    (river.gauges || []).some((gauge) => gauge.agency === agency && gauge.id === gaugeId)
+  ) || null;
+}
+
+function riverLineStyle(feature) {
+  const flowClass = Math.max(0, Math.min(4, Number(feature?.properties?.flowClass) || 0));
+  return {
+    color: "#4ea9dd",
+    opacity: 0.86,
+    weight: [0.7, 1.1, 1.6, 2.3, 3.4][flowClass],
+    lineCap: "round",
+    lineJoin: "round",
+    bubblingMouseEvents: false,
+  };
+}
+
+function createRiverLinesLayer(data) {
+  return L.geoJSON(data, {
+    pane: "greatLakesRiverLines",
+    renderer: riverLinesRenderer,
+    style: riverLineStyle,
+    smoothFactor: 1.4,
+    onEachFeature: (feature, featureLayer) => {
+      const flowline = feature.properties || {};
+      featureLayer.bindTooltip(flowline.name || translate("Great Lakes river"), { sticky: true, opacity: 0.96 });
+      featureLayer.bindPopup(() => {
+        const river = riverForFlowline(flowline);
+        return String(river
+          ? riverPopupHtml(river, Date.now(), savedRiverSeriesHtml(river), flowline)
+          : riverFlowlinePopupHtml(flowline));
+      }, { className: "gl-popup gl-river-popup", maxWidth: 520 });
+      featureLayer.on("popupopen", (event) => {
+        const river = riverForFlowline(flowline);
+        if (river) loadRiverSeries(river, event.popup);
+      });
+      featureLayer.on("mouseover", (event) => event.target.setStyle({ color: "#9bdcff", opacity: 1 }));
+      featureLayer.on("mouseout", (event) => {
+        if (riverLinesLayer) riverLinesLayer.resetStyle(event.target);
+      });
+    },
+  });
+}
+
+async function loadRiverLines() {
+  if (!toggle("rivers")?.checked) return;
+  if (!riverLinesData) {
+    riverLinesMessage = translate("Loading river courses…");
+    setPointsStatus();
+    riverLinesPromise ||= fetch("/static/data/river-lines.geojson?v=1", { cache: "force-cache" })
+      .then((response) => {
+        if (!response.ok) throw new Error(`River course data returned HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((data) => { riverLinesData = data; return data; })
+      .catch((error) => { riverLinesPromise = null; throw error; });
+  }
+  try {
+    const data = riverLinesData || await riverLinesPromise;
+    if (!toggle("rivers")?.checked) return;
+    riverLinesLayer ||= createRiverLinesLayer(data);
+    if (!map.hasLayer(riverLinesLayer)) riverLinesLayer.addTo(map);
+    riverLinesMessage = "";
+    setPointsStatus();
+  } catch {
+    if (toggle("rivers")?.checked) {
+      riverLinesMessage = translate("River courses are unavailable right now. Toggle Rivers off and on to retry.");
+      setPointsStatus();
+    }
+  }
+}
+
 async function loadRivers() {
   if (!toggle("rivers")?.checked) return;
   riversRequest?.abort();
@@ -459,12 +543,15 @@ function setRiversEnabled(enabled) {
   if (!enabled) {
     riversRequest?.abort();
     riversLayer?.clearLayers();
+    riverLinesLayer?.remove();
     riverMarkers = [];
     riversMessage = "";
+    riverLinesMessage = "";
     setPointsStatus();
     return;
   }
   renderRivers();
+  loadRiverLines();
   loadRivers();
   riversRefreshTimer = setInterval(loadRivers, STATIONS_REFRESH_MS);
 }
@@ -541,12 +628,15 @@ function setModelPointsEnabled(enabled) {
 
 function attach(fishMap) {
   map = fishMap;
+  setupShipwreckLayer(map);
   if (!map.getPane("greatLakesModelPoints")) {
     map.createPane("greatLakesModelPoints").style.zIndex = 450;
     map.getPane("greatLakesModelPoints").style.pointerEvents = "none";
   }
   if (!map.getPane("greatLakesStations")) map.createPane("greatLakesStations").style.zIndex = 590;
   modelPointsRenderer = L.canvas({ pane: "greatLakesModelPoints", padding: 0.1 });
+  if (!map.getPane("greatLakesRiverLines")) map.createPane("greatLakesRiverLines").style.zIndex = 530;
+  riverLinesRenderer = L.canvas({ pane: "greatLakesRiverLines", padding: 0.1 });
   modelPointsLayer = L.layerGroup().addTo(map);
   stationsLayer = L.layerGroup().addTo(map);
   riversLayer = L.layerGroup().addTo(map);

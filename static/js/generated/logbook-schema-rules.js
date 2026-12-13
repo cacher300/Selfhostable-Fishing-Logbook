@@ -368,15 +368,16 @@ export const defaultLogbook = {
     "Other"
   ],
   "riggings": [
-    "Wacky",
-    "Texas",
+    "3 way",
     "Carolina",
-    "Neko",
-    "Weightless",
     "Drop-shot",
-    "Jika",
     "Jighead",
+    "Jika",
     "Ned",
+    "Neko",
+    "Texas",
+    "Wacky",
+    "Weightless",
     "Other"
   ],
   "structureOptions": [

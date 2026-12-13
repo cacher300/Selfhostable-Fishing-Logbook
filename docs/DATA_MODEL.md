@@ -51,7 +51,7 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 | `species`, `methods` | string arrays | User-managed form choices. The starter species choices include `Anything` at the end, preserving the existing first-choice behavior. Existing logbooks can add it under Settings → Categories. |
 | `lureTypes`, `flasherTypes` | string arrays | Gear classification choices. |
 | `waterClarities`, `weatherTypes` | string arrays | Manual condition choices. |
-| `reelStyles`, `rodTypes`, `lineTypes`, `riggings`, `structureOptions` | string arrays | Inventory and structure choices. |
+| `reelStyles`, `rodTypes`, `lineTypes`, `riggings`, `structureOptions` | string arrays | Inventory and structure choices. Default riggings include `3 way`. |
 | `flyCategories`, `flyPresentations`, `waterLevels`, `lureBladeTypes`, `lureSpoonSizes` | string arrays | Other current form choices. |
 | `meatRigTypes` | string array | Current editable meat-rig bait/presentation choices. |
 | `softPlasticTypes` | string array | Current editable soft-plastic shape/style choices. |
@@ -84,6 +84,10 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 - `shareAppearancePresets[]`: saved trip-report appearance presets (desktop-managed; preserved by mobile).
 
 These are the canonical settings used by both clients.
+
+Logbook Fields adds optional v2 settings. `settings.customFields` stores definitions keyed by stable field IDs. A field can accept free text or a choice list and applies to a trip, a setup line, or a catch or lost fish. Records store entries in `customFieldValues` with the ID and the label and value recorded at entry time. Editors preserve old choices until they are changed. A rename uses the current definition for display, and a Shared Trip ZIP can display the stored label without importing the sender’s settings.
+
+`settings.hiddenLogbookFields` controls visibility of supported optional inputs in editors. Hiding a built-in or custom field preserves the existing values and keeps them in trip reports. Rigging options live in `riggings`, with optional labels and visibility in `settings.riggingOptions`. The underlying rigging value stays stable across renames so existing setup behavior and historical records are preserved.
 
 Typed fishing measurements such as `waterTemp`, `weight`, and `fowCaught` are strings. When a unit preference changes, the client converts persisted numeric fishing values in the same save transaction, then updates the preference. This keeps existing trips, catches, lost fish, analytics, and edit forms physically consistent in the newly selected display unit. Free-form nonnumeric text is left unchanged.
 
@@ -170,6 +174,8 @@ preferences do not change the float rig's lengths.
 
 `id`, optional `personId`, `startTime`, `endTime`, `changeNote`, `side`, `lineLabel`, `comboId`, `rodId`, `reelId`, `lureId`, `flasherId`, `presentation`, `dipseyDiverColor`, `hasLeadcore`, `hasCheater`, `cheaterLureId`, `distanceBehind`, `attachedWeightOz`, `lureMinutes`, `flasherMinutes`, `rigging`, and `riggingDetails`. `dipseyDiverColor` is a free-form string used by High Diver and Low Diver setup lines. `attachedWeightOz` is used for Outside Board, Inside Board, and Chute Rod setup lines.
 
+Selecting a bead lure on a Drifting trip defaults an empty rigging to `3 way`.
+
 Setup rows intentionally do not collect fish-specific speed/depth parameters.
 
 `gearUsed[].leaderStrengthLb` is optional positive decimal text in pounds. Blank or missing means unrecorded. This is the strength of the leader on that rod deployment, and changing fish-weight units does not convert it. Fish follow the setup revision identified by `setupLineId`, including cheater catches on that rod. Basic Stats, Advanced Stats, and Leaderboard compare the logged strengths. Rates use closed rod deployments, including deployments without bites, and fish that can be attributed to that timed effort. Untimed deployments still contribute linked landed and lost fish counts.
@@ -185,6 +191,8 @@ Full logbook backups carry the definitions and assignments. Shared Trip ZIPs omi
 ## Catch and Lost Fish
 
 Common fields include `id`, `personId`, `time`, `waterDepth`, `depthDown`, `presentation`, `direction`, `fowCaught`, `gpsSpeed`, `ballSpeed`, `ballTemp`, `retrieve`, `ballDepth`, `deepestRigger`, `cheaterDepth`, `lineBehindBoard`, `estimatedLureDepth`, `dipseySetting`, `lineOut`, `estimatedDepth`, `notes`, `setupLineId`, `setupLineTarget`, `rodId`, `lureId`, `flasherId`, `rigging`, and `riggingDetails`. `deepestRigger` is a per-fish marker available only for a main downrigger catch, never a cheater catch.
+
+Desktop and Mobile can record optional free-form `jigheadColor` on setup lines, catches, and lost fish with Jighead rigging. Stats inherits the linked setup color when a fish has Jighead rigging and its own color is absent. An explicitly blank fish color suppresses inheritance.
 
 Catch depth uses named fields. A generic `depth` field is not part of v2 because it cannot distinguish `waterDepth` from `depthDown`.
 
@@ -242,11 +250,11 @@ A Shared Trip ZIP is a portable, single-trip snapshot rather than a database bac
 
 ## Bead lures and rigs
 
-Bead lures optionally store `beadMaterial` (such as Soft, Hard plastic, or Glass) and `beadFinish` (such as Translucent or Opaque), alongside existing `beadSize`, color, brand/model, glow, quantity, and media.
+Bead lures optionally store `beadMaterial` (such as Soft, Hard plastic, or Glass) and `beadFinish` (such as Translucent or Opaque), alongside existing `beadSize`, color, brand/model, glow, and media. Lures do not have a quantity-owned field.
 
-Setup rows, catches, and lost fish optionally store `beadCount` as an integer from 1 through 3. The existing `lureId` is bead 1; `secondBeadLureId` and `thirdBeadLureId` reference the other bead variants. Repeating the same lure ID is allowed. `beadAttachment`, `beadToHookDistance` (nearest bead to hook), `beadSpacing` (beads 1–2), and `thirdBeadSpacing` (beads 2–3) are strings. Distances are explicit text with units (e.g. `12 in`), remain unchanged by unit preference changes, and are not numeric depth values. Bead numbering follows the primary lure and subsequent selections, without imposing a direction along the leader.
+Setup rows, catches, and lost fish optionally store `beadCount` as an integer from 1 through 3. The existing `lureId` is bead 1; `secondBeadLureId` and `thirdBeadLureId` reference the other bead variants. Repeating the same lure ID is allowed. `thirdBeadSpacing` describes the spacing between beads 2–3 as explicit text with units (e.g. `12 in`), unchanged by unit preference changes and not a numeric depth value. Bead numbering follows the primary lure and subsequent selections, without imposing a direction along the leader.
 
-Selecting a setup copies its bead rig onto the fish as an editable snapshot. Opening or editing a setup does not replace existing catch snapshots. Reducing the bead count clears unused extra bead references and spacing. Shared Trip export includes all selected beads and their media; import remaps all three references, and gear deletion clears the extra references. Fish quantities and landed/lost separation are unchanged. Existing lure analytics attribute fish to the primary `lureId`; extra beads describe the rig and do not multiply catches or lure fishing time. The fields are optional for older v2 archives and supported by both clients.
+Selecting a setup copies its bead rig onto the fish as an editable snapshot. Opening or editing a setup does not replace existing catch snapshots. Reducing the bead count clears unused extra bead references and spacing. Shared Trip export includes all selected beads and their media; import remaps all three references, and gear deletion clears the extra references. Fish quantities and landed/lost separation are unchanged. Existing lure analytics attribute fish to the primary `lureId`; extra beads describe the rig and do not multiply catches or lure fishing time. The fields are supported by both clients.
 
 ## Automatic weather-front classification
 

@@ -238,6 +238,7 @@ if (!desktopOnly) {
       ['launch: "Area",', 'launch: "Launch",'],
       ['id: "launch", label: "Areas",', 'id: "launch", label: "Launches",'],
       ['tripGroup("launch","Trips & places","Area")', 'tripGroup("launch","Trips & places","Launch")'],
+      ['if (!Number.isFinite(value)) return "None";', 'if (!Number.isFinite(value)) return translate("None");'],
     ],
   };
   for (const name of ["bait-lures.js", "bait-lures.d.ts", "catch-gender.js", "measurement-conversion.js", "probe-catch-depths.js", "probe-catch-depths.d.ts", "stats-dimensions.js", "stats-dimensions.d.ts", "stats-calendar.js", "stats-calendar.d.ts", "stats-workbench-model.js", "stats-workbench-model.d.ts", "experiments-model.js", "experiments-model.d.ts", "people-stats.js", "people-stats.d.ts", "leader-strength.js", "leader-strength.d.ts", "waterbody-types.js", "waterbody-types.d.ts"]) {
@@ -250,6 +251,12 @@ if (!desktopOnly) {
     emit(file, `/* Generated from desktop/static/js/${name}. Do not edit by hand. */\n` + source.replaceAll("\r\n", "\n"));
   }
   emit(path.join(mobileGenerated, "weather-front-rules.js"), frontRules);
+  for (const name of ["logbook-customization.js", "logbook-customization.d.ts"]) {
+    const source = await fs.readFile(path.join(root, "static", "js", name), "utf8");
+    const file = path.join(mobileGenerated, name);
+    sharedFiles.add(file);
+    emit(file, `/* Generated from desktop/static/js/${name}. Do not edit by hand. */\n` + source.replaceAll("\r\n", "\n"));
+  }
   emit(path.join(mobileGenerated, "weather-front-rules.d.ts"), 'export interface FrontAssessment { value: "" | "pre-front" | "during-front" | "post-front" | "no-front"; reason: string; method: string; frontTime?: string; [key: string]: unknown; }\nexport function weatherFrontDateRange(trip: unknown): { startDate: string; endDate: string } | null;\nexport function classifyWeatherFront(trip: unknown, bundle: unknown): FrontAssessment;\nexport function resetAutomaticWeatherFront<T>(trip: T): T;\nexport function automaticWeatherFrontPatch(trip: unknown, assessment?: FrontAssessment | null): { weatherFront?: FrontAssessment["value"]; weatherFrontSource?: "automatic" };\n');
   emit(path.join(mobileGenerated, "logbook-validator.js"), validatorCode);
   emit(path.join(mobileGenerated, "logbook-validator.d.ts"), "import type { Logbook } from \"./logbook-schema\";\nexport declare function validateSchema(value: unknown): value is Logbook;\ndeclare const validate: typeof validateSchema;\nexport default validate;\n");

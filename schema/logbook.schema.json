@@ -598,10 +598,38 @@
         "variantId": { "$ref": "#/$defs/experimentName" }
       }
     },
+    "customFieldId": { "type": "string", "pattern": "^field-[a-z0-9-]+$" },
+    "customFieldValues": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/customFieldId" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label", "value"],
+        "properties": {
+          "label": { "$ref": "#/$defs/nonEmptyString" },
+          "value": { "type": "string" }
+        }
+      }
+    },
+    "customField": {
+      "type": "object",
+      "required": ["scope", "label", "kind"],
+      "properties": {
+        "scope": { "enum": ["trip", "setup", "fish"] },
+        "label": { "type": "string", "pattern": "\\S" },
+        "kind": { "enum": ["text", "choice"] },
+        "choices": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "uniqueItems": true },
+        "archived": { "type": "boolean" }
+      },
+      "if": { "properties": { "kind": { "const": "choice" } } },
+      "then": { "required": ["choices"], "properties": { "choices": { "minItems": 1 } } }
+    },
     "fishEvent": {
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "customFieldValues": { "$ref": "#/$defs/customFieldValues" },
+        "jigheadColor": { "type": "string" },
         "coordinates": {
           "$ref": "#/$defs/coordinates"
         },
@@ -640,15 +668,6 @@
         "thirdBeadLureId": {
           "type": "string"
         },
-        "beadToHookDistance": {
-          "type": "string"
-        },
-        "beadAttachment": {
-          "type": "string"
-        },
-        "beadSpacing": {
-          "type": "string"
-        },
         "thirdBeadSpacing": {
           "type": "string"
         }
@@ -658,6 +677,7 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "customFieldValues": { "$ref": "#/$defs/customFieldValues" },
         "weatherFront": {
           "description": "Automatically estimated trip front classification, independent of legacy weatherData.frontTag. Historical manual values remain valid for compatibility. Empty or absent means unclassified.",
           "type": "string",
@@ -688,6 +708,10 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "customFieldValues": { "$ref": "#/$defs/customFieldValues" },
+              "durationHours": {
+                "type": ["string", "number"]
+              },
               "experimentAssignments": {
                 "type": "array",
                 "items": { "$ref": "#/$defs/experimentAssignment" }
@@ -695,6 +719,7 @@
               "dipseyDiverColor": {
                 "type": "string"
               },
+              "jigheadColor": { "type": "string" },
               "floatRig": {
                 "type": "object",
                 "additionalProperties": false,
@@ -722,15 +747,6 @@
                 "type": "string"
               },
               "thirdBeadLureId": {
-                "type": "string"
-              },
-              "beadToHookDistance": {
-                "type": "string"
-              },
-              "beadAttachment": {
-                "type": "string"
-              },
-              "beadSpacing": {
                 "type": "string"
               },
               "thirdBeadSpacing": {
@@ -766,6 +782,22 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "customFields": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/customFieldId" },
+          "additionalProperties": { "$ref": "#/$defs/customField" }
+        },
+        "hiddenLogbookFields": { "type": "object", "additionalProperties": { "type": "boolean" } },
+        "riggingOptions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string", "pattern": "\\S" },
+              "hidden": { "type": "boolean" }
+            }
+          }
+        },
         "theme": {
           "type": "string",
           "enum": [

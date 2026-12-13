@@ -1460,3 +1460,50 @@
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
+
+#logbookFieldSettings,
+#logbookFieldSettings .settings-section,
+.logbook-field-settings-form,
+.logbook-field-toggles {
+  display: grid;
+  gap: .75rem;
+}
+
+#logbookFieldSettings h4 {
+  margin: 0;
+}
+
+#logbookFieldSettings .settings-section {
+  justify-items: start;
+}
+
+#logbookFieldSettings details,
+.logbook-field-settings-form {
+  width: 100%;
+}
+
+.logbook-field-settings-form {
+  max-width: 32rem;
+}
+
+.logbook-field-toggles,
+.logbook-field-setting-row {
+  padding-block: .5rem;
+}
+
+.logbook-field-toggles label,
+.logbook-field-setting-row,
+.logbook-field-setting-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.logbook-field-setting-row > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+#logbookFieldSettingsStatus:empty {
+  display: none;
+}

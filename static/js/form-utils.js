@@ -104,8 +104,7 @@ export function updateTrollingVisibility() {
   sortTrollingSetupRows();
   document.querySelectorAll(".catch-row, .gear-used-row").forEach(updateRowSummary);
   document.querySelectorAll(".catch-row, .gear-used-row").forEach(updatePresentationFields);
-  // Method visibility can reveal non-trolling fields; apply the lure-specific
-  // rule last so rigging is only available for Soft Plastic lures.
+  // Apply the lure and rigging rules after the method visibility rules.
   document.querySelectorAll(".catch-row, .gear-used-row").forEach(updateRiggingVisibility);
   renderLiveTrollingSpread();
   syncLastTrollingSpreadImportButton();

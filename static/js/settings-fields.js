@@ -15,7 +15,6 @@ import { translate } from "./language.js";
 export const predefinedFieldGroups = [
   { key: "species", label: "Species" },
   { key: "methods", label: "Methods" },
-  { key: "riggings", label: "Rigging options" },
   { key: "waterClarities", label: "Water clarity" },
   { key: "structureOptions", label: "Structure" },
   { key: "weatherTypes", label: "Weather" },

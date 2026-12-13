@@ -482,8 +482,9 @@
   display: none;
   position: static;
   z-index: auto;
-  flex-direction: row;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
   margin: 22px 0 0;
   padding: 16px 0 0;
   background: transparent;
@@ -514,9 +515,9 @@
 
 .trip-validation-dialog form {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 0;
-  max-height: none;
-  overflow: visible;
+  max-height: calc(100dvh - 32px);
   padding: 0;
 }
 
@@ -572,6 +573,7 @@
   display: grid;
   gap: 14px;
   padding: 20px 22px 4px;
+  overflow-y: auto;
 }
 
 .trip-validation-intro {
@@ -640,11 +642,17 @@
 
 .trip-validation-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-end;
   margin-top: 18px;
   padding: 16px 22px 20px;
   border-top: 1px solid var(--line);
   background: var(--panel-soft);
+}
+
+.trip-validation-actions [hidden] {
+  display: none;
 }
 
 #tripDialog .catch-row,
@@ -2473,6 +2481,7 @@
 #tripDialog .catch-row .catch-equipment-grid .trolling-catch-line-field,
 #tripDialog .catch-row .catch-equipment-grid .catch-rod-field,
 #tripDialog .catch-row .catch-equipment-grid .catch-rigging-details-field,
+#tripDialog .catch-row .catch-equipment-grid .jighead-color-field,
 #tripDialog .catch-row .catch-equipment-grid .fly-catch-field,
 #tripDialog .catch-row .catch-equipment-grid .catch-retrieve-field {
   grid-column: 1 / -1;
@@ -2647,6 +2656,10 @@
   min-width: 0;
 }
 
+#tripDialog.is-running-trip .gear-duration-field {
+  display: none;
+}
+
 #tripDialog .gear-timing-grid > *,
 #tripDialog .gear-method-grid > *,
 #tripDialog .gear-inventory-grid > * {
@@ -2686,6 +2699,7 @@
 }
 
 #tripDialog .gear-inventory-grid .gear-rigging-control,
+#tripDialog .gear-inventory-grid .jighead-color-field,
 #tripDialog .gear-inventory-grid .gear-rigging-details-field {
   grid-column: 1 / -1;
 }
@@ -2817,4 +2831,19 @@
   #tripDialog .bead-rig-editor .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+#tripDialog [data-logbook-hidden] {
+  display: none !important;
+}
+
+#tripDialog .logbook-custom-inputs:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+  grid-column: 1 / -1;
+}
+
+#tripDialog .gear-notes-panel:has(.gear-change-field[data-logbook-hidden]):not(:has(.experiment-assignment-list:not([hidden]))):not(:has(.logbook-custom-inputs:not([hidden]))) {
+  display: none;
 }

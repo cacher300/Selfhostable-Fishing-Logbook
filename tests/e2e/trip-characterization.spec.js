@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const {
+const { finishTripSave,
   fillDate,
   freshLogbook,
   readLogbook,
@@ -39,9 +39,8 @@ async function fillRequiredTripBasics(page, {
 }
 
 async function saveTrip(page) {
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
 }
 
 async function enterNewPerson(page, name) {
@@ -67,6 +66,7 @@ test.describe("trip editor characterization", () => {
 
     await page.getByRole("button", { name: "Add Catch", exact: true }).click();
     const catchRow = page.locator("#catchRows .catch-row").first();
+    await expect(catchRow.locator(".catch-time")).toHaveValue("");
     await catchRow.locator(".catch-person").selectOption({ label: "Avery" });
     await catchRow.locator(".catch-species").selectOption({ label: "Walleye" });
     await catchRow.locator(".catch-length").fill("22 in");
@@ -75,9 +75,14 @@ test.describe("trip editor characterization", () => {
 
     await page.getByRole("button", { name: "Add Missed Fish", exact: true }).click();
     const lostRow = page.locator("#lostFishRows .catch-row").first();
-    await lostRow.locator("[data-toggle-row]").click();
+    await expect(lostRow.locator(".catch-time")).toBeVisible();
+    await expect(lostRow.locator(".catch-time")).toHaveValue("");
     await lostRow.locator(".catch-person").selectOption({ label: "Avery" });
     await lostRow.locator(".catch-possible-species").selectOption({ label: "Walleye" });
+    await lostRow.locator(".catch-time").fill("11:15");
+    await page.locator("#tripDialog [data-trip-save]").first().click();
+    await page.locator("#tripValidationDialog").getByRole("button", { name: /Missed fish 1 Time falls outside/ }).click();
+    await expect(lostRow.locator(".catch-time")).toBeFocused();
     await lostRow.locator(".catch-time").fill("09:15");
 
     await saveTrip(page);

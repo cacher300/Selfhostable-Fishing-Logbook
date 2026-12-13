@@ -84,6 +84,20 @@ assert.equal(castingTrip.catches[0].presentation, "");
 assert.equal(castingTrip.catches[0].retrieve, "pause");
 assert.equal(castingTrip.catches[0].setupLineTarget, "");
 
+const jigheadDraft = createTripDraft({
+  ...castingTrip,
+  gearUsed: [{ id: "jig-line", rigging: "Jighead", jigheadColor: "Pearl" }],
+  catches: [{ id: "jig-catch", species: "Walleye", rigging: "Jig-head", jigheadColor: "Blue" }],
+  lostFish: [{ id: "jig-miss", possibleSpecies: "Walleye", rigging: "jig head", setupLineId: "jig-line" }]
+});
+jigheadDraft.gearUsed[0].jigheadColor = " Pink ";
+jigheadDraft.catches[0].rigging = "Texas";
+jigheadDraft.lostFish[0].notes = "A short strike";
+const normalizedJigheads = tripFromDraft(jigheadDraft, { state: appState });
+assert.equal(normalizedJigheads.gearUsed[0].jigheadColor, "Pink");
+assert.equal(normalizedJigheads.catches[0].jigheadColor, "");
+assert.equal(Object.hasOwn(normalizedJigheads.lostFish[0], "jigheadColor"), false);
+
 const noOpFixture = {
   id: "trip-no-op",
   title: "No-op real shapes",

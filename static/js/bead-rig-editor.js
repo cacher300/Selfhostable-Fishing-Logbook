@@ -34,10 +34,7 @@ export function mountBeadRigEditor(row) {
   const record = draftRecordForRow(row) || {};
   setHtml(panel, html`<div class="gear-panel-heading"><h4>${translate("Bead rig")}</h4></div><div class="form-grid">
     <label><span>${translate("Beads on rig")}</span><select data-bind="beadCount"><option value="1">1 ${translate("bead")}</option><option value="2">2 ${translate("beads")}</option><option value="3">3 ${translate("beads")}</option></select></label>
-    <label><span>${translate("Bead attachment")}</span><input data-bind="beadAttachment" placeholder="${translate("Pegged, banded, other")}" /></label>
-    <label><span>${translate("Nearest bead to hook")}</span><input data-bind="beadToHookDistance" placeholder="${translate("Include units, e.g. 2 in")}" /></label>
     <label data-bead-min="2"><span>${translate("Bead 2")}</span><select data-bind="secondBeadLureId"></select></label>
-    <label data-bead-min="2"><span>${translate("Bead 1–2 spacing")}</span><input data-bind="beadSpacing" placeholder="${translate("Include units, e.g. 12 in")}" /></label>
     <label data-bead-min="3"><span>${translate("Bead 3")}</span><select data-bind="thirdBeadLureId"></select></label>
     <label data-bead-min="3"><span>${translate("Bead 2–3 spacing")}</span><input data-bind="thirdBeadSpacing" placeholder="${translate("Include units, e.g. 12 in")}" /></label>
   </div>`);

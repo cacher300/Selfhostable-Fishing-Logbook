@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { fillDate, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { finishTripSave, fillDate, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 test("Great Lakes trips only use saved conditions for catch current, not thermocline", async ({ page }) => {
   const document = await freshLogbook(page, { locations: [seededLocation()] });
@@ -65,9 +65,8 @@ test("Great Lakes trips only use saved conditions for catch current, not thermoc
   await dialog.locator("#launchTime").fill("07:00");
   await dialog.locator("#linesPulledTime").fill("11:00");
   await catchRow.locator(".catch-species").selectOption("Walleye");
-  page.once("dialog", dialog => dialog.accept());
   await dialog.locator("[data-trip-save]").first().click();
-  await expect(dialog).toBeHidden();
+  await finishTripSave(page);
   const { trips } = await readLogbook(page);
   expect(trips[0].thermoclineDepth).toBe("41");
   await page.locator(`.table-row[data-view-trip="${trips[0].id}"]`).click();

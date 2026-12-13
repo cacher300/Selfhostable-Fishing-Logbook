@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { fillDate, freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
+const { finishTripSave, fillDate, freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
 
 test("saves and reopens a Float Fishing rig without editing an imported live trip", async ({ page }) => {
   const liveTrip = {
@@ -49,7 +49,7 @@ test("saves and reopens a Float Fishing rig without editing an imported live tri
   await expect(page.locator("#tripFormMessage")).toContainText("Float to hook (ft) must be a positive number");
   await rig.getByLabel("Float to hook (ft)").fill("5.5");
   await save.click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   const { trips } = await readLogbook(page);
   expect(trips.find(trip => trip.id === liveTrip.id)).toEqual(liveTrip);
   const saved = trips.find(trip => trip.title === "Test float trip");

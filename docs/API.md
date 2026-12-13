@@ -244,7 +244,7 @@ endpoint must be deployed on that host before this works in released clients.
 
 ### Optional bead fields in v2 documents
 
-Lures accept optional string `beadMaterial` and `beadFinish`. Setup lines, catches, and lost fish accept optional integer `beadCount` (1–3), string `secondBeadLureId`, `thirdBeadLureId`, `beadAttachment`, `beadToHookDistance`, `beadSpacing`, and `thirdBeadSpacing`. The existing `lureId` is bead 1. Distances include their units as free-form text. These fields round-trip through whole-logbook and Shared Trip archives; the latter includes and remaps all referenced beads and media. No endpoint or archive-version change is required.
+Lures accept optional string `beadMaterial` and `beadFinish`. Setup lines, catches, and lost fish accept optional integer `beadCount` (1–3), string `secondBeadLureId`, `thirdBeadLureId`, and `thirdBeadSpacing`. The existing `lureId` is bead 1. Bead 2–3 spacing includes units as free-form text. These fields round-trip through whole-logbook and Shared Trip archives; the latter includes and remaps all referenced beads and media. No endpoint or archive-version change is required.
 
 Trip setup lines accept optional `leaderStrengthLb`, a positive decimal string such as `"6"` or `"8.5"`. Its unit is always pounds. Older v2 documents may omit the field, and a blank string also means unrecorded. Whole-logbook and Shared Trip archives preserve it with the setup line.
 

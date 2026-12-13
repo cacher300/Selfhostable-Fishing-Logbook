@@ -92,6 +92,10 @@ function trimText(value) {
   return String(value ?? "").trim();
 }
 
+export function isJigheadRigging(value) {
+  return /^jig[\s-]*head$/i.test(trimText(value));
+}
+
 function tripMethodFlags(method = "") {
   const key = trimText(method).toLowerCase();
   return {
@@ -124,7 +128,10 @@ function matchingCombo(comboId, appState = state) {
 }
 
 function lineMinutes(line) {
-  return Math.max(0, calculateMinutes(line.startTime || "", line.endTime || ""));
+  const exactMinutes = Math.max(0, calculateMinutes(line.startTime || "", line.endTime || ""));
+  if (exactMinutes > 0) return exactMinutes;
+  if (!line.startTime && !line.endTime) return Math.max(0, Number(line.durationHours) || 0) * 60;
+  return 0;
 }
 
 function sameValue(first, second) {
@@ -157,7 +164,11 @@ function sourceRecordById(records = [], id = "") {
 function normalizeMaybeChangedRecord(record, sourceRecords, normalize) {
   const source = sourceRecordById(sourceRecords, record?.id);
   if (source && sameValue(record, source)) return structuredClone(source);
-  return preserveUnchangedFields(normalize(record), record, source);
+  const normalized = normalize(record);
+  const result = preserveUnchangedFields(normalized, record, source);
+  // A rigging change can invalidate a color even when its text was not edited.
+  if (normalized.jigheadColor === "") result.jigheadColor = "";
+  return result;
 }
 
 export function createTripDraft(trip = null) {
@@ -239,6 +250,7 @@ function normalizeSetupLine(line = {}, context = {}) {
     lureId: trimText(line.lureId),
     rigging: trimText(line.rigging),
     riggingDetails: trimText(line.riggingDetails),
+    ...(line.jigheadColor === undefined ? {} : { jigheadColor: !flags.trolling && isJigheadRigging(line.rigging) ? trimText(line.jigheadColor) : "" }),
     leader: flags.flyFishing ? trimText(line.leader) : "",
     leaderStrengthLb: leaderStrengthInput(line.leaderStrengthLb),
     tippet: flags.flyFishing ? trimText(line.tippet) : "",
@@ -260,7 +272,8 @@ function normalizeSetupLine(line = {}, context = {}) {
 
 function setupLineIsNotEmpty(item) {
   return Boolean(
-    item.startTime || item.endTime || item.changeNote || item.lineLabel || item.hasLeadcore || item.experimentAssignments?.length || normalizeFloatRig(item.floatRig)
+    item.startTime || item.endTime || Number(item.durationHours) > 0 || item.changeNote || item.lineLabel || item.hasLeadcore || item.experimentAssignments?.length || normalizeFloatRig(item.floatRig)
+    || Object.keys(item.customFieldValues || {}).length
     || item.comboId || item.rodId || item.reelId || item.lureId || item.rigging || item.riggingDetails
     || item.flasherId || item.lureMinutes || item.flasherMinutes || item.presentation || item.distanceBehind
     || item.dipseyDiverColor || item.attachedWeightOz || item.leaderStrengthLb || item.hasCheater || item.cheaterLureId
@@ -312,6 +325,7 @@ function normalizeFish(fish = {}, context = {}) {
     flyPresentation: !detailsUnknown && flags.flyFishing ? trimText(fish.flyPresentation) : "",
     rigging: !detailsUnknown && !flags.trolling ? trimText(fish.rigging) : "",
     riggingDetails: !detailsUnknown && !flags.trolling ? trimText(fish.riggingDetails) : "",
+    ...(fish.jigheadColor === undefined ? {} : { jigheadColor: !detailsUnknown && !flags.trolling && isJigheadRigging(fish.rigging) ? trimText(fish.jigheadColor) : "" }),
     ballDepth: !detailsUnknown && flags.trolling ? trimText(fish.ballDepth) : "",
     deepestRigger: !detailsUnknown && flags.trolling && mainDownrigger && !isCheater ? Boolean(fish.deepestRigger) : false,
     flatlineWeightOz: !detailsUnknown && flags.trolling ? trimText(fish.flatlineWeightOz) : "",
@@ -373,7 +387,7 @@ function fishIsNotEmpty(item) {
     || item.rigging || item.riggingDetails || item.ballDepth || item.deepestRigger
     || item.flatlineWeightOz || item.lineBehindBoard || item.leadcoreColors || item.estimatedLureDepth
     || item.dipseySetting || item.lineOut || item.estimatedDepth || isUsableCoordinates(item.manualCoordinates)
-    || item.notes || ensureArray(item.photos).length
+    || item.notes || ensureArray(item.photos).length || Object.keys(item.customFieldValues || {}).length
   );
 }
 

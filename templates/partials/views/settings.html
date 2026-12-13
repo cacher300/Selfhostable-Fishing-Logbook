@@ -8,6 +8,7 @@
             <button class="settings-tab" type="button" data-settings-tab="measurements" aria-selected="false" data-i18n="Measurements">Measurements</button>
             <button class="settings-tab" type="button" data-settings-tab="fow-calibration" aria-selected="false" data-i18n="FOW Calibration">FOW Calibration</button>
             <button class="settings-tab" type="button" data-settings-tab="lists" aria-selected="false" data-i18n="Categories">Categories</button>
+            <button class="settings-tab" type="button" data-settings-tab="logbook-fields" aria-selected="false" data-i18n="Logbook Fields">Logbook Fields</button>
             <button class="settings-tab" type="button" data-settings-tab="waterbodies" aria-selected="false" data-i18n="Waterbodies">Waterbodies</button>
           </nav>
           <div class="settings-grid">
@@ -287,6 +288,10 @@
                 <div class="predefined-field-settings" id="predefinedFieldSettings"></div>
                 <p class="category-search-empty" id="categorySearchEmpty" role="status" hidden data-i18n="No categories match that search.">No categories match that search.</p>
               </section>
+            </div>
+            <div class="settings-tab-panel" data-settings-panel="logbook-fields" hidden>
+              <p class="settings-status" id="logbookFieldSettingsStatus" role="status"></p>
+              <div id="logbookFieldSettings"></div>
             </div>
             <div class="settings-tab-panel" data-settings-panel="waterbodies" hidden>
               <section class="settings-section settings-section--waterbodies" aria-labelledby="waterbodySettingsHeading">

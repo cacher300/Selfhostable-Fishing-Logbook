@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { fillDate, freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
+const { finishTripSave, fillDate, freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
 
 test("the trip lure picker ranks five common choices and searches the full library", async ({ page }, testInfo) => {
   const lures = [
@@ -68,9 +68,8 @@ test("the trip lure picker ranks five common choices and searches the full libra
   await page.setViewportSize({ width: 1280, height: 840 });
   await trigger.click();
   await common.getByRole("button", { name: /Casting Spoon/ }).click();
-  page.on("dialog", (dialog) => dialog.accept());
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   const saved = (await readLogbook(page)).trips.find((trip) => trip.date === "2025-10-20");
   expect(saved.gearUsed[0].lureId).toBe("recent");
   expect(errors).toEqual([]);

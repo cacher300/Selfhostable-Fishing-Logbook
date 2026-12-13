@@ -235,6 +235,7 @@ function add(group, kind, specs, modes) {
 }
 const trolling = ["Trolling"], depthMethods = ["Trolling", "Jigging", "Drifting", "Ice Fishing", "Casting", "Bait Fishing", "Shore Fishing", "Fly Fishing"];
 const leadcorePresentations = new Set(["outside board", "inside board", "chute rod", "flatline-leadcore", "flatline"]);
+export const jigheadColor = record => /^jig[\s-]*head$/i.test(text(record?.rigging)) ? record.jigheadColor : undefined;
 add("Gear & rigs", "line", [
   ["leaderStrength", "Leader strength", (t, r) => leaderStrengthLabel(r.leaderStrengthLb)],
   ["lure", "Lure head-to-head", (t, r, c) => c.label("lures", r.lureId)],
@@ -263,6 +264,7 @@ add("Lure details", "line", [
   ["lureSpoonSize", "Spoon size", (t, r, c) => gear(r, c).spoonSize],
   ["lureDivingDepth", "Rated diving depth", (t, r, c) => depthRange(gear(r, c).divingDepth)],
   ["riggingWeight", "Jighead & sinker weight", (t, r) => { const w = rigWeight(r.riggingDetails); return both(w, text(r.rigging), " ") || w; }],
+  ["jigheadColor", "Jighead color", (t, r) => jigheadColor(r)],
   ["riggingHook", "Rig hook size", (t, r) => rigHook(r.riggingDetails)],
   ["lureFlyPattern", "Fly pattern", (t, r, c) => gear(r, c).flyPattern],
   ["lureHookSize", "Fly hook size", (t, r, c) => { const v = text(gear(r, c).flyHookSize); return /^\d+$/.test(v) ? `#${v}` : v; }]
@@ -392,10 +394,7 @@ add("Technique", "line", [
   ["beadMaterial", "Primary bead material", (t, r, c) => gear(r, c).beadMaterial],
   ["beadFinish", "Primary bead finish", (t, r, c) => gear(r, c).beadFinish],
   ["beadCount", "Bead count", (t, r, c) => beads(r, c) || ""],
-  ["beadAttachment", "Bead attachment", (t, r) => r.beadAttachment],
-  ["beadSpacing", "Spacing between beads 1 and 2", (t, r, c) => beads(r, c) >= 2 ? beadDistance(r.beadSpacing, c) : ""],
-  ["thirdBeadSpacing", "Spacing between beads 2 and 3", (t, r, c) => beads(r, c) >= 3 ? beadDistance(r.thirdBeadSpacing, c) : ""],
-  ["beadToHookDistance", "Bead-to-hook distance", (t, r, c) => beads(r, c) ? beadDistance(r.beadToHookDistance, c) : ""]
+  ["thirdBeadSpacing", "Spacing between beads 2 and 3", (t, r, c) => beads(r, c) >= 3 ? beadDistance(r.thirdBeadSpacing, c) : ""]
 ], ["Drifting","Casting","Fly Fishing","Bait Fishing","Shore Fishing","Ice Fishing","Jigging"]);
 add("Technique", "line", [["flyCategory", "Fly subtype", (t, r, c) => text(gear(r, c).type).toLowerCase() === "fly" ? lureSubtypeValue(gear(r, c)) : ""]], ["Fly Fishing"]);
 add("Technique", "fish", [["retrieve", "Retrieve at the bite", (t, r) => r.retrieve]], ["Casting"]);

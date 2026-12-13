@@ -1,3 +1,4 @@
+import { renderLogbookFieldInputs } from "./logbook-field-inputs.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { renderWeatherFrontChoice } from "./weather-front.js";
 import { L } from "./vendor.js";
@@ -20,7 +21,7 @@ import { renderTripExperimentPicker } from "./experiment-trip.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { tripConditionsTime } from "./trip-condition-time.js";
 import { addSeamlessTileLayer, catchMapRecordForTrip, seamlessMapOptions } from "./maps.js";
-import { calculateMinutes } from "./stats.js";
+import { clock } from "./stats-dimensions.js";
 import { isTrollingTrip, syncFishHawkVisibility, trimNumber } from "./form-utils.js";
 import { updateMethodVisibility } from "./app.js";
 import { locale, translate } from "./language.js";
@@ -49,11 +50,17 @@ export function showTripFormMessage(message, fields = []) {
   fields[0]?.focus({ preventScroll: true });
 }
 
-export function showTripValidationDialog({ intro, items }) {
+export function showTripValidationDialog({ intro, items, optional = false }) {
   clearTripFormMessage();
-  items.forEach((item) => item.field?.setAttribute("aria-invalid", "true"));
+  if (!optional) items.forEach((item) => item.field?.setAttribute("aria-invalid", "true"));
   if (!els.tripValidationDialog || !els.tripValidationList) return;
 
+  const dialog = els.tripValidationDialog;
+  dialog.returnValue = "";
+  dialog.querySelector("#tripValidationDialogTitle").textContent = translate(optional ? "Please review before saving" : "Complete your trip details");
+  const description = dialog.querySelector("#tripValidationDialogDescription");
+  description.hidden = optional;
+  dialog.querySelector("[value=save-anyway]").hidden = !optional;
   els.tripValidationDialogIntro.textContent = translate(intro);
   setHtml(els.tripValidationList, joinHtml(items.map((item) => html`
     <button class="trip-validation-field" type="button" data-validation-field="${item.field.id}">
@@ -64,16 +71,19 @@ export function showTripValidationDialog({ intro, items }) {
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
     </button>
   `), ""));
-  els.tripValidationDialog.showModal();
+  dialog.showModal();
 }
 
 export function focusTripValidationField(fieldId) {
   const field = document.getElementById(fieldId);
-  els.tripValidationDialog?.close();
+  els.tripValidationDialog?.close("review");
   if (!field) return;
+  const row = field.closest(".catch-row, .gear-used-row");
+  row?.classList.remove("collapsed");
+  row?.querySelector("[data-toggle-row]")?.setAttribute("aria-expanded", "true");
   requestAnimationFrame(() => {
     field.scrollIntoView({ behavior: "smooth", block: "center" });
-    field.focus({ preventScroll: true });
+    (field.getClientRects().length ? field : row?.querySelector("[data-toggle-row]"))?.focus({ preventScroll: true });
   });
 }
 
@@ -258,63 +268,105 @@ export function validateFloatRigFields() {
   return true;
 }
 
-export function tripSaveWarnings() {
-  const warnings = [];
-  const importantFields = [
-    { value: ui.tripDraft?.launchTime, label: "Start time" },
-    { value: ui.tripDraft?.linesPulledTime, label: "End time" },
-    { value: ui.tripDraft?.method, label: "Fishing method" }
-  ];
-  importantFields
-    .filter(({ value }) => !String(value || "").trim())
-    .forEach(({ label }) => warnings.push(`${label} is blank.`));
+// Both endpoints are inclusive. An end clock earlier than the start crosses midnight.
+const minutesAfter = (start, end) => (end - start + 1440) % 1440;
 
-  const expedition = state.expeditions.find((item) => item.id === ui.tripDraft?.expeditionId);
-  if (expedition && ExpeditionAnalytics.tripOutsideRange({ date: ui.tripDraft?.date }, expedition)) {
-    warnings.push(`Trip date is outside ${expedition.name} (${expeditionDateRange(expedition)}).`);
+export function tripSaveWarnings() {
+  const trip = ui.tripDraft || {};
+  const warnings = [];
+  const add = (label, detail, field) => {
+    if (!field) return;
+    if (!field.id) {
+      const row = field.closest("[data-row-id]");
+      field.id = `review-${row.dataset.rowId}-${field.classList[0]}`;
+    }
+    warnings.push({ label, detail, field });
+  };
+
+  const startValue = trip.linesSetTime || trip.launchTime;
+  const endValue = trip.linesPulledTime;
+  const start = clock(startValue);
+  const end = clock(endValue);
+  if (start === null) add("Start time", startValue ? "Start time is invalid." : "Start time is blank.", document.getElementById("launchTime"));
+  if (end === null) add("End time", endValue ? "End time is invalid." : "End time is blank.", document.getElementById("linesPulledTime"));
+  const tripMinutes = start === null || end === null ? null : minutesAfter(start, end);
+
+  const expedition = state.expeditions.find(item => item.id === trip.expeditionId);
+  if (expedition && ExpeditionAnalytics.tripOutsideRange({ date: trip.date }, expedition)) {
+    add("Expedition", `Trip date is outside ${expedition.name} (${expeditionDateRange(expedition)}).`, document.getElementById("tripExpedition"));
   }
 
   const trolling = isTrollingTrip();
-  const tripStartTime = ui.tripDraft?.launchTime || "";
-  const tripEndTime = ui.tripDraft?.linesPulledTime || "";
-  const tripMinutes = tripStartTime && tripEndTime
-    ? calculateMinutes(tripStartTime, tripEndTime)
-    : 0;
-  const setupRows = ui.tripDraft?.gearUsed || [];
-  if (trolling && !setupRows.length) warnings.push("No rods have been added to the setup timeline.");
+  const setupRows = trip.gearUsed || [];
+  const setups = new Map(setupRows.map(record => [record.id, record]));
+  if (trolling && !setupRows.length) add("Setup", "No rods have been added to the setup timeline.", els.addTripGearButton);
 
   setupRows.forEach((record, index) => {
     const label = setupLineLabel(record, index);
-    const startTime = record.startTime || "";
-    const endTime = record.endTime || "";
-    if (!startTime || !endTime) {
-      warnings.push(`${label} is missing a deployment start or stop time.`);
+    const row = els.tripGearRows.querySelector(`[data-gear-id="${CSS.escape(record.id)}"]`);
+    const lineStart = clock(record.startTime);
+    const lineEnd = clock(record.endTime);
+    const hasTimes = lineStart !== null && lineEnd !== null;
+    const durationHours = Number(record.durationHours);
+    const durationOnly = !record.startTime && !record.endTime && durationHours > 0 && Number.isFinite(durationHours);
+    if (!hasTimes && !durationOnly) {
+      add(label, "Enter deployment times or a rod duration.", row?.querySelector(lineStart === null ? ".trip-gear-start-time" : ".trip-gear-end-time"));
       return;
     }
-    const deployedHours = calculateMinutes(startTime, endTime) / 60;
-    if (tripMinutes > 0 && deployedHours * 60 > tripMinutes) {
-      warnings.push(`${label} is deployed longer than the trip (${trimNumber(deployedHours)} hours).`);
+    if (tripMinutes === null) return;
+    const duration = hasTimes ? minutesAfter(lineStart, lineEnd) : durationHours * 60;
+    if (duration > tripMinutes) {
+      add(label, "Deployment lasts longer than the trip.", row?.querySelector(hasTimes ? ".trip-gear-end-time" : ".trip-gear-duration-hours"));
+    } else if (hasTimes && minutesAfter(start, lineStart) + duration > tripMinutes) {
+      add(label, "Setup deployment falls outside the trip’s recorded time range.", row?.querySelector(".trip-gear-start-time"));
     }
   });
 
-  [
-    ...(ui.tripDraft?.catches || []).map((record, index) => ({ record, label: `Catch ${index + 1}`, lost: false })),
-    ...(ui.tripDraft?.lostFish || []).map((record, index) => ({ record, label: `Lost Fish ${index + 1}`, lost: true }))
-  ].forEach(({ record, label, lost }) => {
+  const checkFish = (records, container, lost) => records.forEach((record, index) => {
+    const row = container.querySelector(`[data-catch-id="${CSS.escape(record.id)}"]`);
+    const label = `${lost ? "Missed fish" : "Catch"} ${index + 1}`;
     const detailsUnknown = record.detailsUnknown && !lost;
-    const unknownTime = Boolean(record.timeUnknown);
-    if (!detailsUnknown && !record.personId) warnings.push(`${label} ${translate("has no person selected.")}`);
-    if (!String(lost ? record.possibleSpecies : record.species || "").trim()) warnings.push(`${label} ${translate("has no species selected.")}`);
-    if (!detailsUnknown && !unknownTime && !String(record.time || "").trim()) warnings.push(`${label} ${translate("has no time.")}`);
-    if (!detailsUnknown && trolling && !(record.setupLineValue || record.setupLineId)) warnings.push(`${label} ${translate("has no rod selected.")}`);
+    if (!detailsUnknown && !record.personId) add(label, "has no person selected.", row?.querySelector(".catch-person"));
+    if (!String((lost ? record.possibleSpecies : record.species) || "").trim()) {
+      add(label, "has no species selected.", row?.querySelector(lost ? ".catch-possible-species" : ".catch-species"));
+    }
+
+    const timeField = row?.querySelector(".catch-time");
+    const minute = record.timeUnknown ? null : clock(record.time);
+    if (!detailsUnknown && !record.timeUnknown && minute === null) add(label, "Enter a valid catch time or mark it unknown.", timeField);
+    const outsideTrip = minute !== null && tripMinutes !== null && minutesAfter(start, minute) > tripMinutes;
+    if (outsideTrip) add(label, "Time falls outside the trip’s recorded time range.", timeField);
+
+    const lineId = (record.setupLineValue || record.setupLineId || "").split("::")[0];
+    const line = setups.get(lineId);
+    const lineField = row?.querySelector(trolling ? ".catch-setup-line" : ".catch-rod");
+    if (lineId && !line && (trolling || record.setupLineId !== record.rodId)) {
+      add(label, "Selected setup no longer exists on this trip.", lineField);
+    } else if (!detailsUnknown && trolling && !lineId) {
+      add(label, "has no rod selected.", lineField);
+    }
+    if (line && !outsideTrip && minute !== null) {
+      const lineStart = clock(line.startTime);
+      const lineEnd = clock(line.endTime);
+      if (lineStart !== null && lineEnd !== null && minutesAfter(lineStart, minute) > minutesAfter(lineStart, lineEnd)) {
+        add(label, "Time falls outside the selected setup’s deployment time.", timeField);
+      }
+    }
   });
+  checkFish(trip.catches || [], els.catchRows, false);
+  checkFish(trip.lostFish || [], els.lostFishRows, true);
   return warnings;
 }
 
-export function confirmTripSaveWarnings() {
-  const warnings = tripSaveWarnings();
-  if (!warnings.length) return true;
-  return confirm(`${translate("Please review before saving:")}\n\n${warnings.map((warning) => `• ${warning}`).join("\n")}\n\n${translate("Save anyway?")}`);
+export async function confirmTripSaveWarnings() {
+  const items = tripSaveWarnings();
+  if (!items.length) return true;
+  const dialog = els.tripValidationDialog;
+  if (dialog.open) return false;
+  showTripValidationDialog({ intro: "Choose an item to edit it.", items, optional: true });
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "save-anyway"), { once: true });
+  });
 }
 
 export function tripDeleteTitle(trip) {
@@ -407,6 +459,7 @@ export function openTripDialog(trip = null) {
   ui.tripDraft = createTripDraft(trip);
   ui.tripDraftHydrating = Boolean(trip);
   const tripDraft = ui.tripDraft;
+  els.tripDialog?.classList.toggle("is-running-trip", isRunningTrip(tripDraft));
   ui.newTripStartupSpreadApplied = false;
   ui.newTripSavedSetupAppliedMethods = new Set();
   els.deleteTripButton.classList.toggle("hidden", !trip);
@@ -480,6 +533,7 @@ export function openTripDialog(trip = null) {
   }
   renderProbeTemperatureProfile(savedProbeProfile, { exactDepths: savedProbeProfile.length > 0 });
   setValue("tripNotes", tripDraft.notes || "");
+  renderLogbookFieldInputs(els.tripDialog, "trip", tripDraft);
   ui.activeTripWeatherData = tripDraft.weatherData || null;
   ui.activeTripWeatherKey = "";
   setWeatherStatus(ui.activeTripWeatherData?.daily ? weatherCardConditionsLabel() : "Choose a mapped location and date");
@@ -687,7 +741,7 @@ function renderProbeProfileCatchMarkers() {
   return [...past, ...current];
 }
 
-export function setPendingProbeProfileImportCoordinates(coordinates) {
+export function setPendingProbeProfileImportCoordinates(coordinates, options = {}) {
   ui.pendingProbeProfileImportCoordinates = isUsableCoordinates(coordinates) ? coordinates : null;
   if (els.probeProfileLocationCoordinates) {
     els.probeProfileLocationCoordinates.textContent = ui.pendingProbeProfileImportCoordinates
@@ -703,12 +757,12 @@ export function setPendingProbeProfileImportCoordinates(coordinates) {
     ui.probeProfileLocationMarker = L.marker(point, { draggable: true }).addTo(ui.probeProfileLocationMap);
     ui.probeProfileLocationMarker.on("dragend", () => {
       const latLng = ui.probeProfileLocationMarker.getLatLng();
-      setPendingProbeProfileImportCoordinates({ latitude: latLng.lat, longitude: latLng.lng });
+      setPendingProbeProfileImportCoordinates({ latitude: latLng.lat, longitude: latLng.lng }, { preserveMapView: true });
     });
   } else {
     ui.probeProfileLocationMarker.setLatLng(point);
   }
-  ui.probeProfileLocationMap.setView(point, Math.max(ui.probeProfileLocationMap.getZoom(), LOCATION_FOCUS_ZOOM));
+  if (!options.preserveMapView) ui.probeProfileLocationMap.setView(point, Math.max(ui.probeProfileLocationMap.getZoom(), LOCATION_FOCUS_ZOOM));
 }
 
 export function ensureProbeProfileLocationMap(coordinates) {

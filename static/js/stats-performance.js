@@ -329,7 +329,8 @@ export function summarizeEffortWithCatches(effortRecords, catchRecords, keyFn, m
 }
 
 export function setupLineMinutes(record) {
-  return Math.max(number(record.lureMinutes), number(record.flasherMinutes), calculateMinutes(record.startTime, record.endTime));
+  const durationOnlyMinutes = !record.startTime && !record.endTime ? number(record.durationHours) * 60 : 0;
+  return Math.max(number(record.lureMinutes), number(record.flasherMinutes), calculateMinutes(record.startTime, record.endTime), durationOnlyMinutes);
 }
 
 export function deepestRiggerLabel(record) {

@@ -291,7 +291,7 @@ function locationCoordinatesKey(coordinates) {
     : "";
 }
 
-export function setLocationFormCoordinates(coordinates) {
+export function setLocationFormCoordinates(coordinates, options = {}) {
   els.locationLatitude.value = coordinates?.latitude ?? "";
   els.locationLongitude.value = coordinates?.longitude ?? "";
   if (ui.activeLocationPickerMode !== "launch" && isUsableCoordinates(coordinates)) {
@@ -319,12 +319,12 @@ export function setLocationFormCoordinates(coordinates) {
     ui.locationPickerMarker = L.marker(point, { draggable: true }).addTo(ui.locationPickerMap);
     ui.locationPickerMarker.on("dragend", () => {
       const latLng = ui.locationPickerMarker.getLatLng();
-      setLocationFormCoordinates({ latitude: latLng.lat, longitude: latLng.lng });
+      setLocationFormCoordinates({ latitude: latLng.lat, longitude: latLng.lng }, { preserveMapView: true });
     });
   } else {
     ui.locationPickerMarker.setLatLng(point);
   }
-  ui.locationPickerMap.setView(point, Math.max(ui.locationPickerMap.getZoom(), LOCATION_FOCUS_ZOOM));
+  if (!options.preserveMapView) ui.locationPickerMap.setView(point, Math.max(ui.locationPickerMap.getZoom(), LOCATION_FOCUS_ZOOM));
 }
 
 export function ensureLocationPickerMap(coordinates) {
@@ -485,19 +485,19 @@ export function updateCatchLocationSummary(row) {
   if (typeof refreshCatchSpotSelect === "function") refreshCatchSpotSelect(row);
 }
 
-export function setCatchLocationPickerCoordinates(coordinates) {
+export function setCatchLocationPickerCoordinates(coordinates, options = {}) {
   if (!window.L || !ui.catchLocationPickerMap || !isUsableCoordinates(coordinates)) return;
   const point = [coordinates.latitude, coordinates.longitude];
   if (!ui.catchLocationPickerMarker) {
     ui.catchLocationPickerMarker = L.marker(point, { draggable: true }).addTo(ui.catchLocationPickerMap);
     ui.catchLocationPickerMarker.on("dragend", () => {
       const latLng = ui.catchLocationPickerMarker.getLatLng();
-      setCatchLocationPickerCoordinates({ latitude: latLng.lat, longitude: latLng.lng });
+      setCatchLocationPickerCoordinates({ latitude: latLng.lat, longitude: latLng.lng }, { preserveMapView: true });
     });
   } else {
     ui.catchLocationPickerMarker.setLatLng(point);
   }
-  ui.catchLocationPickerMap.setView(point, Math.max(ui.catchLocationPickerMap.getZoom(), LOCATION_FOCUS_ZOOM));
+  if (!options.preserveMapView) ui.catchLocationPickerMap.setView(point, Math.max(ui.catchLocationPickerMap.getZoom(), LOCATION_FOCUS_ZOOM));
 }
 
 export function ensureCatchLocationPickerMap(coordinates, options = {}) {

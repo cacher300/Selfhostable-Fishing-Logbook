@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { finishTripSave, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 test("leader strength saves per rod and appears in trip details, stats, and rankings", async ({ page }, testInfo) => {
   const errors = [];
@@ -41,9 +41,8 @@ test("leader strength saves per rod and appears in trip details, stats, and rank
   await save.click();
   await expect(page.locator("#tripFormMessage")).toContainText("positive leader strength in pounds");
   await input.fill("6");
-  page.on("dialog", dialog => dialog.accept());
   await save.click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   expect((await readLogbook(page)).trips[0].gearUsed.map(line => line.leaderStrengthLb)).toEqual(["6", "8"]);
 
   await page.setViewportSize({ width: 390, height: 844 });

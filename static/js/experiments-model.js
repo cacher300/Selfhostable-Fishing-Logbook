@@ -95,7 +95,8 @@ export function experimentResults(book, experiment) {
       deployments.get(assignment.variantId).push({
         tripId: trip.id, date: trip.date, tripTitle: trip.title || "Untitled trip", lineId: line.id,
         label: line.lineLabel || line.presentation || `Rod ${trip.gearUsed.indexOf(line) + 1}`,
-        startTime: line.startTime, endTime: line.endTime, hours: durationHours(line.startTime, line.endTime),
+        startTime: line.startTime, endTime: line.endTime,
+        hours: line.startTime && line.endTime ? durationHours(line.startTime, line.endTime) : Number(line.durationHours) > 0 ? Number(line.durationHours) : null,
         events
       });
     }

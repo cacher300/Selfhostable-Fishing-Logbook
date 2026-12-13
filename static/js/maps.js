@@ -401,8 +401,8 @@ export function bindMapTilePaneSnapping(map) {
   map.on("moveend zoomend resize", () => requestAnimationFrame(() => snapMapTilePane(map)));
 }
 
-export function addSeamlessTileLayer(map, basemap = "standard") {
-  const config = MAP_BASEMAPS[basemap] || MAP_BASEMAPS.standard;
+export function addSeamlessTileLayer(map, basemap = "dark") {
+  const config = MAP_BASEMAPS[basemap] || MAP_BASEMAPS.dark;
   const tileLayer = L.tileLayer(config.url, config.options).addTo(map);
   tileLayer.on("load tileload", () => requestAnimationFrame(() => snapMapTilePane(map)));
   bindMapTilePaneSnapping(map);
@@ -410,7 +410,7 @@ export function addSeamlessTileLayer(map, basemap = "standard") {
 }
 
 export function setFishMapBasemap(basemap) {
-  const key = MAP_BASEMAPS[basemap] ? basemap : "standard";
+  const key = MAP_BASEMAPS[basemap] ? basemap : "dark";
   if (!ui.fishMap) return;
   if (fishMapBasemapLayer) ui.fishMap.removeLayer(fishMapBasemapLayer);
   fishMapBasemapLayer = addSeamlessTileLayer(ui.fishMap, key);

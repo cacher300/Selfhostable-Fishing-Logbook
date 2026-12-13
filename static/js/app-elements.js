@@ -207,6 +207,7 @@ export const els = {
   sharedTripImportPreview: document.querySelector("#sharedTripImportPreview"),
   sharedTripImportPeople: document.querySelector("#sharedTripImportPeople"),
   sharedTripImportDuplicate: document.querySelector("#sharedTripImportDuplicate"),
+  sharedTripImportDuplicateHeading: document.querySelector("#sharedTripDuplicateHeading"),
   sharedTripImportStatus: document.querySelector("#sharedTripImportStatus"),
   sharedTripImportConfirmButton: document.querySelector("#sharedTripImportConfirmButton"),
   tripDialog: document.querySelector("#tripDialog"),

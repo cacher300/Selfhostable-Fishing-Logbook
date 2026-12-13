@@ -140,7 +140,11 @@ export function lureFromDraft(draft = {}, context = {}) {
   const existing = context.existing || null;
   const type = text(draft.type);
   const id = text(draft.id) || text(context.editingId) || createId();
-  if (isBaitLureType(type)) return baitLureRecord({ ...draft, id, type }, existing);
+  if (isBaitLureType(type)) {
+    const lure = baitLureRecord({ ...draft, id, type }, existing);
+    delete lure.quantityAvailable;
+    return lure;
+  }
   const lure = {
     ...(existing || {}),
     ...draft,
@@ -162,12 +166,13 @@ export function lureFromDraft(draft = {}, context = {}) {
     model: text(draft.model),
     color: text(draft.color),
     weight: text(draft.weight),
-    quantityAvailable: text(draft.quantityAvailable),
     glow: Boolean(draft.glow),
     notes: text(draft.notes)
   };
   lure.name = lure.name || generatedLureName(lure) || "Unnamed Lure";
-  return cleanSourceAware(lure, draft, existing);
+  const saved = cleanSourceAware(lure, draft, existing);
+  delete saved.quantityAvailable;
+  return saved;
 }
 
 export function flasherFromDraft(draft = {}, context = {}) {

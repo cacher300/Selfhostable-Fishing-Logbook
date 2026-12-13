@@ -9,7 +9,7 @@ import { renderTrips } from "./dashboard.js";
 import { addCatchPhotos, applyPhotoCaptureTimeToCatch, applyPhotoLocationToCatch, catchPhotoById, claimQueuedPhoto, deleteQueuedPhoto, isCatchMetadataLocked, openPhotoQueue, renderCatchPhotos, renderNotePhotos, setCatchMetadataLock } from "./photos.js";
 import { addProbeProfileDepth, clearProbeProfileLocation, clearTripFormMessage, closeTripDialog, collectProbeTemperatureProfile, importNoaaProbeTemperatureProfile, isTripFormDirty, markTripFormChanged, openProbeProfileLocationDialog, openTripDialog, populatePersonSelects, refreshTripEnvironmentalConditions, renderProbeTemperatureProfileChart, saveProbeProfileLocation, setProbeProfileImportStatus, setValue, syncTripFormChrome } from "./trip-editor.js";
 import { refreshBeadRigEditor } from "./bead-rig-editor.js";
-import { duplicateCatchRow, populateCatchRodSelects, populateSetupLineSelects, refreshCatchFishingConditions, sortTrollingSetupRows, syncCatchMethodToSetupLine, syncCatchRiggingFromSetupLine, syncDirectCatchRodToLure, syncLastTripSetupImportButton, syncTripTimesToBlankRows, updateAllRowSummaries, updateCatchDetailsUnknown, updateRowSummary, updateUnknownTimeField } from "./trip-rows.js";
+import { applyDriftingBeadRiggingDefault, duplicateCatchRow, expandAndRevealTripRow, populateCatchRodSelects, populateSetupLineSelects, refreshCatchFishingConditions, sortTrollingSetupRows, syncCatchMethodToSetupLine, syncCatchRiggingFromSetupLine, syncDirectCatchRodToLure, syncLastTripSetupImportButton, syncTripTimesToBlankRows, updateAllRowSummaries, updateCatchDetailsUnknown, updateRowSummary, updateUnknownTimeField } from "./trip-rows.js";
 import { openQueuedGearImagePreview, previewSelectedGearUploads, removeExistingGearPhoto, renderQueuedGearImage } from "./gear-core.js";
 import { renderFlasherPreview, renderLurePreview, syncComboToRow, updateRiggingVisibility } from "./gear-pickers.js";
 import { deleteFlasher, deleteLure, openComboDialog, openFlasherDialog, openFlasherInfoDialog, openLureDialog, openLureInfoDialog, openReelDialog, openRodDialog } from "./gear-dialogs.js";
@@ -246,7 +246,7 @@ export function setup() {
   
     const duplicateCatch = event.target.closest(".duplicate-catch");
     if (duplicateCatch) {
-      duplicateCatchRow(duplicateCatch.closest(".catch-row"));
+      expandAndRevealTripRow(duplicateCatchRow(duplicateCatch.closest(".catch-row")));
       renderProbeTemperatureProfileChart(collectProbeTemperatureProfile());
       return;
     }
@@ -844,7 +844,10 @@ export function setup() {
       markTripFormChanged();
     }
     if (event.target.matches(".catch-lure, .trip-gear-lure, .trip-gear-cheater-lure")) {
-      renderLurePreview(event.target.closest(".catch-row, .gear-used-row"));
+      const row = event.target.closest(".catch-row, .gear-used-row");
+      if (!event.target.matches(".trip-gear-cheater-lure")) applyDriftingBeadRiggingDefault(row);
+      updateRiggingVisibility(row);
+      renderLurePreview(row);
     }
     if (event.target.matches(".catch-rod")) {
       syncDirectCatchRodToLure(event.target.closest(".catch-row"));
@@ -866,6 +869,14 @@ export function setup() {
     if (event.target.matches(".catch-time-unknown")) {
       updateUnknownTimeField(event.target.closest(".catch-row"));
     }
+    if (event.target.matches(".catch-time") && event.target.value) {
+      const row = event.target.closest(".catch-row");
+      const unknown = row.querySelector(".catch-time-unknown");
+      if (unknown.checked) {
+        unknown.checked = false;
+        unknown.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
     if (event.target.matches(".catch-time, .catch-time-unknown")) {
       populateSetupLineSelects();
       refreshCatchFishingConditions(event.target.closest(".catch-row"));
@@ -883,11 +894,11 @@ export function setup() {
       sortTrollingSetupRows();
       document.querySelectorAll(".catch-row, .gear-used-row").forEach(updateRowSummary);
     }
-    if (event.target.matches(".trip-gear-lure, .trip-gear-flasher, .trip-gear-combo, .trip-gear-rod, .trip-gear-reel, .trip-gear-side, .trip-gear-start-time, .trip-gear-end-time, .catch-presentation, .trip-gear-line-label, .trip-gear-distance-behind, .trip-gear-dipsey-diver-color, .trip-gear-cheater, .trip-gear-cheater-lure, .trip-gear-leadcore")) {
+    if (event.target.matches(".trip-gear-lure, .trip-gear-flasher, .trip-gear-combo, .trip-gear-rod, .trip-gear-reel, .trip-gear-side, .trip-gear-start-time, .trip-gear-end-time, .trip-gear-duration-hours, .catch-presentation, .trip-gear-line-label, .trip-gear-distance-behind, .trip-gear-dipsey-diver-color, .trip-gear-cheater, .trip-gear-cheater-lure, .trip-gear-leadcore")) {
       populateSetupLineSelects();
       populateCatchRodSelects();
     }
-    if (event.target.matches(".trip-gear-rigging, .trip-gear-rigging-details")) {
+    if (event.target.matches(".trip-gear-rigging, .trip-gear-rigging-details, .gear-used-row .jighead-color")) {
       const setupRow = event.target.closest(".gear-used-row");
       document.querySelectorAll(".catch-row").forEach((row) => {
         if (row.querySelector(".catch-rod")?.value !== setupRow?.dataset.gearId) return;
@@ -939,7 +950,7 @@ export function setup() {
       clearTripFormMessage();
       markTripFormChanged();
     }
-    if (event.target.matches(".trip-gear-line-label, .trip-gear-start-time, .trip-gear-end-time")) {
+    if (event.target.matches(".trip-gear-line-label, .trip-gear-start-time, .trip-gear-end-time, .trip-gear-duration-hours")) {
       populateSetupLineSelects();
     }
     if (event.target.matches(".catch-ball-depth")) {

@@ -1,3 +1,4 @@
+import { editCustomFieldValue } from "./logbook-customization.js";
 ﻿import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { renderWeatherFrontChoice, resetAutomaticWeatherFront } from "./weather-front.js";
@@ -38,6 +39,7 @@ const personBindings = [
 const gearBindings = [
   [".trip-gear-start-time", "startTime"],
   [".trip-gear-end-time", "endTime"],
+  [".trip-gear-duration-hours", "durationHours"],
   [".trip-gear-change-note", "changeNote"],
   [".trip-gear-side", "side"],
   [".trip-gear-line-label", "lineLabel"],
@@ -46,6 +48,7 @@ const gearBindings = [
   [".trip-gear-lure", "lureId"],
   [".trip-gear-rigging", "rigging"],
   [".trip-gear-rigging-details", "riggingDetails"],
+  [".jighead-color", "jigheadColor"],
   [".trip-gear-leader", "leader"],
   [".trip-gear-leader-strength", "leaderStrengthLb"],
   [".trip-gear-tippet", "tippet"],
@@ -85,6 +88,7 @@ const fishBindings = [
   [".catch-fly-presentation", "flyPresentation"],
   [".catch-rigging", "rigging"],
   [".catch-rigging-details", "riggingDetails"],
+  [".jighead-color", "jigheadColor"],
   [".catch-ball-depth", "ballDepth"],
   [".catch-deepest-rigger", "deepestRigger"],
   [".catch-flatline-weight-oz", "flatlineWeightOz"],
@@ -352,6 +356,15 @@ function updateTripDraftFromControl(control) {
   if (updateProbeProfile(control)) return true;
   const bindingRow = control.closest(".person-row, .gear-used-row, .catch-row");
   if (bindingRow) setRowAttributes(bindingRow);
+  const customFieldId = control.dataset.customField;
+  if (customFieldId) {
+    const field = state.settings.customFields?.[customFieldId];
+    const record = bindingRow ? draftRecordForRow(bindingRow) : ui.tripDraft;
+    if (record && field && !field.archived) {
+      record.customFieldValues = editCustomFieldValue(record, customFieldId, field.label, control.value);
+    }
+    return true;
+  }
   const experimentId = control.getAttribute("data-setup-experiment");
   if (experimentId && bindingRow?.classList.contains("gear-used-row")) {
     const line = findDraftRecord("gearUsed", rowId(bindingRow));
@@ -407,6 +420,28 @@ export function handleTripDraftControlEvent(event) {
   if (!control?.closest?.("#tripDialog")) return;
   if (event.type !== "change" && control.matches("[data-trip-experiment], [data-setup-experiment]")) return;
   updateTripDraftFromControl(control);
+  const setupRow = control.closest(".gear-used-row");
+  if (setupRow && setupRow.dataset.gearId) {
+    const rowId = setupRow.dataset.gearId;
+    if (control.matches(".trip-gear-duration-hours")) {
+      const durationHours = control.value;
+      const clearExactTimes = durationHours.trim() !== "";
+      if (clearExactTimes) {
+        setupRow.querySelector(".trip-gear-start-time").value = "";
+        setupRow.querySelector(".trip-gear-end-time").value = "";
+      }
+      updateTripRow("gearUsed", rowId, {
+        durationHours,
+        lureMinutes: "",
+        flasherMinutes: "",
+        ...(clearExactTimes ? { startTime: "", endTime: "" } : {})
+      });
+    } else if (control.matches(".trip-gear-start-time, .trip-gear-end-time")) {
+      const durationField = setupRow.querySelector(".trip-gear-duration-hours");
+      if (durationField) durationField.value = "";
+      updateTripRow("gearUsed", rowId, { durationHours: "", lureMinutes: "", flasherMinutes: "" });
+    }
+  }
   ui.tripFormUserChanged = true;
 }
 
@@ -416,7 +451,7 @@ const gearBindingsById = new Map([
   ["lureSpoonSize", "spoonSize"], ["lureBeadSize", "beadSize"], ["lureBeadMaterial", "beadMaterial"], ["lureBeadFinish", "beadFinish"], ["lureMeatRigType", "meatRigType"], ["lureSoftPlasticType", "softPlasticType"],
   ["lureRoeBagStyle", "roeBagStyle"], ["lureRoeBagSize", "roeBagSize"],
   ["flyCategory", "flyCategory"], ["flyPattern", "flyPattern"], ["flyHookSize", "flyHookSize"], ["lureBrand", "brand"],
-  ["lureModel", "model"], ["lureColor", "color"], ["lureWeight", "weight"], ["lureQuantityAvailable", "quantityAvailable"],
+  ["lureModel", "model"], ["lureColor", "color"], ["lureWeight", "weight"],
   ["lureGlow", "glow"], ["lureNotes", "notes"],
   ["flasherName", "name"], ["flasherType", "type"], ["flasherBrand", "brand"], ["flasherModel", "model"],
   ["flasherColor", "color"], ["flasherGlow", "glow"], ["flasherNotes", "notes"],

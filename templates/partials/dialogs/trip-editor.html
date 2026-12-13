@@ -109,26 +109,27 @@
             </fieldset>
             <div class="trip-basics-water-fields">
               <div class="trip-temperature-depth">
-                <label>
+                <label data-logbook-input="trip.waterTemp">
                   <span data-unit-label="waterTemperature" data-unit-label-text="Water temperature" data-i18n="Water temperature">Water temperature</span>
                   <input id="waterTemp" type="text" placeholder="54 F" />
                 </label>
-                <label class="thermocline-depth-field">
+                <label class="thermocline-depth-field" data-logbook-input="trip.thermoclineDepth">
                   <span data-unit-label="depth" data-unit-label-text="Thermocline depth" data-i18n="Thermocline depth">Thermocline depth</span>
                   <input id="tripThermoclineDepth" type="text" inputmode="decimal" />
                 </label>
               </div>
-              <label>
+              <label data-logbook-input="trip.waterClarity">
                 <span data-i18n="Water clarity">Water clarity</span>
                 <select id="waterClarity"></select>
               </label>
               <label class="fly-trip-field hidden"><span data-i18n="Hatch / food activity">Hatch / food activity</span><input id="flyHatch" type="text" placeholder="BWO hatch, sparse" data-i18n-placeholder="Hatch example" /></label>
               <label class="hidden"><span data-i18n="Water level">Water level</span><select id="waterLevel"></select></label>
-              <label class="fow-range-field">
+              <label class="fow-range-field" data-logbook-input="trip.structure">
                 <span data-unit-label="depth" data-unit-label-text="FOW range" data-i18n="FOW range">FOW range</span>
                 <input id="structure" type="text" placeholder="40-60 FOW" />
               </label>
             </div>
+            <div class="logbook-custom-inputs" data-custom-fields="trip" hidden></div>
             <fieldset class="intent-control">
               <legend data-i18n="Trip intent">Trip intent</legend>
               <label>
@@ -177,7 +178,7 @@
               <div class="weather-data-row"><span data-i18n="Cloud Cover">Cloud Cover</span><b id="weatherSummaryCloudCover">-</b></div>
               <div class="weather-data-row"><span data-i18n="Precipitation">Precipitation</span><b id="weatherSummaryPrecipitation">-</b></div>
               <div class="weather-data-row"><span data-i18n="Pressure">Pressure</span><b id="weatherSummaryPressure">-</b></div>
-              <label class="weather-data-row weather-control-row">
+              <label class="weather-data-row weather-control-row" data-logbook-input="trip.waveHeight">
                 <span data-unit-label="waveHeight" data-unit-label-text="Wave height">Wave Height</span>
                 <input id="waveHeight" type="text" placeholder="Not available" data-i18n-placeholder="Not available" />
               </label>
@@ -276,7 +277,7 @@
             </div>
             <div class="section-actions">
               <button class="button secondary" id="autofillQueueCatchesButton" type="button" data-i18n="Autofill from Queue">Autofill from Queue</button>
-              <button class="button secondary" id="addCatchButton" type="button" data-i18n="Add Catch">Add Catch</button>
+              <button class="button primary" id="addCatchButton" type="button" data-i18n="Add Catch">Add Catch</button>
             </div>
           </div>
           <p id="catchQueueAutofillStatus" role="status" aria-live="polite"></p>
@@ -288,7 +289,7 @@
             <div>
               <h3 data-i18n="Missed Fish">Missed Fish</h3>
             </div>
-            <button class="button secondary" id="addLostFishButton" type="button" data-i18n="Add Missed Fish">Add Missed Fish</button>
+            <button class="button primary" id="addLostFishButton" type="button" data-i18n="Add Missed Fish">Add Missed Fish</button>
           </div>
           <div id="lostFishRows" class="catch-rows"></div>
         </section>
@@ -311,7 +312,7 @@
               </button>
             </div>
           </div>
-          <label class="wide-label">
+          <label class="wide-label" data-logbook-input="trip.notes">
             <span data-i18n="Trip notes">Trip notes</span>
             <textarea id="tripNotes" rows="4" placeholder="Pattern, timing, fishing notes, what you would change next time" data-i18n-placeholder="Pattern, timing, fishing notes, what you would change next time"></textarea>
           </label>
@@ -320,12 +321,12 @@
         </div>
 
         <div class="dialog-actions trip-save-bar" id="tripSaveBar" aria-live="polite">
-          <button class="button danger" id="deleteTripButton" type="button" data-i18n="Delete">Delete</button>
           <div>
             <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
             <button class="button secondary" type="button" data-trip-draft-save data-i18n="Save Draft">Save Draft</button>
             <button class="button primary" type="submit" data-trip-save data-i18n="Save Changes">Save Changes</button>
           </div>
+          <button class="button danger" id="deleteTripButton" type="button" data-i18n="Delete">Delete</button>
         </div>
       </form>
     </dialog>
@@ -349,7 +350,8 @@
           <div class="trip-validation-list" id="tripValidationList"></div>
         </div>
         <div class="trip-validation-actions">
-          <button class="button primary" type="submit" data-i18n="Back to trip">Back to trip</button>
+          <button class="button secondary" type="submit" data-i18n="Back to trip">Back to trip</button>
+          <button class="button primary" type="submit" value="save-anyway" data-i18n="Save anyway" hidden>Save anyway</button>
         </div>
       </form>
     </dialog>

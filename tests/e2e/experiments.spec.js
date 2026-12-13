@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { finishTripSave, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 test("compares experimental deployments and links back to the source trip", async ({ page }) => {
   const errors = [];
@@ -77,9 +77,8 @@ test("compares experimental deployments and links back to the source trip", asyn
   const speedSetup = rod.locator(".experiment-assignment-list fieldset").filter({ hasText: "Trolling speed" });
   await bladeSetup.getByLabel("Variant").selectOption({ label: "Gold" });
   await speedSetup.getByLabel("Variant").selectOption({ label: "Slow" });
-  page.on("dialog", dialog => dialog.accept());
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   const savedTrip = (await readLogbook(page)).trips[0];
   expect(savedTrip.experimentIds).toEqual([experiment.id, tripCreatedExperiment.id]);
   expect(savedTrip.gearUsed[0].experimentAssignments).toEqual([

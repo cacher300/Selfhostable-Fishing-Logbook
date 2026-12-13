@@ -1,3 +1,4 @@
+import { customFieldRows, riggingLabel } from "./logbook-customization.js";
 import { beadRigDetails } from "./bead-rig.js";
 import { catchGender, catchGenderLabels } from "./catch-gender.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
@@ -13,6 +14,7 @@ import { barometricTrendLabel, hourlyWindText, timeText, weatherValue, weatherVa
 import { fishCount } from "./dashboard.js";
 import { flasherName, gearPhotos, lureName, rodName } from "./gear-core.js";
 import { isTrollingTripRecord, resolveTripLineRecord, setupLineSideLabel } from "./trolling-spread.js";
+import { jigheadColor } from "./stats-dimensions.js";
 import { reportDepthDown, reportDepthValue, reportPersonName } from "./trip-report.js";
 import { reportPersonLink } from "./person-card.js";
 import { presentationLabel } from "./stats.js";
@@ -267,6 +269,10 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
   const formatWeightDetail = (value) => {
     return displayStoredMeasurement(value, "fishWeight");
   };
+  const headColor = jigheadColor({
+    rigging: record.rigging || record.setupLine?.rigging,
+    jigheadColor: record.jigheadColor ?? jigheadColor(record.setupLine)
+  });
   const rows = [
     { key: "angler", group: "overview", label: "Angler", value: reportPersonLink(trip, catchItem.personId || record.setupLine?.personId, reportPersonName(trip, catchItem.personId || record.setupLine?.personId)) },
     { key: "length", group: "overview", label: "Length", value: displayStoredMeasurement(record.length, "fishLength") },
@@ -280,8 +286,9 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
     { key: "lure", group: "tackle", label: "Lure", value: displayTitleText(lureName(record.lureId)), kind: "lure", lureId: record.lureId },
     ...beadRigDetails(record, lureName).map(([label, value], index) => ({ key: `bead-${index}`, group: "tackle", label: translate(label), value })),
     ...(isFloatFishing(trip.method) ? floatRigDetails(record.setupLine?.floatRig).map(([label, value], index) => ({ key: `float-${index}`, group: "tackle", label: translate(label), value })) : []),
-    { key: "rigging", group: "tackle", label: "Rigging", value: trollingTrip ? "" : translate(record.rigging || "") },
-    { key: "riggingDetails", group: "tackle", label: "Rig details", value: trollingTrip ? "" : record.riggingDetails },
+    { key: "rigging", group: "tackle", label: "Rigging", value: translate(riggingLabel(state.settings, record.rigging || record.setupLine?.rigging || "")) },
+    { key: "riggingDetails", group: "tackle", label: "Rig details", value: record.riggingDetails || record.setupLine?.riggingDetails },
+    { key: "jigheadColor", group: "tackle", label: "Jighead color", value: trollingTrip ? "" : headColor },
     { key: "flasher", group: "tackle", label: "Flasher", value: displayTitleText(flasherName(record.flasherId)), kind: "flasher", lureId: record.flasherId },
     { key: "presentation", group: "presentation", label: "Presentation", value: translate(displayTitleText(record.presentation ? presentationLabel(record.presentation) : record.flyPresentation)) },
     { key: "side", group: "presentation", label: "Side", value: translate(setupLineSideLabel(record.side)) },
@@ -301,6 +308,7 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
     { key: "shaker", group: "overview", label: "Shaker", value: trollingTrip ? translate(record.shaker ? "Yes" : "No") : "" },
     { key: "deepestRigger", group: "presentation", label: "Deepest rigger", value: trollingTrip ? translate(record.deepestRigger ? "Yes" : "No") : "" },
     ...conditionRows,
+    ...customFieldRows(state.settings, catchItem).map(([label, value]) => ({ group: "overview", label, value })),
     { key: "notes", group: "notes", label: "Notes", value: displaySentenceText(catchItem.notes), kind: "notes", wide: true }
   ].filter(({ value }) => value !== null && value !== undefined && value !== "");
   const visibleGroups = CATCH_DETAIL_GROUPS.map((group) => ({

@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { fillDate, freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
+const { finishTripSave, fillDate, freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
 
 test("Niagara clarity and temperature autofill together and preserve manual values", async ({ page }) => {
   const document = await freshLogbook(page, { locations: [
@@ -55,8 +55,7 @@ test("Niagara temperature can be saved in Celsius without an available clarity r
   await expect(page.locator("#waterClarity")).toHaveValue("");
   await page.locator("#method").selectOption("Drifting");
   await page.locator("#targetSpecies").selectOption("Rainbow Trout");
-  page.on("dialog", dialog => dialog.accept());
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
   expect((await readLogbook(page)).trips[0]).toMatchObject({ waterTemp: "0", waterClarity: "" });
 });

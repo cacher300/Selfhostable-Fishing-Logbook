@@ -76,7 +76,7 @@ export function sharedTripCandidateLabel(candidate) {
 
 export function sharedTripImportDuplicateHtml(candidates) {
   if (!candidates.length) {
-    return html`<div class="shared-trip-no-candidate">${translate("No likely overlap was found. This trip will be added to your logbook.")}</div>`;
+    return html`<div class="shared-trip-no-candidate">${translate("The shared trip will be added as a separate trip.")}</div>`;
   }
   const first = candidates[0];
   return html`
@@ -97,9 +97,12 @@ export function sharedTripImportDuplicateHtml(candidates) {
 
 export function renderSharedTripImportPreview(preview) {
   sharedTripImportPreviewData = preview;
+  const candidates = preview.candidates || [];
+  const heading = candidates.length ? "Possible overlapping trip" : "No likely overlapping trip found";
+  if (els.sharedTripImportDuplicateHeading) els.sharedTripImportDuplicateHeading.textContent = translate(heading);
   setHtml(document.querySelector("#sharedTripImportSummary"), sharedTripImportSummaryHtml(preview.trip || {}));
   setHtml(els.sharedTripImportPeople, sharedTripImportPeopleHtml(preview.people || []));
-  setHtml(els.sharedTripImportDuplicate, sharedTripImportDuplicateHtml(preview.candidates || []));
+  setHtml(els.sharedTripImportDuplicate, sharedTripImportDuplicateHtml(candidates));
   els.sharedTripImportPreview.hidden = false;
   els.sharedTripImportConfirmButton.disabled = false;
 }
@@ -111,6 +114,7 @@ export function resetSharedTripImportDialog() {
   if (els.sharedTripImportPreview) els.sharedTripImportPreview.hidden = true;
   if (els.sharedTripImportPeople) setHtml(els.sharedTripImportPeople, html``);
   if (els.sharedTripImportDuplicate) setHtml(els.sharedTripImportDuplicate, html``);
+  if (els.sharedTripImportDuplicateHeading) els.sharedTripImportDuplicateHeading.textContent = translate("Possible overlapping trip");
   if (els.sharedTripImportConfirmButton) els.sharedTripImportConfirmButton.disabled = true;
   sharedTripImportStatus("");
 }

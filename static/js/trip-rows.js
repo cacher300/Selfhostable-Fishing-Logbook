@@ -1,9 +1,9 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { renderFishExperiments, renderSetupExperiments } from "./experiment-trip.js";
-import { createId, defaultTimeValue } from "./app-defaults.js";
+import { createId } from "./app-defaults.js";
 import { catchGender } from "./catch-gender.js";
 import { state, ui } from "./app-state.js";
-import { automaticSpotId, choiceLabel, optionChoices, optionLabels, spotName, trollingSpreadById } from "./app-normalization.js";
+import { automaticSpotId, choiceLabel, findLocationByIdOrName, isRunningTrip, optionChoices, optionLabels, spotName, trollingSpreadById } from "./app-normalization.js";
 import { automaticDriftId, driftName } from "./drifts.js";
 import { formatDisplayTime } from "./app-units.js";
 import { els } from "./app-elements.js";
@@ -17,16 +17,31 @@ import { comboName, lureName, rodName } from "./gear-core.js";
 import { populateComboSelect, populateFlasherSelect, populateLureSelect, renderFlasherPreview, renderLurePreview, tripRodIsAvailable } from "./gear-pickers.js";
 import { defaultSetupLineSide, renderLiveTrollingSpread, setupLineAutoLabel, setupLineSideLabel } from "./trolling-spread.js";
 import { isTrollingTrip, populateStructureSelect, updateCheaterDepth, updateLeadcoreEstimatedDepth, updatePresentationFields, updateTrollingVisibility } from "./form-utils.js";
-import { applyTripDraftBindings, findDraftRecord, insertTripRow, replaceDraftRecord, replaceTripRows, updateTripRow } from "./draft-binding.js";
+import { applyTripDraftBindings, draftRecordForRow, findDraftRecord, insertTripRow, replaceDraftRecord, replaceTripRows, updateTripRow } from "./draft-binding.js";
 import { catchCurrentDisplayValues, isGreatLakesFishingTrip, loadSavedFishingConditions } from "./trip-fishing-conditions.js";
 
 import { mountBeadRigEditor, refreshBeadRigEditor } from "./bead-rig-editor.js";
 import { BEAD_RIG_FIELDS, beadRigPatch } from "./bead-rig.js";
 import { renderFloatRigFields } from "./float-rig.js";
 import { leaderStrengthInput, leaderStrengthLabel } from "./leader-strength.js";
+import { isJigheadRigging } from "./trip-draft.js";
+import { jigheadColor } from "./stats-dimensions.js";
 import { translate } from "./language.js";
+import { sortRiggingOptions } from "./option-ordering.js";
+import { riggingLabel, riggingNames, riggingVisible } from "./logbook-customization.js";
+import { renderLogbookFieldInputs } from "./logbook-field-inputs.js";
 
 const catchFishingRequestIds = new WeakMap();
+const DRIFTING_BEAD_RIGGING = "3 way";
+
+export function populateRiggingSelect(select, selectedValue = select?.value || "") {
+  if (!select) return;
+  const names = sortRiggingOptions(riggingNames(state)).filter(value => riggingVisible(state.settings, value));
+  if (selectedValue && !names.includes(selectedValue)) names.push(selectedValue);
+  const choices = names.map(value => ({ value, label: riggingLabel(state.settings, value) }));
+  populateChoiceSelect(select, choices, "Select rigging", selectedValue);
+  select.value = selectedValue;
+}
 
 export function addCatchRow(catchItem = {}) {
   return addFishRow(catchItem, {
@@ -46,12 +61,34 @@ export function expandAndRevealTripRow(row) {
   row.querySelector("[data-toggle-row]")?.setAttribute("aria-expanded", "true");
   requestAnimationFrame(() => {
     row.scrollIntoView({ behavior: "smooth", block: "center" });
-    row.querySelector("input:not([type=hidden]), select")?.focus({ preventScroll: true });
+    const fields = row.querySelectorAll("input:not([type=hidden]), select");
+    [...fields].find(field => !field.disabled && field.getClientRects().length)?.focus({ preventScroll: true });
   });
 }
 
 export function defaultFishTime(catchItem = {}) {
-  return catchItem.timeUnknown ? "" : (catchItem.time ?? (ui.tripDraft?.launchTime || getValue("launchTime") || defaultTimeValue));
+  return catchItem.timeUnknown ? "" : catchItem.time || "";
+}
+
+export function applyDriftingBeadRiggingDefault(row) {
+  if (String(ui.tripDraft?.method || "").trim().toLowerCase() !== "drifting" || !row) return false;
+  if (!riggingVisible(state.settings, DRIFTING_BEAD_RIGGING)) return false;
+  const record = draftRecordForRow(row);
+  const lureId = record?.lureId || "";
+  const lure = state.lures.find((item) => String(item.id) === String(lureId));
+  if (!record || String(lure?.type || "").trim().toLowerCase() !== "bead" || String(record.rigging || "").trim()) return false;
+
+  const select = row.querySelector(".catch-rigging, .trip-gear-rigging");
+  populateRiggingSelect(select, DRIFTING_BEAD_RIGGING);
+  if (select) select.value = DRIFTING_BEAD_RIGGING;
+  const collection = row.getAttribute("data-draft-collection")
+    || (row.classList.contains("gear-used-row") ? "gearUsed" : row.classList.contains("lost-fish-row") ? "lostFish" : "catches");
+  updateTripRow(collection, record.id || row.dataset.gearId || row.dataset.catchId || row.dataset.rowId, { rigging: DRIFTING_BEAD_RIGGING });
+  return true;
+}
+
+export function applyDriftingBeadRiggingDefaults(rows = document.querySelectorAll(".catch-row, .gear-used-row")) {
+  return [...rows].reduce((count, row) => count + Number(applyDriftingBeadRiggingDefault(row)), 0);
 }
 
 export function refreshCatchFishingConditions(row, tripOverride = null) {
@@ -165,7 +202,6 @@ export function updateUnknownTimeField(row) {
   const timeInput = row.querySelector(".catch-time");
   if (!timeInput) return;
   if (unknown) timeInput.value = "";
-  timeInput.disabled = Boolean(unknown);
   if (unknown) {
     updateTripRow(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset.catchId, { time: "" });
   }
@@ -199,6 +235,7 @@ export function clearUnknownCatchDetails(row) {
     ".catch-lure",
     ".catch-rigging",
     ".catch-rigging-details",
+    ".jighead-color",
     ".catch-retrieve",
     ".catch-presentation",
     ".catch-direction",
@@ -243,6 +280,7 @@ export function clearUnknownCatchDetails(row) {
     lureId: "",
     rigging: "",
     riggingDetails: "",
+    jigheadColor: "",
     retrieve: "",
     presentation: "",
     direction: "",
@@ -288,10 +326,12 @@ export function updateCatchDetailsUnknown(row, { clear = false } = {}) {
 }
 
 export function defaultSetupStartTime(gearItem = {}) {
+  if (String(gearItem.durationHours ?? "").trim() && !gearItem.startTime && !gearItem.endTime) return "";
   return gearItem.startTime ?? (ui.tripDraft?.linesSetTime || ui.tripDraft?.launchTime || "");
 }
 
 export function defaultSetupEndTime(gearItem = {}) {
+  if (String(gearItem.durationHours ?? "").trim() && !gearItem.startTime && !gearItem.endTime) return "";
   return gearItem.endTime ?? (ui.tripDraft?.linesPulledTime || "");
 }
 
@@ -299,24 +339,20 @@ export function syncTripTimesToBlankRows() {
   const startTime = ui.tripDraft?.launchTime || getValue("launchTime");
   const endTime = ui.tripDraft?.linesPulledTime || getValue("linesPulledTime");
   if (startTime) {
-    document.querySelectorAll("#catchRows .catch-time, #lostFishRows .catch-time, #tripGearRows .trip-gear-start-time").forEach((field) => {
-      const row = field.closest(".catch-row, .gear-used-row");
-      const record = row?.classList.contains("gear-used-row") ? gearRecordForRow(row) : fishRecordForRow(row);
-      if (record.timeUnknown) return;
-      const current = row?.classList.contains("gear-used-row") ? record.startTime : record.time;
-      if (!current) {
-        field.value = startTime;
-        const id = row?.dataset.catchId || row?.dataset.gearId || "";
-        const collection = row?.classList.contains("gear-used-row") ? "gearUsed" : row?.classList.contains("lost-fish-row") ? "lostFish" : "catches";
-        updateTripRow(collection, id, { [row?.classList.contains("gear-used-row") ? "startTime" : "time"]: startTime });
-        flashAutoFilledField(field);
-      }
+    document.querySelectorAll("#tripGearRows .trip-gear-start-time").forEach((field) => {
+      const row = field.closest(".gear-used-row");
+      const record = gearRecordForRow(row);
+      if (record.startTime || String(record.durationHours ?? "").trim()) return;
+      field.value = startTime;
+      updateTripRow("gearUsed", row.dataset.gearId, { startTime });
+      flashAutoFilledField(field);
     });
   }
   if (endTime) {
     document.querySelectorAll("#tripGearRows .trip-gear-end-time").forEach((field) => {
       const row = field.closest(".gear-used-row");
-      if (!gearRecordForRow(row).endTime) {
+      const record = gearRecordForRow(row);
+      if (!record.endTime && !String(record.durationHours ?? "").trim()) {
         field.value = endTime;
         updateTripRow("gearUsed", row?.dataset.gearId, { endTime });
         flashAutoFilledField(field);
@@ -445,7 +481,7 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
   populateOptionSelect(node.querySelector(".catch-species"), catchSpeciesOptions(), "Select species");
   populateOptionSelect(node.querySelector(".catch-possible-species"), catchSpeciesOptions(), "Select possible species");
   populateStructureSelect(node.querySelector(".catch-structure"), draftRecord.structureType || "");
-  populateOptionSelect(node.querySelector(".catch-rigging"), state.riggings, "Select rigging");
+  populateRiggingSelect(node.querySelector(".catch-rigging"), draftRecord.rigging || "");
   populateChoiceSelect(node.querySelector(".catch-presentation"), optionChoices("trollingPresentations"), "Select method", draftRecord.presentation || "");
   populateOptionSelect(node.querySelector(".catch-direction"), optionLabels("trollingDirections"), "Select direction");
   node.querySelector(".catch-species").value = lost ? "" : (draftRecord.species || "");
@@ -475,8 +511,8 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
   node.querySelector(".catch-ball-temp").value = draftRecord.ballTemp || "";
   node.querySelector(".catch-shaker").checked = Boolean(draftRecord.shaker);
   node.querySelector(".catch-retrieve").value = draftRecord.retrieve || "";
-  node.querySelector(".catch-rigging").value = draftRecord.rigging || "";
   node.querySelector(".catch-rigging-details").value = draftRecord.riggingDetails || "";
+  node.querySelector(".jighead-color").value = draftRecord.jigheadColor ?? "";
   populateOptionSelect(node.querySelector(".catch-fly-presentation"), optionLabels("flyPresentations"), "Select presentation");
   node.querySelector(".catch-fly-presentation").value = draftRecord.flyPresentation || "";
   node.querySelector(".catch-ball-depth").value = draftRecord.ballDepth || "";
@@ -506,6 +542,7 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
   updatePresentationFields(node);
 
   mountBeadRigEditor(node);
+  renderLogbookFieldInputs(node, "fish", draftRecord);
   container.append(node);
   applyTripDraftBindings(node);
   syncUnitLabels(node);
@@ -521,10 +558,14 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
 }
 
 export function duplicateCatchRow(sourceRow) {
-  if (!sourceRow || sourceRow.classList.contains("lost-fish-row")) return null;
+  if (!sourceRow) return null;
 
+  const lost = sourceRow.classList.contains("lost-fish-row");
+  const collection = lost ? "lostFish" : "catches";
+  const container = lost ? els.lostFishRows : els.catchRows;
   const sourceId = sourceRow.dataset.catchId || sourceRow.dataset.rowId || "";
-  const source = findDraftRecord("catches", sourceId) || {};
+  const source = findDraftRecord(collection, sourceId);
+  if (!source) return null;
   const sourceCoordinates = fishCoordinatesFromRow(sourceRow);
   const sourceManualCoordinates = manualCoordinatesFromRow(sourceRow);
   const record = structuredClone(source);
@@ -540,12 +581,11 @@ export function duplicateCatchRow(sourceRow) {
     record.manualLatitude = sourceCoordinates.latitude;
     record.manualLongitude = sourceCoordinates.longitude;
   }
-  const sourceIndex = [...els.catchRows.querySelectorAll(".catch-row")].indexOf(sourceRow);
-  insertTripRow("catches", record, sourceIndex + 1);
-  const duplicate = addFishRow(record, { container: els.catchRows, lost: false });
+  const sourceIndex = [...container.querySelectorAll(".catch-row")].indexOf(sourceRow);
+  insertTripRow(collection, record, sourceIndex + 1);
+  const duplicate = addFishRow(record, { container, lost });
   sourceRow.after(duplicate);
-  duplicate.classList.add("collapsed");
-  duplicate.querySelector("[data-toggle-row]")?.setAttribute("aria-expanded", "false");
+  updateAllRowSummaries();
   return duplicate;
 }
 
@@ -563,6 +603,7 @@ export function addTripGearRow(gearItem = {}) {
   renderSetupExperiments(node, draftRecord);
   node.querySelector(".trip-gear-start-time").value = draftRecord.startTime;
   node.querySelector(".trip-gear-end-time").value = draftRecord.endTime;
+  node.querySelector(".trip-gear-duration-hours").value = draftRecord.durationHours ?? "";
   node.querySelector(".trip-gear-change-note").value = draftRecord.changeNote || "";
   const side = draftRecord.side || "";
   populateChoiceSelect(node.querySelector(".trip-gear-side"), optionChoices("setupLineSides"), "Select side", side);
@@ -577,9 +618,9 @@ export function addTripGearRow(gearItem = {}) {
   node.querySelector(".trip-gear-dipsey-diver-color").value = draftRecord.dipseyDiverColor || "";
   node.querySelector(".trip-gear-attached-weight").value = draftRecord.attachedWeightOz || "";
   populateLureSelect(node.querySelector(".trip-gear-lure"), draftRecord.lureId || "");
-  populateOptionSelect(node.querySelector(".trip-gear-rigging"), state.riggings, "Select rigging");
-  node.querySelector(".trip-gear-rigging").value = draftRecord.rigging || "";
+  populateRiggingSelect(node.querySelector(".trip-gear-rigging"), draftRecord.rigging || "");
   node.querySelector(".trip-gear-rigging-details").value = draftRecord.riggingDetails || "";
+  node.querySelector(".jighead-color").value = draftRecord.jigheadColor ?? "";
   node.querySelector(".trip-gear-leader").value = draftRecord.leader || "";
   node.querySelector(".trip-gear-leader-strength").value = draftRecord.leaderStrengthLb || "";
   node.querySelector(".trip-gear-tippet").value = draftRecord.tippet || "";
@@ -591,6 +632,7 @@ export function addTripGearRow(gearItem = {}) {
   updatePresentationFields(node);
 
   mountBeadRigEditor(node);
+  renderLogbookFieldInputs(node, "setup", draftRecord);
   els.tripGearRows.append(node);
   applyTripDraftBindings(node);
   syncUnitLabels(node);
@@ -623,19 +665,26 @@ export function applyStartupTrollingSpread() {
 }
 
 export function previousTrollingTripForTargetSpecies() {
-  const targetSpecies = getValue("targetSpecies").trim();
-  const tripDate = getValue("tripDate");
-  if (!targetSpecies) return null;
+  const current = ui.tripDraft || {};
+  const targetSpecies = String(current.targetSpecies || getValue("targetSpecies") || "").trim();
+  const method = String(current.method || getValue("method") || "").trim().toLocaleLowerCase();
+  if (!targetSpecies || method !== "trolling") return null;
   return state.trips
     .filter((trip) => (
       trip.id !== ui.activeTripId
-      && String(trip.method || "").toLowerCase() === "trolling"
-      && String(trip.targetSpecies || "").trim() === targetSpecies
+      && !trip.isDraft
+      && !isRunningTrip(trip)
+      && String(trip.method || "").trim().toLocaleLowerCase() === method
+      && setupTargetSpeciesMatches(targetSpecies, trip.targetSpecies)
+      && sameTripWaterbody(current, trip)
       && Array.isArray(trip.gearUsed)
       && trip.gearUsed.length
-      && (!tripDate || !trip.date || String(trip.date) < tripDate)
+      && previousTripIsEarlier(trip, current)
     ))
-    .sort((first, second) => String(second.date || "").localeCompare(String(first.date || "")))[0] || null;
+    .sort((first, second) => (
+      String(second.date || "").localeCompare(String(first.date || ""))
+      || String(second.launchTime || "").localeCompare(String(first.launchTime || ""))
+    ))[0] || null;
 }
 
 export function syncLastTrollingSpreadImportButton() {
@@ -645,7 +694,7 @@ export function syncLastTrollingSpreadImportButton() {
   button.disabled = !sourceTrip;
   button.title = sourceTrip
     ? `Import the spread from ${formatDate(sourceTrip.date)}`
-    : "Choose a target species with a previous trolling trip to import its spread.";
+    : "Choose a waterbody, method, and target species with a matching earlier trip to import its spread.";
 }
 
 export function lastTripSpreadGearItem(gearItem) {
@@ -672,7 +721,7 @@ export function hasPopulatedTripSetup(trip = ui.tripDraft) {
   const linked = new Set([...(trip?.catches || []), ...(trip?.lostFish || [])].map(fish =>
     String(fish.setupLineId || fish.setupLineValue || fish.rodSelect || "").split("::")[0]));
   const tackleFields = [
-    "lureId", "flasherId", "changeNote", "rigging", "riggingDetails", "leader", "tippet", "leaderStrengthLb",
+    "lureId", "flasherId", "changeNote", "rigging", "riggingDetails", "jigheadColor", "leader", "tippet", "leaderStrengthLb",
     "distanceBehind", "dipseyDiverColor", "attachedWeightOz", "cheaterLureId", ...BEAD_RIG_FIELDS
   ];
   const populated = (value) => String(value ?? "").trim() !== "";
@@ -681,7 +730,7 @@ export function hasPopulatedTripSetup(trip = ui.tripDraft) {
     (line.startTime && line.startTime !== (trip.linesSetTime || trip.launchTime)) ||
     (line.endTime && line.endTime !== trip.linesPulledTime) ||
     line.hasLeadcore || line.hasCheater || line.experimentAssignments?.length ||
-    Object.values(line.floatRig || {}).some(populated) ||
+    Object.values(line.floatRig || {}).some(populated) || Object.keys(line.customFieldValues || {}).length ||
     tackleFields.some(key => populated(line[key])));
 }
 
@@ -711,6 +760,15 @@ function setupTargetSpeciesMatches(current, previous) {
   return Boolean(first && second && first === second);
 }
 
+function sameTripWaterbody(current, previous) {
+  const currentLocationId = String(current?.locationId || "").trim().toLocaleLowerCase();
+  const previousLocationId = String(previous?.locationId || "").trim().toLocaleLowerCase();
+  if (currentLocationId && previousLocationId) return currentLocationId === previousLocationId;
+  const currentLocation = String(findLocationByIdOrName(current?.locationId, current?.location)?.name || current?.location || "").trim().toLocaleLowerCase();
+  const previousLocation = String(findLocationByIdOrName(previous?.locationId, previous?.location)?.name || previous?.location || "").trim().toLocaleLowerCase();
+  return Boolean(currentLocation && previousLocation && currentLocation === previousLocation);
+}
+
 function previousTripIsEarlier(previous, current) {
   const previousDate = String(previous.date || "");
   const currentDate = String(current.date || "");
@@ -730,10 +788,10 @@ export function previousTripForRodSetup() {
   return (Array.isArray(state.trips) ? state.trips : [])
     .filter((previous) => {
       const previousMethod = String(previous.method || "").trim().toLocaleLowerCase();
-      if ((ui.activeTripId && previous.id === ui.activeTripId) || previousMethod !== method || previousMethod === "trolling") return false;
+      if ((ui.activeTripId && previous.id === ui.activeTripId) || previous.isDraft || isRunningTrip(previous) || previousMethod !== method || previousMethod === "trolling") return false;
       if (!Array.isArray(previous.gearUsed) || !previous.gearUsed.length) return false;
       if (!previousTripIsEarlier(previous, trip)) return false;
-      return setupTargetSpeciesMatches(targetSpecies, previous.targetSpecies);
+      return setupTargetSpeciesMatches(targetSpecies, previous.targetSpecies) && sameTripWaterbody(trip, previous);
     })
     .sort((first, second) => (
       String(second.date || "").localeCompare(String(first.date || ""))
@@ -745,15 +803,15 @@ export function syncLastTripSetupImportButton() {
   const button = els.importLastTripSetupButton;
   if (!button) return;
   const sourceTrip = previousTripForRodSetup();
-  button.disabled = false;
+  button.disabled = !sourceTrip;
   button.title = sourceTrip
     ? `Import rods from the ${sourceTrip.method} trip for ${sourceTrip.targetSpecies} on ${formatDate(sourceTrip.date)}`
-    : "Import rods from the latest earlier trip with the same method and target species.";
+    : "Import rods from the latest earlier trip at this waterbody with the same method and target species.";
 }
 
 function lastTripRodSetupItem(gearItem = {}) {
   const imported = { ...gearItem };
-  ["id", "startTime", "endTime", "changeNote", "notes", "side", "lineLabel", "presentation", "hasCheater", "hasLeadcore", "distanceBehind", "dipseyDiverColor", "attachedWeightOz", "cheaterLureId", "flasherId"]
+  ["id", "startTime", "endTime", "durationHours", "changeNote", "notes", "side", "lineLabel", "presentation", "hasCheater", "hasLeadcore", "distanceBehind", "dipseyDiverColor", "attachedWeightOz", "cheaterLureId", "flasherId"]
     .forEach((key) => { delete imported[key]; });
   return imported;
 }
@@ -1056,27 +1114,37 @@ export function syncDirectCatchRodToLure(row) {
   }
   updateTripRow(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset?.catchId || row.dataset?.rowId, patch);
   syncCatchRiggingFromSetupLine(row, true);
+  applyDriftingBeadRiggingDefault(row);
   renderLurePreview(row);
   updateRowSummary(row);
 }
 
-export function syncCatchRiggingFromSetupLine(row, copyBeads = false) {
+export function syncCatchRiggingFromSetupLine(row, copySetup = false) {
   if (!row) return;
   const record = fishRecordForRow(row);
   const setup = findDraftRecord("gearUsed", record.setupLineId || record.rodSelect || "");
   if (!setup) return;
 
-  if (copyBeads === true) BEAD_RIG_FIELDS.forEach((key) => { delete record[key]; });
+  if (copySetup) BEAD_RIG_FIELDS.forEach((key) => { delete record[key]; });
   const rigging = row.querySelector(".catch-rigging");
   const riggingDetails = row.querySelector(".catch-rigging-details");
-  const riggingValue = setup.rigging || "";
-  const riggingDetailsValue = setup.riggingDetails || "";
+  const color = row.querySelector(".jighead-color");
+  const keepFishRigging = !copySetup && (record.jigheadColor !== undefined || isJigheadRigging(record.rigging));
+  const riggingSource = keepFishRigging ? record : setup;
+  const riggingValue = riggingSource.rigging || "";
+  const riggingDetailsValue = riggingSource.riggingDetails || "";
+  const colorValue = isJigheadRigging(riggingValue) ? jigheadColor(riggingSource) ?? jigheadColor(setup) : undefined;
+  if (rigging && ![...rigging.options].some(option => option.value === riggingValue)) {
+    populateRiggingSelect(rigging, riggingValue);
+  }
   if (rigging) rigging.value = riggingValue;
   if (riggingDetails) riggingDetails.value = riggingDetailsValue;
+  if (color) color.value = colorValue ?? "";
   updateTripRow(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset?.catchId || row.dataset?.rowId, {
     rigging: riggingValue,
     riggingDetails: riggingDetailsValue,
-    ...(copyBeads && (setup.beadCount || state.lures.find((item) => item.id === setup.lureId)?.type?.toLowerCase() === "bead") ? beadRigPatch({ beadCount: 1, ...setup }) : {})
+    ...(copySetup && (colorValue !== undefined || record.jigheadColor !== undefined) ? { jigheadColor: colorValue } : {}),
+    ...(copySetup && (setup.beadCount || state.lures.find((item) => item.id === setup.lureId)?.type?.toLowerCase() === "bead") ? beadRigPatch({ beadCount: 1, ...setup }) : {})
   });
   refreshBeadRigEditor(row, true);
 }
@@ -1114,7 +1182,7 @@ export function rowNumber(row, selector) {
 }
 
 export function fishRowLabel(row) {
-  if (row.classList.contains("lost-fish-row")) return `Lost Fish ${rowNumber(row, ".lost-fish-row")}`;
+  if (row.classList.contains("lost-fish-row")) return `${translate("Missed fish")} ${rowNumber(row, ".lost-fish-row")}`;
   return `Catch ${rowNumber(row, ".catch-row:not(.lost-fish-row)")}`;
 }
 
@@ -1168,6 +1236,7 @@ export function updateRowSummary(row) {
   const record = gearRecordForRow(row);
   const pieces = [
     setupLineLabel(record, rowNumber(row, ".gear-used-row") - 1),
+    Number(record.durationHours) > 0 ? `${record.durationHours} hr` : "",
     leaderStrengthLabel(leaderStrengthInput(record.leaderStrengthLb)),
     record.beadCount ? `${record.beadCount} beads` : ""
   ].filter(Boolean);

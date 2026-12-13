@@ -109,6 +109,14 @@ async function fillDate(page, selector, displayValue) {
   await page.locator(selector).blur();
 }
 
+async function finishTripSave(page) {
+  const editor = page.locator("#tripDialog");
+  const saveAnyway = page.locator("#tripValidationDialog").getByRole("button", { name: "Save anyway" });
+  await expect.poll(async () => await editor.isHidden() || await saveAnyway.isVisible()).toBe(true);
+  if (await saveAnyway.isVisible()) await saveAnyway.click();
+  await expect(editor).toBeHidden();
+}
+
 function failOnHtmlEscapedMarkup(page) {
   page.on("console", (message) => {
     if (message.type() === "error" && message.text().includes("html: markup-like string was escaped")) {
@@ -124,5 +132,6 @@ module.exports = {
   resetLogbook,
   seededLocation,
   stubExternalApis,
+  finishTripSave,
   fillDate
 };

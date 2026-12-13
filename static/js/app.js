@@ -7,7 +7,7 @@ import { applyStartupSavedSetup } from "./saved-setups.js";
 import { renderAll, restoreStatsFilters } from "./dashboard.js";
 import { renderExpeditions } from "./expeditions.js";
 import { populatePersonSelects, setPersonPhotoForRow } from "./trip-editor.js";
-import { applyStartupTrollingSpread, refreshTripRodChoices, updateAllRowSummaries, updateCatchDetailsUnknown } from "./trip-rows.js";
+import { applyDriftingBeadRiggingDefaults, applyStartupTrollingSpread, refreshTripRodChoices, updateAllRowSummaries, updateCatchDetailsUnknown } from "./trip-rows.js";
 import { renderGearLibrary } from "./gear-inventory.js";
 import { renderFishMap } from "./maps.js";
 import { renderAdvancedStats } from "./stats.js";
@@ -25,6 +25,7 @@ export function updateMethodVisibility({ applyStartupSpread = false } = {}) {
   if (applyStartupSpread) {
     if (isTrollingTrip()) applyStartupTrollingSpread();
     else applyStartupSavedSetup();
+    applyDriftingBeadRiggingDefaults();
   }
   refreshTripRodChoices();
   document.querySelectorAll(".catch-row.details-unknown").forEach(updateCatchDetailsUnknown);

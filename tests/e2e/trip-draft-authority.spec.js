@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const {
+const { finishTripSave,
   fillDate,
   freshLogbook,
   readLogbook,
@@ -45,9 +45,8 @@ async function fillBasics(page, {
 }
 
 async function saveTrip(page) {
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#tripDialog [data-trip-save]").first().click();
-  await expect(page.locator("#tripDialog")).toBeHidden();
+  await finishTripSave(page);
 }
 
 async function openSeededTrip(page, tripId) {
@@ -200,6 +199,67 @@ test.describe("trip draft is the editor authority", () => {
     expect(trip.catches[0].species).toBe("Perch");
   });
 
+  test("Jighead color saves on desktop setup, catch and missed-fish rows and appears in Stats", async ({ page }) => {
+    const fishTackle = { rodId: "rod", setupLineId: "line", lureId: "tube", rigging: "Texas", photos: [] };
+    await resetWith(page, {
+      rods: [{ id: "rod", name: "Spinning rod", type: "Spinning" }],
+      lures: [{ id: "tube", name: "Tube", type: "Soft Plastic" }],
+      trips: [{
+        id: "trip-jighead", title: "Jighead trip", date: "2026-09-15", method: "Jigging", targetSpecies: "Walleye",
+        location: "Lake Erie", locationId: "loc-lake-erie", launchTime: "06:00", linesPulledTime: "09:00", hours: 3, people: [],
+        gearUsed: [{ id: "line", startTime: "06:00", endTime: "09:00", rodId: "rod", lureId: "tube", rigging: "Texas" }],
+        catches: [{ id: "catch", species: "Walleye", time: "07:00", quantity: 2, ...fishTackle }],
+        lostFish: [{ id: "missed", possibleSpecies: "Walleye", time: "07:30", ...fishTackle }]
+      }]
+    });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto("/trips");
+    await openSeededTrip(page, "trip-jighead");
+    const setup = page.locator("#tripGearRows .gear-used-row");
+    const caught = page.locator("#catchRows .catch-row");
+    const missed = page.locator("#lostFishRows .catch-row");
+    for (const row of [setup, caught, missed]) await row.locator("[data-toggle-row]").click();
+    const setupColor = setup.getByLabel("Jighead color");
+    const caughtColor = caught.getByLabel("Jighead color");
+    const missedColor = missed.getByLabel("Jighead color");
+    await expect(setupColor).toBeHidden();
+    await setup.getByRole("combobox", { name: "Rigging", exact: true }).selectOption("Jighead", { timeout: 5000 });
+    await expect(setupColor).toBeVisible();
+    await setupColor.fill("Pearl");
+    await setupColor.press("Tab");
+    await expect(caughtColor).toHaveValue("Pearl");
+    await expect(missedColor).toHaveValue("Pearl");
+    await caughtColor.fill("Junebug");
+    await missedColor.fill("White");
+    await setupColor.fill("Pearl white");
+    await setupColor.press("Tab");
+    await expect(caughtColor).toHaveValue("Junebug");
+    await expect(missedColor).toHaveValue("White");
+    await saveTrip(page);
+
+    const [saved] = (await readLogbook(page)).trips;
+    expect(saved.gearUsed[0].jigheadColor).toBe("Pearl white");
+    expect(saved.catches[0].jigheadColor).toBe("Junebug");
+    expect(saved.lostFish[0].jigheadColor).toBe("White");
+    await openSeededTrip(page, "trip-jighead");
+    await caught.locator("[data-toggle-row]").click();
+    await expect(caughtColor).toHaveValue("Junebug");
+    const fishRigging = caught.getByRole("combobox", { name: "Rigging", exact: true });
+    await fishRigging.selectOption("Texas");
+    await expect(caughtColor).toBeHidden();
+    await fishRigging.selectOption("Jighead");
+    await expect(caughtColor).toHaveValue("");
+
+    await page.goto("/stats?tab=advanced&compare=jigheadColor&show=fish");
+    await expect(page.locator("#workReportTitle")).toHaveText("Jighead color");
+    const results = page.locator("#comparisonBuilderTable");
+    await expect(results.locator(".work-bar").filter({ hasText: "Junebug" }).locator("strong")).toHaveText("2");
+    await page.locator("#statsCompareMetricSelect").selectOption("lost");
+    await expect(results.getByRole("button", { name: /^White\b/ }).locator("strong")).toHaveText("1");
+    expect(errors).toEqual([]);
+  });
+
   test("duplicating a catch then editing the copy persists both rows", async ({ page }) => {
     await resetWith(page);
     await page.goto("/trips", { waitUntil: "domcontentloaded" });
@@ -215,7 +275,8 @@ test.describe("trip draft is the editor authority", () => {
     await first.locator(".catch-time").fill("07:10");
     await first.locator(".duplicate-catch").click();
     const copy = page.locator("#catchRows .catch-row").nth(1);
-    await copy.locator("[data-toggle-row]").click();
+    await expect(copy.locator(".catch-time")).toBeVisible();
+    await expect(copy.locator(".catch-time")).toHaveValue("");
     await copy.locator(".catch-species").selectOption({ label: "Perch" });
     await copy.locator(".catch-length").fill("12 in");
     await copy.locator(".catch-time").fill("08:20");
@@ -249,18 +310,14 @@ test.describe("trip draft is the editor authority", () => {
 
     await page.getByRole("button", { name: "Add Missed Fish", exact: true }).click();
     const lost = page.locator("#lostFishRows .catch-row");
-    await lost.locator("[data-toggle-row]").click();
     await lost.locator(".catch-possible-species").selectOption({ label: "Walleye" });
     await expect(lost.locator(".catch-person")).toHaveValue(personId);
 
-    const warnings = [];
-    page.on("dialog", (dialog) => {
-      warnings.push(dialog.message());
-      return dialog.accept();
-    });
+    await first.locator(".catch-time").fill("08:00");
+    await second.locator(".catch-time").fill("08:15");
+    await lost.locator(".catch-time").fill("08:30");
     await page.locator("#tripDialog [data-trip-save]").first().click();
     await expect(page.locator("#tripDialog")).toBeHidden();
-    expect(warnings).toEqual([]);
 
     const [trip] = (await readLogbook(page)).trips;
     expect(trip.people).toMatchObject([{ id: personId, name: "Avery" }]);
