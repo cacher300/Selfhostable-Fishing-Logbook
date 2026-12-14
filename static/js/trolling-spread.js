@@ -2,7 +2,9 @@ import { beadRigPatch } from "./bead-rig.js";
 import { html, joinHtml, setHtml } from "./html.js";
 import { createId } from "./app-defaults.js";
 import { choiceLabel } from "./app-normalization.js";
-import { ui } from "./app-state.js";
+import { state, ui } from "./app-state.js";
+import { trollingDisplayDraftFromSettings } from "./settings-draft.js";
+import { spreadLayout } from "./trolling-spread-layout.js";
 import { comboName, flasherName, lureName, reelName, rodName } from "./gear-core.js";
 import { setupLineCheaterFishCount, setupLineCounts } from "./trip-timeline.js";
 import { presentationLabel } from "./stats.js";
@@ -90,72 +92,7 @@ export const SPREAD_SLOT_CONFIG = {
   starboardOutsideBoard: { side: "starboard", order: 10, markerType: "board", label: "Outside Board" }
 };
 
-export const SPREAD_ANCHORS = {
-  upperHighBoard: { xPct: 25.51, yPct: 31.44 },
-  upperLowBoard: { xPct: 37.97, yPct: 30.13 },
-  upperHighDiver: { xPct: 47.41, yPct: 30.13 },
-  upperLowDiver: { xPct: 57.02, yPct: 30.13 },
-  lowerHighBoard: { xPct: 25.51, yPct: 67.90 },
-  lowerLowBoard: { xPct: 37.97, yPct: 69.65 },
-  lowerHighDiver: { xPct: 47.41, yPct: 69.76 },
-  lowerLowDiver: { xPct: 57.02, yPct: 69.76 },
-  upperDownRigger: { xPct: 86.78, yPct: 9.61 },
-  lowerDownRigger: { xPct: 86.78, yPct: 90.72 },
-  chuteRod: { xPct: 60.86, yPct: 50 }
-};
-
-export let SLOT_ANCHORS;
-
-export const SLOT_ENDPOINTS = {
-  portOutsideBoard: { xPct: 155, yPct: -44 },
-  portInsideBoard: { xPct: 155, yPct: -32 },
-  portHighDiver: { xPct: 155, yPct: -20 },
-  portLowDiver: { xPct: 155, yPct: -8 },
-  starboardLowDiver: { xPct: 155, yPct: 108 },
-  starboardHighDiver: { xPct: 155, yPct: 120 },
-  starboardInsideBoard: { xPct: 155, yPct: 132 },
-  starboardOutsideBoard: { xPct: 155, yPct: 144 }
-};
-
-export const SLOT_LANES = {
-  portOutsideBoard: { xPct: 72, yPct: -44 },
-  portInsideBoard: { xPct: 72, yPct: -32 },
-  portHighDiver: { xPct: 72, yPct: -20 },
-  portLowDiver: { xPct: 72, yPct: -8 },
-  starboardLowDiver: { xPct: 72, yPct: 108 },
-  starboardHighDiver: { xPct: 72, yPct: 120 },
-  starboardInsideBoard: { xPct: 72, yPct: 132 },
-  starboardOutsideBoard: { xPct: 72, yPct: 144 }
-};
-
-export const DOWNRIGGER_LINES = {
-  portDownRigger: {
-    start: { xPct: 86.78, yPct: 9.61 },
-    end: { xPct: 155, yPct: 9.61 }
-  },
-  starboardDownRigger: {
-    start: { xPct: 86.78, yPct: 90.72 },
-    end: { xPct: 155, yPct: 90.72 }
-  },
-  chuteRod: {
-    start: { xPct: 60.86, yPct: 50 },
-    end: { xPct: 155, yPct: 50 }
-  }
-};
-
-export const SLOT_LABELS = {
-  portOutsideBoard: { xPct: 158, yPct: -44 },
-  portInsideBoard: { xPct: 158, yPct: -32 },
-  portHighDiver: { xPct: 158, yPct: -20 },
-  portLowDiver: { xPct: 158, yPct: -8 },
-  portDownRigger: { xPct: 158, yPct: 9.61 },
-  chuteRod: { xPct: 158, yPct: 50 },
-  starboardDownRigger: { xPct: 158, yPct: 90.72 },
-  starboardLowDiver: { xPct: 158, yPct: 108 },
-  starboardHighDiver: { xPct: 158, yPct: 120 },
-  starboardInsideBoard: { xPct: 158, yPct: 132 },
-  starboardOutsideBoard: { xPct: 158, yPct: 144 }
-};
+const sides = { port: "Port", center: "Center", starboard: "Starboard" };
 
 export function getSpreadSlot(rod) {
   const method = rod?.trollingMethod ?? rod?.presentation;
@@ -216,18 +153,15 @@ export function buildSpreadGroups(rods = []) {
     .sort((a, b) => SPREAD_SLOT_CONFIG[a.slot].order - SPREAD_SLOT_CONFIG[b.slot].order);
 }
 
-export function getSpreadLayout(groups = []) {
-  return groups.map((group) => {
-    const specialLine = DOWNRIGGER_LINES[group.slot];
-    return {
-      ...group,
-      start: specialLine?.start || SLOT_ANCHORS[group.slot],
-      bend: specialLine?.lane || SLOT_LANES[group.slot] || null,
-      end: specialLine?.end || SLOT_ENDPOINTS[group.slot],
-      labelPoint: SLOT_LABELS[group.slot],
-      boomStart: null
-    };
-  });
+export function spreadPreview(settings, showSample = false) {
+  const saved = (settings.trollingSpreads || []).filter(item => item.spread.some(getSpreadSlot));
+  const preferred = saved.find(item => item.name.trim().toLowerCase().replace(/[\s_-]+/g, " ") === "chinook salmon spread")
+    ?? saved.find(item => /\bchinook\b/i.test(item.name))
+    ?? saved.find(item => item.id === settings.defaultTrollingSpreadId)
+    ?? saved[0];
+  if (preferred && !showSample) return { name: preferred.name, rods: preferred.spread, hasSaved: true };
+  const rods = Object.values(SPREAD_SLOT_CONFIG).map(({ side, label }) => ({ side: sides[side], presentation: label }));
+  return { name: translate("Sample spread"), rods, hasSaved: Boolean(preferred) };
 }
 
 export function spreadGroupStats(group) {
@@ -261,38 +195,8 @@ export function spreadGearMarkup(group) {
   }), "");
 }
 
-export function percentPointStyle(point) {
-  return `left:${point.xPct}%;top:${point.yPct}%`;
-}
-
-export function spreadCssLine(start, end, className = "") {
-  const left = Math.min(start.xPct, end.xPct);
-  const top = Math.min(start.yPct, end.yPct);
-  const width = Math.abs(end.xPct - start.xPct);
-  const height = Math.abs(end.yPct - start.yPct);
-  const dx = end.xPct - start.xPct;
-  const dy = end.yPct - start.yPct;
-  const direction = height < 0.3 ? "is-horizontal" : dx * dy < 0 ? "is-rising" : "is-falling";
-  return html`<div class="spread-css-line ${direction} ${className}" style="left:${left}%;top:${top}%;width:${width}%;height:${Math.max(height, 0.3)}%"></div>`;
-}
-
-export function spreadMarkerMarkup(group) {
-  if (["downRigger", "chute"].includes(group.markerType)) return "";
-  const markerPoint = ["board", "diver"].includes(group.markerType) ? group.bend : group.end;
-  return html`<span class="spread-end-marker spread-marker-${group.markerType}" style="${percentPointStyle(markerPoint)}"></span>`;
-}
-
-export function renderCheater(group) {
+function renderCheater(group) {
   if (!group.hasCheater) return "";
-  const fishingLineStart = group.start;
-  const midpoint = {
-    xPct: (fishingLineStart.xPct + group.end.xPct) / 2,
-    yPct: (fishingLineStart.yPct + group.end.yPct) / 2
-  };
-  const cheaterEnd = {
-    xPct: midpoint.xPct + 18,
-    yPct: midpoint.yPct + (group.side === "port" ? -9 : 9)
-  };
   const cheaterText = [
     group.cheaterSummary ? translate("Cheater: {name}").replace("{name}", group.cheaterSummary) : translate("Cheater"),
     group.cheaterFishCount > 0 ? translate("{count} fish").replace("{count}", String(group.cheaterFishCount)) : ""
@@ -300,75 +204,109 @@ export function renderCheater(group) {
   const cheaterContent = group.cheaterLureIds.length === 1
     ? html`<button class="spread-lure-link" type="button" data-spread-lure-id="${group.cheaterLureIds[0]}">${cheaterText}</button>`
     : html`${cheaterText}`;
-  return html`
-    ${spreadCssLine(midpoint, cheaterEnd, "spread-cheater-line")}
-    <span class="spread-cheater-label" style="${percentPointStyle(cheaterEnd)}">
-      ${cheaterContent}
-    </span>
-  `;
+  return html`<div class="spread-html-label spread-cheater-label">${cheaterContent}</div>`;
 }
 
-export function renderMainSpreadLine(group) {
-  if (["board", "diver"].includes(group.markerType)) {
-    return html`
-      ${spreadCssLine(group.start, group.bend, "spread-outward-line")}
-      ${spreadCssLine(group.bend, group.end, "spread-main-line")}
-    `;
-  }
-  return spreadCssLine(group.start, group.end, "spread-main-line");
+export function spreadBoatImage(design) {
+  const file = design === "classic" ? "classic.png" : `${design}.svg`;
+  return html`<img class="spread-boat-image" src="static/img/trolling-boats/${file}" alt="" width="300" height="160" />`;
 }
 
-export function spreadNamePoint(group) {
-  return {
-    xPct: (SLOT_LANES.portOutsideBoard.xPct + SLOT_ENDPOINTS.portOutsideBoard.xPct) / 2,
-    yPct: group.end.yPct
-  };
+function spreadLine(points, cheater = false) {
+  const end = points.at(-1);
+  return html`<polyline class="${cheater ? "spread-cheater-line" : "spread-main-line"}"
+      points="${points.map(({ x, y }) => `${x},${y}`).join(" ")}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="none"/>
+    <circle cx="${end.x}" cy="${end.y}" r="2.7" fill="currentColor"/>`;
 }
 
-export function spreadGroupComboLabel(group) {
-  const combos = [...new Set(group.rods.map((rod) => comboName(rod.comboId)).filter(Boolean))];
-  return combos.join(", ") || group.label;
+function spreadLineMarkup(row, horizontal) {
+  const { marker, points, cheater } = row;
+  const start = points[0];
+  return html`<g class="spread-${row.side}">
+    ${spreadLine(points)}
+    ${marker ? html`<g transform="translate(${marker.x} ${marker.y}) rotate(${horizontal ? 90 : 0})">
+      ${row.markerType === "board" ? html`
+        <rect x="-8" y="-4" width="16" height="8" rx="2" fill="#ffb74e" stroke="#623514"/>
+        <path d="M-2 -3L-4 3M3 -3L1 3" stroke="#844216" stroke-width="1.6"/>` : html`
+        <circle r="5.5" fill="#1b3549" stroke="#f1fafb" stroke-width="1.4"/>
+        <path d="M-2 2L2 -2" stroke="#a3c8d9" stroke-width="1.6"/>`}
+    </g>` : html`<circle cx="${start.x}" cy="${start.y}" r="3.2" fill="currentColor" stroke="#142d3e"/>`}
+    ${cheater ? spreadLine(cheater.points, true) : ""}
+  </g>`;
 }
 
-export function renderSpreadDiagram(rods = [], options = {}) {
-  const layouts = getSpreadLayout(buildSpreadGroups(rods));
-  const renderedLines = joinHtml(layouts.map((group) => {
+export function renderSpreadDiagram(rods = [], { labelWithCombo, previewTitle, display = state.settings } = {}) {
+  const { trollingBoatStyle, trollingSpreadOrientation } = trollingDisplayDraftFromSettings(display);
+  const groups = buildSpreadGroups(rods);
+  const labels = groups.map((group) => {
     const stats = spreadGroupStats(group);
-    const gearMarkup = spreadGearMarkup(group);
-    const hasDetails = group.rods.length > 1 || gearMarkup || stats;
-    const lineLabel = options.labelWithCombo ? spreadGroupComboLabel(group) : group.label;
-    const visibleLineLabel = lineLabel === group.label ? translate(lineLabel) : lineLabel;
+    const combos = labelWithCombo ? uniqueText(group.rods.map(rod => comboName(rod.comboId))) : "";
     return html`
       <div class="spread-group spread-${group.side} spread-${group.markerType}" data-spread-slot="${group.slot}">
-        ${group.boomStart ? spreadCssLine(group.boomStart, group.start, "spread-downrigger-boom") : ""}
-        ${renderMainSpreadLine(group)}
+        <div class="spread-html-label">
+          <strong class="spread-inline-name">${translate(sides[group.side])} ${translate(group.label)}</strong>
+          ${group.rods.length > 1 ? html` · ${translate("{count} rods").replace("{count}", String(group.rods.length))}` : ""}
+          ${combos ? html`<span>${combos}</span>` : ""}
+          <span class="spread-gear-list">${spreadGearMarkup(group)}</span>
+          ${stats ? html`<span class="spread-stat-text">${stats}</span>` : ""}
+        </div>
         ${renderCheater(group)}
-        ${spreadMarkerMarkup(group)}
-        <strong class="spread-inline-name" style="${percentPointStyle(spreadNamePoint(group))}">${visibleLineLabel}</strong>
-        ${hasDetails ? html`
-          <div class="spread-html-label" style="${percentPointStyle(group.labelPoint)}">
-            ${group.rods.length > 1 ? html`<span>${translate("{count} rods").replace("{count}", String(group.rods.length))}</span>` : ""}
-            ${group.rods.length > 1 && gearMarkup ? html`<span class="spread-detail-separator">·</span>` : ""}
-            ${gearMarkup ? html`<span class="spread-gear-list">${gearMarkup}</span>` : ""}
-            ${stats ? html`<span class="spread-stat-text">${stats}</span>` : ""}
-          </div>
-        ` : ""}
       </div>
     `;
-  }), "");
+  });
 
   return html`
-    <div class="spread-diagram-wrap">
-      <div class="spread-diagram" role="img" aria-label="${translate("Trolling spread diagram")}">
-        <div class="spread-water">
-          <div class="spread-design-stage">
-            <img class="spread-boat-image" src="/static/img/boat_rotated_90ccw_bg_223_243_251.png" alt="" />
-            <div class="spread-overlay">${renderedLines}</div>
-          </div>
-        </div>
+    <trolling-spread class="spread-diagram-wrap" data-boat="${trollingBoatStyle}" data-layout="${trollingSpreadOrientation}"
+        role="group" aria-label="${translate("Trolling spread diagram")}">
+      <div class="spread-toolbar">
+        ${previewTitle ? html`<strong>${translate("Preview")}: ${previewTitle}</strong>` : ""}
+        <span class="spread-port">${translate("Port")}</span>
+        <span class="spread-starboard">${translate("Starboard")}</span>
+        ${!labelWithCombo && !previewTitle && groups.length ? html`
+          <button type="button" class="button secondary spread-rotate" aria-label="${translate("Rotate spread")}">${translate("Rotate")}</button>` : ""}
       </div>
-    </div>
+      <div class="spread-diagram">
+        ${spreadBoatImage(trollingBoatStyle)}
+        <svg class="spread-overlay" aria-hidden="true"></svg>
+        ${labels.length ? labels : html`<span class="spread-empty">${translate("Add trolling setup lines to preview the spread.")}</span>`}
+      </div>
+    </trolling-spread>
   `;
+}
+
+function placeLabel(label, points) {
+  const { node, left, top, width } = label;
+  node.style.left = `${left}px`;
+  node.style.top = `${top}px`;
+  const fraction = (points.at(-1).x - left) / width;
+  node.style.textAlign = fraction < 0.33 ? "left" : fraction > 0.67 ? "right" : "center";
+}
+
+function layoutDiagram(root) {
+  const canvas = root.querySelector(".spread-diagram");
+  const width = canvas.clientWidth;
+  if (!width) return;
+  const horizontal = root.getAttribute("data-layout") === "horizontal";
+  const groups = Array.from(canvas.querySelectorAll(".spread-group"), element => {
+    const slot = element.getAttribute("data-spread-slot");
+    return { slot, ...SPREAD_SLOT_CONFIG[slot], hasCheater: Boolean(element.querySelector(".spread-cheater-label")) };
+  });
+  if (!groups.length) return;
+  const measure = (slot, labelWidth, cheater) => {
+    const node = canvas.querySelector(`[data-spread-slot="${slot}"] ${cheater ? ".spread-cheater-label" : ".spread-html-label"}`);
+    node.style.width = `${labelWidth}px`;
+    return { node, width: labelWidth, height: node.offsetHeight };
+  };
+  const { rows, boat, height } = spreadLayout(groups, width, root.getAttribute("data-boat"), horizontal, measure);
+  canvas.style.height = `${Math.ceil(height)}px`;
+  Object.assign(canvas.querySelector(".spread-boat-image").style, {
+    width: `${boat.length}px`, left: `${boat.x}px`, top: `${boat.y}px`
+  });
+  for (const row of rows) {
+    placeLabel(row.label, row.points);
+    if (row.cheater) placeLabel(row.cheater, row.cheater.points);
+  }
+  setHtml(canvas.querySelector(".spread-overlay"), joinHtml(rows.map(row => spreadLineMarkup(row, horizontal))));
 }
 
 export function tripRodsForSpread(trip) {
@@ -449,18 +387,34 @@ export function renderLiveTrollingSpread() {
   if (trolling) setHtml(canvas, renderSpreadDiagram(liveTripRodsForSpread()));
 }
 
+// The editor replaces its diagram on every input. Keep rotation only for that draft.
+const editorLayouts = new WeakMap();
+
 export function setup() {
-  SLOT_ANCHORS = {
-    portOutsideBoard: SPREAD_ANCHORS.upperHighBoard,
-    portInsideBoard: SPREAD_ANCHORS.upperLowBoard,
-    portHighDiver: SPREAD_ANCHORS.upperHighDiver,
-    portLowDiver: SPREAD_ANCHORS.upperLowDiver,
-    portDownRigger: SPREAD_ANCHORS.upperDownRigger,
-    chuteRod: SPREAD_ANCHORS.chuteRod,
-    starboardDownRigger: SPREAD_ANCHORS.lowerDownRigger,
-    starboardLowDiver: SPREAD_ANCHORS.lowerLowDiver,
-    starboardHighDiver: SPREAD_ANCHORS.lowerHighDiver,
-    starboardInsideBoard: SPREAD_ANCHORS.lowerLowBoard,
-    starboardOutsideBoard: SPREAD_ANCHORS.lowerHighBoard
-  };
+  // Previews also mount inside closed settings panels and trip dialogs.
+  customElements.define("trolling-spread", class extends HTMLElement {
+    connectedCallback() {
+      const draft = this.parentElement.id === "tripTrollingSpreadCanvas" ? ui.tripDraft : null;
+      if (editorLayouts.has(draft)) this.setAttribute("data-layout", editorLayouts.get(draft));
+      this.observer = new ResizeObserver(() => {
+        cancelAnimationFrame(this.frame);
+        this.frame = requestAnimationFrame(() => layoutDiagram(this));
+      });
+      this.observer.observe(this);
+      this.querySelectorAll(".spread-html-label").forEach(label => this.observer.observe(label));
+      const rotate = this.querySelector(".spread-rotate");
+      if (rotate) rotate.onclick = () => {
+        const layout = this.getAttribute("data-layout") === "vertical" ? "horizontal" : "vertical";
+        this.setAttribute("data-layout", layout);
+        if (draft) editorLayouts.set(draft, layout);
+        layoutDiagram(this);
+      };
+      layoutDiagram(this);
+    }
+
+    disconnectedCallback() {
+      cancelAnimationFrame(this.frame);
+      this.observer.disconnect();
+    }
+  });
 }

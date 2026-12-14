@@ -38,6 +38,7 @@ export function applySavedTrollingSpread(spreadId) {
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);
   spread.spread.forEach((item) => addTripGearRow({
+    ...(item.customFieldValues ? { customFieldValues: structuredClone(item.customFieldValues) } : {}),
     comboId: item.comboId,
     side: item.side,
     presentation: item.presentation,
