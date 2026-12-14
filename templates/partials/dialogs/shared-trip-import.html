@@ -7,31 +7,33 @@
       <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
     </div>
 
-    <section class="shared-trip-import-start" aria-label="Shared trip ZIP selection" data-i18n-aria="Shared trip ZIP selection">
-      <div>
-        <h3 data-i18n="Choose a Shared Trip .trip file">Choose a Shared Trip .trip file</h3>
+    <div class="shared-trip-import-content">
+      <section class="shared-trip-import-start" aria-label="Shared trip ZIP selection" data-i18n-aria="Shared trip ZIP selection">
+        <div>
+          <h3 data-i18n="Choose a Shared Trip .trip file">Choose a Shared Trip .trip file</h3>
+        </div>
+        <div class="shared-trip-import-file-action">
+          <input class="visually-hidden" id="sharedTripImportInput" type="file" accept=".trip,.zip,application/zip" />
+          <button class="button secondary" id="sharedTripImportChooseButton" type="button" data-i18n="Choose .trip">Choose .trip</button>
+        </div>
+      </section>
+
+      <div id="sharedTripImportPreview" class="shared-trip-import-review" hidden>
+        <section class="shared-trip-import-section" aria-labelledby="sharedTripIncomingHeading">
+          <h3 id="sharedTripIncomingHeading" data-i18n="Incoming trip">Incoming trip</h3>
+          <div class="shared-trip-import-summary" id="sharedTripImportSummary"></div>
+        </section>
+
+        <section class="shared-trip-import-section" aria-labelledby="sharedTripDuplicateHeading">
+          <h3 id="sharedTripDuplicateHeading" data-i18n="Possible overlapping trip">Possible overlapping trip</h3>
+          <div id="sharedTripImportDuplicate" class="shared-trip-import-duplicate"></div>
+        </section>
+
+        <section class="shared-trip-import-section" aria-labelledby="sharedTripPeopleHeading">
+          <h3 id="sharedTripPeopleHeading" data-i18n="Match people">Match people</h3>
+          <div id="sharedTripImportPeople" class="shared-trip-import-people"></div>
+        </section>
       </div>
-      <div class="shared-trip-import-file-action">
-        <input class="visually-hidden" id="sharedTripImportInput" type="file" accept=".trip,.zip,application/zip" />
-        <button class="button secondary" id="sharedTripImportChooseButton" type="button" data-i18n="Choose .trip">Choose .trip</button>
-      </div>
-    </section>
-
-    <div id="sharedTripImportPreview" class="shared-trip-import-review" hidden>
-      <section class="shared-trip-import-section" aria-labelledby="sharedTripIncomingHeading">
-        <h3 id="sharedTripIncomingHeading" data-i18n="Incoming trip">Incoming trip</h3>
-        <div class="shared-trip-import-summary" id="sharedTripImportSummary"></div>
-      </section>
-
-      <section class="shared-trip-import-section" aria-labelledby="sharedTripPeopleHeading">
-        <h3 id="sharedTripPeopleHeading" data-i18n="Match people">Match people</h3>
-        <div id="sharedTripImportPeople" class="shared-trip-import-people"></div>
-      </section>
-
-      <section class="shared-trip-import-section" aria-labelledby="sharedTripDuplicateHeading">
-        <h3 id="sharedTripDuplicateHeading" data-i18n="Possible overlapping trip">Possible overlapping trip</h3>
-        <div id="sharedTripImportDuplicate" class="shared-trip-import-duplicate"></div>
-      </section>
     </div>
 
     <div class="dialog-actions shared-trip-import-actions">

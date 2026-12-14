@@ -48,7 +48,7 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 
 | Field | Type | Purpose |
 |---|---|---|
-| `species`, `methods` | string arrays | User-managed form choices. The starter species choices include `Anything` at the end, preserving the existing first-choice behavior. Existing logbooks can add it under Settings → Categories. |
+| `species`, `methods` | string arrays | User-managed form choices. The starter species choices include `Anything` at the end, preserving the existing first-choice behavior. Existing logbooks can add it under Settings → Logbook Fields → Lists. |
 | `lureTypes`, `flasherTypes` | string arrays | Gear classification choices. |
 | `waterClarities`, `weatherTypes` | string arrays | Manual condition choices. |
 | `reelStyles`, `rodTypes`, `lineTypes`, `riggings`, `structureOptions` | string arrays | Inventory and structure choices. Default riggings include `3 way`. |
@@ -85,9 +85,9 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 
 These are the canonical settings used by both clients.
 
-Logbook Fields adds optional v2 settings. `settings.customFields` stores definitions keyed by stable field IDs. A field can accept free text or a choice list and applies to a trip, a setup line, or a catch or lost fish. Records store entries in `customFieldValues` with the ID and the label and value recorded at entry time. Editors preserve old choices until they are changed. A rename uses the current definition for display, and a Shared Trip ZIP can display the stored label without importing the sender’s settings.
+Logbook Fields adds optional v2 settings. `settings.customFields` stores definitions keyed by stable field IDs. A field can accept free text, a number, or a choice list and applies to a trip, a fishing setup, or a catch or lost fish. Records store entries in `customFieldValues` with the ID and the label and value recorded at entry time. Number inputs use numeric controls, while values remain strings in the existing v2 representation. Editors preserve old choices until they are changed. A rename uses the current definition for display, and a Shared Trip ZIP can display the stored label without importing the sender’s settings.
 
-`settings.hiddenLogbookFields` controls visibility of supported optional inputs in editors. Hiding a built-in or custom field preserves the existing values and keeps them in trip reports. Rigging options live in `riggings`, with optional labels and visibility in `settings.riggingOptions`. The underlying rigging value stays stable across renames so existing setup behavior and historical records are preserved.
+Settings → Logbook Fields contains custom fields, predefined lists, and rigging. Editors keep built-in fields available wherever they apply, including for logbooks with legacy `settings.hiddenLogbookFields` preferences. Hiding a custom field preserves its saved values. Rigging options live in `riggings`, with display labels, visibility and per-rig detail definitions in `settings.riggingOptions`. Custom rig detail values are stored on the setup or fish record using the same stable `customRiggingField_` keys as Mobile.
 
 Typed fishing measurements such as `waterTemp`, `weight`, and `fowCaught` are strings. When a unit preference changes, the client converts persisted numeric fishing values in the same save transaction, then updates the preference. This keeps existing trips, catches, lost fish, analytics, and edit forms physically consistent in the newly selected display unit. Free-form nonnumeric text is left unchanged.
 
@@ -192,7 +192,7 @@ Full logbook backups carry the definitions and assignments. Shared Trip ZIPs omi
 
 Common fields include `id`, `personId`, `time`, `waterDepth`, `depthDown`, `presentation`, `direction`, `fowCaught`, `gpsSpeed`, `ballSpeed`, `ballTemp`, `retrieve`, `ballDepth`, `deepestRigger`, `cheaterDepth`, `lineBehindBoard`, `estimatedLureDepth`, `dipseySetting`, `lineOut`, `estimatedDepth`, `notes`, `setupLineId`, `setupLineTarget`, `rodId`, `lureId`, `flasherId`, `rigging`, and `riggingDetails`. `deepestRigger` is a per-fish marker available only for a main downrigger catch, never a cheater catch.
 
-Desktop and Mobile can record optional free-form `jigheadColor` on setup lines, catches, and lost fish with Jighead rigging. Stats inherits the linked setup color when a fish has Jighead rigging and its own color is absent. An explicitly blank fish color suppresses inheritance.
+Setup lines, landed catches, and lost fish share the optional string fields `riggingWeight`, `riggingHookSize`, `riggingLeaderLength`, `riggingDropLength` (hook to weight), and `jigheadColor`. Each editor shows the applicable fields for the selected rig. Jighead and Ned both support jighead color. Weight accepts entries such as `1/8 oz` or `3.5 g`. The editor preserves the entered unit. Stats can inherit applicable values from a linked setup of the same rigging. An explicitly blank fish field suppresses inheritance for that field. Legacy `riggingDetails` text remains readable as saved rig notes and available to Stats.
 
 Catch depth uses named fields. A generic `depth` field is not part of v2 because it cannot distinguish `waterDepth` from `depthDown`.
 
@@ -204,7 +204,7 @@ Analytics, trip summary totals, and shared reports honor the optional numeric `q
 
 ## Gear Entities
 
-- Lure: `id`, `name`, `type`, optional `meatRigType` when `type` is `Meat Rig`, optional `softPlasticType` when `type` is `Soft Plastic`, optional `flyCategory` when `type` is `Fly`, optional `beadSize` when `type` is `Bead`, optional `bladeType` when `type` is `Worm Harness` or `Spinnerbait`, `brand`, `color`, `notes`, media fields. The Fly subtype selector uses `flyCategory` so existing flies participate in the same Stats subtype breakdown as soft plastics. Settings → Categories supports custom subtype values. These classify the lure itself; setup/catch rigging remains separate.
+- Lure: `id`, `name`, `type`, optional `meatRigType` when `type` is `Meat Rig`, optional `softPlasticType` when `type` is `Soft Plastic`, optional `flyCategory` when `type` is `Fly`, optional `beadSize` when `type` is `Bead`, optional `bladeType` when `type` is `Worm Harness` or `Spinnerbait`, `brand`, `color`, `notes`, media fields. The Fly subtype selector uses `flyCategory` so existing flies participate in the same Stats subtype breakdown as soft plastics. Settings → Logbook Fields → Lists supports custom subtype values. These classify the lure itself; setup/catch rigging remains separate.
 - Flasher: same core shape as lure.
 - Rod: `id`, `shortName`, `type`, `brand`, `name`, `length`, `power`, `action`, `lureRating`, `purchaseAmount`, `dateBought`, `notes`, media fields.
 - Reel: `id`, `shortName`, `style`, `brand`, `name`, `size`, `weight`, `gearRatio`, `retrieveRate`, `maxDrag`, `monoCapacity`, `braidCapacity`, `purchaseAmount`, `dateBought`, `notes`, media fields, `lineHistory[]`.

@@ -7,6 +7,8 @@ import zipfile
 from copy import deepcopy
 from pathlib import Path
 
+from PIL import Image
+
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.logbook_store import validate_logbook
 from backend.shared_trip_archive import build_shared_logbook, read_shared_archive
@@ -159,26 +161,34 @@ def archive_for(client) -> bytes:
 
 
 def test_shared_trip_export_and_import_preserve_only_required_records() -> None:
+    def jpeg(size: tuple[int, int]) -> bytes:
+        output = io.BytesIO()
+        Image.new("RGB", size, "blue").save(output, "JPEG")
+        return output.getvalue()
+
+    fish_preview = jpeg((16, 12))
+    note_original = jpeg((32, 24))
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         uploads = root / "uploads"
         for category, filename, content in (
             ("catch-photos", "source-fish.jpg", b"fish"),
-            ("trip-photos", "source-note.jpg", b"note"),
+            ("trip-photos", "source-note.jpg", note_original),
         ):
             path = uploads / category / filename
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
             metadata = {"mimeType": "image/jpeg"}
-            if filename == "source-fish.jpg":
-                metadata["previewFilename"] = "source-fish-preview.jpg"
-                preview = path.parent / "_previews" / "source-fish-preview.jpg"
-                preview.parent.mkdir(parents=True, exist_ok=True)
-                preview.write_bytes(b"fish-preview")
+            metadata["previewFilename"] = f"{path.stem}-preview.jpg"
+            preview = path.parent / "_previews" / metadata["previewFilename"]
+            preview.parent.mkdir(parents=True, exist_ok=True)
+            preview.write_bytes(fish_preview if filename == "source-fish.jpg" else note_original[:-20])
             (path.with_name(f"{filename}.json")).write_text(json.dumps(metadata))
 
         fish = make_app(root, SECRET_KEY="shared-trip-export")
-        fish.logbook.write(shared_source(), None)
+        source = shared_source()
+        source["trips"][0]["catches"][0]["photos"][0]["previewFilename"] = "source-fish-preview.jpg"
+        fish.logbook.write(source, None)
         client = fish.client
         archive = archive_for(client)
 
@@ -223,11 +233,23 @@ def test_shared_trip_export_and_import_preserve_only_required_records() -> None:
         assert imported_trip["people"][0]["id"] == "local-jose"
         assert imported_trip["catches"][0]["personId"] == "local-jose"
         assert next(item for item in stored["drifts"] if item["name"] == "Custom Drift")["id"] == imported_trip["catches"][0]["driftId"]
-        imported_filename = imported_trip["catches"][0]["photos"][0]["filename"]
+        imported_photo = imported_trip["catches"][0]["photos"][0]
+        imported_filename = imported_photo["filename"]
         assert imported_filename != "source-fish.jpg"
         assert (uploads / "catch-photos" / imported_filename).read_bytes() == b"fish"
         imported_metadata = json.loads((uploads / "catch-photos" / f"{imported_filename}.json").read_text())
-        assert (uploads / "catch-photos" / "_previews" / imported_metadata["previewFilename"]).read_bytes() == b"fish-preview"
+        assert imported_photo["previewFilename"] == imported_metadata["previewFilename"] != "source-fish-preview.jpg"
+        preview_url = f"/uploads/catch-photos/_previews/{imported_photo['previewFilename']}"
+        with client.get(preview_url) as preview_response:
+            assert preview_response.data == fish_preview
+        note = imported_trip["notePhotos"][0]
+        with client.get(f"/uploads/trip-photos/{note['filename']}") as original_response:
+            assert original_response.data == note_original
+        with client.get(f"/uploads/trip-photos/_previews/{note['previewFilename']}") as rebuilt_preview:
+            assert rebuilt_preview.status_code == 200
+            with Image.open(io.BytesIO(rebuilt_preview.data)) as rebuilt:
+                rebuilt.load()
+                assert rebuilt.size == (32, 24)
         assert stored["settings"]["theme"] == "dark"
 
 

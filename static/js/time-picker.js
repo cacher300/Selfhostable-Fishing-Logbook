@@ -37,6 +37,21 @@ function fieldLabel(input) {
   return input.closest("label")?.querySelector(":scope > span")?.textContent?.trim() || translate("time");
 }
 
+export function refreshTimeDisplay(input) {
+  if (!input?.dataset?.timePickerId) return;
+  const trigger = input.closest("label")?.querySelector("[data-time-picker-trigger]");
+  if (!trigger) return;
+  const time = parseTime(input.value);
+  const display = time ? displayTime(time) : translate("Set time");
+  trigger.querySelector(".time-picker-value").textContent = display;
+  const label = translate("Choose {field}").replace("{field}", fieldLabel(input));
+  trigger.setAttribute("aria-label", time ? `${label}, ${display}` : label);
+}
+
+export function refreshTimeDisplays() {
+  document.querySelectorAll("input[data-time-picker-id]").forEach(refreshTimeDisplay);
+}
+
 function enhanceTimeInput(input) {
   if (input.dataset.timePickerId) return;
   const label = input.closest("label");
@@ -49,12 +64,15 @@ function enhanceTimeInput(input) {
   input.classList.add("time-picker-native");
   input.dataset.timePickerId = id;
   input.tabIndex = -1;
+  input.setAttribute("aria-hidden", "true");
   input.style.pointerEvents = "none";
 
   insertHtml(label, "beforeend", html`
     <button class="time-picker-trigger" id="${triggerId}" type="button" data-time-picker-trigger="${id}" aria-label="${translate("Choose {field}").replace("{field}", name)}" aria-haspopup="dialog" aria-expanded="false" aria-controls="${id}">
+      <span class="time-picker-value" aria-hidden="true"></span>
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 5.8v4.5l3 1.8"/></svg>
     </button>`);
+  refreshTimeDisplay(input);
 }
 
 function enhanceTimeInputs(root = document) {
@@ -193,6 +211,8 @@ function stepOption(target, delta) {
 }
 
 function setupTimePickerEvents() {
+  document.addEventListener("input", event => refreshTimeDisplay(event.target));
+  document.addEventListener("change", event => refreshTimeDisplay(event.target));
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-time-picker-trigger]");
     if (trigger) {

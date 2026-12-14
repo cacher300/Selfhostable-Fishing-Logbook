@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Callable
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
-from .backend_config import DEFAULT_LOGBOOK, PREVIEW_DIRNAME, UPLOAD_CATEGORIES
+from .backend_config import ALLOWED_IMAGE_EXTENSIONS, DEFAULT_LOGBOOK, PREVIEW_DIRNAME, UPLOAD_CATEGORIES
 from .logbook_store import validate_logbook
-from .media_service import media_key_from_reference, referenced_uploads
+from .media_service import media_key_from_reference, referenced_uploads, shared_image_preview
 
 
 SHARED_ARCHIVE_FORMAT = "fishing-logbook-shared-trip"
@@ -398,7 +398,7 @@ def _canonical_record(record: dict) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
 
-def _rewrite_media_references(value: object, mapping: dict[tuple[str, str], tuple[str, str]]) -> object:
+def _rewrite_media_references(value: object, mapping: dict[tuple[str, str], ArchiveMedia]) -> object:
     if isinstance(value, list):
         return [_rewrite_media_references(item, mapping) for item in value]
     if not isinstance(value, dict):
@@ -407,11 +407,15 @@ def _rewrite_media_references(value: object, mapping: dict[tuple[str, str], tupl
     key = media_key_from_reference(rewritten)
     if not key or key not in mapping:
         return rewritten
-    category, filename = mapping[key]
-    if "category" in rewritten:
-        rewritten["category"] = category
-    if "filename" in rewritten:
-        rewritten["filename"] = filename
+    item = mapping[key]
+    rewritten["category"] = item.category
+    rewritten["filename"] = item.filename
+    if item.preview:
+        rewritten["previewFilename"] = item.metadata["previewFilename"]
+    else:
+        rewritten.pop("previewFilename", None)
+    rewritten.pop("uri", None)
+    rewritten.pop("assetId", None)
     return rewritten
 
 
@@ -666,7 +670,7 @@ def _rewrite_imported_media(
 ) -> tuple[dict, dict[tuple[str, str], ArchiveMedia]]:
     """Give imported media fresh names and update every copied reference."""
     required_source_media = referenced_uploads([trip, *imported_gear.values()])
-    media_map: dict[tuple[str, str], tuple[str, str]] = {}
+    media_map: dict[tuple[str, str], ArchiveMedia] = {}
     rewritten_media: dict[tuple[str, str], ArchiveMedia] = {}
     imported_gear_ids = {
         collection: {str(item.get("id") or "") for item in items}
@@ -678,15 +682,17 @@ def _rewrite_imported_media(
             category, filename = key
             raise SharedTripArchiveError(f"Shared trip media is missing: {category}/{filename}")
         category, filename = key
-        replacement = f"{uuid.uuid4().hex}{Path(filename).suffix.lower() or '.bin'}"
-        preview_name = f"{Path(replacement).stem}.jpg" if item.preview else ""
+        extension = Path(filename).suffix.lower()
+        replacement = f"{uuid.uuid4().hex}{extension or '.bin'}"
         metadata = deepcopy(item.metadata)
-        if preview_name:
-            metadata["previewFilename"] = preview_name
+        preview = shared_image_preview(item.content, filename, item.preview) if extension in ALLOWED_IMAGE_EXTENSIONS else item.preview
+        if preview:
+            metadata["previewFilename"] = f"{Path(replacement).stem}.jpg"
         else:
             metadata.pop("previewFilename", None)
-        media_map[key] = (category, replacement)
-        rewritten_media[(category, replacement)] = ArchiveMedia(category, replacement, item.content, metadata, item.preview)
+        imported = ArchiveMedia(category, replacement, item.content, metadata, preview)
+        media_map[key] = imported
+        rewritten_media[(category, replacement)] = imported
 
     for collection in _GEAR_COLLECTIONS:
         local[collection] = [

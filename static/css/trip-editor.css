@@ -929,7 +929,7 @@
   grid-column: 4 / 5;
 }
 
-#tripDialog .catch-row .catch-rigging-details-field {
+#tripDialog .catch-row .rigging-value-field {
   grid-column: 1 / 3;
 }
 
@@ -1676,11 +1676,6 @@
   grid-row: 6;
 }
 
-#tripDialog:not(.is-trolling) .gear-used-row .gear-rigging-details-field {
-  grid-column: 3 / 6;
-  grid-row: 6;
-}
-
 .trolling-param {
   display: none;
 }
@@ -1690,9 +1685,13 @@
 }
 
 #tripDialog .catch-row .param-deepest-rigger.visible {
-  width: max-content;
-  max-width: max-content;
   justify-self: start;
+  align-self: end;
+  min-height: 42px;
+}
+
+.custom-rigging-inputs {
+  display: contents;
 }
 
 .catch-field-with-option.trolling-param.visible {
@@ -2480,8 +2479,7 @@
 
 #tripDialog .catch-row .catch-equipment-grid .trolling-catch-line-field,
 #tripDialog .catch-row .catch-equipment-grid .catch-rod-field,
-#tripDialog .catch-row .catch-equipment-grid .catch-rigging-details-field,
-#tripDialog .catch-row .catch-equipment-grid .jighead-color-field,
+#tripDialog .catch-row .catch-equipment-grid .rigging-value-field,
 #tripDialog .catch-row .catch-equipment-grid .fly-catch-field,
 #tripDialog .catch-row .catch-equipment-grid .catch-retrieve-field {
   grid-column: 1 / -1;
@@ -2499,11 +2497,11 @@
     grid-template-columns: minmax(190px, 1.2fr) max-content minmax(110px, .75fr) minmax(180px, 1fr);
   }
 
-  #tripDialog .catch-row.has-soft-plastic-rigging .catch-equipment-grid .catch-rigging-details-field {
+  #tripDialog .catch-row.has-soft-plastic-rigging .catch-equipment-grid .rigging-value-field {
     grid-column: auto;
   }
 
-  #tripDialog .catch-equipment-grid :is(.catch-rigging, .catch-rigging-details) {
+  #tripDialog .catch-equipment-grid :is(.catch-rigging, [data-rigging-field]) {
     height: 58px;
   }
 
@@ -2699,8 +2697,7 @@
 }
 
 #tripDialog .gear-inventory-grid .gear-rigging-control,
-#tripDialog .gear-inventory-grid .jighead-color-field,
-#tripDialog .gear-inventory-grid .gear-rigging-details-field {
+#tripDialog .gear-inventory-grid .rigging-value-field {
   grid-column: 1 / -1;
 }
 
@@ -2766,7 +2763,7 @@
 }
 
 #tripDialog:not(.is-trolling) .gear-used-row .gear-inventory-grid .gear-rigging-control,
-#tripDialog:not(.is-trolling) .gear-used-row .gear-inventory-grid .gear-rigging-details-field {
+#tripDialog:not(.is-trolling) .gear-used-row .gear-inventory-grid .rigging-value-field {
   grid-column: 1 / -1;
 }
 

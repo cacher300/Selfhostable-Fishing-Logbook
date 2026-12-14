@@ -77,7 +77,10 @@ function lureCard(lure) {
   const selected = lure.id === active.selectedId;
   const detail = [lure.type ? translate(lure.type) : "", lure.brand].filter(Boolean).join(" · ");
   return html`<button type="button" class="lure-picker-card${selected ? " is-selected" : ""}" data-lure-choice="${lure.id}">
-    ${photo ? html`<img src="${photo}" alt="" loading="lazy" decoding="async" />` : ""}
+    ${photo ? html`<img class="lure-picker-thumb" src="${photo}" alt="" loading="lazy" decoding="async" />`
+      : html`<span class="lure-picker-thumb lure-picker-placeholder" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="10" cy="5" r="2"/><path d="M10 7v9a4 4 0 0 0 8 0v-2l-2 2"/></svg>
+      </span>`}
     <span class="lure-picker-card-copy">
       <strong>${[lure.name || translate("Lure"), lure.color].filter(Boolean).join(" · ")}</strong>
       ${detail ? html`<small>${detail}</small>` : ""}

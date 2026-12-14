@@ -14,9 +14,10 @@ import { collectFishingSpotSettings, fishingSpotDefaultCoordinates, fishingSpotR
 import { renderTrips, tripSortFromSelect } from "./dashboard.js";
 import { addNotePhotos, addPhotosToQueue, openPhotoQueue, restoreDialogAfterPhotoQueue, uploadImageFile } from "./photos.js";
 import { addPersonRow, closeTripDialog, focusTripValidationField, getValue, isTripFormDirty, isTripSaveInProgress, markTripFormChanged, openTripDialog, setPersonPhotoForRow, syncTripContinuationGate, updateTripRatingLabel } from "./trip-editor.js";
-import { updateTripRow } from "./draft-binding.js";
+import { findDraftRecord, populateRiggingFields, updateTripRow } from "./draft-binding.js";
 import { addCatchRow, addLostFishRow, addTripGearRow, expandAndRevealTripRow, importLastTrollingSpread, importLastTripSetup, populateRiggingSelect, syncCatchRiggingFromSetupLine, updateRowSummary } from "./trip-rows.js";
 import { editRiggingOption, riggingLabel, riggingNames, riggingVisible } from "./logbook-customization.js";
+import { riggingSelectionPatch } from "./rigging-detail-fields.js";
 import { deleteActiveTrip, saveTrip, saveTripAsDraft } from "./trip-save.js";
 import { autofillCatchesFromPhotoQueue } from "./photo-queue-autofill.js";
 import { renderLurePreview, restoreTripDialogAfterInlineGear } from "./gear-pickers.js";
@@ -139,14 +140,19 @@ export async function saveListOption(event) {
     if (row) {
       const collection = row.getAttribute("data-draft-collection");
       const rowId = row.getAttribute("data-catch-id") || row.getAttribute("data-gear-id") || row.getAttribute("data-row-id");
-      if (collection && rowId) updateTripRow(collection, rowId, { rigging: savedValue });
+      if (collection && rowId) {
+        const record = findDraftRecord(collection, rowId) || {};
+        const patch = riggingSelectionPatch(savedValue, record, state.settings);
+        updateTripRow(collection, rowId, patch);
+        populateRiggingFields(row, { ...record, ...patch });
+      }
       renderLurePreview(row);
       updateRowSummary(row);
       if (row.classList.contains("gear-used-row")) {
         const gearId = row.getAttribute("data-gear-id") || rowId;
         document.querySelectorAll(".catch-row").forEach((catchRow) => {
           if (catchRow.querySelector(".catch-rod")?.value !== gearId) return;
-          syncCatchRiggingFromSetupLine(catchRow);
+          syncCatchRiggingFromSetupLine(catchRow, false, true);
           renderLurePreview(catchRow);
           updateRowSummary(catchRow);
         });

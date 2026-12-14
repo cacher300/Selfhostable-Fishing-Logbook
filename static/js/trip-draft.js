@@ -11,6 +11,7 @@ import { weatherWindText } from "./location-weather.js";
 import { beadRigPatch } from "./bead-rig.js";
 import { isFloatFishing, normalizeFloatRig } from "./float-rig.js";
 import { leaderStrengthInput } from "./leader-strength.js";
+import { normalizeRiggingFields } from "./rigging-detail-fields.js";
 
 const draftSources = new WeakMap();
 const emptyDefaults = new Map([
@@ -90,10 +91,6 @@ const emptyDefaults = new Map([
 
 function trimText(value) {
   return String(value ?? "").trim();
-}
-
-export function isJigheadRigging(value) {
-  return /^jig[\s-]*head$/i.test(trimText(value));
 }
 
 function tripMethodFlags(method = "") {
@@ -250,7 +247,8 @@ function normalizeSetupLine(line = {}, context = {}) {
     lureId: trimText(line.lureId),
     rigging: trimText(line.rigging),
     riggingDetails: trimText(line.riggingDetails),
-    ...(line.jigheadColor === undefined ? {} : { jigheadColor: !flags.trolling && isJigheadRigging(line.rigging) ? trimText(line.jigheadColor) : "" }),
+    ...normalizeRiggingFields(line),
+    ...(flags.trolling && line.jigheadColor !== undefined ? { jigheadColor: "" } : {}),
     leader: flags.flyFishing ? trimText(line.leader) : "",
     leaderStrengthLb: leaderStrengthInput(line.leaderStrengthLb),
     tippet: flags.flyFishing ? trimText(line.tippet) : "",
@@ -325,7 +323,7 @@ function normalizeFish(fish = {}, context = {}) {
     flyPresentation: !detailsUnknown && flags.flyFishing ? trimText(fish.flyPresentation) : "",
     rigging: !detailsUnknown && !flags.trolling ? trimText(fish.rigging) : "",
     riggingDetails: !detailsUnknown && !flags.trolling ? trimText(fish.riggingDetails) : "",
-    ...(fish.jigheadColor === undefined ? {} : { jigheadColor: !detailsUnknown && !flags.trolling && isJigheadRigging(fish.rigging) ? trimText(fish.jigheadColor) : "" }),
+    ...normalizeRiggingFields(fish, !detailsUnknown && !flags.trolling),
     ballDepth: !detailsUnknown && flags.trolling ? trimText(fish.ballDepth) : "",
     deepestRigger: !detailsUnknown && flags.trolling && mainDownrigger && !isCheater ? Boolean(fish.deepestRigger) : false,
     flatlineWeightOz: !detailsUnknown && flags.trolling ? trimText(fish.flatlineWeightOz) : "",

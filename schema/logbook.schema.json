@@ -617,7 +617,7 @@
       "properties": {
         "scope": { "enum": ["trip", "setup", "fish"] },
         "label": { "type": "string", "pattern": "\\S" },
-        "kind": { "enum": ["text", "choice"] },
+        "kind": { "enum": ["text", "number", "choice"] },
         "choices": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "uniqueItems": true },
         "archived": { "type": "boolean" }
       },
@@ -630,6 +630,10 @@
       "properties": {
         "customFieldValues": { "$ref": "#/$defs/customFieldValues" },
         "jigheadColor": { "type": "string" },
+        "riggingWeight": { "type": "string" },
+        "riggingHookSize": { "type": "string" },
+        "riggingLeaderLength": { "type": "string" },
+        "riggingDropLength": { "type": "string" },
         "coordinates": {
           "$ref": "#/$defs/coordinates"
         },
@@ -720,6 +724,10 @@
                 "type": "string"
               },
               "jigheadColor": { "type": "string" },
+              "riggingWeight": { "type": "string" },
+              "riggingHookSize": { "type": "string" },
+              "riggingLeaderLength": { "type": "string" },
+              "riggingDropLength": { "type": "string" },
               "floatRig": {
                 "type": "object",
                 "additionalProperties": false,
@@ -794,7 +802,17 @@
             "type": "object",
             "properties": {
               "label": { "type": "string", "pattern": "\\S" },
-              "hidden": { "type": "boolean" }
+              "hidden": { "type": "boolean" },
+              "detailFields": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "label": { "type": "string", "pattern": "\\S" },
+                    "placeholder": { "type": "string" }
+                  }
+                }
+              }
             }
           }
         },

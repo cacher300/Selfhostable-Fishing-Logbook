@@ -9,17 +9,19 @@
 
 .shared-trip-import-shell {
   display: grid;
-  max-height: min(860px, calc(100dvh - 32px));
-  overflow: auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: min(858px, calc(100dvh - 34px));
 }
 
 .shared-trip-import-shell > .dialog-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   margin: 0;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
+}
+
+.shared-trip-import-content {
+  overflow: auto;
+  position: relative;
 }
 
 .shared-trip-import-shell > .dialog-header p,
@@ -159,6 +161,15 @@
   line-height: 1.4;
 }
 
+.shared-trip-candidate-details {
+  overflow-wrap: anywhere;
+}
+
+.shared-trip-candidate-details small {
+  display: block;
+  margin-top: 4px;
+}
+
 .shared-trip-person-map select,
 .shared-trip-candidate-select {
   width: 100%;
@@ -213,15 +224,13 @@
 }
 
 .shared-trip-import-shell > .shared-trip-import-actions {
-  position: sticky;
-  bottom: 0;
+  position: static;
   margin: 0;
   border-top: 1px solid var(--line);
   background: var(--panel);
 }
 
 .shared-trip-import-status {
-  min-height: 18px;
   color: var(--muted);
   font-size: 12px;
 }

@@ -93,7 +93,10 @@ test("the selected lure thumbnail opens the lure card separately from the picker
   const picker = page.getByRole("dialog", { name: "Select lure" });
   await picker.getByLabel("Lure type").selectOption("Soft Plastic");
   await picker.getByRole("button", { name: /Paddletail/ }).click();
-  const lureControls = row.locator(".catch-lure-field .gear-picker-trigger, .add-lure-inline, .catch-rigging, .catch-rigging-details");
+  await expect(row.getByLabel("Weight", { exact: true })).toBeHidden();
+  await row.getByRole("combobox", { name: "Rigging", exact: true }).selectOption("Texas");
+  await expect(row.getByLabel("Bullet weight")).toBeVisible();
+  const lureControls = row.locator(".catch-lure-field .gear-picker-trigger, .add-lure-inline, .catch-rigging, .rigging-weight-field input");
   const controlBoxes = () => lureControls.evaluateAll((nodes) => nodes.map((node) => {
     const { left, right, top, height } = node.getBoundingClientRect();
     return { left, right, top, height };

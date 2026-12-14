@@ -1,4 +1,5 @@
 import { activeStatsChartMetric, activeStatsTableSort, state, ui } from "./app-state.js";
+import { isRunningTrip } from "./app-normalization.js";
 import { els } from "./app-elements.js";
 import { deleteManagedLaunch, deleteManagedLocation, locationFormCoordinates, openCatchLocationDialog, openLocationDialog, populateLaunchSelect, setLocationFormCoordinates, toggleHomeLaunch, updateCatchFowFromLocation, updateCatchLocationSummary, updateLocationControls } from "./locations.js";
 import { refreshTripWaterConditions, scheduleTripWeatherPreview } from "./location-weather.js";
@@ -21,7 +22,7 @@ import { openTripShareStudio } from "./trip-sharing.js";
 import { openReportPersonCard } from "./person-card.js";
 import { renderAdvancedStats } from "./stats.js";
 import { updateCheaterDepth, updateLeadcoreEstimatedDepth, updatePresentationFields } from "./form-utils.js";
-import { draftRecordForRow, handleGearDraftControlEvent, handleTripDraftControlEvent, removeDraftRecord } from "./draft-binding.js";
+import { deleteSetupLineFromDraft, draftRecordForRow, handleGearDraftControlEvent, handleTripDraftControlEvent, removeDraftRecord } from "./draft-binding.js";
 import { renderTripExperimentPicker, renderTripSetupExperiments } from "./experiment-trip.js";
 
 import { closeGalleryLightbox, deleteGalleryItems, findGalleryItem, galleryCategoryLabels, gallerySelectionMode, galleryUi, openGalleryLightbox, renderGallery, selectGalleryRange, stepGalleryLightbox, toggleGallerySelection } from "./gallery.js";
@@ -286,7 +287,13 @@ export function setup() {
     const removeTripGear = event.target.closest(".remove-trip-gear");
     if (removeTripGear) {
       const row = removeTripGear.closest(".gear-used-row");
-      if (row?.dataset.gearId) removeDraftRecord("gearUsed", row.dataset.gearId);
+      if (!row?.dataset.gearId) return;
+      if (isRunningTrip(ui.tripDraft)) {
+        if (!window.confirm(translate("Delete this line from trip history? Existing fish records will be kept."))) return;
+        deleteSetupLineFromDraft(row.dataset.gearId);
+      } else {
+        removeDraftRecord("gearUsed", row.dataset.gearId);
+      }
       row?.remove();
       renderTripExperimentPicker();
       renderTripSetupExperiments();
@@ -898,11 +905,11 @@ export function setup() {
       populateSetupLineSelects();
       populateCatchRodSelects();
     }
-    if (event.target.matches(".trip-gear-rigging, .trip-gear-rigging-details, .gear-used-row .jighead-color")) {
+    if (event.target.matches(".trip-gear-rigging, .gear-used-row [data-rigging-field]")) {
       const setupRow = event.target.closest(".gear-used-row");
       document.querySelectorAll(".catch-row").forEach((row) => {
         if (row.querySelector(".catch-rod")?.value !== setupRow?.dataset.gearId) return;
-        syncCatchRiggingFromSetupLine(row);
+        syncCatchRiggingFromSetupLine(row, false, event.target.matches(".trip-gear-rigging"));
         renderLurePreview(row);
         updateRowSummary(row);
       });

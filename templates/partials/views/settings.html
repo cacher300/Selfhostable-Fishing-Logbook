@@ -7,7 +7,6 @@
             <button class="settings-tab" type="button" data-settings-tab="saved-setups" aria-selected="false" data-i18n="Saved Setups">Saved Setups</button>
             <button class="settings-tab" type="button" data-settings-tab="measurements" aria-selected="false" data-i18n="Measurements">Measurements</button>
             <button class="settings-tab" type="button" data-settings-tab="fow-calibration" aria-selected="false" data-i18n="FOW Calibration">FOW Calibration</button>
-            <button class="settings-tab" type="button" data-settings-tab="lists" aria-selected="false" data-i18n="Categories">Categories</button>
             <button class="settings-tab" type="button" data-settings-tab="logbook-fields" aria-selected="false" data-i18n="Logbook Fields">Logbook Fields</button>
             <button class="settings-tab" type="button" data-settings-tab="waterbodies" aria-selected="false" data-i18n="Waterbodies">Waterbodies</button>
           </nav>
@@ -273,7 +272,13 @@
                 <div class="unit-settings-grid" id="fowCalibrationFields"></div>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="lists" hidden>
+            <div class="settings-tab-panel" data-settings-panel="logbook-fields" hidden>
+              <nav class="settings-tabs logbook-field-tabs" aria-label="Logbook Fields" data-i18n-aria="Logbook Fields">
+                <button class="settings-tab is-active" type="button" data-logbook-fields-tab="custom" aria-pressed="true" data-i18n="Custom fields">Custom fields</button>
+                <button class="settings-tab" type="button" data-logbook-fields-tab="lists" aria-pressed="false" data-i18n="Lists">Lists</button>
+                <button class="settings-tab" type="button" data-logbook-fields-tab="rigging" aria-pressed="false" data-i18n="Rigging">Rigging</button>
+              </nav>
+              <section data-logbook-fields-panel="lists" hidden>
               <section class="settings-section settings-section--categories" aria-labelledby="predefinedFieldSettingsHeading">
                 <div class="categories-header">
                   <div class="settings-section-copy">
@@ -288,8 +293,7 @@
                 <div class="predefined-field-settings" id="predefinedFieldSettings"></div>
                 <p class="category-search-empty" id="categorySearchEmpty" role="status" hidden data-i18n="No categories match that search.">No categories match that search.</p>
               </section>
-            </div>
-            <div class="settings-tab-panel" data-settings-panel="logbook-fields" hidden>
+              </section>
               <p class="settings-status" id="logbookFieldSettingsStatus" role="status"></p>
               <div id="logbookFieldSettings"></div>
             </div>

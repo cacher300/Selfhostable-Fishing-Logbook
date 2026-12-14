@@ -199,7 +199,7 @@ test.describe("trip draft is the editor authority", () => {
     expect(trip.catches[0].species).toBe("Perch");
   });
 
-  test("Jighead color saves on desktop setup, catch and missed-fish rows and appears in Stats", async ({ page }) => {
+  test("Rig components save on setup, catch and missed-fish rows and appear in Stats", async ({ page }) => {
     const fishTackle = { rodId: "rod", setupLineId: "line", lureId: "tube", rigging: "Texas", photos: [] };
     await resetWith(page, {
       rods: [{ id: "rod", name: "Spinning rod", type: "Spinning" }],
@@ -226,11 +226,14 @@ test.describe("trip draft is the editor authority", () => {
     await expect(setupColor).toBeHidden();
     await setup.getByRole("combobox", { name: "Rigging", exact: true }).selectOption("Jighead", { timeout: 5000 });
     await expect(setupColor).toBeVisible();
+    await setup.getByLabel("Jighead weight").fill("1/8 oz");
+    await setup.getByRole("textbox", { name: "Hook size", exact: true }).fill("#2");
     await setupColor.fill("Pearl");
     await setupColor.press("Tab");
     await expect(caughtColor).toHaveValue("Pearl");
     await expect(missedColor).toHaveValue("Pearl");
     await caughtColor.fill("Junebug");
+    await caught.getByLabel("Jighead weight").fill("7 g");
     await missedColor.fill("White");
     await setupColor.fill("Pearl white");
     await setupColor.press("Tab");
@@ -240,14 +243,22 @@ test.describe("trip draft is the editor authority", () => {
 
     const [saved] = (await readLogbook(page)).trips;
     expect(saved.gearUsed[0].jigheadColor).toBe("Pearl white");
+    expect(saved.gearUsed[0].riggingWeight).toBe("1/8 oz");
+    expect(saved.gearUsed[0].riggingHookSize).toBe("#2");
     expect(saved.catches[0].jigheadColor).toBe("Junebug");
+    expect(saved.catches[0].riggingWeight).toBe("7 g");
     expect(saved.lostFish[0].jigheadColor).toBe("White");
     await openSeededTrip(page, "trip-jighead");
     await caught.locator("[data-toggle-row]").click();
     await expect(caughtColor).toHaveValue("Junebug");
     const fishRigging = caught.getByRole("combobox", { name: "Rigging", exact: true });
-    await fishRigging.selectOption("Texas");
+    await fishRigging.selectOption("Drop-shot");
     await expect(caughtColor).toBeHidden();
+    await expect(caught.getByLabel("Hook-to-weight distance")).toBeVisible();
+    await expect(caught.getByLabel("Drop-shot weight")).toHaveValue("");
+    await fishRigging.selectOption("Weightless");
+    await expect(caught.getByLabel("Weight", { exact: true })).toBeHidden();
+    await expect(caught.getByLabel("Hook size")).toBeVisible();
     await fishRigging.selectOption("Jighead");
     await expect(caughtColor).toHaveValue("");
 
@@ -257,6 +268,9 @@ test.describe("trip draft is the editor authority", () => {
     await expect(results.locator(".work-bar").filter({ hasText: "Junebug" }).locator("strong")).toHaveText("2");
     await page.locator("#statsCompareMetricSelect").selectOption("lost");
     await expect(results.getByRole("button", { name: /^White\b/ }).locator("strong")).toHaveText("1");
+    await page.goto("/stats?tab=advanced&compare=riggingWeight&show=fish");
+    await expect(page.locator("#workReportTitle")).toHaveText("Jighead & sinker weight");
+    await expect(results.getByRole("button", { name: /^7 g Jighead\b/ }).locator("strong")).toHaveText("2");
     expect(errors).toEqual([]);
   });
 

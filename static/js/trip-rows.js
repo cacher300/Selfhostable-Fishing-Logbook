@@ -17,15 +17,16 @@ import { comboName, lureName, rodName } from "./gear-core.js";
 import { populateComboSelect, populateFlasherSelect, populateLureSelect, renderFlasherPreview, renderLurePreview, tripRodIsAvailable } from "./gear-pickers.js";
 import { defaultSetupLineSide, renderLiveTrollingSpread, setupLineAutoLabel, setupLineSideLabel } from "./trolling-spread.js";
 import { isTrollingTrip, populateStructureSelect, updateCheaterDepth, updateLeadcoreEstimatedDepth, updatePresentationFields, updateTrollingVisibility } from "./form-utils.js";
-import { applyTripDraftBindings, draftRecordForRow, findDraftRecord, insertTripRow, replaceDraftRecord, replaceTripRows, updateTripRow } from "./draft-binding.js";
+import { applyTripDraftBindings, draftRecordForRow, findDraftRecord, insertTripRow, populateRiggingFields, replaceDraftRecord, replaceTripRows, updateTripRow } from "./draft-binding.js";
 import { catchCurrentDisplayValues, isGreatLakesFishingTrip, loadSavedFishingConditions } from "./trip-fishing-conditions.js";
 
 import { mountBeadRigEditor, refreshBeadRigEditor } from "./bead-rig-editor.js";
 import { BEAD_RIG_FIELDS, beadRigPatch } from "./bead-rig.js";
 import { renderFloatRigFields } from "./float-rig.js";
 import { leaderStrengthInput, leaderStrengthLabel } from "./leader-strength.js";
-import { isJigheadRigging } from "./trip-draft.js";
-import { jigheadColor } from "./stats-dimensions.js";
+import { RIGGING_FIELD_KEYS } from "./rigging-fields.js";
+import { recordedCustomRiggingKeys, resolveRigging, riggingSelectionPatch, riggingSnapshot } from "./rigging-detail-fields.js";
+import { refreshTimeDisplay } from "./time-picker.js";
 import { translate } from "./language.js";
 import { sortRiggingOptions } from "./option-ordering.js";
 import { riggingLabel, riggingNames, riggingVisible } from "./logbook-customization.js";
@@ -201,8 +202,9 @@ export function updateUnknownTimeField(row) {
   const unknown = Boolean(fishRecordForRow(row).timeUnknown);
   const timeInput = row.querySelector(".catch-time");
   if (!timeInput) return;
-  if (unknown) timeInput.value = "";
   if (unknown) {
+    timeInput.value = "";
+    refreshTimeDisplay(timeInput);
     updateTripRow(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset.catchId, { time: "" });
   }
 }
@@ -214,6 +216,7 @@ export function setControlValue(control, value = "") {
     return;
   }
   control.value = value;
+  refreshTimeDisplay(control);
 }
 
 export function clearUnknownCatchDetails(row) {
@@ -234,8 +237,6 @@ export function clearUnknownCatchDetails(row) {
     ".catch-rod",
     ".catch-lure",
     ".catch-rigging",
-    ".catch-rigging-details",
-    ".jighead-color",
     ".catch-retrieve",
     ".catch-presentation",
     ".catch-direction",
@@ -255,6 +256,7 @@ export function clearUnknownCatchDetails(row) {
     ".catch-estimated-depth",
     ".catch-notes"
   ].forEach((selector) => setControlValue(row.querySelector(selector)));
+  populateRiggingFields(row, {});
   row.catchPhotos = [];
   row.catchWeatherData = null;
   row.catchMetadataLocks = { time: false, location: false, fow: false };
@@ -278,9 +280,7 @@ export function clearUnknownCatchDetails(row) {
     rodSelect: "",
     rodId: "",
     lureId: "",
-    rigging: "",
-    riggingDetails: "",
-    jigheadColor: "",
+    ...riggingSnapshot(),
     retrieve: "",
     presentation: "",
     direction: "",
@@ -344,6 +344,7 @@ export function syncTripTimesToBlankRows() {
       const record = gearRecordForRow(row);
       if (record.startTime || String(record.durationHours ?? "").trim()) return;
       field.value = startTime;
+      refreshTimeDisplay(field);
       updateTripRow("gearUsed", row.dataset.gearId, { startTime });
       flashAutoFilledField(field);
     });
@@ -354,6 +355,7 @@ export function syncTripTimesToBlankRows() {
       const record = gearRecordForRow(row);
       if (!record.endTime && !String(record.durationHours ?? "").trim()) {
         field.value = endTime;
+        refreshTimeDisplay(field);
         updateTripRow("gearUsed", row?.dataset.gearId, { endTime });
         flashAutoFilledField(field);
       }
@@ -511,8 +513,7 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
   node.querySelector(".catch-ball-temp").value = draftRecord.ballTemp || "";
   node.querySelector(".catch-shaker").checked = Boolean(draftRecord.shaker);
   node.querySelector(".catch-retrieve").value = draftRecord.retrieve || "";
-  node.querySelector(".catch-rigging-details").value = draftRecord.riggingDetails || "";
-  node.querySelector(".jighead-color").value = draftRecord.jigheadColor ?? "";
+  populateRiggingFields(node, draftRecord);
   populateOptionSelect(node.querySelector(".catch-fly-presentation"), optionLabels("flyPresentations"), "Select presentation");
   node.querySelector(".catch-fly-presentation").value = draftRecord.flyPresentation || "";
   node.querySelector(".catch-ball-depth").value = draftRecord.ballDepth || "";
@@ -594,6 +595,14 @@ export function addTripGearRow(gearItem = {}) {
   const node = template.content.firstElementChild.cloneNode(true);
   node.dataset.rowId = createId();
   node.dataset.gearId = gearItem.id || node.dataset.rowId;
+  if (isRunningTrip(ui.tripDraft)) {
+    const button = node.querySelector(".remove-trip-gear");
+    button.classList.remove("icon-button");
+    button.classList.add("button", "secondary", "compact-action");
+    button.dataset.i18nAria = "Delete line";
+    button.setAttribute("aria-label", translate("Delete line"));
+    button.textContent = translate("Delete line");
+  }
   const existingDraft = findDraftRecord("gearUsed", node.dataset.gearId);
   const draftRecord = hydratedGearRecord(existingDraft || gearItem, {
     id: node.dataset.gearId,
@@ -619,8 +628,7 @@ export function addTripGearRow(gearItem = {}) {
   node.querySelector(".trip-gear-attached-weight").value = draftRecord.attachedWeightOz || "";
   populateLureSelect(node.querySelector(".trip-gear-lure"), draftRecord.lureId || "");
   populateRiggingSelect(node.querySelector(".trip-gear-rigging"), draftRecord.rigging || "");
-  node.querySelector(".trip-gear-rigging-details").value = draftRecord.riggingDetails || "";
-  node.querySelector(".jighead-color").value = draftRecord.jigheadColor ?? "";
+  populateRiggingFields(node, draftRecord);
   node.querySelector(".trip-gear-leader").value = draftRecord.leader || "";
   node.querySelector(".trip-gear-leader-strength").value = draftRecord.leaderStrengthLb || "";
   node.querySelector(".trip-gear-tippet").value = draftRecord.tippet || "";
@@ -709,8 +717,7 @@ export function lastTripSpreadGearItem(gearItem) {
     hasLeadcore: Boolean(gearItem.hasLeadcore),
     distanceBehind: gearItem.distanceBehind || "",
     lureId: gearItem.lureId || "",
-    rigging: gearItem.rigging || "",
-    riggingDetails: gearItem.riggingDetails || "",
+    ...riggingSnapshot(gearItem),
     flasherId: gearItem.flasherId || "",
     hasCheater: Boolean(gearItem.hasCheater),
     cheaterLureId: gearItem.cheaterLureId || ""
@@ -721,7 +728,7 @@ export function hasPopulatedTripSetup(trip = ui.tripDraft) {
   const linked = new Set([...(trip?.catches || []), ...(trip?.lostFish || [])].map(fish =>
     String(fish.setupLineId || fish.setupLineValue || fish.rodSelect || "").split("::")[0]));
   const tackleFields = [
-    "lureId", "flasherId", "changeNote", "rigging", "riggingDetails", "jigheadColor", "leader", "tippet", "leaderStrengthLb",
+    "lureId", "flasherId", "changeNote", "rigging", "riggingDetails", ...RIGGING_FIELD_KEYS, "leader", "tippet", "leaderStrengthLb",
     "distanceBehind", "dipseyDiverColor", "attachedWeightOz", "cheaterLureId", ...BEAD_RIG_FIELDS
   ];
   const populated = (value) => String(value ?? "").trim() !== "";
@@ -731,7 +738,7 @@ export function hasPopulatedTripSetup(trip = ui.tripDraft) {
     (line.endTime && line.endTime !== trip.linesPulledTime) ||
     line.hasLeadcore || line.hasCheater || line.experimentAssignments?.length ||
     Object.values(line.floatRig || {}).some(populated) || Object.keys(line.customFieldValues || {}).length ||
-    tackleFields.some(key => populated(line[key])));
+    [...tackleFields, ...recordedCustomRiggingKeys(line)].some(key => populated(line[key])));
 }
 
 export function importLastTrollingSpread() {
@@ -1119,7 +1126,7 @@ export function syncDirectCatchRodToLure(row) {
   updateRowSummary(row);
 }
 
-export function syncCatchRiggingFromSetupLine(row, copySetup = false) {
+export function syncCatchRiggingFromSetupLine(row, copySetup = false, setupEdited = false) {
   if (!row) return;
   const record = fishRecordForRow(row);
   const setup = findDraftRecord("gearUsed", record.setupLineId || record.rodSelect || "");
@@ -1127,23 +1134,20 @@ export function syncCatchRiggingFromSetupLine(row, copySetup = false) {
 
   if (copySetup) BEAD_RIG_FIELDS.forEach((key) => { delete record[key]; });
   const rigging = row.querySelector(".catch-rigging");
-  const riggingDetails = row.querySelector(".catch-rigging-details");
-  const color = row.querySelector(".jighead-color");
-  const keepFishRigging = !copySetup && (record.jigheadColor !== undefined || isJigheadRigging(record.rigging));
-  const riggingSource = keepFishRigging ? record : setup;
-  const riggingValue = riggingSource.rigging || "";
-  const riggingDetailsValue = riggingSource.riggingDetails || "";
-  const colorValue = isJigheadRigging(riggingValue) ? jigheadColor(riggingSource) ?? jigheadColor(setup) : undefined;
+  const hasRecordedFields = record.riggingDetails || RIGGING_FIELD_KEYS.some(key => record[key] !== undefined) || recordedCustomRiggingKeys(record).length;
+  const followSetup = setupEdited && !hasRecordedFields;
+  const values = copySetup
+    ? { ...riggingSelectionPatch(setup.rigging || "", record, state.settings), ...riggingSnapshot(setup) }
+    : resolveRigging(followSetup ? {} : record, setup, state.settings);
+  const riggingValue = values.rigging;
   if (rigging && ![...rigging.options].some(option => option.value === riggingValue)) {
     populateRiggingSelect(rigging, riggingValue);
   }
   if (rigging) rigging.value = riggingValue;
-  if (riggingDetails) riggingDetails.value = riggingDetailsValue;
-  if (color) color.value = colorValue ?? "";
+  populateRiggingFields(row, values);
   updateTripRow(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset?.catchId || row.dataset?.rowId, {
+    ...(copySetup ? values : {}),
     rigging: riggingValue,
-    riggingDetails: riggingDetailsValue,
-    ...(copySetup && (colorValue !== undefined || record.jigheadColor !== undefined) ? { jigheadColor: colorValue } : {}),
     ...(copySetup && (setup.beadCount || state.lures.find((item) => item.id === setup.lureId)?.type?.toLowerCase() === "bead") ? beadRigPatch({ beadCount: 1, ...setup }) : {})
   });
   refreshBeadRigEditor(row, true);
@@ -1161,9 +1165,8 @@ export function syncCatchMethodToSetupLine(row, copyBeads = false) {
   if (isCheater && ![...presentationSelect.options].some((option) => option.value === "Cheater")) {
     presentationSelect.add(new Option("Cheater", "Cheater"));
   }
-  const presentation = isCheater
-    ? "Cheater"
-    : (setup?.presentation || "");
+  const presentation = isCheater ? "Cheater"
+    : (setup?.presentation || (!selectedValue && !copyBeads ? record.presentation : "") || "");
   presentationSelect.value = presentation;
   updateTripRow(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset?.catchId || row.dataset?.rowId, {
     setupLineValue: selectedValue,

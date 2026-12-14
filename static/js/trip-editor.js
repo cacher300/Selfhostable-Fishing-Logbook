@@ -83,7 +83,8 @@ export function focusTripValidationField(fieldId) {
   row?.querySelector("[data-toggle-row]")?.setAttribute("aria-expanded", "true");
   requestAnimationFrame(() => {
     field.scrollIntoView({ behavior: "smooth", block: "center" });
-    (field.getClientRects().length ? field : row?.querySelector("[data-toggle-row]"))?.focus({ preventScroll: true });
+    const target = field.closest(".time-picker-field")?.querySelector("[data-time-picker-trigger]") || field;
+    (target.getClientRects().length ? target : row?.querySelector("[data-toggle-row]"))?.focus({ preventScroll: true });
   });
 }
 
@@ -587,7 +588,10 @@ export function openTripDialog(trip = null) {
 
 export function setValue(id, value) {
   const input = document.querySelector(`#${id}`);
-  if (input) input.value = value;
+  if (input) {
+    input.value = value;
+    refreshTimeDisplay(input);
+  }
 }
 
 export function getValue(id) {
@@ -1389,3 +1393,4 @@ export function populatePersonRowSelects() {
     input.classList.toggle("hidden", select.value !== "__new__");
   });
 }
+import { refreshTimeDisplay } from "./time-picker.js";

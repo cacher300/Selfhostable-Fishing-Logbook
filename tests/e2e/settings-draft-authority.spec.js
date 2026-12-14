@@ -49,7 +49,7 @@ test.describe("settings drafts are save authority", () => {
       if (["POST", "PUT"].includes(request.method()) && request.url().includes("/api/logbook")) writes.push(`${request.method()} ${request.url()}`);
     });
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
-    for (const tab of ["general", "map-pins", "trolling-spread", "saved-setups", "measurements", "fow-calibration", "lists", "waterbodies"]) {
+    for (const tab of ["general", "map-pins", "trolling-spread", "saved-setups", "measurements", "fow-calibration", "logbook-fields", "waterbodies"]) {
       await page.locator(`[data-settings-tab="${tab}"]`).click();
     }
     await page.locator("#checklistsViewButton").click();
@@ -61,7 +61,8 @@ test.describe("settings drafts are save authority", () => {
     await resetWith(page);
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
 
-    await page.locator('[data-settings-tab="lists"]').click();
+    await page.locator('[data-settings-tab="logbook-fields"]').click();
+    await page.locator('[data-logbook-fields-tab="lists"]').click();
     await page.locator('[data-predefined-key="species"]').evaluate((details) => { details.open = true; });
     await page.locator('[data-predefined-key="species"] .predefined-option-label').first().evaluate((element) => { element.value = "Silent species"; });
     await page.locator('[data-predefined-key="species"] .add-predefined-option').first().click();
@@ -102,7 +103,8 @@ test.describe("settings drafts are save authority", () => {
     await resetWith(page);
     const before = await readLogbook(page);
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
-    await page.locator('[data-settings-tab="lists"]').click();
+    await page.locator('[data-settings-tab="logbook-fields"]').click();
+    await page.locator('[data-logbook-fields-tab="lists"]').click();
     await page.locator('[data-predefined-key="species"]').evaluate((details) => { details.open = true; });
     await page.locator('[data-predefined-key="species"] .predefined-option-label').first().fill("Solo edit");
     await waitForSave();

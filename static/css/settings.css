@@ -1463,8 +1463,7 @@
 
 #logbookFieldSettings,
 #logbookFieldSettings .settings-section,
-.logbook-field-settings-form,
-.logbook-field-toggles {
+.logbook-field-settings-form {
   display: grid;
   gap: .75rem;
 }
@@ -1477,26 +1476,56 @@
   justify-items: start;
 }
 
-#logbookFieldSettings details,
+#logbookFieldSettings [data-logbook-fields-panel],
 .logbook-field-settings-form {
   width: 100%;
+}
+
+#logbookFieldSettings [data-logbook-fields-panel]:not([hidden]) {
+  display: grid;
+  gap: .75rem;
 }
 
 .logbook-field-settings-form {
   max-width: 32rem;
 }
 
-.logbook-field-toggles,
+.logbook-rigging-details,
+.logbook-rigging-detail {
+  display: grid;
+  gap: .5rem;
+}
+
+.logbook-rigging-details {
+  width: 100%;
+}
+
+.logbook-rigging-detail {
+  min-width: 0;
+  margin: 0;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.logbook-rigging-detail:has([data-remove-rigging-detail]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
 .logbook-field-setting-row {
   padding-block: .5rem;
 }
 
-.logbook-field-toggles label,
 .logbook-field-setting-row,
 .logbook-field-setting-actions {
   display: flex;
   align-items: center;
   gap: .5rem;
+}
+
+.logbook-field-setting-actions {
+  flex-wrap: wrap;
 }
 
 .logbook-field-setting-row > span {

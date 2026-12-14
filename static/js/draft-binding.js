@@ -5,6 +5,26 @@ import { renderWeatherFrontChoice, resetAutomaticWeatherFront } from "./weather-
 import { settingsUi } from "./settings-core.js";
 import { renderFishExperiments, renderTripExperimentPicker, renderTripSetupExperiments } from "./experiment-trip.js";
 import { assignedExperimentIds, setExperimentVariant, tripExperimentIds } from "./experiments-model.js";
+import { html, joinHtml, setHtml } from "./html.js";
+import { isCustomRiggingFieldKey, riggingFields, riggingSelectionPatch } from "./rigging-detail-fields.js";
+import { refreshTimeDisplay } from "./time-picker.js";
+
+export function populateRiggingFields(row, record) {
+  const target = row.querySelector("[data-custom-rigging-inputs]");
+  if (target) {
+    const fields = riggingFields(record.rigging, state.settings).filter(({ key }) => isCustomRiggingFieldKey(key));
+    const current = [...target.querySelectorAll("[data-rigging-field]")].map(input => input.dataset.bind);
+    if (fields.length !== current.length || fields.some(({ key }, index) => key !== current[index])) {
+      setHtml(target, joinHtml(fields.map(({ key, label }) => html`
+        <label class="direct-catch-gear rigging-value-field catch-detail-optional hidden" hidden>
+          <span>${label}</span><input type="text" data-rigging-field data-bind="${key}" disabled>
+        </label>`)));
+    }
+  }
+  for (const input of row.querySelectorAll("[data-rigging-field]")) {
+    input.value = record[input.dataset.bind] ?? "";
+  }
+}
 
 const rootBindings = [
   ["#tripId", "id"],
@@ -47,8 +67,6 @@ const gearBindings = [
   [".trip-gear-combo", "comboId"],
   [".trip-gear-lure", "lureId"],
   [".trip-gear-rigging", "rigging"],
-  [".trip-gear-rigging-details", "riggingDetails"],
-  [".jighead-color", "jigheadColor"],
   [".trip-gear-leader", "leader"],
   [".trip-gear-leader-strength", "leaderStrengthLb"],
   [".trip-gear-tippet", "tippet"],
@@ -87,8 +105,6 @@ const fishBindings = [
   [".catch-retrieve", "retrieve"],
   [".catch-fly-presentation", "flyPresentation"],
   [".catch-rigging", "rigging"],
-  [".catch-rigging-details", "riggingDetails"],
-  [".jighead-color", "jigheadColor"],
   [".catch-ball-depth", "ballDepth"],
   [".catch-deepest-rigger", "deepestRigger"],
   [".catch-flatline-weight-oz", "flatlineWeightOz"],
@@ -195,6 +211,26 @@ function ensureDraftRecord(collection, id, defaults = {}) {
 export function removeDraftRecord(collection, id) {
   if (!ui.tripDraft || !Array.isArray(ui.tripDraft[collection])) return;
   ui.tripDraft[collection] = ui.tripDraft[collection].filter((item) => String(item.id) !== String(id));
+}
+
+export function deleteSetupLineFromDraft(id) {
+  const line = ui.tripDraft?.gearUsed.find(item => item.id === id);
+  if (!line) return;
+  removeDraftRecord("gearUsed", id);
+  for (const fish of [...ui.tripDraft.catches, ...ui.tripDraft.lostFish]) {
+    const [lineId, target] = String(fish.setupLineValue || fish.setupLineId || fish.rodSelect || "").split("::");
+    if (lineId !== id) continue;
+    const cheater = target === "cheater" || fish.setupLineTarget === "cheater";
+    Object.assign(fish, {
+      presentation: fish.presentation || (cheater ? "Cheater" : line.presentation),
+      lureId: fish.lureId || (cheater ? line.cheaterLureId || line.lureId : line.lureId),
+      setupLineId: "", setupLineValue: "", setupLineTarget: "", rodSelect: ""
+    });
+  }
+  if (Array.isArray(ui.tripDraft.liveEvents)) {
+    ui.tripDraft.liveEvents = ui.tripDraft.liveEvents.filter(event =>
+      event.relatedId !== id || (event.kind !== "setup-added" && event.kind !== "setup-changed"));
+  }
 }
 
 export function replaceDraftRecord(collection, record) {
@@ -402,7 +438,12 @@ function updateTripDraftFromControl(control) {
       }
       return true;
     }
-    setPath(record, path, value);
+    if (path === "rigging" && record.rigging !== value) {
+      Object.assign(record, riggingSelectionPatch(value, record, state.settings));
+      populateRiggingFields(row, record);
+    } else {
+      setPath(record, path, value);
+    }
     syncDerivedRecordFields(record, path, control);
     return true;
   }
@@ -427,8 +468,10 @@ export function handleTripDraftControlEvent(event) {
       const durationHours = control.value;
       const clearExactTimes = durationHours.trim() !== "";
       if (clearExactTimes) {
-        setupRow.querySelector(".trip-gear-start-time").value = "";
-        setupRow.querySelector(".trip-gear-end-time").value = "";
+        for (const input of setupRow.querySelectorAll(".trip-gear-start-time, .trip-gear-end-time")) {
+          input.value = "";
+          refreshTimeDisplay(input);
+        }
       }
       updateTripRow("gearUsed", rowId, {
         durationHours,

@@ -66,24 +66,35 @@ export function sharedTripImportPeopleHtml(people) {
   }), "");
 }
 
-export function sharedTripCandidateLabel(candidate) {
+function sharedTripCandidateContext(candidate) {
   const place = [candidate.location, candidate.launch].filter(Boolean).join(" · ") || translate("No location");
   const startTime = formatDisplayTime(candidate.launchTime || "");
   const endTime = formatDisplayTime(candidate.linesPulledTime || "");
   const time = [startTime, endTime].filter(Boolean).join(" – ") || translate("No times logged");
-  return `${candidate.title || translate("Untitled trip")} — ${place} · ${time}`;
+  return [place, time];
+}
+
+export function sharedTripCandidateLabel(candidate) {
+  return `${sharedTripImportText(candidate.title, "Untitled trip")} — ${sharedTripCandidateContext(candidate).join(" · ")}`;
+}
+
+function sharedTripCandidateDetails(candidate) {
+  const date = candidate.date ? formatDate(candidate.date) : translate("No date");
+  const landed = translate("{count} landed").replace("{count}", String(candidate.caught || 0));
+  return html`
+    <strong>${sharedTripImportText(candidate.title, "Untitled trip")}</strong>
+    <small>${[date, ...sharedTripCandidateContext(candidate), candidate.method, landed].filter(Boolean).join(" · ")}</small>
+  `;
 }
 
 export function sharedTripImportDuplicateHtml(candidates) {
   if (!candidates.length) {
     return html`<div class="shared-trip-no-candidate">${translate("The shared trip will be added as a separate trip.")}</div>`;
   }
-  const first = candidates[0];
   return html`
     <div class="shared-trip-candidate">
-      <strong>${first.title || translate("Untitled trip")}</strong>
-      <small>${`${first.date || translate("No date")} · ${[first.location, first.launch].filter(Boolean).join(" · ") || translate("No location")} · ${translate("{count} landed").replace("{count}", String(first.caught || 0))}`}</small>
-      <select class="shared-trip-candidate-select" id="sharedTripImportCandidateSelect" aria-label="${translate("Overlapping local trip")}">
+      <div class="shared-trip-candidate-details" aria-live="polite">${sharedTripCandidateDetails(candidates[0])}</div>
+      <select class="shared-trip-candidate-select" id="sharedTripImportCandidateSelect" aria-label="${translate("Overlapping local trip")}" ${candidates.length === 1 ? "hidden" : ""}>
         ${joinHtml(candidates.map((candidate) => html`<option value="${candidate.id}">${sharedTripCandidateLabel(candidate)}</option>`), "")}
       </select>
     </div>
@@ -103,6 +114,7 @@ export function renderSharedTripImportPreview(preview) {
   setHtml(document.querySelector("#sharedTripImportSummary"), sharedTripImportSummaryHtml(preview.trip || {}));
   setHtml(els.sharedTripImportPeople, sharedTripImportPeopleHtml(preview.people || []));
   setHtml(els.sharedTripImportDuplicate, sharedTripImportDuplicateHtml(candidates));
+  sharedTripImportStatus();
   els.sharedTripImportPreview.hidden = false;
   els.sharedTripImportConfirmButton.disabled = false;
 }
@@ -133,6 +145,7 @@ export async function previewSharedTripImport(file) {
     return;
   }
   sharedTripImportFile = file;
+  sharedTripImportPreviewData = null;
   els.sharedTripImportPreview.hidden = true;
   els.sharedTripImportConfirmButton.disabled = true;
   sharedTripImportStatus("Reading Shared Trip ZIP…");
@@ -141,9 +154,11 @@ export async function previewSharedTripImport(file) {
     formData.append("archive", file);
     const response = await protectedFetch("/api/shared-trip-archive/preview", { method: "POST", body: formData });
     const payload = await response.json().catch(() => ({}));
+    if (sharedTripImportFile !== file || !els.sharedTripImportDialog.open) return;
     if (!response.ok) throw new Error(payload.error || "Could not read the Shared Trip ZIP.");
     renderSharedTripImportPreview(payload);
   } catch (error) {
+    if (sharedTripImportFile !== file || !els.sharedTripImportDialog.open) return;
     console.error("Shared trip preview failed", error);
     sharedTripImportFile = null;
     sharedTripImportPreviewData = null;
@@ -215,6 +230,11 @@ export function setup() {
   els.sharedTripImportChooseButton?.addEventListener("click", () => els.sharedTripImportInput?.click());
 
   els.sharedTripImportInput?.addEventListener("change", (event) => previewSharedTripImport(event.target.files?.[0]));
+  els.sharedTripImportDuplicate?.addEventListener("change", (event) => {
+    if (event.target.id !== "sharedTripImportCandidateSelect") return;
+    const candidate = sharedTripImportPreviewData?.candidates.find((trip) => trip.id === event.target.value);
+    if (candidate) setHtml(els.sharedTripImportDuplicate.querySelector(".shared-trip-candidate-details"), sharedTripCandidateDetails(candidate));
+  });
 
   els.sharedTripImportConfirmButton?.addEventListener("click", confirmSharedTripImport);
 

@@ -134,10 +134,6 @@
               <span data-i18n="Rod">Rod</span>
               <select class="catch-setup-line"></select>
             </label>
-            <label class="checkbox-label trolling-param param-deepest-rigger catch-detail-optional">
-              <input class="catch-deepest-rigger" type="checkbox" />
-              <span data-i18n="Deepest rigger">Deepest rigger</span>
-            </label>
             <label class="direct-catch-gear catch-rod-field catch-detail-optional">
               <span data-i18n="Rod">Rod</span>
               <select class="catch-rod"></select>
@@ -154,14 +150,27 @@
                 <select class="catch-rigging"></select>
               </label>
             </div>
-            <label class="direct-catch-gear catch-rigging-details-field catch-detail-optional" data-logbook-input="fish.rigging">
-              <span data-i18n="Rig details">Rig details</span>
-              <input class="catch-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" data-i18n-placeholder="Rigging example" />
+            <label class="direct-catch-gear rigging-value-field rigging-weight-field catch-detail-optional hidden" data-logbook-input="fish.rigging" hidden>
+              <span>Weight</span>
+              <input type="text" data-rigging-field data-bind="riggingWeight" disabled />
             </label>
-            <label class="direct-catch-gear jighead-color-field catch-detail-optional hidden" data-logbook-input="fish.rigging" hidden>
-              <span data-i18n="Jighead color">Jighead color</span>
-              <input class="jighead-color" type="text" />
+            <label class="direct-catch-gear rigging-value-field jighead-color-field catch-detail-optional hidden" data-logbook-input="fish.rigging" hidden>
+              <span>Jighead color</span>
+              <input class="jighead-color" type="text" data-rigging-field data-bind="jigheadColor" disabled />
             </label>
+            <label class="direct-catch-gear rigging-value-field catch-detail-optional hidden" data-logbook-input="fish.rigging" hidden>
+              <span>Hook size</span>
+              <input type="text" data-rigging-field data-bind="riggingHookSize" disabled />
+            </label>
+            <label class="direct-catch-gear rigging-value-field catch-detail-optional hidden" data-logbook-input="fish.rigging" hidden>
+              <span>Leader length</span>
+              <input type="text" data-rigging-field data-bind="riggingLeaderLength" disabled />
+            </label>
+            <label class="direct-catch-gear rigging-value-field catch-detail-optional hidden" data-logbook-input="fish.rigging" hidden>
+              <span>Hook-to-weight distance</span>
+              <input type="text" data-rigging-field data-bind="riggingDropLength" disabled />
+            </label>
+            <div class="custom-rigging-inputs" data-custom-rigging-inputs></div>
             <label class="fly-catch-field catch-detail-optional hidden"><span data-i18n="Presentation">Presentation</span><select class="catch-fly-presentation"></select></label>
             <label class="casting-field catch-retrieve-field catch-detail-optional" data-logbook-input="fish.retrieve">
               <span data-i18n="Retrieve">Retrieve</span>
@@ -228,6 +237,10 @@
                   <label class="trolling-param param-ball-depth catch-detail-optional">
                     <span data-unit-label="depth" data-unit-label-text="Ball depth" data-i18n="Ball depth">Ball depth</span>
                     <input class="catch-ball-depth" type="text" placeholder="55 ft" />
+                  </label>
+                  <label class="checkbox-label trolling-param param-deepest-rigger catch-detail-optional">
+                    <input class="catch-deepest-rigger" type="checkbox" />
+                    <span data-i18n="Deepest rigger">Deepest rigger</span>
                   </label>
                   <label class="trolling-param param-lure-depth catch-detail-optional">
                     <span data-unit-label="depth" data-unit-label-text="Estimated lure depth" data-i18n="Estimated lure depth">Estimated lure depth</span>
@@ -395,14 +408,27 @@
             </label>
             <button class="button secondary gear-inline-action add-rigging-inline" type="button" data-i18n="Add rigging">Add rigging</button>
           </div>
-          <label class="gear-rigging-details-field" data-logbook-input="setup.rigging">
-            <span data-i18n="Rig details">Rig details</span>
-            <input class="trip-gear-rigging-details" type="text" placeholder="1/0 hook, 1/8 oz weight, weedless" data-i18n-placeholder="1/0 hook, 1/8 oz weight, weedless" />
+          <label class="rigging-value-field rigging-weight-field hidden" data-logbook-input="setup.rigging" hidden>
+            <span>Weight</span>
+            <input type="text" data-rigging-field data-bind="riggingWeight" disabled />
           </label>
-          <label class="jighead-color-field hidden" data-logbook-input="setup.rigging" hidden>
-            <span data-i18n="Jighead color">Jighead color</span>
-            <input class="jighead-color" type="text" />
+          <label class="rigging-value-field jighead-color-field hidden" data-logbook-input="setup.rigging" hidden>
+            <span>Jighead color</span>
+            <input class="jighead-color" type="text" data-rigging-field data-bind="jigheadColor" disabled />
           </label>
+          <label class="rigging-value-field hidden" data-logbook-input="setup.rigging" hidden>
+            <span>Hook size</span>
+            <input type="text" data-rigging-field data-bind="riggingHookSize" disabled />
+          </label>
+          <label class="rigging-value-field hidden" data-logbook-input="setup.rigging" hidden>
+            <span>Leader length</span>
+            <input type="text" data-rigging-field data-bind="riggingLeaderLength" disabled />
+          </label>
+          <label class="rigging-value-field hidden" data-logbook-input="setup.rigging" hidden>
+            <span>Hook-to-weight distance</span>
+            <input type="text" data-rigging-field data-bind="riggingDropLength" disabled />
+          </label>
+          <div class="custom-rigging-inputs" data-custom-rigging-inputs></div>
           <label data-logbook-input="setup.leaderStrengthLb"><span data-i18n="Leader strength (lb)">Leader strength (lb)</span><input class="trip-gear-leader-strength" type="text" inputmode="decimal" placeholder="6" /></label>
           <label class="fly-setup-field hidden"><span data-i18n="Leader">Leader</span><input class="trip-gear-leader" type="text" placeholder="9 ft fluorocarbon" data-i18n-placeholder="9 ft fluorocarbon" /></label>
           <label class="fly-setup-field hidden"><span data-i18n="Tippet">Tippet</span><input class="trip-gear-tippet" type="text" placeholder="5X" /></label>

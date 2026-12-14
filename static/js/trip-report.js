@@ -2,7 +2,7 @@ import { customFieldRows, riggingLabel } from "./logbook-customization.js";
 import { beadRigDetails } from "./bead-rig.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
-import { jigheadColor } from "./stats-dimensions.js";
+import { riggingRows } from "./rigging-detail-fields.js";
 import { html, insertHtml, joinHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { storageKey } from "./app-config.js";
@@ -11,7 +11,7 @@ import { findLocationByIdOrName, hasFishHawk, isRunningTrip, spotName, tripNeeds
 import { assignedDriftId, driftName } from "./drifts.js";
 import { displayStoredMeasurement, formatUnitValue } from "./app-units.js";
 import { els } from "./app-elements.js";
-import { isVideoMedia, mediaMarkup, originalMediaUrl, previewImage } from "./app-media.js";
+import { displayImageUrl, isVideoMedia, mediaMarkup, previewImage } from "./app-media.js";
 import { catchWeatherSummary, formatWaveHeightChopLine } from "./location-weather.js";
 import { fishCount, formatDate, tripHours } from "./dashboard.js";
 import { displayProbeTemperatureMeasurement, probeCatchDepths, probeTemperatureChartLegendMarkup, probeTemperatureReadings, renderProbeTemperatureProfileChartMarkup, tripRatingClass, tripRatingLabel } from "./trip-editor.js";
@@ -277,18 +277,19 @@ export function renderReportSetupTable(trip) {
   const rows = trip.gearUsed || [];
   const trolling = isTrollingTripRecord(trip);
   const floatFishing = isFloatFishing(trip.method);
-  const columns = ["#", "Start", "End", "Duration", "Side", "Line", "Combo", "Rod", "Reel", "Leader strength", "Lure", "Rigging", "Rig details", "Bead rig", ...(floatFishing ? ["Float rig"] : []), ...(trolling ? ["Flasher", "Presentation", "Distance Behind", "Dipsey Diver Color", "Leadcore", "Cheater", "Cheater Lure", "Lure Minutes", "Flasher Minutes"] : ["Jighead color"]), "Change Note", "Custom fields"];
+  const columns = ["#", "Start", "End", "Duration", "Side", "Line", "Combo", "Rod", "Reel", "Leader strength", "Lure", "Rigging", "Rig components", "Bead rig", ...(floatFishing ? ["Float rig"] : []), ...(trolling ? ["Flasher", "Presentation", "Distance Behind", "Dipsey Diver Color", "Leadcore", "Cheater", "Cheater Lure", "Lure Minutes", "Flasher Minutes"] : []), "Change Note", "Custom fields"];
   const values = (gearItem, index) => [
     index + 1, gearItem.startTime ? formatTimelineDisplayTime(gearItem.startTime) : "", gearItem.endTime ? formatTimelineDisplayTime(gearItem.endTime) : "", Number(gearItem.durationHours) > 0 ? `${gearItem.durationHours} hr` : "",
     translate(setupLineSideLabel(gearItem.side)), gearItem.lineLabel, comboName(gearItem.comboId), rodName(gearItem.rodId), reelName(gearItem.reelId),
-    leaderStrengthLabel(gearItem.leaderStrengthLb), lureName(gearItem.lureId), translate(riggingLabel(state.settings, gearItem.rigging || "")), gearItem.riggingDetails,
+    leaderStrengthLabel(gearItem.leaderStrengthLb), lureName(gearItem.lureId), translate(riggingLabel(state.settings, gearItem.rigging || "")),
+    riggingRows(gearItem, state.settings).map(([label, value]) => `${translate(label)}: ${value}`).join(" · "),
     beadRigDetails(gearItem, lureName).map(([label, value]) => `${translate(label)}: ${value}`).join(" · "),
     ...(floatFishing ? [floatRigDetails(gearItem.floatRig).map(([label, value]) => `${translate(label)}: ${value}`).join(" · ")] : []),
     ...(trolling ? [
       flasherName(gearItem.flasherId), translate(presentationLabel(gearItem.presentation)), reportDepthValue(gearItem.distanceBehind), translate(gearItem.dipseyDiverColor || ""),
       translate(gearItem.hasLeadcore ? "Yes" : "No"), translate(gearItem.hasCheater ? "Yes" : "No"), lureName(gearItem.cheaterLureId),
       gearItem.lureMinutes, gearItem.flasherMinutes
-    ] : [jigheadColor(gearItem)]), displaySentenceText(gearItem.changeNote || ""),
+    ] : []), displaySentenceText(gearItem.changeNote || ""),
     customFieldRows(state.settings, gearItem).map(([label, value]) => `${label}: ${value}`).join(" · ")
   ];
   const rowValues = rows.map((gearItem, index) => values(gearItem, index));
@@ -380,7 +381,7 @@ export function renderTripReport(trip) {
 }
 
 export function openTripReportPhotoLightbox(photo) {
-  const source = originalMediaUrl(photo) || previewImage(photo);
+  const source = displayImageUrl(photo);
   if (!source) return;
   document.querySelector(".report-photo-lightbox")?.remove();
   const lightboxHost = els.tripSummaryDialog?.open ? els.tripSummaryDialog : document.body;

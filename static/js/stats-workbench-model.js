@@ -1,4 +1,5 @@
-import { catalog, clock, colorFamilies, contextFor, jigheadColor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, waterbodyTypeLabel, windowEdges } from "./stats-dimensions.js";
+import { catalog, clock, colorFamilies, contextFor, launch, lureSubtypeValue, measurement, numeric, person, ratingName, ratio, rounded, text, waterbody, waterbodyTypeLabel, windowEdges } from "./stats-dimensions.js";
+import { resolveRigging } from "./rigging-fields.js";
 import { convertUnitValue } from "./measurement-conversion.js";
 import { calendarDate, dateKey, datePresets, hourLabel, inDateRange, monthName, shortDate, statsDateWindow, statsMonthNames, weekdayName } from "./stats-calendar.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
@@ -102,9 +103,7 @@ function tripFacts(t, scope, c) {
       if (text(l?.[key])) e[key] = l[key];
     }
     if (l && typeof l.hasLeadcore === "boolean") e.hasLeadcore = l.hasLeadcore;
-    if (!text(e.rigging) && text(l?.rigging)) e.rigging = l.rigging;
-    if (!text(e.riggingDetails) && text(l?.riggingDetails) && e.rigging === l.rigging) e.riggingDetails = l.riggingDetails;
-    e.jigheadColor ??= jigheadColor(l);
+    Object.assign(e, resolveRigging(r, l));
     if (!numeric(r.beadCount) && l) {
       for (const key of ["beadCount","secondBeadLureId","thirdBeadLureId","thirdBeadSpacing"]) {
         if (!text(e[key]) && text(l[key])) e[key] = l[key];

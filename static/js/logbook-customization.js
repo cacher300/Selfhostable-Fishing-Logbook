@@ -1,4 +1,4 @@
-export const logbookFieldScopes = { trip: "Trip", setup: "Setup line", fish: "Catch / lost fish" };
+export const logbookFieldScopes = { trip: "Trip", setup: "Fishing setup", fish: "Catch / lost fish" };
 
 export const optionalLogbookFields = {
   trip: {
@@ -73,19 +73,34 @@ export function riggingNames(logbook) {
 }
 
 // Keep the stored name stable so built-in rigging behavior and historical records retain their meaning.
-export function editRiggingOption(logbook, original, rawName) {
+export function editRiggingOption(logbook, original, rawName, detailDrafts) {
   const label = rawName.trim();
   if (!label) throw new Error("Enter a rigging name.");
   const names = riggingNames(logbook);
   if (names.some(value => value !== original && [value, riggingLabel(logbook.settings, value)].some(name => name.toLowerCase() === label.toLowerCase()))) {
     throw new Error("A rigging with this name already exists.");
   }
+  const riggingId = original || label;
+  const options = logbook.settings.riggingOptions || {};
+  const previous = options[riggingId] || {};
+  let detailFields = previous.detailFields;
+  if (Array.isArray(detailDrafts)) {
+    detailFields = Object.fromEntries(detailDrafts.map(field => {
+      const detailLabel = typeof field.label === "string" ? field.label.trim() : "";
+      if (!detailLabel) throw new Error("Enter a detail label.");
+      const placeholder = typeof field.placeholder === "string" ? field.placeholder : "";
+      return [field.key, { label: detailLabel, placeholder }];
+    }));
+    if (!Object.keys(detailFields).length) detailFields = undefined;
+  }
   if (original) {
-    const options = logbook.settings.riggingOptions || {};
-    const previous = Object.hasOwn(options, original) ? options[original] : {};
-    logbook.settings.riggingOptions = { ...options, [original]: { ...previous, label } };
+    const nextOption = { ...previous, label };
+    if (detailFields) nextOption.detailFields = detailFields;
+    else delete nextOption.detailFields;
+    logbook.settings.riggingOptions = { ...options, [original]: nextOption };
   } else {
     logbook.riggings = [...logbook.riggings, label];
+    if (detailFields) logbook.settings.riggingOptions = { ...options, [label]: { ...previous, detailFields } };
   }
 }
 

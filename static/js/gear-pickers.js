@@ -8,52 +8,31 @@ import { rodTypeMatchesMethod } from "./rod-method.js";
 import { openLurePicker } from "./lure-picker.js";
 import { isFlyFishingTrip } from "./form-utils.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
-import { updateTripRow } from "./draft-binding.js";
-import { isJigheadRigging } from "./trip-draft.js";
+import { riggingFields } from "./rigging-detail-fields.js";
 import { translate } from "./language.js";
-
-const RIGGING_DETAILS_LABELS = new Map([
-  ["jighead", "Jighead weight"],
-  ["texas", "Bullet weight"],
-  ["carolina", "Carolina sinker weight"],
-  ["neko", "Nail weight"],
-  ["drop shot", "Drop-shot weight"],
-  ["jika", "Jika weight"],
-  ["ned", "Jighead weight"],
-  ["wacky", "Wacky weight"]
-]);
 
 export function updateRiggingVisibility(row) {
   if (!row) return;
   const rigging = row.querySelector(".catch-rigging, .trip-gear-rigging")?.value || "";
-  const jighead = isJigheadRigging(rigging);
   const setupRow = row.classList.contains("gear-used-row");
   const isTrolling = row.closest("#tripDialog")?.classList.contains("is-trolling") || false;
-  const showRigging = setupRow || !isTrolling;
+  const showRigging = (setupRow || !isTrolling) && !row.classList.contains("details-unknown");
   row.classList.toggle("has-soft-plastic-rigging", showRigging);
-  row.querySelectorAll(".catch-rigging, .catch-rigging-details, .trip-gear-rigging, .trip-gear-rigging-details")
-    .forEach((control) => {
-      const field = control.closest("label");
-      field?.classList.toggle("hidden", !showRigging);
-      field?.toggleAttribute("hidden", !showRigging);
-    });
   const riggingControl = row.querySelector(".catch-rigging-control, .gear-rigging-control");
   riggingControl?.classList.toggle("hidden", !showRigging);
   riggingControl?.toggleAttribute("hidden", !showRigging);
-  const color = row.querySelector(".jighead-color");
-  if (color) {
-    const showColor = showRigging && !isTrolling && jighead && !row.classList.contains("details-unknown");
-    const field = color.closest("label");
-    field.classList.toggle("hidden", !showColor);
-    field.toggleAttribute("hidden", !showColor);
-    color.disabled = !showColor;
-    if (!jighead && color.value) {
-      color.value = "";
-      updateTripRow(row.dataset.draftCollection, row.dataset.catchId || row.dataset.gearId, { jigheadColor: "" });
+  const rigFields = showRigging ? riggingFields(rigging, state.settings) : [];
+  for (const input of row.querySelectorAll("[data-rigging-field]")) {
+    const definition = rigFields.find(({ key }) => key === input.dataset.bind && (!isTrolling || key !== "jigheadColor"));
+    const field = input.closest("label");
+    field.classList.toggle("hidden", !definition);
+    field.toggleAttribute("hidden", !definition);
+    input.disabled = !definition;
+    if (definition) {
+      field.querySelector("span").textContent = translate(definition.label);
+      input.placeholder = translate(definition.placeholder);
     }
   }
-  const detailsLabel = row.querySelector(".catch-rigging-details-field > span, .gear-rigging-details-field > span");
-  if (detailsLabel) detailsLabel.textContent = translate(RIGGING_DETAILS_LABELS.get(jighead ? "jighead" : rigging.trim().toLowerCase().replace(/[\s-]+/g, " ")) || "Rig details");
 }
 
 export function renderLurePreview(row) {

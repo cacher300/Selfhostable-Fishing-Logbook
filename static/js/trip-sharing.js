@@ -5,7 +5,7 @@ import { state } from "./app-state.js";
 import { convertedMeasurementText, displayStoredMeasurement, timeFormatPreference, unitPreference } from "./app-units.js";
 import { updateSettings } from "./actions.js";
 import { els } from "./app-elements.js";
-import { originalMediaUrl, previewImage } from "./app-media.js";
+import { displayImageUrl, previewImage } from "./app-media.js";
 import { formatDate, tripHours } from "./dashboard.js";
 import { flasherName, lureName } from "./gear-core.js";
 import { displaySentenceText, displayTitleText } from "./trip-summary.js";
@@ -43,7 +43,7 @@ export function shareLaunch(trip) {
 }
 
 export function sharePhotoUrl(media) {
-  return originalMediaUrl(media) || previewImage(media);
+  return displayImageUrl(media);
 }
 
 export function shareFow(value) {

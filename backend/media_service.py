@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import math
 import re
+from io import BytesIO
 from pathlib import Path
-from typing import Callable
+from typing import BinaryIO, Callable
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
@@ -158,8 +159,7 @@ def upload_captions(value: object) -> dict[tuple[str, str], list[str]]:
     return captions
 
 
-def create_preview(source: Path, preview: Path) -> str:
-    """Write a JPEG preview for ``source``; return its filename or "" when not an image."""
+def _write_jpeg_preview(source: Path | BinaryIO, preview: Path | BinaryIO) -> bool:
     try:
         with Image.open(source) as image:
             image = ImageOps.exif_transpose(image)
@@ -167,9 +167,30 @@ def create_preview(source: Path, preview: Path) -> str:
             if image.mode not in ("RGB", "L"):
                 image = image.convert("RGB")
             image.save(preview, "JPEG", quality=78, optimize=True)
-    except (OSError, UnidentifiedImageError):
-        return ""
-    return preview.name
+    except (OSError, Image.DecompressionBombError):
+        return False
+    return True
+
+
+def create_preview(source: Path, preview: Path) -> str:
+    """Write a JPEG preview for ``source``; return its filename or "" when not an image."""
+    return preview.name if _write_jpeg_preview(source, preview) else ""
+
+
+def shared_image_preview(original: bytes, filename: str, preview: bytes | None) -> bytes | None:
+    """Keep a usable archive JPEG or rebuild it from the original when needed."""
+    if preview:
+        try:
+            with Image.open(BytesIO(preview), formats=["JPEG"]) as image:
+                image.load()
+            return preview
+        except (OSError, Image.DecompressionBombError):
+            pass
+    elif Path(filename).suffix.lower() not in {".heic", ".heif"}:
+        return None
+
+    output = BytesIO()
+    return output.getvalue() if _write_jpeg_preview(BytesIO(original), output) else None
 
 
 def convert_heif_upload(source: Path) -> Path:

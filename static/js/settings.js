@@ -18,6 +18,7 @@ import { renderSpreadDiagram } from "./trolling-spread.js";
 import { renderFishMap } from "./maps.js";
 import { translate } from "./language.js";
 import { renderLogbookFieldSettings } from "./logbook-field-settings.js";
+import { refreshTimeDisplays } from "./time-picker.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { syncFishHawkVisibility, trimNumber } from "./form-utils.js";
 import {
@@ -730,6 +731,7 @@ export async function saveTimeFormatPreference(options = {}) {
         await updateSettings((settings) => {
           settings.timeFormat = timeFormat;
         });
+        refreshTimeDisplays();
         renderAll();
         syncUnitLabels();
         if (ui.activeTripWeatherData?.daily) setWeatherStatus(weatherCardConditionsLabel());

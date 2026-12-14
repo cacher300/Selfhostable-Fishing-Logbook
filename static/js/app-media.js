@@ -29,6 +29,14 @@ export function originalMediaUrl(item) {
   return "";
 }
 
+export function displayImageUrl(item) {
+  const media = displayMedia(item);
+  if (/\.hei[cf]$/i.test(media?.filename || "") || /^image\/hei[cf]$/i.test(media?.mimeType || "")) {
+    return previewImage(media);
+  }
+  return originalMediaUrl(media) || previewImage(media);
+}
+
 export const uploadMediaCategories = new Set([
   "catch-photos",
   "trip-photos",

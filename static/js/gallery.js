@@ -3,7 +3,7 @@ import { protectedFetch } from "./app-config.js";
 import { state, ui } from "./app-state.js";
 import { formatDisplayTime } from "./app-units.js";
 import { els } from "./app-elements.js";
-import { isVideoMedia, originalMediaUrl, previewImage } from "./app-media.js";
+import { displayImageUrl, isVideoMedia, originalMediaUrl, previewImage } from "./app-media.js";
 import { formatDate } from "./dashboard.js";
 import { trimNumber } from "./form-utils.js";
 import { language, translate } from "./language.js";
@@ -428,7 +428,7 @@ export function galleryLightboxMarkup(item, index) {
       <figure class="gallery-lightbox-stage">
         ${isVideoMedia(item)
           ? html`<video src="${originalMediaUrl(item)}" controls autoplay playsinline></video>`
-          : html`<img src="${originalMediaUrl(item)}" alt="">`}
+          : html`<img src="${displayImageUrl(item)}" alt="">`}
       </figure>
       <button class="gallery-lightbox-nav next" type="button" data-gallery-lightbox-next aria-label="${translate("Next media")}" ${index >= galleryVisibleItems.length - 1 ? "disabled" : ""}><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg></button>
       <aside class="gallery-lightbox-details">

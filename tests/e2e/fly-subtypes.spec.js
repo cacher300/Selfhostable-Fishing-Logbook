@@ -6,7 +6,8 @@ test("Fly subtype choices follow Settings edits and save on the lure", async ({ 
   await resetLogbook(page, { ...base, flyCategories: ["Dry Fly", "Wet Fly", "Custom spey"] });
   try {
     await page.goto("/settings");
-    await page.getByRole("button", { name: "Categories", exact: true }).click();
+    await page.locator('[data-settings-tab="logbook-fields"]').click();
+    await page.getByRole("button", { name: "Lists", exact: true }).click();
     const group = page.locator('[data-predefined-key="flyCategories"]');
     await group.locator("summary").click();
     await group.locator(".predefined-option-label").last().fill("Spey Fly");

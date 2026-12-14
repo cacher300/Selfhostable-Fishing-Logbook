@@ -582,6 +582,7 @@ export function applyPhotoCaptureTimeToCatch(row, photos) {
       updateUnknownTimeField(row);
     }
     timeInput.value = captureTime;
+    refreshTimeDisplay(timeInput);
     const draft = draftRecordForRow(row);
     if (draft) {
       draft.time = captureTime;
@@ -1043,3 +1044,4 @@ export async function deleteQueuedPhoto(filename) {
     els.photoQueueStatus.textContent = error.message || "Queued photo could not be deleted.";
   }
 }
+import { refreshTimeDisplay } from "./time-picker.js";

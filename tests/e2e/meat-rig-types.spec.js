@@ -7,7 +7,8 @@ test("edits meat rig choices in Settings and saves the selected lure type", asyn
 
   await resetLogbook(page, await freshLogbook(page));
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Categories", exact: true }).click();
+  await page.locator('[data-settings-tab="logbook-fields"]').click();
+  await page.getByRole("button", { name: "Lists", exact: true }).click();
   const group = page.locator('[data-predefined-key="meatRigTypes"]');
   await group.locator("summary").click();
   await expect(group.locator(".predefined-option-label").first()).toHaveValue("Herring Strip");

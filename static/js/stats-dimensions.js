@@ -3,6 +3,7 @@ import { leaderStrengthLabel } from "./leader-strength.js";
 import { catchGender, catchGenderLabels } from "./catch-gender.js";
 import { waterbodyTypes } from "./waterbody-types.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
+import { riggingFields } from "./rigging-fields.js";
 
 export const text = value => String(value ?? "").trim();
 const waveChop = value => text(value).replace(/(^|\s)(\S)/gu, (_, space, letter) => space + letter.toLocaleUpperCase());
@@ -122,11 +123,11 @@ const percentBand = (raw, step) => {
   return value === null || value > 100 ? "" : band(Math.min(value, 99.99), step, "%");
 };
 const ounces = value => nonnegative(value) === null ? "" : `${rounded(numeric(value))} oz`;
-const AMOUNT = String.raw`(\d+\s+\d+\/\d+|\d+\/\d+|\d*\.\d+|\d+)`;
+const AMOUNT = String.raw`(\d+\s+\d+\/\d+|\d+\/\d+|\d*[.,]\d+|\d+)`;
 // Tackle is sold by the ounce, so a bare amount such as "1/8" is read as ounces.
 const tackleWeight = raw => {
   const value = text(raw).replace(/\s+/g, " "), m = value.match(new RegExp(`^${AMOUNT}\\s*(oz|ounces?|g|grams?)?\\.?$`, "i"));
-  return m ? `${m[1]} ${/^g/i.test(m[2] || "") ? "g" : "oz"}` : value;
+  return m ? `${m[1].replace(",", ".")} ${/^g/i.test(m[2] || "") ? "g" : "oz"}` : value;
 };
 // Rigging details are free text ("1/0 hook, 1/8 oz weight"), so only an amount with a weight unit, or a lone amount that isn't a hook size, is a weight.
 const rigWeight = raw => {
@@ -235,7 +236,7 @@ function add(group, kind, specs, modes) {
 }
 const trolling = ["Trolling"], depthMethods = ["Trolling", "Jigging", "Drifting", "Ice Fishing", "Casting", "Bait Fishing", "Shore Fishing", "Fly Fishing"];
 const leadcorePresentations = new Set(["outside board", "inside board", "chute rod", "flatline-leadcore", "flatline"]);
-export const jigheadColor = record => /^jig[\s-]*head$/i.test(text(record?.rigging)) ? record.jigheadColor : undefined;
+export const jigheadColor = record => riggingFields(record?.rigging).some(({ key }) => key === "jigheadColor") ? record.jigheadColor : undefined;
 add("Gear & rigs", "line", [
   ["leaderStrength", "Leader strength", (t, r) => leaderStrengthLabel(r.leaderStrengthLb)],
   ["lure", "Lure head-to-head", (t, r, c) => c.label("lures", r.lureId)],
@@ -263,9 +264,14 @@ add("Lure details", "line", [
   ["lureBeadSize", "Bead size", (t, r, c) => gear(r, c).beadSize],
   ["lureSpoonSize", "Spoon size", (t, r, c) => gear(r, c).spoonSize],
   ["lureDivingDepth", "Rated diving depth", (t, r, c) => depthRange(gear(r, c).divingDepth)],
-  ["riggingWeight", "Jighead & sinker weight", (t, r) => { const w = rigWeight(r.riggingDetails); return both(w, text(r.rigging), " ") || w; }],
+  ["riggingWeight", "Jighead & sinker weight", (t, r) => {
+    const w = rigWeight(r.riggingWeight ?? r.riggingDetails);
+    return both(w, text(r.rigging), " ") || w;
+  }],
   ["jigheadColor", "Jighead color", (t, r) => jigheadColor(r)],
-  ["riggingHook", "Rig hook size", (t, r) => rigHook(r.riggingDetails)],
+  ["riggingHook", "Rig hook size", (t, r) => r.riggingHookSize === undefined
+    ? rigHook(r.riggingDetails)
+    : rigHook(`${r.riggingHookSize} hook`) || text(r.riggingHookSize)],
   ["lureFlyPattern", "Fly pattern", (t, r, c) => gear(r, c).flyPattern],
   ["lureHookSize", "Fly hook size", (t, r, c) => { const v = text(gear(r, c).flyHookSize); return /^\d+$/.test(v) ? `#${v}` : v; }]
 ]);
