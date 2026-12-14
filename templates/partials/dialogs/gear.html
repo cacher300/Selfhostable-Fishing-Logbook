@@ -145,8 +145,8 @@
             <span data-i18n="Bead size">Bead size</span>
             <select id="lureBeadSize"></select>
           </label>
-          <label id="lureBeadMaterialField" class="hidden"><span data-i18n="Bead material">Bead material</span><input id="lureBeadMaterial" type="text" placeholder="Soft, hard plastic, glass, other" data-i18n-placeholder="Soft, hard plastic, glass, other" /></label>
-          <label id="lureBeadFinishField" class="hidden"><span data-i18n="Bead finish / opacity">Bead finish / opacity</span><input id="lureBeadFinish" type="text" placeholder="Clear, translucent, opaque, mottled" data-i18n-placeholder="Clear, translucent, opaque, mottled" /></label>
+          <label id="lureBeadMaterialField" class="hidden"><span data-i18n="Bead material">Bead material</span><input id="lureBeadMaterial" list="beadMaterials" type="text" placeholder="Soft, hard plastic, glass, other" data-i18n-placeholder="Soft, hard plastic, glass, other" /><datalist id="beadMaterials"></datalist></label>
+          <label id="lureBeadFinishField" class="hidden"><span data-i18n="Bead finish / opacity">Bead finish / opacity</span><input id="lureBeadFinish" list="beadFinishes" type="text" placeholder="Clear, translucent, opaque, mottled" data-i18n-placeholder="Clear, translucent, opaque, mottled" /><datalist id="beadFinishes"></datalist></label>
           <label id="lureMeatRigTypeField" class="hidden">
             <span data-i18n="Meat rig type">Meat rig type</span>
             <select id="lureMeatRigType"></select>

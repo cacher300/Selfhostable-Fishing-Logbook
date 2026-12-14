@@ -14,7 +14,9 @@ import { activeLineEntry, baitStats, comboName, duplicateMatchesSource, gearDisp
 import { populateFlasherSelect, populateLureSelect, populateReelSelect, populateRodSelect, prepareInlineGearDialog, renderFlasherPreview, renderLurePreview } from "./gear-pickers.js";
 import { comboFromDraft, flasherFromDraft, lureFromDraft, reelFromDraft, rodFromDraft } from "./gear-draft.js";
 import { applyGearDraftBindings, createGearDraft, setGearDraftContext, updateGearLineEntry } from "./draft-binding.js";
-import { isBaitLureType, isRoeBag, lureTypeChoices } from "./bait-lures.js";
+import { isBaitLureType, isRoeBag } from "./bait-lures.js";
+import { customInputs, renderGearFields, savedFields } from "./logbook-field-inputs.js";
+import { gearOptions } from "./field-rules.js";
 import { translate } from "./language.js";
 
 
@@ -140,11 +142,13 @@ export function updateMonoBackingVisibility(row) {
 
 export function lineRowMarkup(line = {}) {
   const id = line.id || createId();
-  const showMonoBacking = lineUsesBraid(line.type || optionLabels("lineTypes")[0]);
+  const types = optionLabels("lineTypes");
+  if (line.type && !types.includes(line.type)) types.push(line.type);
+  const showMonoBacking = lineUsesBraid(line.type || types[0]);
   return html`
     <article class="line-editor-row" data-line-id="${id}">
       <label><span>${translate("Spooled date")}</span><input class="line-spooled-date" type="date" value="${line.spooledDate || ""}" /></label>
-      <label><span>${translate("Type")}</span><select class="line-type">${joinHtml(optionLabels("lineTypes").map((type) => html`<option value="${type}" ${type === line.type ? "selected" : ""}>${translate(type)}</option>`), "")}</select></label>
+      <label><span>${translate("Type")}</span><select class="line-type">${joinHtml(types.map((type) => html`<option value="${type}" ${type === line.type ? "selected" : ""}>${translate(type)}</option>`), "")}</select></label>
       <label><span>${translate("Brand")}</span><input class="line-brand" type="text" value="${line.brand || ""}" placeholder="Berkley" /></label>
       <label><span>${translate("Name")}</span><input class="line-name" type="text" value="${line.name || ""}" placeholder="X5" /></label>
       <label><span>${translate("Weight")} (${unitSymbol("fishWeight")})</span><input class="line-weight" type="text" value="${line.weight || ""}" placeholder="30" /></label>
@@ -156,6 +160,7 @@ export function lineRowMarkup(line = {}) {
       <label><span>${translate("Color")}</span><input class="line-color" type="text" value="${line.color || ""}" placeholder="Lo-Vis" /></label>
       <label class="checkbox-label line-mono-backing-field ${showMonoBacking ? "" : "hidden"}"><input class="line-mono-backing" type="checkbox" ${line.monoBacking && showMonoBacking ? "checked" : ""} /><span>${translate("Mono backing")}</span></label>
       <label class="line-notes-field"><span>${translate("Notes")}</span><input class="line-notes" type="text" value="${line.notes || ""}" placeholder="${translate("Spooling notes")}" /></label>
+      ${customInputs("lineHistory", { ...line, type: line.type || types[0] })}
     </article>
   `;
 }
@@ -178,9 +183,11 @@ export function openReelDialog(reel = null, { duplicate = false } = {}) {
   els.reelForm.reset();
   ui.pendingReelImage = null;
   renderQueuedGearImage("reel");
-  populateOptionSelect(document.querySelector("#reelStyle"), optionLabels("reelStyles"), "Select style");
+  populateOptionSelect(document.querySelector("#reelStyle"), optionLabels("reelStyles"), "Select style", reel?.style || "");
   const editing = Boolean(reel) && !duplicate;
   createGearDraft(editing ? reel : null, {
+    customFieldMethod: reel?.customFieldMethod,
+    customFieldValues: reel?.customFieldValues,
     id: editing ? reel?.id || "" : "",
     shortName: duplicate ? nextReelCopyShortName(reel) : reel?.shortName || "",
     style: reel?.style || "",
@@ -216,6 +223,7 @@ export function openReelDialog(reel = null, { duplicate = false } = {}) {
   setValue("reelMonoCapacity", reel?.monoCapacity || "");
   setValue("reelBraidCapacity", reel?.braidCapacity || "");
   setValue("reelFlyLineRange", reel?.flyLineRange || "");
+  populateOptionSelect(document.querySelector("#reelArbor"), state.settings.gearOptions?.reelArbors ?? gearOptions.reelArbors, "Select arbor", reel?.arbor || "");
   setValue("reelArbor", reel?.arbor || "");
   setValue("reelPurchaseAmount", reel?.purchaseAmount || "");
   setValue("reelDateBought", reel?.dateBought || "");
@@ -225,6 +233,7 @@ export function openReelDialog(reel = null, { duplicate = false } = {}) {
   updateFlyGearVisibility();
   els.deleteReelButton.classList.toggle("hidden", !editing);
   applyGearDraftBindings(els.reelDialog);
+  renderGearFields(els.reelDialog, "reels", ui.gearDraft);
   els.reelDialog.showModal();
 }
 
@@ -235,9 +244,11 @@ export function openRodDialog(rod = null, { duplicate = false } = {}) {
   els.rodForm.reset();
   ui.pendingRodImage = null;
   renderQueuedGearImage("rod");
-  populateOptionSelect(document.querySelector("#rodType"), optionLabels("rodTypes"), "Select type");
+  populateOptionSelect(document.querySelector("#rodType"), optionLabels("rodTypes"), "Select type", rod?.type || "");
   const editing = Boolean(rod) && !duplicate;
   createGearDraft(editing ? rod : null, {
+    customFieldMethod: rod?.customFieldMethod,
+    customFieldValues: rod?.customFieldValues,
     id: editing ? rod?.id || "" : "",
     shortName: rod?.shortName || "",
     type: rod?.type || "",
@@ -276,6 +287,7 @@ export function openRodDialog(rod = null, { duplicate = false } = {}) {
   updateFlyGearVisibility();
   els.deleteRodButton.classList.toggle("hidden", !editing);
   applyGearDraftBindings(els.rodDialog);
+  renderGearFields(els.rodDialog, "rods", ui.gearDraft);
   els.rodDialog.showModal();
 }
 
@@ -299,6 +311,7 @@ export function openComboDialog(combo = null) {
   setValue("comboNotes", combo?.notes || "");
   els.deleteComboButton.classList.toggle("hidden", !editing);
   applyGearDraftBindings(els.comboDialog);
+  renderGearFields(els.comboDialog, "rodReelCombos", ui.gearDraft);
   els.comboDialog.showModal();
 }
 
@@ -311,11 +324,11 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   els.lureForm.reset();
   ui.pendingLureImage = null;
   renderQueuedGearImage("lure");
-  populateOptionSelect(document.querySelector("#lureType"), lureTypeChoices(state.lureTypes, lure?.type || initialType), "Select lure type");
-  populateOptionSelect(document.querySelector("#lureBladeType"), optionLabels("lureBladeTypes"), "Select blade type");
-  populateOptionSelect(document.querySelector("#lureSpoonSize"), optionLabels("lureSpoonSizes"), "Select spoon size");
+  populateOptionSelect(document.querySelector("#lureType"), optionLabels("lureTypes"), "Select lure type", lure?.type || initialType);
+  populateOptionSelect(document.querySelector("#lureBladeType"), optionLabels("lureBladeTypes"), "Select blade type", lure?.bladeType || "");
+  populateOptionSelect(document.querySelector("#lureSpoonSize"), optionLabels("lureSpoonSizes"), "Select spoon size", lure?.spoonSize || "");
   populateOptionSelect(document.querySelector("#lureBeadSize"), [...new Set([...optionLabels("lureBeadSizes"), ...(lure?.beadSize ? [lure.beadSize] : [])])], "Select bead size");
-  populateOptionSelect(document.querySelector("#lureMeatRigType"), optionLabels("meatRigTypes"), "Select meat rig type");
+  populateOptionSelect(document.querySelector("#lureMeatRigType"), optionLabels("meatRigTypes"), "Select meat rig type", lure?.meatRigType || "");
   populateOptionSelect(document.querySelector("#lureSoftPlasticType"), [...new Set([...optionLabels("softPlasticTypes"), ...(lure?.softPlasticType ? [lure.softPlasticType] : [])])], "Select soft plastic style");
   const flySubtypes = [...new Set([...optionLabels("flyCategories"), ...(lure?.flyCategory ? [lure.flyCategory] : [])])];
   populateOptionSelect(document.querySelector("#flyCategory"), flySubtypes, "Select fly subtype");
@@ -356,6 +369,9 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   setValue("lureBladeType", lure?.bladeType || "");
   setValue("lureSpoonSize", lure?.spoonSize || "");
   setValue("lureBeadSize", lure?.beadSize || "");
+  for (const key of ["beadMaterials", "beadFinishes"]) {
+    setHtml(document.getElementById(key), joinHtml((state.settings.gearOptions?.[key] ?? gearOptions[key]).map(name => html`<option value="${name}"></option>`)));
+  }
   setValue("lureBeadMaterial", lure?.beadMaterial || "");
   setValue("lureBeadFinish", lure?.beadFinish || "");
   setValue("lureMeatRigType", lure?.meatRigType || "");
@@ -374,6 +390,8 @@ export function openLureDialog(lure = null, pendingRowId = "", pendingLureTarget
   setValue("lureNotes", lure?.notes || "");
   els.deleteLureButton.classList.toggle("hidden", !editing);
   applyGearDraftBindings(els.lureDialog);
+  if (!lure && pendingRowId && ui.tripDraft?.method) ui.gearDraft.customFieldMethod = ui.tripDraft.method;
+  renderGearFields(els.lureDialog, "lures", ui.gearDraft);
   els.lureDialog.showModal();
 }
 
@@ -429,6 +447,7 @@ export function openLureInfoDialog(lure, pendingRowId = "") {
   els.lureInfoDialog.dataset.lureId = lure.id;
   setHtml(els.lureInfoContent, html`
     ${gearInfoMediaMarkup(lure)}
+    ${savedFields(lure)}
     <dl class="lure-info-list">
       ${joinHtml(details.map(([label, value]) => html`
         <div><dt>${translate(label)}</dt><dd>${gearInfoValue(label, value)}</dd></div>
@@ -495,7 +514,7 @@ export function openFlasherDialog(flasher = null, pendingRowId = "") {
   els.flasherForm.reset();
   ui.pendingFlasherImage = null;
   renderQueuedGearImage("flasher");
-  populateOptionSelect(document.querySelector("#flasherType"), state.flasherTypes, "Select flasher type");
+  populateOptionSelect(document.querySelector("#flasherType"), state.flasherTypes, "Select flasher type", flasher?.type || "");
   const editing = Boolean(flasher);
   createGearDraft(flasher, {
     id: flasher?.id || "",
@@ -521,6 +540,8 @@ export function openFlasherDialog(flasher = null, pendingRowId = "") {
   setValue("flasherNotes", flasher?.notes || "");
   els.deleteFlasherButton.classList.toggle("hidden", !editing);
   applyGearDraftBindings(els.flasherDialog);
+  if (!flasher && pendingRowId && ui.tripDraft?.method) ui.gearDraft.customFieldMethod = ui.tripDraft.method;
+  renderGearFields(els.flasherDialog, "flashers", ui.gearDraft);
   els.flasherDialog.showModal();
 }
 
@@ -542,6 +563,7 @@ export function openFlasherInfoDialog(flasher, pendingRowId = "") {
   els.flasherInfoDialog.dataset.flasherId = flasher.id;
   setHtml(els.flasherInfoContent, html`
     ${gearInfoMediaMarkup(flasher)}
+    ${savedFields(flasher)}
     <dl class="lure-info-list">
       ${joinHtml(details.map(([label, value]) => html`
         <div><dt>${translate(label)}</dt><dd>${gearInfoValue(label, value)}</dd></div>
@@ -571,8 +593,10 @@ export async function saveReel(event) {
       if (index >= 0) draft.reels[index] = reel;
       else draft.reels.push(reel);
       if (modelGroupId) syncReelGroupQuantityInDraft(draft.reels, modelGroupId, reel.quantityAvailable);
-      upsertListValueInDraft(draft, "reelStyles", reel.style);
-      reel.lineHistory.forEach((line) => upsertListValueInDraft(draft, "lineTypes", line.type));
+      if (reel.style !== existing?.style) upsertListValueInDraft(draft, "reelStyles", reel.style);
+      reel.lineHistory.forEach(line => {
+        if (!existing?.lineHistory?.some(previous => previous.id === line.id && previous.type === line.type)) upsertListValueInDraft(draft, "lineTypes", line.type);
+      });
     });
     markMediaEditSessionSaved("reel");
     await cleanupReplacedMedia(editingId ? existing : null, reel);
@@ -600,6 +624,8 @@ export async function saveRod(event) {
       id: editingId || ui.gearDraft?.id || ""
     }, { existing, editingId });
     const duplicatedUnchanged = !editingId && Boolean(duplicateSourceId)
+      && existing?.customFieldMethod === rod.customFieldMethod
+      && JSON.stringify(existing?.customFieldValues) === JSON.stringify(rod.customFieldValues)
       && duplicateMatchesSource(existing, rod, [
         "shortName", "type", "brand", "name", "length", "power", "action", "lureRating",
         "purchaseAmount", "dateBought", "quantityAvailable", "notes"
@@ -611,7 +637,7 @@ export async function saveRod(event) {
         if (draftExisting) draftExisting.quantityAvailable = increasedQuantity(draftExisting.quantityAvailable);
       } else if (index >= 0) draft.rods[index] = rod;
       else draft.rods.push(rod);
-      upsertListValueInDraft(draft, "rodTypes", rod.type);
+      if (rod.type !== existing?.type) upsertListValueInDraft(draft, "rodTypes", rod.type);
     });
     markMediaEditSessionSaved("rod");
     await cleanupReplacedMedia(editingId ? existing : null, rod);
@@ -677,7 +703,7 @@ export async function saveLure(event) {
       const lureIndex = draft.lures.findIndex((item) => item.id === lure.id);
       if (lureIndex >= 0) draft.lures[lureIndex] = lure;
       else draft.lures.push(lure);
-      upsertListValueInDraft(draft, "lureTypes", lure.type);
+      if (lure.type !== existing?.type) upsertListValueInDraft(draft, "lureTypes", lure.type);
     });
     markMediaEditSessionSaved("lure");
     await cleanupReplacedMedia(existing, lure);
@@ -711,7 +737,7 @@ export async function saveFlasher(event) {
       const flasherIndex = draft.flashers.findIndex((item) => item.id === flasher.id);
       if (flasherIndex >= 0) draft.flashers[flasherIndex] = flasher;
       else draft.flashers.push(flasher);
-      upsertListValueInDraft(draft, "flasherTypes", flasher.type);
+      if (flasher.type !== existing?.type) upsertListValueInDraft(draft, "flasherTypes", flasher.type);
     });
     markMediaEditSessionSaved("flasher");
     await cleanupReplacedMedia(existing, flasher);

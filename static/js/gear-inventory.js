@@ -1,4 +1,5 @@
 ﻿import { html, joinHtml, setHtml } from "./html.js";
+import { savedFields } from "./logbook-field-inputs.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { state, ui } from "./app-state.js";
 import { displayStoredMeasurement, unitSymbol } from "./app-units.js";
@@ -257,6 +258,8 @@ export function openInventoryItemInfo(type, id) {
   setHtml(els.inventoryInfoContent, html`
     ${gearPhotos(item).length ? html`<div class="lure-info-media">${mediaMarkup(gearPhotos(item)[0], "", { download: false })}</div>` : ""}
     <dl class="lure-info-list">${joinHtml(details.filter(([, value]) => value !== "" && value !== null && value !== undefined).map(([name, value]) => html`<div><dt>${translate(name)}</dt><dd>${String(value)}</dd></div>`), "")}</dl>
+    ${savedFields(item)}
+    ${type === "reel" ? savedFields(activeLineEntry(item)) : ""}
     ${item.notes ? html`<div class="lure-info-notes"><strong>${translate("Notes")}</strong><p>${item.notes}</p></div>` : ""}
   `);
   els.inventoryInfoDialog.showModal();

@@ -5,7 +5,21 @@ installBrowserEnv();
 const { defaults } = await import("../static/js/app-defaults.js");
 const { setState } = await import("../static/js/app-state.js");
 const { renderReportLiveLog, reportLiveEvents } = await import("../static/js/trip-report.js");
+const { renderCatchDetailPopout } = await import("../static/js/trip-summary.js");
 setState(structuredClone(defaults));
+
+for (const gender of [undefined, "", "unknown", " UNKNOWN ", "invalid", "male", "female"]) {
+  const fish = { species: "Trout", time: "12:00", released: true, gender, photos: [] };
+  const detailTrip = { method: "Casting", gearUsed: [], catches: [fish], lostFish: [] };
+  const markup = String(renderCatchDetailPopout(detailTrip, fish, 0, 0));
+  if (gender === "male" || gender === "female") {
+    assert.match(markup, new RegExp(`Gender: ${gender === "male" ? "Male" : "Female"}`));
+  } else {
+    assert.doesNotMatch(markup, /Gender:/);
+  }
+  assert.match(markup, /Released/);
+  assert.equal(fish.gender, gender, "displaying a catch does not change its saved gender");
+}
 
 const mobileTrip = {
   liveStatus: "completed",

@@ -52,6 +52,8 @@ async function freshLogbook(page, overrides = {}) {
       checklists: [],
       trollingSpreads: [],
       defaultTrollingSpreadId: "",
+      trollingBoatStyle: undefined,
+      trollingSpreadOrientation: undefined,
       units: { ...base.settings.units, depth: "ft" }
     },
     ...overrides

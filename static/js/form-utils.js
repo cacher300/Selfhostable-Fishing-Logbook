@@ -115,7 +115,8 @@ export function updateTrollingVisibility() {
 export function syncFishHawkVisibility() {
   const method = String(ui.tripDraft?.method || "").trim().toLowerCase();
   const greatLakesJigging = method === "jigging" && isGreatLakesFishingTrip(ui.tripDraft, state.locations);
-  const availableForTrip = isTrollingTrip() || greatLakesJigging;
+  const profiles = state.settings.methodTemperatureProfiles || {};
+  const availableForTrip = Object.hasOwn(profiles, method) ? profiles[method] : isTrollingTrip() || greatLakesJigging;
   document.querySelectorAll(".fish-hawk-field").forEach((element) => {
     element.classList.toggle("hidden", !hasFishHawk() || !availableForTrip);
   });

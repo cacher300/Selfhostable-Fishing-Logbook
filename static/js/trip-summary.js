@@ -1,4 +1,5 @@
-import { customFieldRows, riggingLabel } from "./logbook-customization.js";
+import { riggingLabel } from "./logbook-customization.js";
+import { recordFieldRows as customFieldRows } from "./field-rules.js";
 import { beadRigDetails } from "./bead-rig.js";
 import { catchGender, catchGenderLabels } from "./catch-gender.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
@@ -359,7 +360,8 @@ export function renderCatchDetailPopout(trip, catchItem, index, selectedIndex, c
   const species = displayTitleText(catchItem.species || catchItem.possibleSpecies)
     || translate(catchType === "lost" ? "Lost fish {number}" : "Catch {number}").replace("{number}", String(index + 1));
   const status = catchType === "lost" ? "Lost" : catchItem.released ? "Released" : "Kept";
-  const gender = catchType === "lost" ? "" : catchGenderLabels[catchGender(catchItem.gender)];
+  const genderValue = catchGender(catchItem.gender);
+  const gender = catchType === "lost" || genderValue === "unknown" ? "" : catchGenderLabels[genderValue];
   const catchTime = catchItem.timeUnknown ? translate("Time unknown") : catchItem.time ? formatDisplayTime(catchItem.time) || translate("Time not recorded") : translate("Time not recorded");
   return html`
     <div class="catch-detail-popout" id="catchDetailPopout" role="dialog" aria-modal="true" aria-labelledby="catchDetailTitle">

@@ -1,4 +1,5 @@
-import { customFieldRows, riggingLabel } from "./logbook-customization.js";
+import { riggingLabel } from "./logbook-customization.js";
+import { recordFieldRows as customFieldRows } from "./field-rules.js";
 import { beadRigDetails } from "./bead-rig.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
 import { leaderStrengthLabel } from "./leader-strength.js";

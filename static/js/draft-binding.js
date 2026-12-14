@@ -1,11 +1,12 @@
 import { editCustomFieldValue } from "./logbook-customization.js";
+import { customInputs, renderGearFields } from "./logbook-field-inputs.js";
 ﻿import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { renderWeatherFrontChoice, resetAutomaticWeatherFront } from "./weather-front.js";
 import { settingsUi } from "./settings-core.js";
 import { renderFishExperiments, renderTripExperimentPicker, renderTripSetupExperiments } from "./experiment-trip.js";
 import { assignedExperimentIds, setExperimentVariant, tripExperimentIds } from "./experiments-model.js";
-import { html, joinHtml, setHtml } from "./html.js";
+import { html, insertHtml, joinHtml, setHtml } from "./html.js";
 import { isCustomRiggingFieldKey, riggingFields, riggingSelectionPatch } from "./rigging-detail-fields.js";
 import { refreshTimeDisplay } from "./time-picker.js";
 
@@ -377,6 +378,28 @@ function updateProbeProfile(control) {
   return true;
 }
 
+export function bindDialogFields(dialog, scope, item) {
+  const draft = structuredClone(item || {});
+  dialog.querySelector(".record-inputs")?.remove();
+  const content = customInputs(scope, draft);
+  if (content) {
+    insertHtml(dialog.querySelector(".dialog-actions"), "beforebegin", content);
+    dialog.querySelector(".record-inputs").addEventListener("input", event => updateRecordField(event.target, draft));
+  }
+  return draft;
+}
+
+export function updateRecordField(control, root) {
+  const id = control.dataset.customField;
+  if (!id || !root) return false;
+  const field = state.settings.customFields?.[id] || state.settings.recordFields?.[id];
+  if (!field || field.archived) return false;
+  const path = control.closest("[data-record-path]")?.dataset.recordPath || "";
+  const record = path ? path.split(".").reduce((value, part) => value[part], root) : root;
+  record.customFieldValues = editCustomFieldValue(record, id, field.label, control.value);
+  return true;
+}
+
 function updateTripDraftFromControl(control) {
   if (!control || !ui.tripDraft) return false;
   const tripExperimentId = control.dataset.tripExperiment;
@@ -392,14 +415,13 @@ function updateTripDraftFromControl(control) {
   if (updateProbeProfile(control)) return true;
   const bindingRow = control.closest(".person-row, .gear-used-row, .catch-row");
   if (bindingRow) setRowAttributes(bindingRow);
-  const customFieldId = control.dataset.customField;
-  if (customFieldId) {
-    const field = state.settings.customFields?.[customFieldId];
+  if (control.dataset.customField) {
     const record = bindingRow ? draftRecordForRow(bindingRow) : ui.tripDraft;
-    if (record && field && !field.archived) {
-      record.customFieldValues = editCustomFieldValue(record, customFieldId, field.label, control.value);
+    if (bindingRow?.classList.contains("person-row") && !record.customFieldValues) {
+      const person = state.people.find(item => item.id === record.id);
+      if (person?.customFieldValues) record.customFieldValues = structuredClone(person.customFieldValues);
     }
-    return true;
+    return updateRecordField(control, record);
   }
   const experimentId = control.getAttribute("data-setup-experiment");
   if (experimentId && bindingRow?.classList.contains("gear-used-row")) {
@@ -432,6 +454,7 @@ function updateTripDraftFromControl(control) {
     if (path === "personSelect") {
       if (value && value !== "__new__") {
         const person = state.people.find((item) => String(item.id) === String(value));
+        if (record.id !== value) delete record.customFieldValues;
         record.id = person?.id || record.id;
         record.name = person?.name || record.name || "";
         row.setAttribute("data-person-id", record.id);
@@ -568,6 +591,14 @@ export function updateGearLineEntry(rowOrId, patch = {}) {
 
 function updateGearDraftFromControl(control) {
   if (!control || !ui.gearDraft) return false;
+  const row = control.closest(".line-editor-row");
+  if (control.dataset.customField || control.hasAttribute("data-field-method")) {
+    const record = row ? ensureLineDraft(row.dataset.lineId) : ui.gearDraft;
+    if (row && !record.type) record.type = row.querySelector(".line-type").value;
+    if (control.dataset.customField) return updateRecordField(control, record);
+    record.customFieldMethod = control.value;
+    return true;
+  }
   const id = control.getAttribute("id") || "";
   const inferredLine = lineBindings.find(([className]) => control.classList.contains(className));
   const linePath = control.getAttribute("data-gear-line-bind") || inferredLine?.[1] || "";
@@ -575,7 +606,6 @@ function updateGearDraftFromControl(control) {
   const value = controlValue(control);
   if (value === undefined) return false;
   if (linePath) {
-    const row = control.closest(".line-editor-row");
     setPath(ensureLineDraft(row?.getAttribute("data-line-id") || ""), linePath, value);
     return true;
   }
@@ -589,7 +619,22 @@ function updateGearDraftFromControl(control) {
 export function handleGearDraftControlEvent(event) {
   const control = event.target?.closest?.("input, select, textarea");
   if (!control?.closest?.("#lureDialog, #flasherDialog, #reelDialog, #rodDialog, #comboDialog")) return;
-  updateGearDraftFromControl(control);
+  if (!updateGearDraftFromControl(control) || event.type !== "change") return;
+  if (!control.matches("[data-field-method], #lureType, #flasherType, #rodType, #reelStyle, #comboRod, #comboReel, .line-type")) return;
+  const row = control.closest(".line-editor-row");
+  const dialog = control.closest("dialog");
+  if (row) {
+    row.querySelector(".record-inputs")?.remove();
+    const content = customInputs("lineHistory", ensureLineDraft(row.dataset.lineId));
+    if (content) insertHtml(row, "beforeend", content);
+  } else {
+    const scope = { reelDialog: "reels", rodDialog: "rods", flasherDialog: "flashers", lureDialog: "lures", comboDialog: "rodReelCombos" }[dialog.id];
+    renderGearFields(dialog, scope, ui.gearDraft);
+  }
+  if (control.hasAttribute("data-field-method")) {
+    const target = row || dialog.querySelector('.record-inputs:not([data-record-scope="lineHistory"])');
+    target?.querySelector("[data-field-method]")?.focus();
+  }
 }
 
 function updateSettingsDraftPath(draftName, path, value) {
@@ -615,12 +660,32 @@ function updateSettingsDraftList(draftName, path, value, selected) {
   return settingsUi[draftName];
 }
 
+export function reindexSetupRows(card, collection) {
+  const segment = new RegExp(`\\.${collection}\\.\\d+`);
+  card.querySelectorAll("[data-source-index]").forEach((row, index) => {
+    row.dataset.sourceIndex = index;
+    for (const control of row.querySelectorAll("[data-settings-bind]")) {
+      control.dataset.settingsBind = control.dataset.settingsBind.replace(segment, `.${collection}.${index}`);
+    }
+    const fields = row.querySelector("[data-record-path]");
+    if (fields) fields.dataset.recordPath = fields.dataset.recordPath.replace(segment, `.${collection}.${index}`);
+  });
+}
+
 export function handleSettingsDraftControlEvent(event) {
   // This delegated event handler is the only settings-draft path that reads
   // live control values. Programmatic settings changes update settingsUi drafts
   // directly and save paths normalize those drafts instead of re-reading DOM.
   const control = event.target?.closest?.("input, select, textarea");
   if (!control) return false;
+  if (control.matches(".saved-setup-default")) {
+    settingsUi.preferencesDraft.defaultSavedSetupIds[control.dataset.savedSetupMethod] = control.value;
+    return true;
+  }
+  if (control.dataset.customField) {
+    const root = control.closest("[data-record-draft]")?.dataset.recordDraft;
+    return updateRecordField(control, settingsUi[root]);
+  }
   const draftName = control.getAttribute("data-settings-draft") || control.closest("[data-settings-draft-root]")?.getAttribute("data-settings-draft-root") || "";
   const listPath = control.getAttribute("data-settings-list");
   if (listPath) {

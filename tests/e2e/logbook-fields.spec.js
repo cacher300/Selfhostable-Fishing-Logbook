@@ -17,9 +17,9 @@ test("manages lists and scoped fields in one place and uses custom rig fields in
   await page.goto("/settings");
   await page.getByRole("button", { name: "Logbook Fields", exact: true }).click();
   const fields = page.locator("#logbookFieldSettings");
-  await expect(fields.getByRole("heading", { name: "Trips", exact: true })).toBeVisible();
+  await expect(fields.getByRole("heading", { name: "Trip Info", exact: true })).toBeVisible();
   await expect(fields.getByRole("heading", { name: "Fishing lines" })).toBeVisible();
-  await expect(fields.getByRole("heading", { name: "Fish records" })).toBeVisible();
+  await expect(fields.getByRole("heading", { name: "Catches & missed fish" })).toBeVisible();
   await expect(fields.locator("[data-logbook-field]")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Lists", exact: true }).click();

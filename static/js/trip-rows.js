@@ -480,8 +480,8 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
   node.querySelector(".catch-spot-field").classList.remove("hidden");
 
   syncFishPersonSelect(node);
-  populateOptionSelect(node.querySelector(".catch-species"), catchSpeciesOptions(), "Select species");
-  populateOptionSelect(node.querySelector(".catch-possible-species"), catchSpeciesOptions(), "Select possible species");
+  populateOptionSelect(node.querySelector(".catch-species"), catchSpeciesOptions(), "Select species", lost ? "" : draftRecord.species || "");
+  populateOptionSelect(node.querySelector(".catch-possible-species"), catchSpeciesOptions(), "Select possible species", draftRecord.possibleSpecies || "");
   populateStructureSelect(node.querySelector(".catch-structure"), draftRecord.structureType || "");
   populateRiggingSelect(node.querySelector(".catch-rigging"), draftRecord.rigging || "");
   populateChoiceSelect(node.querySelector(".catch-presentation"), optionChoices("trollingPresentations"), "Select method", draftRecord.presentation || "");
@@ -660,6 +660,7 @@ export function applyStartupTrollingSpread() {
   const spread = trollingSpreadById(state.settings?.defaultTrollingSpreadId);
   if (!spread.length) return false;
   spread.forEach((item) => addTripGearRow({
+    ...(item.customFieldValues ? { customFieldValues: structuredClone(item.customFieldValues) } : {}),
     comboId: item.comboId,
     side: item.side,
     presentation: item.presentation,

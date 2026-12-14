@@ -1,5 +1,5 @@
-import { renderLogbookFieldInputs } from "./logbook-field-inputs.js";
-import { html, joinHtml, setHtml } from "./html.js";
+import { customInputs, renderLogbookFieldInputs } from "./logbook-field-inputs.js";
+import { html, insertHtml, joinHtml, setHtml } from "./html.js";
 import { renderWeatherFrontChoice } from "./weather-front.js";
 import { L } from "./vendor.js";
 import { createId } from "./app-defaults.js";
@@ -12,7 +12,7 @@ import { beginMediaEditSession, cleanupDeletedMedia, isUsableCoordinates, mediaR
 import { LOCATION_FOCUS_ZOOM, coordinateText, populateLaunchSelect, populateLocationSelect, selectedTripLocationCoordinates } from "./locations.js";
 import { refreshTripWaterConditions, renderWeatherSummary, resetTripWaterConditionsAutofill, scheduleTripWeatherPreview, setWeatherStatus, updateMarineWaveHeightPlaceholder, weatherCardConditionsLabel } from "./location-weather.js";
 import { syncUnitLabels } from "./settings.js";
-import { populateDatalist, populateOptionSelect, renderAll } from "./dashboard.js";
+import { populateDatalist, populateOptionSelect, renderAll, targetSpeciesOptions } from "./dashboard.js";
 import { ExpeditionAnalytics } from "./expedition-analytics.js";
 import { displayDateForCalendar, expeditionDateRange, populateTripExpeditionSelect, syncCalendarDate } from "./expeditions.js";
 import { renderNotePhotos } from "./photos.js";
@@ -499,21 +499,16 @@ export function openTripDialog(trip = null) {
   setValue("tripThermoclineDepth", tripDraft.thermoclineDepth ?? "");
   document.querySelector("#tripThermoclineDepth").placeholder = tripDraft.thermoclineStatus === "none" ? "None" : "";
   setValue("tripIdleTime", tripDraft.idleHours || "");
-  setValue("targetSpecies", tripDraft.targetSpecies || "");
-  setValue("method", tripDraft.method || "");
+  populateOptionSelect(document.querySelector("#targetSpecies"), targetSpeciesOptions(), "Select target species", tripDraft.targetSpecies || "");
+  populateOptionSelect(document.querySelector("#method"), optionLabels("methods"), "Select method", tripDraft.method || "");
   setTripIntent(tripIntent(tripDraft || {}));
   setTripRating(tripRatingValue(tripDraft || {}));
   setValue("waterTemp", tripDraft.waterTemp || "");
-  const claritySelect = document.querySelector("#waterClarity");
-  if (tripDraft.waterClarity && claritySelect && ![...claritySelect.options].some(option => option.value === tripDraft.waterClarity)) {
-    claritySelect.add(new Option(tripDraft.waterClarity, tripDraft.waterClarity));
-  }
-  setValue("waterClarity", tripDraft.waterClarity || "");
+  populateOptionSelect(document.querySelector("#waterClarity"), optionLabels("waterClarities"), "Select water clarity", tripDraft.waterClarity || "");
   renderWeatherFrontChoice(tripDraft);
-  populateOptionSelect(document.querySelector("#waterLevel"), optionLabels("waterLevels"), "Select level");
+  populateOptionSelect(document.querySelector("#waterLevel"), optionLabels("waterLevels"), "Select level", tripDraft.waterLevel || "");
   setValue("flyHatch", tripDraft.flyHatch || "");
-  setValue("waterLevel", tripDraft.waterLevel || "");
-  setValue("weather", tripDraft.weather || "");
+  populateOptionSelect(document.querySelector("#weather"), optionLabels("weatherTypes"), "Select weather", tripDraft.weather || "");
   setValue("waveHeight", tripDraft.waveHeight || "");
   updateMarineWaveHeightPlaceholder(tripDraft.weatherData || ui.activeTripWeatherData);
   setValue("structure", tripDraft.structure || "");
@@ -1267,10 +1262,17 @@ export function addPersonRow(person = {}, { focusSelect = false } = {}) {
   node.querySelector(".person-name").value = person.name || "";
   const savedPerson = state.people.find((item) => item.id === node.dataset.personId);
   setPersonPhotoForRow(node, savedPerson?.photo || person.photo || null);
+  renderPersonFields(node, savedPerson || person);
   els.personRows.append(node);
   applyTripDraftBindings(node);
   populatePersonSelects();
   if (focusSelect) node.dataset.focusPersonSelect = "true";
+}
+
+export function renderPersonFields(row, person) {
+  row.querySelector(".record-inputs")?.remove();
+  const content = customInputs("people", person || {});
+  if (content) insertHtml(row, "beforeend", content);
 }
 
 export function setPersonPhotoForRow(row, photo) {

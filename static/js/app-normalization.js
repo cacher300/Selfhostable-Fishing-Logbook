@@ -3,6 +3,8 @@ import { createId, defaults } from "./app-defaults.js";
 import { state } from "./app-state.js";
 import { isUsableCoordinates } from "./app-media.js";
 import { spotContainsCoordinates } from "./spot-geometry.js";
+import { FLOAT_METHOD } from "./float-rig.js";
+import { lureTypeChoices } from "./bait-lures.js";
 
 export function normalizeCoordinates(coordinates) {
   if (!coordinates || typeof coordinates !== "object") return null;
@@ -152,6 +154,10 @@ export function optionChoices(key) {
 
 export function optionLabels(key) {
   const values = Array.isArray(state[key]) ? state[key] : ["lureBeadSizes", "meatRigTypes", "softPlasticTypes"].includes(key) ? defaults[key] : [];
+  // Older books predate these choices. Once customized, respect removals just as Mobile does.
+  if (key === "lureTypes" && !state.beadLureTypeSeeded && values.length) return lureTypeChoices(values);
+  if (key === "methods" && !state.floatMethodSeeded && values.length &&
+    !values.some(method => method.trim().toLowerCase() === FLOAT_METHOD.toLowerCase())) return [...values, FLOAT_METHOD];
   return values.map((item) => typeof item === "object" ? item?.label || item?.value : item);
 }
 

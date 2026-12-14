@@ -127,6 +127,7 @@ function normalizeLineEntry(line = {}) {
 }
 
 function lineEntryIsNotEmpty(line = {}) {
+  if (Object.keys(line.customFieldValues || {}).length) return true;
   return Boolean(line.spooledDate || line.type || line.brand || line.name || line.weight || line.flyWeight || line.flyTaper || line.flyDensity || line.diameterIn || line.diameterMm || line.color || line.monoBacking || line.notes);
 }
 
@@ -142,6 +143,8 @@ export function lureFromDraft(draft = {}, context = {}) {
   const id = text(draft.id) || text(context.editingId) || createId();
   if (isBaitLureType(type)) {
     const lure = baitLureRecord({ ...draft, id, type }, existing);
+    if (draft.customFieldValues) lure.customFieldValues = draft.customFieldValues;
+    if (draft.customFieldMethod !== undefined) lure.customFieldMethod = draft.customFieldMethod;
     delete lure.quantityAvailable;
     return lure;
   }

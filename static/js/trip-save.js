@@ -92,6 +92,9 @@ export async function persistTrip(event, { draft = false } = {}) {
       people: peopleForLibrary.map((person) => {
         const reference = { ...person };
         delete reference.photo;
+        const original = sourceTrip?.people?.find(item => item.id === person.id);
+        if (original?.customFieldValues) reference.customFieldValues = original.customFieldValues;
+        else delete reference.customFieldValues;
         return reference;
       })
     };
@@ -106,14 +109,23 @@ export async function persistTrip(event, { draft = false } = {}) {
 
     await saveTripRecord(trip, (draftState) => {
       draftState.people = mergePeople(draftState.people, peopleForLibrary);
-      upsertListValueInDraft(draftState, "species", trip.targetSpecies);
-      upsertListValueInDraft(draftState, "methods", trip.method);
-      upsertListValueInDraft(draftState, "waterClarities", trip.waterClarity);
-      upsertListValueInDraft(draftState, "waterLevels", trip.waterLevel);
-      trip.catches.forEach((catchItem) => upsertListValueInDraft(draftState, "flyPresentations", catchItem.flyPresentation));
-      upsertListValueInDraft(draftState, "weatherTypes", trip.weather);
-      trip.catches.forEach((catchItem) => upsertListValueInDraft(draftState, "species", catchItem.species));
-      trip.lostFish.forEach((fish) => upsertListValueInDraft(draftState, "species", fish.possibleSpecies));
+      const remember = (list, value, previous) => {
+        if (value !== previous) upsertListValueInDraft(draftState, list, value);
+      };
+      remember("species", trip.targetSpecies, sourceTrip?.targetSpecies);
+      remember("methods", trip.method, sourceTrip?.method);
+      remember("waterClarities", trip.waterClarity, sourceTrip?.waterClarity);
+      remember("waterLevels", trip.waterLevel, sourceTrip?.waterLevel);
+      remember("weatherTypes", trip.weather, sourceTrip?.weather);
+      for (const collection of ["catches", "lostFish"]) {
+        const previous = new Map(sourceTrip?.[collection]?.map(item => [item.id, item]));
+        const species = collection === "catches" ? "species" : "possibleSpecies";
+        for (const fish of trip[collection]) {
+          const original = previous.get(fish.id);
+          remember("species", fish[species], original?.[species]);
+          if (collection === "catches") remember("flyPresentations", fish.flyPresentation, original?.flyPresentation);
+        }
+      }
     });
     markMediaEditSessionSaved("trip");
     const currentMedia = mediaReferenceKeys(state);

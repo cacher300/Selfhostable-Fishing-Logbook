@@ -58,7 +58,7 @@ test("share image and text totals honor grouped fish, including zero and missing
   assert.match(image, /<strong>2\.5<\/strong><span>Fish \/ hr/);
   assert.match(image, /<td>Trout<\/td><td>4<\/td>/);
   assert.doesNotMatch(image, /<td>Salmon<\/td><td>\d+<\/td><\/tr>/);
-  assert.match(shareTextReport(trip), /Finished 5 for 7 over 2 hours\./);
+  assert.match(shareTextReport(trip), /Finished 5 out of 7 over 2 hours\./);
 });
 
 test("shared reports rank linked trolling gear by quantity and resolve cheater catches", () => {
