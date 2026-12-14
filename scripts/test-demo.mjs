@@ -13,14 +13,38 @@ try{
  const page=await browser.newPage();const errors=[];const writes=[];
  page.on('console',m=>{if(['error','warning','warn'].includes(m.type()))console.log('BROWSER',m.text());});
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!['GET','HEAD'].includes(r.method()))writes.push(r.url());});
+ page.on('response',r=>{
+   if (r.status() >= 400 && r.url().startsWith(url + '/') && r.request().resourceType() === 'image') errors.push(r.url());
+ });
  await page.goto(url,{waitUntil:"domcontentloaded"});
  await page.waitForTimeout(1500);
  
  assert.equal(await page.evaluate(()=>localStorage.length),0);
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
  assert.equal(/sample/i.test(await page.locator('body').innerText()),false);
- assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).trips.length),30);
- for(const view of ['stats','bests','gear','checklists','gallery','settings','map','trips']){await page.goto(url+'/'+view,{waitUntil:'domcontentloaded'});await page.waitForTimeout(300);assert.equal(await page.locator('body').getAttribute('data-active-view'),view);}
+ const trips = await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).trips);
+ assert.ok(new Set(trips.map(t=>t.date.slice(0,4))).size >= 3);
+ for(const view of ['stats','bests','gear','checklists','expeditions','experiments','leaderboard','settings','map','trips']){await page.goto(url+'/'+view,{waitUntil:'domcontentloaded'});await page.waitForTimeout(300);assert.equal(await page.locator('body').getAttribute('data-active-view'),view);}
+ const pictured = trips.filter(t=>t.method==='Trolling' && t.notePhotos.length).at(-1);
+ await page.locator(`.table-row[data-view-trip="${pictured.id}"]`).first().click();
+ await page.locator('#tripSummaryDialog[open]').waitFor();
+ await page.locator('#tripSummaryDialog img[src*="/trip-photos/"]').first().evaluate(img=>img.decode());
+ await page.locator('#tripSummaryDialog .spread-boat-image').first().evaluate(img=>img.decode());
+ await page.goto(url+'/gallery',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-gallery-quick-filter="catch-photos"]').click();
+ const photos = trips.flatMap(t=>t.catches.flatMap(f=>f.photos));
+ assert.equal(await page.locator('.gallery-card').count(),photos.length);
+ await page.locator('.gallery-thumb-button').first().click();
+ await page.locator('.gallery-lightbox img').first().evaluate(img=>img.decode());
+ const broken = await page.evaluate(async()=>{
+   const {media}=await (await fetch('/api/gallery?category=all')).json();
+   return (await Promise.all(media.map(async item=>{
+     const img=new Image();
+     img.src=`/uploads/${item.category}/${item.filename}`;
+     try { await img.decode(); return null; } catch { return img.src; }
+   }))).filter(Boolean);
+ });
+ assert.deepEqual(broken,[]);
  await page.goto(url+'/checklists',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.body.dataset.activeView==='checklists');await page.waitForTimeout(500);await page.locator('.checklist-item-done').first().check();await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).settings.checklists[0].items[0].done,{},{timeout:15000});
  assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).settings.checklists[0].items[0].done),true);
  await page.reload({waitUntil:"domcontentloaded"});await page.waitForTimeout(500);assert.equal(await page.locator('.checklist-item-done').first().isChecked(),true);
@@ -34,5 +58,5 @@ try{
  await page.locator('#resetDemo').click();await page.waitForTimeout(500);assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('fishing-logbook-v2')).settings.checklists[0].items[0].done),false);
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'dist/demo-mobile.png',fullPage:false});
  assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);assert.equal(await page.evaluate(()=>localStorage.length),0);
- console.log('PASS: screens, edits, refresh, tab isolation, reset, disabled exports/sync, no writes, no localStorage');
+ console.log('PASS: screens, trip photos, spread, gallery, edits, refresh, tab isolation, reset, disabled exports/sync, no writes, no localStorage');
 }finally{await browser.close();server.close();}

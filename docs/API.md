@@ -244,4 +244,4 @@ Trip `weatherFront` is an optional enum: `pre-front`, `during-front`, `post-fron
 
 ## Public browser demo
 
-The opt-in static demo build reuses this interface with fictional v2 fixtures. All data and preferences use tab sessionStorage and no Flask logbook or sync writes are made. Media uploads, archive transfer, sharing, downloads and sync are disabled; the gallery contains a bundled illustration. Great Lakes conditions still use the unchanged read-only service API. Desktop server behavior, the v2 schema and mobile interchange are unchanged. See DEVELOPMENT.md for build commands.
+The opt-in static demo build uses a fictional multi-season v2 logbook. All data and preferences use tab sessionStorage and no Flask logbook or sync writes are made. The browser answers `GET /api/gallery` from the session's trip, catch and gear references. Their public photos are static files under `/uploads/<category>/`. Uploads, archive transfer, sharing, downloads and sync are disabled. Great Lakes conditions still use the unchanged read-only service API. Desktop server behavior, the v2 schema and mobile interchange are unchanged. See DEVELOPMENT.md for build commands.

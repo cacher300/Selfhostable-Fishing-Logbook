@@ -1,6 +1,6 @@
 import { browserStorage } from "./browser-storage.js";
 import { isDemo } from "./browser-storage.js";
-import demoSeed from "../../demo/logbook.js";
+import createDemoLogbook from "../../demo/logbook.js";
 import { storageKey } from "./app-config.js";
 import { defaults } from "./app-defaults.js";
 import { validateState } from "./app-normalization.js";
@@ -162,16 +162,20 @@ export async function loadState() {
 
   try {
     const saved = browserStorage.getItem(storageKey);
-    if (!saved) return validateState(structuredClone(isDemo ? demoSeed : defaults));
+    if (!saved) return validateState(initialLogbook());
     return validateState(JSON.parse(saved));
   } catch (error) {
     console.warn("Could not load the cached v2 logbook; showing an empty logbook instead.", error);
-    return validateState(structuredClone(isDemo ? demoSeed : defaults));
+    return validateState(initialLogbook());
   }
 }
 
+function initialLogbook() {
+  return isDemo ? createDemoLogbook() : structuredClone(defaults);
+}
+
 export function setup() {
-  state = structuredClone(isDemo ? demoSeed : defaults);
+  state = initialLogbook();
 
   mapNoaaChartsPreferenceKey = `${storageKey}-map-noaa-charts`;
 

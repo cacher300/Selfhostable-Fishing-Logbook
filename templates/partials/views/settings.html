@@ -81,6 +81,9 @@
                   <p>Downloads and imports a .logbook ZIP archive.</p>
                 </div>
                 <div class="settings-row database-backup-actions">
+                  {% if demo_mode %}
+                  <button class="button secondary" id="resetDemo" type="button">Reset Session</button>
+                  {% endif %}
                   <button class="button secondary" id="exportDatabaseButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span>Export .logbook</span></button>
                   <button class="button secondary" id="importDatabaseButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span>Import .logbook</span></button>
                   <input class="visually-hidden" id="importDatabaseInput" type="file" accept=".logbook,.zip,application/zip" />
