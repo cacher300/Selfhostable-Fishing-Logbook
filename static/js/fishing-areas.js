@@ -1,6 +1,8 @@
 import { L } from "./vendor.js";
 import { state, ui } from "./app-state.js";
 import { html, joinHtml, setHtml } from "./html.js";
+import { customInputs } from "./logbook-field-inputs.js";
+import { updateRecordField } from "./draft-binding.js";
 import { createId, defaults } from "./app-defaults.js";
 import { replaceDrifts, replaceFishingSpots } from "./actions.js";
 import { isUsableCoordinates } from "./app-media.js";
@@ -290,6 +292,7 @@ function renderFields() {
       <div id="fishingAreaVertices" class="fishing-area-vertices"></div>
       <div class="fishing-area-vertex-actions"><button type="button" class="button secondary" data-undo-vertex>${translate("Undo last point")}</button></div>
     `}
+    ${customInputs({ spot: "spots", drift: "drifts", home: "homeLocations" }[kind], draft)}
   `);
   if (kind === "drift" || (kind === "spot" && isPolygonSpot(draft))) renderVertices();
 }
@@ -547,6 +550,7 @@ async function deleteEditor() {
 }
 
 function bind() {
+  document.querySelector("#fishingAreaFields")?.addEventListener("input", event => updateRecordField(event.target, draft));
   if (bound || !activeDialog()) return;
   bound = true;
   document.addEventListener("click", (event) => {

@@ -12,7 +12,7 @@ import { firstCatchCoordinates, fishCoordinatesFromRow, isCatchMetadataLocked } 
 import { refreshCatchSpotSelect, syncLastTripSetupImportButton, updateRowSummary } from "./trip-rows.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
-import { draftRecordForRow, updateTripField, updateTripRow } from "./draft-binding.js";
+import { bindDialogFields, draftRecordForRow, updateTripField, updateTripRow } from "./draft-binding.js";
 import { markTripFormChanged, refreshTripEnvironmentalConditions } from "./trip-editor.js";
 import { checkGreatLakesHomePort, greatLakeNameAt, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
 import { waterbodyTypes } from "./waterbody-types.js";
@@ -588,6 +588,7 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
   const coordinates = editingLaunch ? launch?.coordinates : location?.coordinates;
   els.locationLatitude.value = coordinates?.latitude ?? "";
   els.locationLongitude.value = coordinates?.longitude ?? "";
+  ui.locationFieldsDraft = bindDialogFields(els.locationDialog, editingLaunch ? "launches" : "locations", editingLaunch ? launch : location);
   els.locationDialog.showModal();
   ensureLocationPickerMap(coordinates);
 }
@@ -630,6 +631,7 @@ export async function saveLocationPin(event) {
     const newId = slugId(`${location.id}-launch`, name);
     const launch = {
       ...existing,
+      ...ui.locationFieldsDraft,
       id: existing?.id || (launches.some(item => item.id === newId) ? createId() : newId),
       name,
       coordinates
@@ -660,6 +662,7 @@ export async function saveLocationPin(event) {
     const waterbodyType = document.querySelector("#locationWaterbodyType").value;
     const location = {
       ...(existing || {}),
+      ...ui.locationFieldsDraft,
       id: existing?.id || (state.locations.some(item => item.id === newId) ? createId() : newId),
       name,
       ...(waterbodyType ? { waterbodyType } : {}),

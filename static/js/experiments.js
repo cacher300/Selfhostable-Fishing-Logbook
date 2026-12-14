@@ -4,6 +4,8 @@ import { state } from "./app-state.js";
 import { setupExperimentQuickCreate } from "./experiment-trip.js";
 import { experimentResults } from "./experiments-model.js";
 import { html, setHtml } from "./html.js";
+import { customInputs, savedFields } from "./logbook-field-inputs.js";
+import { updateRecordField } from "./draft-binding.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { language, translate } from "./language.js";
 
@@ -28,6 +30,7 @@ function variantComparison(experiment, result, maximumRate) {
   const barWidth = maximumRate ? (result.landedRate || 0) / maximumRate * 100 : 0;
   return html`<section class="experiment-variant" aria-label="${result.variant.name}">
     <h4>${result.variant.name}</h4>
+    ${savedFields(result.variant)}
     ${result.rows.length ? html`<dl class="experiment-metrics">${[
       ["Rod-hours", metric(result.hours), ""], ["Landed", result.landed, ""], ["Missed", result.missed, ""],
       ["Landed / rod-hour", metric(result.landedRate), "experiment-metric-rate"],
@@ -63,6 +66,7 @@ export function renderExperiments() {
         <div class="experiment-actions">${button("edit", translate("Edit"), experiment.id)} ${button("archive", translate(experiment.archived ? "Restore" : "Archive"), experiment.id)}</div>
       </header>
       ${experiment.notes ? html`<p class="experiment-notes">${experiment.notes}</p>` : ""}
+      ${savedFields(experiment)}
       <ul class="experiment-context">
         <li><strong>${results.length}</strong> ${translate("variants")}</li>
         <li><strong>${rows.length}</strong> ${translate(rows.length === 1 ? "deployment" : "deployments")}</li>
@@ -106,6 +110,7 @@ function renderEditor() {
     <div class="experiment-editor-grid">
       <div class="experiment-editor-fields">
         ${namedInput("Experiment name", "name", draft.name)}
+        ${customInputs("experiments", draft)}
         <div class="experiment-editor-notes">
           <label for="experimentNotes">${translate("Notes")}</label>
           <p id="experimentNotesHint" class="experiment-field-hint">${translate("Optional - what are you testing?")}</p>
@@ -117,6 +122,7 @@ function renderEditor() {
         <div class="experiment-variant-fields">
           ${draft.variants.map((variant, i) => html`<div class="experiment-variant-editor">
             ${namedInput(`${translate("Variant")} ${i + 1}`, `variants.${i}.name`, variant.name)}
+            ${customInputs("variants", variant, { path: `variants.${i}` })}
             ${draft.variants.length > 2 && !(state.experiments || []).find(item => item.id === draft.id)?.variants?.some(item => item.id === variant.id)
               ? button("remove-variant", translate("Remove variant"), i) : ""}
           </div>`)}
@@ -189,6 +195,7 @@ export function setupExperiments() {
     if (action === "cancel") root.querySelector('[data-experiment-action="new"]').focus();
   });
   editor().addEventListener("input", event => {
+    if (updateRecordField(event.target, draft)) return;
     const path = event.target.getAttribute("data-experiment-field")?.split(".");
     if (!draft || !path) return;
     const key = path.pop();

@@ -6,7 +6,7 @@ import { applyThemePreference, renderSettings } from "./settings.js";
 import { applyStartupSavedSetup } from "./saved-setups.js";
 import { renderAll, restoreStatsFilters } from "./dashboard.js";
 import { renderExpeditions } from "./expeditions.js";
-import { populatePersonSelects, setPersonPhotoForRow } from "./trip-editor.js";
+import { populatePersonSelects, renderPersonFields, setPersonPhotoForRow } from "./trip-editor.js";
 import { applyDriftingBeadRiggingDefaults, applyStartupTrollingSpread, refreshTripRodChoices, updateAllRowSummaries, updateCatchDetailsUnknown } from "./trip-rows.js";
 import { renderGearLibrary } from "./gear-inventory.js";
 import { renderFishMap } from "./maps.js";
@@ -17,11 +17,18 @@ import { isTrollingTrip, updateTrollingVisibility } from "./form-utils.js";
 import { renderGallery } from "./gallery.js";
 import { renderChecklists } from "./checklists.js";
 import { initRouter, replaceInitialRoute } from "./router.js";
-import { updateTripRow } from "./draft-binding.js";
+import { draftRecordForRow, updateTripRow } from "./draft-binding.js";
+import { renderLogbookFieldInputs } from "./logbook-field-inputs.js";
 import { translate } from "./language.js";
 
 export function updateMethodVisibility({ applyStartupSpread = false } = {}) {
   updateTrollingVisibility();
+  if (ui.tripDraft && els.tripDialog) {
+    renderLogbookFieldInputs(els.tripDialog, "trip", ui.tripDraft);
+    els.tripDialog.querySelectorAll(".gear-used-row, .catch-row").forEach(row => {
+      renderLogbookFieldInputs(row, row.classList.contains("gear-used-row") ? "setup" : "fish", draftRecordForRow(row));
+    });
+  }
   if (applyStartupSpread) {
     if (isTrollingTrip()) applyStartupTrollingSpread();
     else applyStartupSavedSetup();
@@ -143,7 +150,8 @@ export function setup() {
 
   document.querySelector("#targetSpecies").addEventListener("change", () => updateMethodVisibility());
 
-  els.personRows.addEventListener("input", () => {
+  els.personRows.addEventListener("input", event => {
+    if (event.target.matches("[data-custom-field]")) return;
     populatePersonSelects();
     updateAllRowSummaries();
   });
@@ -172,6 +180,7 @@ export function setup() {
         const index = ui.tripDraft?.people?.findIndex((person) => person.id === previousPersonId) ?? -1;
         if (index >= 0) ui.tripDraft.people.splice(index, 1);
       }
+      renderPersonFields(row, state.people.find(item => item.id === row.dataset.personId));
     }
     populatePersonSelects();
     updateAllRowSummaries();

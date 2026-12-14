@@ -61,6 +61,18 @@ export function unitsFromDraft(draft = {}, current = {}) {
   return normalizeUnits({ ...current, ...asObject(draft) });
 }
 
+export const trollingBoats = {
+  hardtop: "Hardtop", sport: "Sport V", tinCan: "Tin Can", tiller: "Tiller", pontoon: "Pontoon", classic: "Classic"
+};
+
+export function trollingDisplayDraftFromSettings(settings = {}) {
+  const boat = settings.trollingBoatStyle === "tinCat" ? "tinCan" : settings.trollingBoatStyle;
+  return {
+    trollingBoatStyle: Object.hasOwn(trollingBoats, boat) ? boat : "hardtop",
+    trollingSpreadOrientation: settings.trollingSpreadOrientation === "horizontal" ? "horizontal" : "vertical"
+  };
+}
+
 export function preferencesDraftFromSettings(settings = {}) {
   return {
     theme: settings.theme === "dark" ? "dark" : "light",
@@ -112,7 +124,7 @@ export function savedSetupFromDraft(draft = {}, existing = {}) {
     method: text(draft.method || existing.method),
     name: text(draft.name),
     rows: (Array.isArray(draft.rows) ? draft.rows : []).map((row, index) => ({
-      ...(existing.rows?.[index] || {}),
+      ...(existing.rows?.length === draft.rows.length ? existing.rows[index] : {}),
       ...row,
       comboId: text(row?.comboId)
     }))
@@ -126,7 +138,7 @@ export function trollingSpreadFromDraft(draft = {}, existing = {}) {
     id: text(draft.id || existing.id) || createId(),
     name: text(draft.name),
     spread: (Array.isArray(draft.spread) ? draft.spread : []).map((row, index) => {
-      const existingRow = existing.spread?.[index] || {};
+      const existingRow = existing.spread?.length === draft.spread.length ? existing.spread[index] : {};
       const presentation = text(row?.presentation);
       const usesColor = ["high-diver", "low-diver"].includes(presentation.toLowerCase().replace(/[\s_]+/g, "-"));
       const untouchedColor = String(row?.presentation ?? "") === String(existingRow.presentation ?? "")
@@ -148,8 +160,8 @@ export function checklistDraftFromSettings(settings = {}) {
 }
 
 export function checklistsFromDraft(draft = [], current = []) {
-  return asArray(draft).map((checklist, index) => {
-    const existing = current[index] || {};
+  return asArray(draft).map((checklist) => {
+    const existing = current.find(item => item.id === checklist.id) || {};
     const existingItems = new Map(asArray(existing.items).map((item) => [String(item.id || ""), item]));
     return {
       ...existing,

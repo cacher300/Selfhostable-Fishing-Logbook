@@ -4,7 +4,7 @@ import { els } from "./app-elements.js";
 import { deleteManagedLaunch, deleteManagedLocation, locationFormCoordinates, openCatchLocationDialog, openLocationDialog, populateLaunchSelect, setLocationFormCoordinates, toggleHomeLaunch, updateCatchFowFromLocation, updateCatchLocationSummary, updateLocationControls } from "./locations.js";
 import { refreshTripWaterConditions, scheduleTripWeatherPreview } from "./location-weather.js";
 import { scheduleSettingsAutosave } from "./settings-core.js";
-import { addPredefinedOption as addPredefinedOptionDraft, cancelPredefinedEntryDeletion, handlePredefinedEntryDeleteClick, savePredefinedFieldSettings } from "./settings-fields.js";
+import { addPredefinedOption as addPredefinedOptionDraft, cancelPredefinedEntryDeletion, handlePredefinedEntryDeleteClick, restorePredefinedDefaults, savePredefinedFieldSettings } from "./settings-fields.js";
 import { collectFishingSpotSettings, renderFishingSpotMap, renderFishingSpotSettings, saveFishingSpots } from "./settings-locations.js";
 import { renderTrips } from "./dashboard.js";
 import { addCatchPhotos, applyPhotoCaptureTimeToCatch, applyPhotoLocationToCatch, catchPhotoById, claimQueuedPhoto, deleteQueuedPhoto, isCatchMetadataLocked, openPhotoQueue, renderCatchPhotos, renderNotePhotos, setCatchMetadataLock } from "./photos.js";
@@ -313,6 +313,10 @@ export function setup() {
       markTripFormChanged();
     }
   
+    if (event.target.closest(".restore-predefined")) {
+      restorePredefinedDefaults(event.target.closest(".predefined-field-group").dataset.predefinedKey);
+      scheduleSettingsAutosave(options => savePredefinedFieldSettings({ ...options, rerender: false }), 0);
+    }
     const addPredefinedOption = event.target.closest(".add-predefined-option");
     if (addPredefinedOption) {
       const group = addPredefinedOption.closest(".predefined-field-group");
@@ -321,7 +325,6 @@ export function setup() {
       [...(els.predefinedFieldSettings?.querySelectorAll(".predefined-field-group") || [])]
         .find((item) => item.dataset.predefinedKey === groupKey)
         ?.querySelector(".predefined-option-row:last-child .predefined-option-label")?.focus();
-      scheduleSettingsAutosave((options) => savePredefinedFieldSettings({ ...options, rerender: false }));
     }
   
     const deletePredefinedEntries = event.target.closest(".predefined-delete-entries");

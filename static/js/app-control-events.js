@@ -7,8 +7,8 @@ import { autofillWaterbodyTypeFromName, clearActiveCatchLocation, deleteActiveLo
 import { markTripWaterClarityManual, markTripWaterTemperatureManual, resyncTripWeather } from "./location-weather.js";
 import { exportArchive, importArchive, importArchiveFromUrl, scheduleSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
 import { bindLogbookFieldSettings } from "./logbook-field-settings.js";
-import { addTrollingSpread, addTrollingSpreadRowToCard, cancelTrollingSpreadDraft, deleteTrollingSpread, editTrollingSpread, finishTrollingSpreadEdit, refreshTrollingSpreadCardPreview, saveDefaultHomeLake, saveDefaultPeople, saveDefaultTrollingSpreadId, saveFishHawkPreference, saveSpeciesMapColors, saveThemePreference, saveTimeFormatPreference, saveUnitSettings, scheduleTrollingSpreadAutosave, setSettingsTab, setTrollingSpreadSettingsMessage, syncSpeciesMapColorPreview, syncTrollingSpreadRowFields } from "./settings.js";
-import { openSavedSetupPicker } from "./saved-setups.js";
+import { addTrollingSpread, addTrollingSpreadRowToCard, cancelTrollingSpreadDraft, changeTrollingDisplay, deleteTrollingSpread, editTrollingSpread, filterSettingsMenu, finishTrollingSpreadEdit, refreshTrollingSpreadCardPreview, saveDefaultHomeLake, saveDefaultPeople, saveDefaultTrollingSpreadId, saveFishHawkPreference, saveSpeciesMapColors, saveThemePreference, saveTimeFormatPreference, saveUnitSettings, scheduleTrollingSpreadAutosave, setSettingsTab, setTrollingSpreadSettingsMessage, syncSpeciesMapColorPreview, syncTrollingSpreadRowFields } from "./settings.js";
+import { openSavedSetupPicker, saveDefaultSavedSetupId, scheduleSavedSetupAutosave } from "./saved-setups.js";
 import { cancelChopRangeEditing, filterPredefinedFieldSettings, savePredefinedFieldSettings, syncPredefinedDeleteControls, syncPredefinedFieldSummary, toggleChopRangeEditing } from "./settings-fields.js";
 import { collectFishingSpotSettings, fishingSpotDefaultCoordinates, fishingSpotRadiusMeters, fishingSpotRadiusText, nextFishingSpotName, saveFishingSpots, updateFishingSpotRadiusControl, updateFishingSpotSummary } from "./settings-locations.js";
 import { renderTrips, tripSortFromSelect } from "./dashboard.js";
@@ -36,7 +36,7 @@ import { bindChecklistEvents } from "./checklists.js";
 import { openTrollingSpreadPicker } from "./trolling-spread-picker.js";
 import { openPersonPhotoPicker } from "./person-photo-picker.js";
 import { navigate, replaceStatsSearch } from "./router.js";
-import { handleGearDraftControlEvent, handleSettingsDraftControlEvent, handleTripDraftControlEvent } from "./draft-binding.js";
+import { handleGearDraftControlEvent, handleSettingsDraftControlEvent, handleTripDraftControlEvent, reindexSetupRows } from "./draft-binding.js";
 
 let activeListOption = null;
 
@@ -524,51 +524,73 @@ export function setup() {
 
   els.addTrollingSpreadButton?.addEventListener("click", addTrollingSpread);
 
-  els.defaultTrollingSpreadId?.addEventListener("change", () => saveDefaultTrollingSpreadId({ autosave: true }));
-
   els.defaultTrollingSpreadRows?.addEventListener("click", (event) => {
     const card = event.target.closest(".trolling-spread-card");
     if (!card) return;
-    if (event.target.closest(".edit-trolling-spread")) editTrollingSpread(card.dataset.trollingSpreadId);
-    if (event.target.closest(".finish-trolling-spread-edit")) finishTrollingSpreadEdit(card).catch(() => {});
-    if (event.target.closest(".add-trolling-spread-row")) addTrollingSpreadRowToCard(card);
+    if (event.target.closest(".edit-trolling-spread, .finish-trolling-spread-edit")) {
+      if (card.dataset.trollingSpreadEditing === "true") finishTrollingSpreadEdit(card);
+      else editTrollingSpread(card.dataset.trollingSpreadId);
+    }
+    if (event.target.closest(".add-trolling-spread-row, .add-another-spread-rod")) addTrollingSpreadRowToCard(card);
     if (event.target.closest(".remove-trolling-spread-row")) {
       const row = event.target.closest(".trolling-spread-row");
       settingsUi.trollingSpreadsDraft?.[Number(card?.dataset.trollingSpreadIndex)]?.spread?.splice(Number(row?.dataset.sourceIndex), 1);
       row?.remove();
+      reindexSetupRows(card, "spread");
+      setTrollingSpreadSettingsMessage("");
       refreshTrollingSpreadCardPreview(card);
       scheduleTrollingSpreadAutosave(card);
     }
     if (event.target.closest(".cancel-trolling-spread")) cancelTrollingSpreadDraft();
-    if (event.target.closest(".delete-trolling-spread")) deleteTrollingSpread(card.dataset.trollingSpreadId).catch(() => {});
-    const editing = card.dataset.trollingSpreadEditing === "true";
-    const clickedNameControl = !editing && event.target.closest(".trolling-spread-name-control");
-    const clickedToggleArea = !event.target.closest("button, input, select, textarea, a, label") || clickedNameControl;
-    if (clickedToggleArea && card.dataset.trollingSpreadDraft !== "true") {
-      if (editing) finishTrollingSpreadEdit(card).catch(() => {});
-      else editTrollingSpread(card.dataset.trollingSpreadId);
-    }
+    if (event.target.closest(".delete-trolling-spread")) deleteTrollingSpread(card.dataset.trollingSpreadId);
   });
 
-  els.defaultTrollingSpreadRows?.addEventListener("change", (event) => {
-    if (event.target.matches(".trolling-spread-combo, .trolling-spread-side, .trolling-spread-presentation, .trolling-spread-dipsey-color")) {
+  // Run after the settings panel's draft bindings, not on the inner rows.
+  els.settingsPanel?.addEventListener("change", (event) => {
+    if (event.target.matches('[data-settings-draft="trollingDisplayDraft"]')) return changeTrollingDisplay(event.target.dataset.settingsBind);
+    if (event.target.matches(".saved-setup-default")) return saveDefaultSavedSetupId(event.target.dataset.savedSetupMethod);
+    if (event.target.matches(".saved-setup-combo")) return scheduleSavedSetupAutosave(event.target.closest(".saved-setup-card"), event.target);
+    if (event.target === els.defaultTrollingSpreadId) return saveDefaultTrollingSpreadId({ autosave: true });
+    if (event.target.matches(".trolling-spread-combo, .trolling-spread-side, .trolling-spread-presentation")) {
       const card = event.target.closest(".trolling-spread-card");
+      setTrollingSpreadSettingsMessage("");
       if (event.target.matches(".trolling-spread-presentation")) syncTrollingSpreadRowFields(event.target.closest(".trolling-spread-row"));
-      refreshTrollingSpreadCardPreview(card);
+      refreshTrollingSpreadCardPreview(card, event.target);
       scheduleTrollingSpreadAutosave(card);
     }
   });
 
-  els.defaultTrollingSpreadRows?.addEventListener("input", (event) => {
-    if (event.target.matches(".trolling-spread-name, .trolling-spread-dipsey-color")) {
+  els.settingsPanel?.addEventListener("input", (event) => {
+    const setup = event.target.closest(".saved-setup-card");
+    if (setup && event.target.matches(".saved-setup-name, [data-custom-field]")) return scheduleSavedSetupAutosave(setup, event.target);
+    if (!event.target.closest(".trolling-spread-card")) return;
+    if (event.target.matches(".trolling-spread-name, .trolling-spread-dipsey-color, [data-custom-field]")) {
       setTrollingSpreadSettingsMessage("");
-      scheduleTrollingSpreadAutosave(event.target.closest(".trolling-spread-card"));
+      const card = event.target.closest(".trolling-spread-card");
+      if (!event.target.matches("[data-custom-field]")) refreshTrollingSpreadCardPreview(card, event.target);
+      scheduleTrollingSpreadAutosave(card);
     }
   });
 
   bindLogbookFieldSettings();
-  document.querySelectorAll("[data-settings-tab]").forEach((tab) => {
-    tab.addEventListener("click", () => setSettingsTab(tab.dataset.settingsTab));
+  document.querySelectorAll("[data-settings-tab], [data-settings-target]").forEach((tab) => {
+    tab.addEventListener("click", () => setSettingsTab(tab.dataset.settingsTab, tab.dataset.settingsTarget));
+  });
+  const settingsSearch = document.querySelector("#settingsSearch");
+  const settingsReturn = document.querySelector(".settings-return");
+  settingsSearch.addEventListener("input", () => {
+    settingsReturn.hidden = true;
+    filterSettingsMenu(settingsSearch.value);
+  });
+  settingsReturn.addEventListener("click", () => {
+    settingsReturn.hidden = true;
+    settingsSearch.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  });
+  matchMedia("(min-width: 761px)").addEventListener("change", () => {
+    settingsSearch.value = "";
+    settingsReturn.hidden = true;
+    filterSettingsMenu("");
   });
 
   document.querySelector("#categorySearch")?.addEventListener("input", (event) => {
@@ -600,7 +622,15 @@ export function setup() {
   });
 
   els.predefinedFieldSettings?.addEventListener("input", (event) => {
-    if (event.target.matches(".predefined-option-label")) {
+    if (event.target.matches(".predefined-option-search")) {
+      const group = event.target.closest(".predefined-field-group");
+      const needle = event.target.value.trim().toLocaleLowerCase();
+      const rows = [...group.querySelectorAll(".predefined-option-row")];
+      for (const row of rows) row.hidden = !row.querySelector(".predefined-option-label").value.toLocaleLowerCase().includes(needle);
+      group.querySelector(".predefined-option-empty").hidden = !needle || rows.some(row => !row.hidden);
+      return;
+    }
+    if (event.target.matches(".predefined-option-label, .profile-option input")) {
       const group = event.target.closest(".predefined-field-group");
       const groupKey = group?.dataset.predefinedKey;
       if (groupKey) {

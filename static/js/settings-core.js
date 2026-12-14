@@ -7,6 +7,11 @@ import { translate } from "./language.js";
 
 export const settingsUi = {};
 
+export function revealSettingsCard(item, control) {
+  item.querySelector(control).focus({ preventScroll: true });
+  item.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
+
 export function parseWaveHeightFeet(value) {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "number") return Number.isFinite(value) ? convertUnitValue(value, unitPreference("waveHeight"), "ft") : null;

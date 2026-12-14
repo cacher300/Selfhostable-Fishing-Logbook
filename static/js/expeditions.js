@@ -7,7 +7,8 @@ import { catchRate, formatDate, renderAll, totalCaught, tripHours } from "./dash
 import { ExpeditionAnalytics } from "./expedition-analytics.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { trimNumber } from "./form-utils.js";
-import { updateTripField } from "./draft-binding.js";
+import { bindDialogFields, updateTripField } from "./draft-binding.js";
+import { savedFields } from "./logbook-field-inputs.js";
 import { language, locale, translate } from "./language.js";
 
 import { navigate } from "./router.js";
@@ -227,6 +228,7 @@ export function renderExpeditionDetail(expedition) {
         <p class="expedition-detail-dates">${expeditionDateRange(expedition)} (${summary.days} ${translate(summary.days === 1 ? "day" : "days")})</p>
         ${expedition.destination ? html`<p class="expedition-detail-destination">${expedition.destination}</p>` : ""}
         ${expedition.notes ? html`<p class="expedition-detail-notes">${expedition.notes}</p>` : ""}
+        ${savedFields(expedition)}
       </div>
       <button class="button secondary" type="button" data-edit-expedition="${expedition.id}">${translate("Edit")}</button>
     </header>
@@ -264,6 +266,7 @@ export function showExpeditionFormMessage(message) {
   els.expeditionFormMessage.classList.toggle("hidden", !message);
 }
 
+let expeditionDraft;
 export function openExpeditionDialog(expedition = null, options = {}) {
   returnToTripEditorAfterExpeditionSave = Boolean(options.fromTripEditor && !expedition);
   els.expeditionForm.reset();
@@ -276,6 +279,7 @@ export function openExpeditionDialog(expedition = null, options = {}) {
   els.expeditionEndDate.value = displayDateForCalendar(els.expeditionEndDateValue.value);
   els.expeditionDestination.value = expedition?.destination || "";
   els.expeditionNotes.value = expedition?.notes || "";
+  expeditionDraft = bindDialogFields(els.expeditionDialog, "expeditions", expedition);
   els.expeditionDialogTitle.textContent = translate(expedition ? "Edit Expedition" : "New Expedition");
   els.deleteExpeditionButton.classList.toggle("hidden", !expedition);
   els.expeditionDialog.showModal();
@@ -288,6 +292,7 @@ export async function saveExpedition(event) {
   syncCalendarDate("expeditionEndDateValue");
   if (!els.expeditionForm.reportValidity()) return;
   const expedition = {
+    ...expeditionDraft,
     id: els.expeditionId.value || createId(),
     name: els.expeditionName.value.trim(),
     startDate: els.expeditionStartDateValue.value,

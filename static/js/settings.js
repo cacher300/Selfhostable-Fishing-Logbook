@@ -1,4 +1,5 @@
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
+import { customInputs } from "./logbook-field-inputs.js";
 import { createId, speciesColor, unitOptions } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { currentTrollingSpreads, hasFishHawk, optionChoices } from "./app-normalization.js";
@@ -7,14 +8,14 @@ import { updateLogbook, updateSettings } from "./actions.js";
 import { els } from "./app-elements.js";
 import { renderLocationManager } from "./locations.js";
 import { marineRequestCache, setWeatherStatus, updateMarineWaveHeightPlaceholder, weatherCardConditionsLabel, weatherRequestCache } from "./location-weather.js";
-import { runSettingsSave, scheduleSettingsAutosave, cancelSettingsAutosave, settingsUi } from "./settings-core.js";
+import { revealSettingsCard, runSettingsSave, scheduleSettingsAutosave, cancelSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
 import { renderSavedSetupSettings } from "./saved-setups.js";
 import { renderChopRangeSettings, renderPredefinedFieldSettings } from "./settings-fields.js";
 import { renderFishingAreas } from "./fishing-areas.js";
 import { renderAll } from "./dashboard.js";
 import { mergePeople } from "./trip-editor.js";
 import { comboName } from "./gear-core.js";
-import { renderSpreadDiagram } from "./trolling-spread.js";
+import { renderSpreadDiagram, spreadBoatImage, spreadPreview } from "./trolling-spread.js";
 import { renderFishMap } from "./maps.js";
 import { translate } from "./language.js";
 import { renderLogbookFieldSettings } from "./logbook-field-settings.js";
@@ -26,6 +27,8 @@ import {
   preferencesFromDraft,
   speciesMapColorsDraftFromSettings,
   speciesMapColorsFromDraft,
+  trollingBoats,
+  trollingDisplayDraftFromSettings,
   trollingSpreadFromDraft,
   unitsDraftFromSettings,
   unitsFromDraft
@@ -48,7 +51,35 @@ export function renderSettings() {
   renderLocationManager();
 }
 
-export function trollingSpreadRowMarkup(item = {}, { disabled = false, sourceIndex = "", spreadIndex = 0 } = {}) {
+function spreadChoice(key, value) {
+  return translate(optionChoices(key).find(option => option.value === value)?.label || value || "");
+}
+
+function spreadSummary(rows) {
+  const counts = new Map();
+  for (const row of rows) {
+    if (row.side) counts.set(row.side, (counts.get(row.side) || 0) + 1);
+  }
+  return [
+    `${rows.length} ${translate(rows.length === 1 ? "Rod" : "Rods").toLocaleLowerCase()}`,
+    ...Array.from(counts, ([side, count]) => `${spreadChoice("setupLineSides", side)} ${count}`)
+  ].join(" · ");
+}
+
+function rodSummary(row, index) {
+  const description = [
+    spreadChoice("setupLineSides", row.side),
+    spreadChoice("trollingPresentations", row.presentation),
+    trollingSpreadUsesDipseyDiverColor(row.presentation) && row.dipseyDiverColor
+  ].filter(Boolean).join(" · ");
+  return html`<span class="spread-rod-number">${index + 1}</span>
+    <span class="spread-summary-copy">
+      <strong>${row.comboId && comboName(row.comboId) || translate("Select rod / reel combo")}</strong>
+      ${description ? html`<small>${description}</small>` : ""}
+    </span>`;
+}
+
+export function trollingSpreadRowMarkup(item = {}, { open = false, sourceIndex = 0, spreadIndex = 0 } = {}) {
   const comboId = String(item.comboId || "");
   const side = String(item.side || "");
   const presentation = String(item.presentation || "");
@@ -57,33 +88,39 @@ export function trollingSpreadRowMarkup(item = {}, { disabled = false, sourceInd
     html`<option value="${combo.id}" ${combo.id === comboId ? "selected" : ""}>${comboName(combo.id) || "Rod / reel combo"}</option>`
   )), "");
   const choiceOptions = (key, selectedValue, emptyLabel) => (
-    html`<option value="">${translate(emptyLabel)}</option>${joinHtml(optionChoices(key).map((option) => (
-      html`<option value="${option.value}" ${option.value === selectedValue ? "selected" : ""}>${option.label}</option>`
+    html`<option value="">${translate(emptyLabel)}</option>
+    ${selectedValue && !optionChoices(key).some(option => option.value === selectedValue) ? html`<option selected value="${selectedValue}">${selectedValue}</option>` : ""}
+    ${joinHtml(optionChoices(key).map((option) => (
+      html`<option value="${option.value}" ${option.value === selectedValue ? "selected" : ""}>${translate(option.label)}</option>`
     )), "")}`
   );
   return html`
-    <div class="trolling-spread-row"${sourceIndex === "" ? "" : html` data-source-index="${sourceIndex}"`}>
+    <details class="trolling-spread-row" data-source-index="${sourceIndex}" name="spread-rods-${spreadIndex}"${open ? " open" : ""}>
+      <summary>${rodSummary(item, sourceIndex)}</summary>
+      <div class="spread-rod-fields">
       <label>
         <span>${translate("Rod / reel combo")}</span>
-        <select class="trolling-spread-combo" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.comboId"${disabled ? " disabled" : ""}>
+        <select class="trolling-spread-combo" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex}.comboId">
           <option value="">${translate("Select rod / reel combo")}</option>
           ${comboOptions}
         </select>
       </label>
       <label>
         <span>${translate("Side")}</span>
-        <select class="trolling-spread-side" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.side"${disabled ? " disabled" : ""}>${choiceOptions("setupLineSides", side, "Select side")}</select>
+        <select class="trolling-spread-side" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex}.side">${choiceOptions("setupLineSides", side, "Select side")}</select>
       </label>
       <label>
-        <span>${translate("Method")}</span>
-        <select class="trolling-spread-presentation" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.presentation"${disabled ? " disabled" : ""}>${choiceOptions("trollingPresentations", presentation, "Select method")}</select>
+        <span>${translate("Presentation")}</span>
+        <select class="trolling-spread-presentation" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex}.presentation">${choiceOptions("trollingPresentations", presentation, "Select method")}</select>
       </label>
       <label class="trolling-spread-dipsey-color-field${trollingSpreadUsesDipseyDiverColor(presentation) ? "" : " hidden"}">
         <span>${translate("Dipsey diver color")}</span>
-        <input class="trolling-spread-dipsey-color" type="text" value="${dipseyDiverColor}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex === "" ? 0 : sourceIndex}.dipseyDiverColor" placeholder="${translate("Purple / green")}"${disabled ? " disabled" : ""} />
+        <input class="trolling-spread-dipsey-color" type="text" value="${dipseyDiverColor}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${spreadIndex}.spread.${sourceIndex}.dipseyDiverColor" placeholder="${translate("Purple / green")}" />
       </label>
-      ${disabled ? "" : html`<button class="button danger remove-trolling-spread-row" type="button">${translate("Remove")}</button>`}
-    </div>
+      ${customInputs("setup", item, { method: "Trolling", draft: "trollingSpreadsDraft", path: `${spreadIndex}.spread.${sourceIndex}` })}
+      <button class="button danger remove-trolling-spread-row" type="button">${translate("Remove rod")}</button>
+      </div>
+    </details>
   `;
 }
 
@@ -95,10 +132,11 @@ export function trollingSpreadUsesDipseyDiverColor(value) {
 export function syncTrollingSpreadRowFields(row) {
   if (!row) return;
   const card = row.closest(".trolling-spread-card");
-  const presentation = settingsUi.trollingSpreadsDraft?.[Number(card?.dataset.trollingSpreadIndex)]?.spread?.[Number(row.dataset.sourceIndex)]?.presentation || "";
-  const supportsColor = trollingSpreadUsesDipseyDiverColor(presentation);
+  const item = settingsUi.trollingSpreadsDraft[Number(card.dataset.trollingSpreadIndex)].spread[Number(row.dataset.sourceIndex)];
+  const supportsColor = trollingSpreadUsesDipseyDiverColor(item.presentation);
   row.querySelector(".trolling-spread-dipsey-color-field")?.classList.toggle("hidden", !supportsColor);
   if (!supportsColor) {
+    item.dipseyDiverColor = "";
     const input = row.querySelector(".trolling-spread-dipsey-color");
     if (input) input.value = "";
   }
@@ -121,53 +159,119 @@ export function trollingSpreadRodsForPreview(spread = []) {
 export function renderTrollingSpreadPreview(card, spread) {
   const canvas = card?.querySelector("[data-trolling-spread-preview]");
   if (!canvas || typeof renderSpreadDiagram !== "function") return;
-  setHtml(canvas, renderSpreadDiagram(trollingSpreadRodsForPreview(spread), { labelWithCombo: true }));
+  setHtml(canvas, renderSpreadDiagram(trollingSpreadRodsForPreview(spread), { labelWithCombo: true, display: settingsUi.trollingDisplayDraft }));
+}
+
+const spreadOrientations = { vertical: "Vertical", horizontal: "Horizontal" };
+
+function renderTrollingDisplay() {
+  settingsUi.trollingDisplayDraft = { ...trollingDisplayDraftFromSettings(state.settings), showSample: false };
+  document.querySelectorAll("[data-spread-display]").forEach(panel => {
+    const radio = (field, value) => html`<input type="radio" name="${panel.getAttribute("data-spread-display")}-${field}" value="${value}"
+      data-settings-draft="trollingDisplayDraft" data-settings-bind="${field}"/>`;
+    setHtml(panel, html`
+      <fieldset class="spread-boats">
+        <legend>${translate("Boat")}</legend>
+        ${Object.entries(trollingBoats).map(([design, name]) => html`
+          <label>${spreadBoatImage(design)}<span>${radio("trollingBoatStyle", design)}${translate(name)}</span></label>`)}
+      </fieldset>
+      <div class="spread-display-options">
+        <fieldset class="settings-radio-group">
+          <legend>${translate("Spread layout")}</legend>
+          ${Object.entries(spreadOrientations).map(([orientation, name]) => html`
+            <label>${radio("trollingSpreadOrientation", orientation)} ${translate(name)}</label>`)}
+        </fieldset>
+        <label class="spread-sample-toggle"><input type="checkbox" data-settings-draft="trollingDisplayDraft"
+          data-settings-bind="showSample"/> ${translate("Show 11-rod sample")}</label>
+      </div>
+      <div class="spread-display-preview"></div>
+    `);
+  });
+  refreshTrollingDisplay();
+}
+
+function refreshTrollingDisplay() {
+  const display = settingsUi.trollingDisplayDraft;
+  if (!display) return;
+  const { trollingBoatStyle: boat, trollingSpreadOrientation: layout } = display;
+  const preview = spreadPreview(state.settings, display.showSample);
+  const summary = document.querySelector("[data-spread-display-summary]");
+  if (summary) summary.textContent = `${translate(trollingBoats[boat])} · ${translate(spreadOrientations[layout])}`;
+  document.querySelectorAll("[data-spread-display]").forEach(panel => {
+    panel.querySelector(`input[value="${boat}"]`).checked = true;
+    panel.querySelector(`input[value="${layout}"]`).checked = true;
+    panel.querySelector(".spread-sample-toggle").hidden = !preview.hasSaved;
+    panel.querySelector(".spread-sample-toggle input").checked = display.showSample;
+    setHtml(panel.querySelector(".spread-display-preview"), renderSpreadDiagram(preview.rods, { previewTitle: preview.name, display }));
+  });
+}
+
+export async function changeTrollingDisplay(field) {
+  const draft = settingsUi.trollingDisplayDraft;
+  refreshTrollingDisplay();
+  if (field !== "trollingBoatStyle" && field !== "trollingSpreadOrientation") return;
+  const value = draft[field];
+  const card = activeSpreadCard();
+  if (card) renderTrollingSpreadPreview(card, collectTrollingSpreadCard(card).spread);
+  try {
+    await runSettingsSave(
+      () => updateSettings(settings => { settings[field] = value; }),
+      "The trolling display could not be saved."
+    );
+  } catch {
+    if (draft[field] !== value) return;
+    draft[field] = trollingDisplayDraftFromSettings(state.settings)[field];
+    refreshTrollingDisplay();
+    if (card?.isConnected) renderTrollingSpreadPreview(card, collectTrollingSpreadCard(card).spread);
+  }
 }
 
 export function renderTrollingSpreadCard(item, { draft = false, index = 0 } = {}) {
   const name = String(item?.name || "");
   const spread = Array.isArray(item?.spread) ? item.spread : [];
   const editing = draft || settingsUi.activeTrollingSpreadEditorId === item.id;
-  const expanded = editing;
   return html`
-    <article class="trolling-spread-card${draft ? " is-draft" : ""}" data-trolling-spread-id="${item.id}" data-trolling-spread-index="${index}" data-trolling-spread-draft="${draft ? "true" : "false"}" data-trolling-spread-editing="${editing ? "true" : "false"}" data-trolling-spread-toggle aria-expanded="${expanded ? "true" : "false"}">
+    <article class="trolling-spread-card" data-trolling-spread-id="${item.id}" data-trolling-spread-index="${index}" data-trolling-spread-draft="${String(draft)}" data-trolling-spread-editing="${String(editing)}">
+      <button type="button" class="edit-trolling-spread" aria-expanded="${String(editing)}">
+        <span class="spread-summary-copy"><strong>${name || translate("New Spread")}</strong><small>${spreadSummary(spread)}</small></span>
+        <span class="spread-default-badge"${item.id === state.settings.defaultTrollingSpreadId ? "" : " hidden"}>${translate("Default")}</span>
+      </button>
+      ${editing ? html`<div class="trolling-spread-card-body">
       <div class="trolling-spread-card-header">
         <label class="settings-control trolling-spread-name-control">
           <span>${translate("Spread")}</span>
-          <input class="trolling-spread-name" type="text" maxlength="60" value="${name}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${index}.name" placeholder="${translate("1 Man Spread")}"${editing ? "" : " readonly"} />
+          <input class="trolling-spread-name" type="text" maxlength="60" value="${name}" data-settings-draft="trollingSpreadsDraft" data-settings-bind="${index}.name" placeholder="${translate("1 Man Spread")}" />
         </label>
         <div class="trolling-spread-card-actions">
-          ${editing && !draft ? html`<button class="button secondary finish-trolling-spread-edit" type="button">${translate("Done")}</button>` : !editing ? html`<button class="button secondary edit-trolling-spread" type="button">${translate("Edit")}</button>` : ""}
-          ${editing && !draft ? html`<button class="button danger delete-trolling-spread" type="button">${translate("Delete")}</button>` : draft ? html`<button class="button secondary cancel-trolling-spread" type="button">${translate("Cancel")}</button>` : ""}
+          <button class="button secondary finish-trolling-spread-edit" type="button">${translate("Done")}</button>
+          <button class="button danger delete-trolling-spread" type="button"${draft ? " hidden" : ""}>${translate("Delete")}</button>
+          <button class="button secondary cancel-trolling-spread" type="button"${draft ? "" : " hidden"}>${translate("Cancel")}</button>
         </div>
       </div>
-      <div class="trolling-spread-card-body"${expanded ? "" : " hidden"}>
+        <div class="form-message hidden" role="alert" data-spread-error></div>
         <div class="trolling-spread-card-section">
+          ${customInputs("trollingSpreads", item, { draft: "trollingSpreadsDraft", path: index })}
+          <details class="trolling-spread-card-preview">
+            <summary class="trolling-spread-preview-heading">${translate("Preview")}</summary>
+            <div data-trolling-spread-preview></div>
+          </details>
           <div class="trolling-spread-card-section-heading">
-            <div>
-              <strong>${translate("Rod positions")}</strong>
-              <span>${translate("Saved spreads use combo, side, presentation, and optional High/Low Diver color.")}</span>
-            </div>
-            ${editing ? html`<button class="button secondary add-trolling-spread-row" type="button">${translate("Add Rod")}</button>` : ""}
+            <strong>${translate("Rod positions")}</strong>
+            <button class="button secondary add-trolling-spread-row" type="button">+ ${translate("Add Rod")}</button>
           </div>
           <div class="trolling-spread-list">
-            ${spread.length ? joinHtml(spread.map((row, rowIndex) => trollingSpreadRowMarkup(row, { disabled: !editing, sourceIndex: rowIndex, spreadIndex: index }))) : html`<p class="trolling-spread-empty-rows">${translate("Add at least one rod to save this spread.")}</p>`}
+            ${spread.length ? joinHtml(spread.map((row, rowIndex) => trollingSpreadRowMarkup(row, { open: draft && !rowIndex, sourceIndex: rowIndex, spreadIndex: index }))) : html`<p class="trolling-spread-empty-rows">${translate("Add at least one rod to save this spread.")}</p>`}
           </div>
+          <button class="button secondary add-another-spread-rod" type="button">+ ${translate("Add another rod")}</button>
         </div>
-        <div class="trolling-spread-card-preview">
-          <strong class="trolling-spread-preview-heading">${translate("Preview")}</strong>
-          <div data-trolling-spread-preview></div>
-        </div>
-      </div>
+      </div>` : ""}
     </article>
   `;
 }
 
-export function renderTrollingSpreadSettings() {
-  if (!els.defaultTrollingSpreadRows) return;
+function refreshSpreadDefault() {
+  refreshTrollingDisplay();
   const spreads = currentTrollingSpreads();
-  const visibleSpreads = settingsUi.trollingSpreadDraft ? [...spreads, settingsUi.trollingSpreadDraft] : spreads;
-  settingsUi.trollingSpreadsDraft = structuredClone(visibleSpreads);
   const defaultId = String(state.settings?.defaultTrollingSpreadId || "");
   if (els.defaultTrollingSpreadId) {
     setHtml(els.defaultTrollingSpreadId, joinHtml([
@@ -177,50 +281,78 @@ export function renderTrollingSpreadSettings() {
     els.defaultTrollingSpreadId.value = spreads.some((item) => item.id === defaultId) ? defaultId : "";
     els.defaultTrollingSpreadId.setAttribute("data-settings-draft", "preferencesDraft");
     els.defaultTrollingSpreadId.setAttribute("data-settings-bind", "defaultTrollingSpreadId");
+    if (settingsUi.preferencesDraft) settingsUi.preferencesDraft.defaultTrollingSpreadId = defaultId;
   }
+  els.defaultTrollingSpreadRows.querySelectorAll(".spread-default-badge").forEach(badge => {
+    badge.hidden = badge.closest(".trolling-spread-card").dataset.trollingSpreadId !== defaultId;
+  });
+}
+
+export function renderTrollingSpreadSettings() {
+  if (!els.defaultTrollingSpreadRows) return;
+  const spreads = currentTrollingSpreads();
+  const visibleSpreads = settingsUi.trollingSpreadDraft ? [...spreads, settingsUi.trollingSpreadDraft] : spreads;
+  settingsUi.trollingSpreadsDraft = structuredClone(visibleSpreads);
+  refreshSpreadDefault();
   setHtml(els.defaultTrollingSpreadRows, html`
     ${visibleSpreads.length
       ? joinHtml(visibleSpreads.map((item, index) => renderTrollingSpreadCard(item, { draft: item === settingsUi.trollingSpreadDraft, index })))
       : html`<div class="trolling-spread-empty-state">${translate("No saved trolling spreads yet. Add one to make it available from the trip editor.")}</div>`}
   `);
-  els.defaultTrollingSpreadRows.querySelectorAll(".trolling-spread-row").forEach(syncTrollingSpreadRowFields);
-  visibleSpreads.forEach((item) => {
-    const card = els.defaultTrollingSpreadRows.querySelector(`[data-trolling-spread-id="${CSS.escape(item.id)}"]`);
-    renderTrollingSpreadPreview(card, item.spread);
-  });
+  const active = activeSpreadCard();
+  if (active) renderTrollingSpreadPreview(active, visibleSpreads[Number(active.dataset.trollingSpreadIndex)].spread);
 }
 
-export function addTrollingSpread() {
-  if (settingsUi.trollingSpreadDraft) {
-    document.querySelector(`[data-trolling-spread-id="${CSS.escape(settingsUi.trollingSpreadDraft.id)}"] .trolling-spread-name`)?.focus();
+function activeSpreadCard() {
+  return els.defaultTrollingSpreadRows.querySelector('[data-trolling-spread-editing="true"]');
+}
+
+function newSpreadRod() {
+  const presentations = optionChoices("trollingPresentations");
+  const { value: presentation = "" } = presentations.find(item => item.value === "Downrigger") || presentations[0] || {};
+  const { value: side = "" } = optionChoices("setupLineSides")[0] || {};
+  return { comboId: "", side, presentation, dipseyDiverColor: "" };
+}
+
+export async function addTrollingSpread() {
+  if (!state.rodReelCombos.length) {
+    setTrollingSpreadSettingsMessage("Add a rod/reel combo in Gear before creating a spread.");
     return;
   }
-  settingsUi.trollingSpreadDraft = { id: createId(), name: "", spread: [] };
+  const active = activeSpreadCard();
+  if (settingsUi.trollingSpreadDraft) {
+    revealSettingsCard(active, ".trolling-spread-name");
+    return;
+  }
+  if (active && !await finishTrollingSpreadEdit(active)) return;
+  settingsUi.trollingSpreadDraft = { id: createId(), name: "", spread: [newSpreadRod()] };
   settingsUi.activeTrollingSpreadEditorId = settingsUi.trollingSpreadDraft.id;
   renderTrollingSpreadSettings();
-  document.querySelector(`[data-trolling-spread-id="${CSS.escape(settingsUi.trollingSpreadDraft.id)}"] .trolling-spread-name`)?.focus();
+  revealSettingsCard(activeSpreadCard(), ".trolling-spread-name");
 }
 
 export function addTrollingSpreadRowToCard(card) {
   const list = card?.querySelector(".trolling-spread-list");
   if (!list || card.dataset.trollingSpreadEditing !== "true") return;
   const spread = settingsUi.trollingSpreadsDraft?.[Number(card.dataset.trollingSpreadIndex)];
-  if (spread) {
-    if (!Array.isArray(spread.spread)) spread.spread = [];
-    spread.spread.push({ comboId: "", side: "", presentation: "", dipseyDiverColor: "" });
-  }
+  const rod = newSpreadRod();
+  spread.spread.push(rod);
   card.querySelector(".trolling-spread-empty-rows")?.remove();
-  insertHtml(list, "beforeend", trollingSpreadRowMarkup({}, { sourceIndex: spread?.spread?.length ? spread.spread.length - 1 : "", spreadIndex: Number(card.dataset.trollingSpreadIndex) }));
-  renderTrollingSpreadPreview(card, collectTrollingSpreadCard(card).spread);
+  const previous = list.querySelector("details[open]");
+  if (previous) previous.open = false;
+  insertHtml(list, "beforeend", trollingSpreadRowMarkup(rod, { open: true, sourceIndex: spread.spread.length - 1, spreadIndex: Number(card.dataset.trollingSpreadIndex) }));
+  refreshTrollingSpreadCardPreview(card);
   scheduleTrollingSpreadAutosave(card);
-  list.querySelector(".trolling-spread-row:last-child select")?.focus();
+  revealSettingsCard(list.lastElementChild, ".trolling-spread-combo");
 }
 
-export function editTrollingSpread(spreadId) {
+export async function editTrollingSpread(spreadId) {
+  const active = activeSpreadCard();
+  if (active && !await finishTrollingSpreadEdit(active)) return;
   if (!currentTrollingSpreads().some((item) => item.id === spreadId)) return;
   settingsUi.activeTrollingSpreadEditorId = spreadId;
   renderTrollingSpreadSettings();
-  document.querySelector(`[data-trolling-spread-id="${CSS.escape(spreadId)}"] .trolling-spread-name`)?.focus();
+  revealSettingsCard(activeSpreadCard(), ".edit-trolling-spread");
 }
 
 export function collectTrollingSpreadCard(card) {
@@ -233,86 +365,87 @@ export function collectTrollingSpreadCard(card) {
 }
 
 export function setTrollingSpreadSettingsMessage(message = "") {
-  if (!els.trollingSpreadSettingsMessage) return;
-  els.trollingSpreadSettingsMessage.textContent = message;
-  els.trollingSpreadSettingsMessage.classList.toggle("hidden", !message);
+  const output = activeSpreadCard()?.querySelector("[data-spread-error]") || els.trollingSpreadSettingsMessage;
+  output.textContent = translate(message);
+  output.classList.toggle("hidden", !message);
 }
 
 export async function finishTrollingSpreadEdit(card) {
-  const next = collectTrollingSpreadCard(card);
-  if (!next.name) {
-    setTrollingSpreadSettingsMessage("Enter a name for this spread before finishing.");
-    card?.querySelector(".trolling-spread-name")?.focus();
-    return;
+  if (card.dataset.trollingSpreadDraft === "true" || card.dataset.trollingSpreadRevision) {
+    cancelSettingsAutosave();
+    if (!await saveTrollingSpreadCard(card, { finishing: true })) return false;
   }
-  if (!next.spread.length) {
-    setTrollingSpreadSettingsMessage("Add at least one rod with a rod / reel combo before finishing.");
-    return;
-  }
-  cancelSettingsAutosave();
-  await saveTrollingSpreadCard(card, { autosave: true });
+  if (!card.isConnected) return false;
   settingsUi.activeTrollingSpreadEditorId = "";
   setTrollingSpreadSettingsMessage("");
   renderTrollingSpreadSettings();
+  els.defaultTrollingSpreadRows.querySelector(`[data-trolling-spread-id="${CSS.escape(card.dataset.trollingSpreadId)}"] button`)?.focus({ preventScroll: true });
+  return true;
 }
 
 export function scheduleTrollingSpreadAutosave(card) {
   if (!card || card.dataset.trollingSpreadEditing !== "true") return;
+  card.dataset.trollingSpreadRevision = String(Number(card.dataset.trollingSpreadRevision || 0) + 1);
   scheduleSettingsAutosave(async (options = {}) => {
-    const next = collectTrollingSpreadCard(card);
-    if (!next.name || !next.spread.length) return;
-    await saveTrollingSpreadCard(card, options);
+    if (card.isConnected) await saveTrollingSpreadCard(card, options);
   });
 }
 
 export async function saveTrollingSpreadCard(card, options = {}) {
+  const revision = card.dataset.trollingSpreadRevision;
   const next = collectTrollingSpreadCard(card);
-  const wasDraft = card?.dataset.trollingSpreadDraft === "true";
-  if (!next.name) {
-    if (!options.silentInvalid) setTrollingSpreadSettingsMessage("Enter a name for this spread before saving.");
-    if (!options.silentInvalid) card?.querySelector(".trolling-spread-name")?.focus();
-    return;
+  const invalid = (message, control, container = card, showImmediately = false) => {
+    setSettingsSaveStatus(translate("Not saved"), "error");
+    if (options.finishing || showImmediately) setTrollingSpreadSettingsMessage(message);
+    if (options.finishing) {
+      if (container.matches("details")) container.open = true;
+      revealSettingsCard(container, control);
+    }
+    return false;
+  };
+  if (!next.name) return invalid("Enter a name for this spread before saving.", ".trolling-spread-name");
+  if (currentTrollingSpreads().some(item => item.id !== next.id && item.name.toLowerCase() === next.name.toLowerCase())) {
+    return invalid("Spread names must be unique.", ".trolling-spread-name", card, true);
   }
-  if (!next.spread.length) {
-    if (!options.silentInvalid) setTrollingSpreadSettingsMessage("Add at least one rod with a rod / reel combo before saving.");
-    return;
-  }
-  if (next.spread.some((row) => !row.comboId)) {
-    if (!options.silentInvalid) setTrollingSpreadSettingsMessage("Choose a combo or remove the empty rod row before saving.");
-    return;
-  }
-  const duplicate = currentTrollingSpreads()
-    .some((item) => item.id !== next.id && item.name.toLowerCase() === next.name.toLowerCase());
-  if (duplicate) {
-    if (!options.silentInvalid) setTrollingSpreadSettingsMessage("Spread names must be unique.");
-    if (!options.silentInvalid) card?.querySelector(".trolling-spread-name")?.focus();
-    return;
-  }
-  const spreads = [...currentTrollingSpreads()];
-  const index = spreads.findIndex((item) => item.id === next.id);
-  if (index >= 0) spreads[index] = next;
-  else spreads.push(next);
-  settingsUi.trollingSpreadDraft = null;
-  settingsUi.activeTrollingSpreadEditorId = next.id;
+  if (!next.spread.length) return invalid("Add at least one rod to save this spread.", ".add-trolling-spread-row");
+  const blank = next.spread.findIndex(row => !row.comboId);
+  if (blank >= 0) return invalid("Choose a combo or remove the empty rod row before saving.", ".trolling-spread-combo", card.querySelectorAll(".trolling-spread-row")[blank]);
   setTrollingSpreadSettingsMessage("");
+  const snapshot = structuredClone(next);
+  const cancel = card.querySelector(".cancel-trolling-spread");
+  cancel.disabled = true;
   try {
     await runSettingsSave(
-      () => updateSettings((settings) => { settings.trollingSpreads = spreads; }),
+      () => updateSettings(settings => {
+        const spreads = settings.trollingSpreads ||= [];
+        const index = spreads.findIndex(item => item.id === snapshot.id);
+        if (index >= 0) spreads[index] = snapshot;
+        else spreads.push(snapshot);
+      }),
       "The trolling spread could not be saved.",
       options
     );
-    renderTrollingSpreadSettings();
-  } catch (error) {
-    settingsUi.trollingSpreadDraft = wasDraft ? next : null;
-    settingsUi.activeTrollingSpreadEditorId = next.id;
-    renderTrollingSpreadSettings();
+  } catch {
+    cancel.disabled = false;
+    setTrollingSpreadSettingsMessage("The trolling spread could not be saved.");
+    return false;
   }
+  if (!card.isConnected) return false;
+  // Keep live inputs mounted so autosave never resets the caret or open disclosures.
+  if (settingsUi.trollingSpreadDraft?.id === next.id) {
+    settingsUi.trollingSpreadDraft = null;
+    card.dataset.trollingSpreadDraft = "false";
+    cancel.hidden = true;
+    card.querySelector(".delete-trolling-spread").hidden = false;
+  }
+  refreshSpreadDefault();
+  return revision === card.dataset.trollingSpreadRevision;
 }
 
 export async function deleteTrollingSpread(spreadId) {
   const spread = currentTrollingSpreads().find((item) => item.id === spreadId);
   if (!spread || !confirm(`${translate("Delete the trolling spread")} ${spread.name}?`)) return;
-  if (settingsUi.activeTrollingSpreadEditorId === spreadId) settingsUi.activeTrollingSpreadEditorId = "";
+  cancelSettingsAutosave();
   const spreads = currentTrollingSpreads().filter((item) => item.id !== spreadId);
   try {
     await runSettingsSave(
@@ -322,9 +455,10 @@ export async function deleteTrollingSpread(spreadId) {
       }),
       "The trolling spread could not be deleted."
     );
+    settingsUi.activeTrollingSpreadEditorId = "";
     renderTrollingSpreadSettings();
-  } catch (error) {
-    renderTrollingSpreadSettings();
+  } catch {
+    setTrollingSpreadSettingsMessage("The trolling spread could not be deleted.");
   }
 }
 
@@ -338,16 +472,31 @@ export async function saveDefaultTrollingSpreadId(options = {}) {
       "The Trolling default could not be saved.",
       options
     );
-  } catch (error) {
-    renderTrollingSpreadSettings();
+  } catch {
+    setTrollingSpreadSettingsMessage("The Trolling default could not be saved.");
   }
+  refreshSpreadDefault();
 }
 
-export function refreshTrollingSpreadCardPreview(card) {
-  renderTrollingSpreadPreview(card, collectTrollingSpreadCard(card).spread);
+export function refreshTrollingSpreadCardPreview(card, control) {
+  const { name, spread } = collectTrollingSpreadCard(card);
+  card.querySelector(".edit-trolling-spread strong").textContent = name || translate("New Spread");
+  if (control?.matches(".trolling-spread-name")) return;
+  const row = control?.closest(".trolling-spread-row");
+  if (row) {
+    const index = Number(row.dataset.sourceIndex);
+    setHtml(row.querySelector("summary"), rodSummary(spread[index], index));
+    if (control.matches(".trolling-spread-dipsey-color")) return;
+  } else {
+    card.querySelectorAll(".trolling-spread-row summary").forEach((summary, index) => setHtml(summary, rodSummary(spread[index], index)));
+  }
+  card.querySelector(".edit-trolling-spread small").textContent = spreadSummary(spread);
+  renderTrollingSpreadPreview(card, spread);
 }
 
 export function cancelTrollingSpreadDraft() {
+  cancelSettingsAutosave();
+  setSettingsSaveStatus(translate("Autosave on"));
   settingsUi.trollingSpreadDraft = null;
   settingsUi.activeTrollingSpreadEditorId = "";
   setTrollingSpreadSettingsMessage("");
@@ -357,6 +506,7 @@ export function cancelTrollingSpreadDraft() {
 export function renderPreferenceSettings() {
   settingsUi.preferencesDraft = preferencesDraftFromSettings(state.settings || {});
   applyThemePreference();
+  renderTrollingDisplay();
   document.querySelectorAll("[data-theme-option]").forEach((input) => {
     input.checked = input.value === themePreference();
     input.setAttribute("data-settings-draft", "preferencesDraft");
@@ -522,10 +672,41 @@ export async function saveDefaultHomeLake(options = {}) {
   );
 }
 
-export function setSettingsTab(tab = "general") {
+export function filterSettingsMenu(value) {
+  const query = value.trim().toLocaleLowerCase();
+  let matches = 0;
+  for (const group of document.querySelectorAll(".settings-group")) {
+    const title = group.querySelector("h3").textContent;
+    let visible = false;
+    for (const button of group.querySelectorAll(".settings-tab")) {
+      const panel = button.dataset.settingsTab && document.querySelector(`[data-settings-panel="${button.dataset.settingsTab}"]`);
+      const headings = panel ? [...panel.querySelectorAll("h4[data-i18n], legend[data-i18n]")].filter(node =>
+        !node.id || !document.querySelector(`[data-settings-target="${node.id}"]`)
+      ).map(node => node.textContent) : [];
+      button.hidden = ![title, button.textContent, ...headings].some(text => text.toLocaleLowerCase().includes(query));
+      if (!button.hidden) {
+        visible = true;
+        matches++;
+      }
+    }
+    group.hidden = !visible;
+  }
+  document.querySelector("#settingsSearchEmpty").hidden = matches > 0;
+}
+
+export function setSettingsTab(tab = "general", target) {
   settingsUi.activeSettingsTab = tab;
   syncSettingsTabs();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (matchMedia("(min-width: 761px)").matches) {
+    const back = document.querySelector(".settings-return");
+    back.hidden = false;
+    const heading = target ? document.getElementById(target) : back;
+    if (target) heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: "start" });
+  } else {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
   if (tab === "waterbodies") {
     setTimeout(() => renderFishingAreas({ fitMap: true }), 80);
   }

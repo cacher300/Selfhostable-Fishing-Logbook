@@ -1,5 +1,8 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { state } from "./app-state.js";
+import { defaults } from "./app-defaults.js";
+import { gearOptions, missingDefaults, profileEnabled } from "./field-rules.js";
+import { renderLogbookFieldSettings } from "./logbook-field-settings.js";
 import { optionChoices, optionLabels } from "./app-normalization.js";
 import { currentChopRanges } from "./app-units.js";
 import { replacePredefinedFields, updateSettings } from "./actions.js";
@@ -13,33 +16,53 @@ import { translate } from "./language.js";
 
 
 export const predefinedFieldGroups = [
-  { key: "species", label: "Species" },
+  { key: "species", label: "Species", section: "Trip & catch" },
   { key: "methods", label: "Methods" },
-  { key: "waterClarities", label: "Water clarity" },
   { key: "structureOptions", label: "Structure" },
-  { key: "weatherTypes", label: "Weather" },
-  { key: "lureTypes", label: "Lure types" },
-  { key: "flasherTypes", label: "Flasher types" },
-  { key: "reelStyles", label: "Reel categories" },
-  { key: "rodTypes", label: "Rod categories" },
-  { key: "lineTypes", label: "Line types" },
+  { key: "lureTypes", label: "Lure types", section: "Lures & subtypes" },
   { key: "flyCategories", label: "Fly subtypes" },
-  { key: "flyPresentations", label: "Fly presentations" },
-  { key: "waterLevels", label: "Water levels" },
   { key: "lureBladeTypes", label: "Lure blade types" },
   { key: "lureSpoonSizes", label: "Lure spoon sizes" },
   { key: "lureBeadSizes", label: "Lure bead sizes" },
   { key: "meatRigTypes", label: "Meat rig types" },
   { key: "softPlasticTypes", label: "Soft plastic styles" },
-  { key: "trollingPresentations", label: "Trolling locations", choice: true },
+  { key: "beadMaterials", label: "Bead materials" },
+  { key: "beadFinishes", label: "Bead finishes" },
+  { key: "rodTypes", label: "Rod categories", section: "Gear" },
+  { key: "reelStyles", label: "Reel categories" },
+  { key: "reelArbors", label: "Reel arbors" },
+  { key: "flasherTypes", label: "Flasher types" },
+  { key: "lineTypes", label: "Line types" },
+  { key: "flyPresentations", label: "Fly presentations", section: "Presentations" },
+  { key: "trollingPresentations", label: "Trolling presentations", choice: true },
   { key: "trollingDirections", label: "Trolling directions" },
-  { key: "setupLineSides", label: "Setup line sides", choice: true }
+  { key: "setupLineSides", label: "Setup line sides", choice: true },
+  { key: "waterClarities", label: "Water clarity", section: "Conditions" },
+  { key: "waterLevels", label: "Water levels" },
+  { key: "weatherTypes", label: "Weather" }
 ];
 
 let activeCategoryQuery = "";
+const sourceLabels = new WeakMap();
 
 export function predefinedFieldItems(group) {
+  if (gearOptions[group.key]) return state.settings.gearOptions?.[group.key] ?? gearOptions[group.key];
   return group.choice ? optionChoices(group.key) : optionLabels(group.key);
+}
+
+function missingOptions(key, items) {
+  const originals = (gearOptions[key] ?? defaults[key]).map(item => typeof item === "string" ? { label: item } : { ...item });
+  return missingDefaults(originals, items);
+}
+
+export function restorePredefinedDefaults(key) {
+  const rows = settingsUi.predefinedFieldsDraft[key];
+  for (const item of missingOptions(key, rows)) {
+    if (key === "methods") item.profile = profileEnabled({}, item.label);
+    rows.push(item);
+  }
+  settingsUi.predefinedFieldsDirty.add(key);
+  renderPredefinedFieldSettingsFromDraft();
 }
 
 export function predefinedFieldValue(item) {
@@ -50,6 +73,7 @@ function predefinedFieldGroupMarkup(group, items, { open = false } = {}) {
   const groupLabel = translate(group.label);
   const summary = [groupLabel, ...items.map((item) => predefinedFieldValue(item))].join(" ").toLocaleLowerCase();
   return html`
+    ${group.section ? html`<h4 class="list-section">${translate(group.section)}</h4>` : ""}
     <details class="predefined-field-group" name="predefined-field-groups" data-predefined-key="${group.key}" data-settings-draft-root="predefinedFieldsDraft" data-category-search="${summary}" ${open ? "open" : ""}>
       <summary class="predefined-field-summary">
         <span>
@@ -59,14 +83,18 @@ function predefinedFieldGroupMarkup(group, items, { open = false } = {}) {
         <span class="predefined-field-count">${items.length} ${translate(items.length === 1 ? "item" : "items")}</span>
       </summary>
       <div class="predefined-field-body">
+        <input type="search" class="predefined-option-search" aria-label="${translate("Search options")}" placeholder="${translate("Search options")}">
         <div class="predefined-option-actions predefined-option-actions--top">
           <button class="button secondary add-predefined-option" type="button">${translate("Add")}</button>
+          <button class="button secondary restore-predefined" type="button" ${missingOptions(group.key, items).length ? "" : "disabled"}>${translate("Restore missing defaults")}</button>
         </div>
+        <p class="predefined-option-empty" hidden>${translate("No matching options")}</p>
         <div class="predefined-option-list">
           ${joinHtml(items.map((item, index) => html`
             <div class="predefined-option-row" data-option-index="${index}">
               <input class="predefined-option-delete-select" type="checkbox" aria-label="${translate("Select {name} for deletion").replace("{name}", predefinedFieldValue(item))}" />
               <input class="predefined-option-label" type="text" value="${predefinedFieldValue(item)}" data-settings-bind="${group.key}.${index}.label" aria-label="${translate("{category} option").replace("{category}", groupLabel)}" />
+              ${group.key === "methods" ? html`<label class="checkbox-label profile-option"><input type="checkbox" data-settings-bind="methods.${index}.profile" ${item.profile ? "checked" : ""}><span>${translate("Temperature by depth")}</span></label>` : ""}
             </div>
           `), "")}
         </div>
@@ -88,6 +116,8 @@ export function renderPredefinedFieldSettings() {
   settingsUi.predefinedFieldsDraft = predefinedFieldsDraftFromState(predefinedFieldGroups, stateLikePredefinedFields());
   settingsUi.predefinedFieldsDirty = new Set();
   const draft = settingsUi.predefinedFieldsDraft;
+  for (const items of Object.values(draft)) for (const item of items) sourceLabels.set(item, item.label);
+  for (const item of draft.methods) item.profile = profileEnabled(state.settings, item.label);
   setHtml(els.predefinedFieldSettings, joinHtml(predefinedFieldGroups.map((group) => (
     predefinedFieldGroupMarkup(group, draft[group.key] || [])
   )), ""));
@@ -108,12 +138,15 @@ export function updatePredefinedFieldCount(group) {
 export function syncPredefinedFieldSummary(group) {
   if (!group) return;
   const label = group.querySelector(".predefined-field-summary strong")?.textContent || "";
-  const values = [...group.querySelectorAll(".predefined-option-label")]
-    .map((input) => input.value.trim())
-    .filter(Boolean);
+  const key = group.dataset.predefinedKey;
+  const items = [...group.querySelectorAll(".predefined-option-label")].map((input, index) => ({
+    label: input.value.trim(), value: settingsUi.predefinedFieldsDraft[key][index]?.value
+  }));
+  const values = items.map(item => item.label).filter(Boolean);
   const preview = group.querySelector(".predefined-field-summary small");
   if (preview) preview.textContent = `${values.slice(0, 3).map(translate).join(", ")}${values.length > 3 ? "..." : ""}`;
   group.setAttribute("data-category-search", [label, ...values].join(" ").toLocaleLowerCase());
+  group.querySelector(".restore-predefined").disabled = !missingOptions(key, items).length;
 }
 
 export function filterPredefinedFieldSettings(query = activeCategoryQuery) {
@@ -125,37 +158,49 @@ export function filterPredefinedFieldSettings(query = activeCategoryQuery) {
     group.hidden = !matches;
     if (matches) visibleCount += 1;
   });
+  for (const title of els.predefinedFieldSettings.querySelectorAll(".list-section")) {
+    title.hidden = true;
+    for (let item = title.nextElementSibling; item?.matches("details"); item = item.nextElementSibling) {
+      if (!item.hidden) title.hidden = false;
+    }
+  }
   const emptyState = document.querySelector("#categorySearchEmpty");
   if (emptyState) emptyState.hidden = !activeCategoryQuery || visibleCount > 0;
 }
 
 export async function savePredefinedFieldSettings(options = {}) {
-  const fields = predefinedFieldsFromDraft(
-    predefinedFieldGroups,
-    settingsUi.predefinedFieldsDraft || predefinedFieldsDraftFromState(predefinedFieldGroups, stateLikePredefinedFields())
-  );
-  predefinedFieldGroups.forEach((group) => {
-    if (settingsUi.predefinedFieldsDirty?.size && !settingsUi.predefinedFieldsDirty.has(group.key)) {
-      delete fields[group.key];
-      return;
-    }
-    if (Object.prototype.hasOwnProperty.call(state, group.key)) return;
-    const source = { [group.key]: predefinedFieldItems(group) };
-    const draftSource = predefinedFieldsDraftFromState([group], source);
-    const untouched = JSON.stringify(settingsUi.predefinedFieldsDraft?.[group.key] || []) === JSON.stringify(draftSource[group.key] || []);
-    if (untouched) delete fields[group.key];
-  });
+  const dirty = settingsUi.predefinedFieldsDirty;
+  const groups = predefinedFieldGroups.filter(group => dirty?.has(group.key));
+  if (!groups.length) return;
+  const rows = { ...settingsUi.predefinedFieldsDraft };
+  const fields = predefinedFieldsFromDraft(groups, rows);
+  const sources = Object.fromEntries(Object.keys(fields).map(key => [key, rows[key].map(row => sourceLabels.get(row))]));
+  const profiles = rows.methods.map(row => Boolean(row.profile));
+  const status = document.querySelector("#logbookFieldSettingsStatus");
+  dirty.clear();
   try {
     await runSettingsSave(
       async () => {
-        await replacePredefinedFields(fields);
+        await replacePredefinedFields(fields, sources, profiles);
+        for (const [key, values] of Object.entries(fields)) {
+          values.forEach((value, index) => {
+            const row = rows[key][index];
+            if (!row) return;
+            sourceLabels.set(row, value.label ?? value);
+            if (value.value) row.value = value.value;
+          });
+        }
         renderAll();
         if (options.rerender !== false) renderSettings();
+        else renderLogbookFieldSettings();
+        status.textContent = translate("Saved");
       },
       "The predefined fields could not be saved.",
       options
     );
   } catch (error) {
+    for (const group of groups) dirty.add(group.key);
+    status.textContent = translate(error.message || "The predefined fields could not be saved.");
   }
 }
 
@@ -193,6 +238,7 @@ export function syncPredefinedDeleteControls(group) {
   const rowCount = group.querySelectorAll(".predefined-option-row").length;
   group.querySelectorAll(".predefined-option-label").forEach((input) => { input.disabled = deleteMode; });
   group.querySelectorAll(".add-predefined-option").forEach((button) => { button.disabled = deleteMode; });
+  group.querySelector(".restore-predefined").hidden = deleteMode;
   const deleteButton = group.querySelector(".predefined-delete-entries");
   if (deleteButton) {
     deleteButton.disabled = deleteMode ? selectedCount === 0 : rowCount === 0;

@@ -94,7 +94,7 @@ export function riverMarkerTitle(river, now = Date.now()) {
   const { kind, trend } = riverMarkerTrend(river, now);
   if (!kind) return `${river.name}: ${translate("no recent gauge readings")}`;
   const value = riverValueLabel(kind, river.readings[kind].value);
-  return `${river.name}: ${translate(kind === "flow" ? "Flow" : "Water level")} ${value}${TREND_WORDS[trend] ? `, ${translate(TREND_WORDS[trend]).toLowerCase()}` : ""}`;
+  return `${river.name}: ${translate(kind === "flow" ? "Flow" : "Water level").toLocaleLowerCase(locale())} ${value}${TREND_WORDS[trend] ? `, ${translate(TREND_WORDS[trend]).toLocaleLowerCase(locale())}` : ""}`;
 }
 
 export function riverMarkerHtml(river, now = Date.now()) {
@@ -167,14 +167,14 @@ function gaugeNotes(river, now) {
   return [...used].map(([id, { kinds, latest }]) => {
     const gauge = gauges.get(id) || { id, name: id };
     const distance = distanceLabel(gauge);
-    const what = used.size > 1 ? `${kinds.join(" et ").replace(/^./, (letter) => letter.toUpperCase())}: ` : "";
+    const what = used.size > 1 ? `${new Intl.ListFormat(locale(), { style: "long", type: "conjunction" }).format(kinds).replace(/^./, (letter) => letter.toLocaleUpperCase(locale()))}: ` : "";
     return html`<span class="gl-reading-note">${what}${gaugeLink(gauge)}${distance ? `, ${distance}` : ""} · ${translate("measured {age}").replace("{age}", relativeAgeLabel(latest, now))}</span>`;
   });
 }
 
 function credit(river) {
   const agencies = [...new Set((river.gauges || []).map((gauge) => AGENCIES[gauge.agency]).filter(Boolean))];
-  return agencies.length ? translate("Data: {agencies}").replace("{agencies}", agencies.join(" et ")) : "";
+  return agencies.length ? translate("Data: {agencies}").replace("{agencies}", new Intl.ListFormat(locale(), { style: "long", type: "conjunction" }).format(agencies)) : "";
 }
 
 // `sparkline` draws one small chart: ({ label, points: [[milliseconds, value]], format }) => html.

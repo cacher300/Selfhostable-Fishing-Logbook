@@ -1,4 +1,5 @@
 import { commit } from "./store.js";
+import { applyFieldLists } from "./field-rules.js";
 import { ExpeditionAnalytics } from "./expedition-analytics.js";
 import { automaticSpotId } from "./app-normalization.js";
 import { automaticDriftId } from "./drifts.js";
@@ -46,9 +47,9 @@ export function updateLogbook(mutator) {
   return commit(mutator);
 }
 
-export function replacePredefinedFields(fields) {
+export function replacePredefinedFields(fields, sources = {}, profiles) {
   return commit((draft) => {
-    Object.assign(draft, fields);
+    applyFieldLists(draft, fields, sources, profiles);
   });
 }
 

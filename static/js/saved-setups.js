@@ -1,13 +1,14 @@
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
+import { customInputs } from "./logbook-field-inputs.js";
 import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { currentSavedSetups } from "./app-normalization.js";
 import { updateSettings } from "./actions.js";
 import { els } from "./app-elements.js";
-import { runSettingsSave, scheduleSettingsAutosave, cancelSettingsAutosave, settingsUi } from "./settings-core.js";
+import { revealSettingsCard, runSettingsSave, scheduleSettingsAutosave, cancelSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
 import { getValue, syncTripFormChrome } from "./trip-editor.js";
 import { addTripGearRow, hasPopulatedTripSetup, populateCatchRodSelects, populateSetupLineSelects, updateAllRowSummaries } from "./trip-rows.js";
-import { handleSettingsDraftControlEvent, replaceTripRows } from "./draft-binding.js";
+import { handleSettingsDraftControlEvent, reindexSetupRows, replaceTripRows } from "./draft-binding.js";
 import { comboName } from "./gear-core.js";
 import { gearSelectOptions, tripRodIsAvailable } from "./gear-pickers.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
@@ -18,7 +19,7 @@ import { translate } from "./language.js";
 
 export let activeSavedSetupEditorId = "";
 export let savedSetupDraft = null;
-const collapsedSavedSetupMethods = new Set();
+let openMethodKey = "";
 
 function savedSetupMethodKey(method) {
   return String(method || "").trim().toLowerCase();
@@ -41,7 +42,7 @@ export function savedSetupMethods() {
 
 export function savedSetupsForMethod(method, setups = state.settings?.savedSetups) {
   const methodKey = String(method || "").trim().toLowerCase();
-  return currentSavedSetups(setups).filter((setup) => setup.method.toLowerCase() === methodKey);
+  return currentSavedSetups(setups).filter((setup) => savedSetupMethodKey(setup.method) === methodKey);
 }
 
 export function savedSetupDefaultId(method, defaults = state.settings?.defaultSavedSetupIds) {
@@ -51,95 +52,126 @@ export function savedSetupDefaultId(method, defaults = state.settings?.defaultSa
   return String(entry?.[1] || "");
 }
 
-export function savedSetupRowMarkup(item = {}, { disabled = false, sourceIndex = "", setupIndex = 0, method = "" } = {}) {
+function rodLabel(comboId) {
+  return comboName(comboId) || translate(comboId ? "Rod / reel combo" : "Select rod / reel combo");
+}
+
+function setupSummary(rows, editingMethod) {
+  const count = `${rows.length} ${translate(rows.length === 1 ? "Rod" : "Rods").toLocaleLowerCase()}`;
+  if (editingMethod) return `${translate(editingMethod)} · ${count}`;
+  return [count, ...rows.map(row => rodLabel(row.comboId))].join(" · ");
+}
+
+function rodSummary(row, index) {
+  return html`<span class="spread-rod-number">${index + 1}</span>
+    <span class="spread-summary-copy"><strong>${rodLabel(row.comboId)}</strong></span>`;
+}
+
+export function savedSetupRowMarkup(item = {}, { open = false, sourceIndex = 0, setupIndex = 0, method = "" } = {}) {
   const comboId = String(item.comboId || "");
-  const rowPath = `rows.${sourceIndex === "" ? 0 : sourceIndex}.comboId`;
+  const rowPath = `rows.${sourceIndex}.comboId`;
   const bindPath = setupIndex === null ? rowPath : `${setupIndex}.${rowPath}`;
   const comboOptions = gearSelectOptions(state.rodReelCombos, comboId, (combo) => comboName(combo.id) || "Rod / reel combo",
     (combo) => tripRodIsAvailable(combo.rodId, method));
-  return html`
-    <div class="saved-setup-row"${sourceIndex === "" ? "" : html` data-source-index="${sourceIndex}"`}>
+  const fields = html`
       <label>
         <span>${translate("Rod / reel combo")}</span>
-        <select class="saved-setup-combo" ${setupIndex === null ? "" : html`data-settings-draft="savedSetupsDraft"`} data-settings-bind="${bindPath}"${disabled ? " disabled" : ""}>
+        <select class="saved-setup-combo" ${setupIndex === null ? "" : html`data-settings-draft="savedSetupsDraft"`} data-settings-bind="${bindPath}">
           <option value="">${translate("Select rod / reel combo")}</option>
           ${comboOptions}
         </select>
       </label>
-      ${disabled ? "" : html`<button class="button danger remove-saved-setup-row" type="button">${translate("Remove")}</button>`}
-    </div>
-  `;
+      <button class="button danger remove-saved-setup-row" type="button">${translate("Remove rod")}</button>
+      ${customInputs("setup", item, { method, draft: setupIndex === null ? "newSavedSetupDraft" : "savedSetupsDraft", path: bindPath.replace(/\.comboId$/, "") })}`;
+  if (setupIndex === null) return html`<div class="saved-setup-row" data-source-index="${sourceIndex}">${fields}</div>`;
+  return html`<details class="saved-setup-row" data-source-index="${sourceIndex}" name="setup-rods-${setupIndex}"${open ? " open" : ""}>
+    <summary>${rodSummary(item, sourceIndex)}</summary>
+    <div class="saved-setup-rod-fields">${fields}</div>
+  </details>`;
 }
 
 export function renderSavedSetupCard(item, { draft = false, index = 0 } = {}) {
   const editing = draft || activeSavedSetupEditorId === item.id;
   const rows = Array.isArray(item.rows) ? item.rows : [];
   return html`
-    <article class="saved-setup-card${draft ? " is-draft" : ""}"
+    <article class="saved-setup-card"
       data-saved-setup-id="${item.id}"
       data-saved-setup-index="${index}"
       data-saved-setup-method="${item.method}"
       data-saved-setup-draft="${draft ? "true" : "false"}"
-      data-saved-setup-editing="${editing ? "true" : "false"}"
-      data-saved-setup-toggle>
+      data-saved-setup-editing="${editing ? "true" : "false"}">
+      <button type="button" class="edit-saved-setup" aria-expanded="${String(editing)}">
+        <span class="spread-summary-copy">
+          <strong>${item.name || translate("New Setup")}</strong>
+          <small>${setupSummary(rows, editing && item.method)}</small>
+        </span>
+        <span class="spread-default-badge"${savedSetupDefaultId(item.method) === item.id ? "" : " hidden"}>${translate("Default")}</span>
+      </button>
+      ${editing ? html`<div class="saved-setup-card-body">
       <div class="saved-setup-card-header">
         <label class="settings-control saved-setup-name-control">
           <span>${translate("Setup name")}</span>
-          <input class="saved-setup-name" type="text" maxlength="60" value="${item.name || ""}" data-settings-draft="savedSetupsDraft" data-settings-bind="${index}.name" placeholder="${translate("Light Jigging")}"${editing ? "" : " readonly"} />
+          <input class="saved-setup-name" type="text" maxlength="60" value="${item.name || ""}" data-settings-draft="savedSetupsDraft" data-settings-bind="${index}.name" />
         </label>
         <div class="saved-setup-card-actions">
-          ${editing && !draft ? html`<button class="button secondary finish-saved-setup-edit" type="button">${translate("Done")}</button>` : !editing ? html`<button class="button secondary edit-saved-setup" type="button">${translate("Edit")}</button>` : ""}
-          ${draft ? html`<button class="button secondary cancel-saved-setup" type="button">${translate("Cancel")}</button>` : html`<button class="button danger delete-saved-setup" type="button">${translate("Delete")}</button>`}
+          <button class="button secondary finish-saved-setup-edit" type="button">${translate("Done")}</button>
+          <button class="button secondary cancel-saved-setup" type="button"${draft ? "" : " hidden"}>${translate("Cancel")}</button>
+          <button class="button danger delete-saved-setup" type="button"${draft ? " hidden" : ""}>${translate("Delete")}</button>
         </div>
       </div>
-      <div class="saved-setup-card-body"${editing ? "" : " hidden"}>
+        <div class="form-message hidden" role="alert" data-setup-error></div>
+        ${customInputs("savedSetups", item, { method: item.method, draft: "savedSetupsDraft", path: index })}
         <div class="saved-setup-card-section-heading">
-          <div>
-            <strong>${translate("Rods")}</strong>
-          </div>
-          ${editing ? html`<button class="button secondary add-saved-setup-row" type="button">${translate("Add Rod")}</button>` : ""}
+          <strong>${translate("Rods")}</strong>
+          <button class="button secondary add-saved-setup-row" type="button">+ ${translate("Add Rod")}</button>
         </div>
         <div class="saved-setup-list">
-          ${rows.length ? joinHtml(rows.map((row, rowIndex) => savedSetupRowMarkup(row, { disabled: !editing, sourceIndex: rowIndex, setupIndex: index }))) : html`<p class="saved-setup-empty-rows">${translate("Add at least one rod to save this setup.")}</p>`}
+          ${rows.length ? joinHtml(rows.map((row, rowIndex) => savedSetupRowMarkup(row, { open: draft && !rowIndex, sourceIndex: rowIndex, setupIndex: index, method: item.method }))) : html`<p class="saved-setup-empty-rows">${translate("Add at least one rod to save this setup.")}</p>`}
         </div>
-      </div>
+        <button class="button secondary add-another-setup-rod" type="button">+ ${translate("Add another rod")}</button>
+      </div>` : ""}
     </article>
   `;
 }
 
+function methodSummary(setups, defaultId) {
+  const count = `${setups.length} ${translate(setups.length === 1 ? "Setup" : "Setups").toLocaleLowerCase()}`;
+  const preferred = setups.find(item => item.id === defaultId);
+  return preferred ? `${count} · ${translate("Default")}: ${preferred.name}` : count;
+}
+
+function defaultOptions(setups, defaultId) {
+  return html`<option value="">${translate("No default")}</option>${joinHtml(setups.map(item =>
+    html`<option value="${item.id}"${item.id === defaultId ? " selected" : ""}>${item.name}</option>`))}`;
+}
+
 export function renderSavedSetupMethodSection(method, setups, methodIndex = 0) {
-  const methodSetups = setups.filter((setup) => setup.method.toLowerCase() === method.toLowerCase());
-  const selectableSetups = methodSetups.filter((setup) => setup.id !== savedSetupDraft?.id);
+  const methodSetups = savedSetupsForMethod(method, setups);
+  const saved = methodSetups.filter(item => item.id !== savedSetupDraft?.id);
   const defaultId = savedSetupDefaultId(method);
-  const collapsed = collapsedSavedSetupMethods.has(savedSetupMethodKey(method));
+  const expanded = openMethodKey === savedSetupMethodKey(method);
   const contentId = `savedSetupMethodContent${methodIndex}`;
-  const methodOptions = joinHtml(selectableSetups.map((setup) => (
-    html`<option value="${setup.id}" ${setup.id === defaultId ? "selected" : ""}>${setup.name}</option>`
-  )), "");
   return html`
     <section class="saved-setup-method-section" data-saved-setup-method-section="${method}">
       <div class="saved-setup-method-header">
         <h4 class="saved-setup-method-heading">
-          <button class="saved-setup-method-toggle" type="button" data-saved-setup-method-toggle="${method}" aria-expanded="${collapsed ? "false" : "true"}" aria-controls="${contentId}">
-            <span>${method}</span>
+          <button class="saved-setup-method-toggle" type="button" data-saved-setup-method-toggle="${method}" aria-expanded="${String(expanded)}" aria-controls="${contentId}">
+            <span class="spread-summary-copy"><strong>${translate(method)}</strong><small>${methodSummary(saved, defaultId)}</small></span>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4" /></svg>
           </button>
         </h4>
-        <div class="saved-setup-method-controls">
-          <label class="settings-control">
-            <span>${method} default</span>
-            <select class="saved-setup-default" data-saved-setup-method="${method}" data-settings-draft="preferencesDraft" data-settings-bind="defaultSavedSetupIds.${method}">
-              <option value="">${translate("No {method} default").replace("{method}", translate(method))}</option>
-              ${methodOptions}
-            </select>
-          </label>
-          <button class="button secondary add-saved-setup" type="button" data-saved-setup-new-method="${method}">${translate("New Setup")}</button>
-        </div>
+        <button class="button secondary add-saved-setup" type="button" data-saved-setup-new-method="${method}" aria-label="${translate("New Setup")}: ${translate(method)}">+ ${translate("New Setup")}</button>
       </div>
-      <div class="saved-setup-list" id="${contentId}" data-saved-setup-list="${method}"${collapsed ? " hidden" : ""}>
+      <div class="saved-setup-list" id="${contentId}" data-saved-setup-list="${method}"${expanded ? "" : " hidden"}>
+        ${expanded ? html`<label class="settings-control saved-setup-method-controls"${saved.length ? "" : " hidden"}>
+          <span>${translate("Default setup")}</span>
+          <select class="saved-setup-default" data-saved-setup-method="${method}">
+            ${defaultOptions(saved, defaultId)}
+          </select>
+        </label>
         ${methodSetups.length
           ? joinHtml(methodSetups.map((setup) => renderSavedSetupCard(setup, { draft: setup === savedSetupDraft, index: setups.findIndex((item) => item.id === setup.id) })))
-          : html`<p class="saved-setup-empty-state">${translate("No saved setups for this method yet.")}</p>`}
+          : html`<p class="saved-setup-empty-state">${translate("No saved setups for this method yet.")}</p>`}` : ""}
       </div>
     </section>
   `;
@@ -154,41 +186,64 @@ export function renderSavedSetupSettings() {
   const methods = savedSetupMethods();
   setHtml(els.savedSetupMethodSections, methods.length
     ? joinHtml(methods.map((method, index) => renderSavedSetupMethodSection(method, visibleSetups, index)))
-    : html`<p class="saved-setup-empty-state">${translate("Add a non-trolling method in Settings → Categories to create saved setups.")}</p>`);
+    : html`<p class="saved-setup-empty-state">${translate("Add a method in the Lists tab under Logbook Fields before creating a saved setup.")}</p>`);
 }
 
-export function addSavedSetup(method) {
-  if (savedSetupDraft) {
-    document.querySelector(`[data-saved-setup-id="${CSS.escape(savedSetupDraft.id)}"] .saved-setup-name`)?.focus();
+function activeCard() {
+  return els.savedSetupMethodSections.querySelector('[data-saved-setup-editing="true"]');
+}
+
+function hasCombosForMethod(method) {
+  return state.rodReelCombos.some(combo => tripRodIsAvailable(combo.rodId, method));
+}
+
+export async function addSavedSetup(method) {
+  const setupMethod = String(method || "").trim();
+  const active = activeCard();
+  if (savedSetupDraft && openMethodKey === savedSetupMethodKey(setupMethod)) {
+    revealSettingsCard(active, ".saved-setup-name");
     return;
   }
-  const setupMethod = String(method || "").trim();
-  collapsedSavedSetupMethods.delete(savedSetupMethodKey(setupMethod));
-  savedSetupDraft = { id: createId(), name: "", method: setupMethod, rows: [] };
+  if (active && !await finishSavedSetupEdit(active)) return;
+  if (!hasCombosForMethod(setupMethod)) {
+    setSavedSetupSettingsMessage("Create a rod / reel combo for this method in Gear before saving a setup.");
+    els.savedSetupSettingsMessage.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  setSavedSetupSettingsMessage("");
+  openMethodKey = savedSetupMethodKey(setupMethod);
+  savedSetupDraft = { id: createId(), name: "", method: setupMethod, rows: [{ comboId: "" }] };
   activeSavedSetupEditorId = savedSetupDraft.id;
   renderSavedSetupSettings();
-  document.querySelector(`[data-saved-setup-id="${CSS.escape(savedSetupDraft.id)}"] .saved-setup-name`)?.focus();
+  revealSettingsCard(activeCard(), ".saved-setup-name");
 }
 
 export function addSavedSetupRowToCard(card) {
   const list = card?.querySelector(".saved-setup-list");
   if (!list || card.dataset.savedSetupEditing !== "true") return;
-  const setup = settingsUi.savedSetupsDraft?.[Number(card.dataset.savedSetupIndex)];
-  if (setup) {
-    if (!Array.isArray(setup.rows)) setup.rows = [];
-    setup.rows.push({ comboId: "" });
+  const setupIndex = Number(card.dataset.savedSetupIndex);
+  const setup = settingsUi.savedSetupsDraft[setupIndex];
+  if (!hasCombosForMethod(setup.method)) {
+    setSavedSetupSettingsMessage("Create a rod / reel combo for this method in Gear before saving a setup.");
+    return;
   }
+  const sourceIndex = setup.rows.length;
+  setup.rows.push({ comboId: "" });
   card.querySelector(".saved-setup-empty-rows")?.remove();
-  insertHtml(list, "beforeend", savedSetupRowMarkup({}, { sourceIndex: setup?.rows?.length ? setup.rows.length - 1 : "" , setupIndex: Number(card.dataset.savedSetupIndex) }));
+  const previous = list.querySelector("details[open]");
+  if (previous) previous.open = false;
+  insertHtml(list, "beforeend", savedSetupRowMarkup({}, { open: true, sourceIndex, setupIndex, method: setup.method }));
   scheduleSavedSetupAutosave(card);
-  list.querySelector(".saved-setup-row:last-child select")?.focus();
+  revealSettingsCard(list.lastElementChild, ".saved-setup-combo");
 }
 
-export function editSavedSetup(setupId) {
+export async function editSavedSetup(setupId) {
+  const active = activeCard();
+  if (active && !await finishSavedSetupEdit(active)) return;
   if (!currentSavedSetups().some((setup) => setup.id === setupId)) return;
   activeSavedSetupEditorId = setupId;
   renderSavedSetupSettings();
-  document.querySelector(`[data-saved-setup-id="${CSS.escape(setupId)}"] .saved-setup-name`)?.focus();
+  revealSettingsCard(activeCard(), ".edit-saved-setup");
 }
 
 export function collectSavedSetupCard(card) {
@@ -201,60 +256,67 @@ export function collectSavedSetupCard(card) {
 }
 
 export function setSavedSetupSettingsMessage(message = "") {
-  if (!els.savedSetupSettingsMessage) return;
-  els.savedSetupSettingsMessage.textContent = message;
-  els.savedSetupSettingsMessage.classList.toggle("hidden", !message);
+  const output = activeCard()?.querySelector("[data-setup-error]") || els.savedSetupSettingsMessage;
+  output.textContent = translate(message);
+  output.classList.toggle("hidden", !message);
 }
 
-export function toggleSavedSetupCard(card, event = null) {
-  if (!card || card.dataset.savedSetupEditing === "true") return;
-  if (event?.target?.closest("button, input, select, textarea, a")) return;
-  const body = card.querySelector(".saved-setup-card-body");
-  if (!body) return;
-  body.hidden = !body.hidden;
-  card.setAttribute("aria-expanded", String(!body.hidden));
+function refreshMethod(method) {
+  const section = els.savedSetupMethodSections.querySelector(`[data-saved-setup-method-section="${CSS.escape(method)}" i]`);
+  const saved = savedSetupsForMethod(method);
+  const defaultId = savedSetupDefaultId(method);
+  settingsUi.preferencesDraft.defaultSavedSetupIds = { ...state.settings.defaultSavedSetupIds };
+  if (!section) return;
+  section.querySelector(".saved-setup-method-toggle small").textContent = methodSummary(saved, defaultId);
+  const select = section.querySelector(".saved-setup-default");
+  if (!select) return;
+  select.closest("label").hidden = !saved.length;
+  setHtml(select, defaultOptions(saved, defaultId));
+  section.querySelectorAll(".saved-setup-card").forEach(card => {
+    card.querySelector(".spread-default-badge").hidden = card.dataset.savedSetupId !== defaultId;
+  });
 }
 
-function toggleSavedSetupMethodSection(toggle) {
-  const section = toggle.closest("[data-saved-setup-method-section]");
-  const content = section?.querySelector(".saved-setup-list");
-  if (!section || !content) return;
-  const collapsed = !content.hidden;
-  const methodKey = savedSetupMethodKey(section.dataset.savedSetupMethodSection);
-  content.hidden = collapsed;
-  toggle.setAttribute("aria-expanded", String(!collapsed));
-  if (collapsed) collapsedSavedSetupMethods.add(methodKey);
-  else collapsedSavedSetupMethods.delete(methodKey);
+async function toggleSavedSetupMethodSection(toggle) {
+  const method = toggle.dataset.savedSetupMethodToggle;
+  const active = activeCard();
+  if (active && !await finishSavedSetupEdit(active)) return;
+  setSavedSetupSettingsMessage("");
+  openMethodKey = openMethodKey === savedSetupMethodKey(method) ? "" : savedSetupMethodKey(method);
+  renderSavedSetupSettings();
+  const header = els.savedSetupMethodSections.querySelector(`[data-saved-setup-method-toggle="${CSS.escape(method)}"]`);
+  header.focus({ preventScroll: true });
+  header.scrollIntoView({ block: openMethodKey ? "start" : "nearest" });
 }
 
 export async function finishSavedSetupEdit(card) {
-  const next = collectSavedSetupCard(card);
-  if (!next.name) {
-    setSavedSetupSettingsMessage("Enter a name for this setup before finishing.");
-    card?.querySelector(".saved-setup-name")?.focus();
-    return;
+  if (savedSetupDraft || card.dataset.savedSetupRevision) {
+    cancelSettingsAutosave();
+    if (!await saveSavedSetupCard(card, { finishing: true })) return false;
   }
-  if (!next.rows.length) {
-    setSavedSetupSettingsMessage("Add at least one rod with a rod / reel combo before finishing.");
-    return;
-  }
-  if (next.rows.some((row) => !row.comboId)) {
-    setSavedSetupSettingsMessage("Choose a combo or remove the empty rod row before finishing.");
-    return;
-  }
-  cancelSettingsAutosave();
-  await saveSavedSetupCard(card, { autosave: true });
+  if (!card.isConnected) return false;
   activeSavedSetupEditorId = "";
   setSavedSetupSettingsMessage("");
   renderSavedSetupSettings();
+  els.savedSetupMethodSections.querySelector(`[data-saved-setup-id="${CSS.escape(card.dataset.savedSetupId)}"] .edit-saved-setup`)?.focus({ preventScroll: true });
+  return true;
 }
 
-export function scheduleSavedSetupAutosave(card) {
+export function scheduleSavedSetupAutosave(card, control) {
   if (!card || card.dataset.savedSetupEditing !== "true") return;
+  setSavedSetupSettingsMessage("");
+  card.dataset.savedSetupRevision = String(Number(card.dataset.savedSetupRevision || 0) + 1);
+  const draft = settingsUi.savedSetupsDraft[Number(card.dataset.savedSetupIndex)];
+  if (!control || control.matches(".saved-setup-combo")) {
+    card.querySelector(".edit-saved-setup small").textContent = setupSummary(draft.rows, draft.method);
+    card.querySelectorAll(".saved-setup-row summary").forEach((summary, index) => {
+      setHtml(summary, rodSummary(draft.rows[index], index));
+    });
+  } else if (control.matches(".saved-setup-name")) {
+    card.querySelector(".edit-saved-setup strong").textContent = draft.name.trim() || translate("New Setup");
+  }
   scheduleSettingsAutosave(async (options = {}) => {
-    const next = collectSavedSetupCard(card);
-    if (!next.name || !next.rows.length) return;
-    await saveSavedSetupCard(card, options);
+    if (card.isConnected) await saveSavedSetupCard(card, options);
   });
 }
 
@@ -289,53 +351,67 @@ function persistSavedSetup(next, options = {}) {
 }
 
 export async function saveSavedSetupCard(card, options = {}) {
-  const next = collectSavedSetupCard(card);
-  const wasDraft = card?.dataset.savedSetupDraft === "true";
+  const revision = card.dataset.savedSetupRevision;
+  const next = structuredClone(collectSavedSetupCard(card));
   const validation = savedSetupValidationError(next, currentSavedSetups(), options);
   if (validation) {
-    if (!options.silentInvalid) {
-      setSavedSetupSettingsMessage(validation.message);
-      if (validation.focusName) card?.querySelector(".saved-setup-name")?.focus();
+    setSettingsSaveStatus(translate("Not saved"), "error");
+    setSavedSetupSettingsMessage(validation.message);
+    if (options.finishing) {
+      const missing = next.rows.findIndex(row => !row.comboId);
+      if (validation.focusName) revealSettingsCard(card, ".saved-setup-name");
+      else if (missing >= 0) {
+        const row = card.querySelectorAll(".saved-setup-row")[missing];
+        row.open = true;
+        revealSettingsCard(row, ".saved-setup-combo");
+      } else revealSettingsCard(card, ".add-saved-setup-row");
     }
-    return;
+    return false;
   }
-  savedSetupDraft = null;
-  activeSavedSetupEditorId = next.id;
   setSavedSetupSettingsMessage("");
+  const cancel = card.querySelector(".cancel-saved-setup");
+  cancel.disabled = true;
   try {
     await runSettingsSave(
       () => persistSavedSetup(next, options),
       "The saved setup could not be saved.",
       options
     );
-    renderSavedSetupSettings();
   } catch (error) {
-    savedSetupDraft = wasDraft ? next : null;
-    activeSavedSetupEditorId = next.id;
-    renderSavedSetupSettings();
+    cancel.disabled = false;
+    setSavedSetupSettingsMessage(error.message || "The saved setup could not be saved.");
+    return false;
   }
+  if (!card.isConnected) return false;
+  if (savedSetupDraft?.id === next.id) {
+    savedSetupDraft = null;
+    card.dataset.savedSetupDraft = "false";
+    cancel.hidden = true;
+    card.querySelector(".delete-saved-setup").hidden = false;
+  }
+  refreshMethod(next.method);
+  return revision === card.dataset.savedSetupRevision;
 }
 
 export async function deleteSavedSetup(setupId) {
   const setup = currentSavedSetups().find((item) => item.id === setupId);
   if (!setup || !confirm(`${translate("Delete the saved setup")} ${setup.name}?`)) return;
-  const setups = currentSavedSetups().filter((item) => item.id !== setupId);
-  const defaults = { ...(state.settings?.defaultSavedSetupIds || {}) };
-  Object.entries(defaults).forEach(([method, id]) => {
-    if (id === setupId) delete defaults[method];
-  });
-  if (activeSavedSetupEditorId === setupId) activeSavedSetupEditorId = "";
+  cancelSettingsAutosave();
   try {
     await runSettingsSave(
       () => updateSettings((settings) => {
-        settings.savedSetups = setups;
-        settings.defaultSavedSetupIds = defaults;
+        settings.savedSetups = settings.savedSetups.filter(item => item.id !== setupId);
+        for (const [method, id] of Object.entries(settings.defaultSavedSetupIds || {})) {
+          if (id === setupId) delete settings.defaultSavedSetupIds[method];
+        }
       }),
       "The saved setup could not be deleted."
     );
+    activeSavedSetupEditorId = "";
+    settingsUi.preferencesDraft.defaultSavedSetupIds = { ...state.settings.defaultSavedSetupIds };
     renderSavedSetupSettings();
-  } catch (error) {
-    renderSavedSetupSettings();
+  } catch {
+    setSavedSetupSettingsMessage("The saved setup could not be deleted.");
   }
 }
 
@@ -345,20 +421,22 @@ export async function saveDefaultSavedSetupId(method, options = {}) {
     item.id === nextId && item.method.toLowerCase() === String(method || "").trim().toLowerCase()
   ));
   if (nextId && !setup) return;
-  const defaults = { ...(state.settings?.defaultSavedSetupIds || {}) };
-  Object.keys(defaults).forEach((key) => {
-    if (key.toLowerCase() === String(method || "").trim().toLowerCase()) delete defaults[key];
-  });
-  if (setup) defaults[setup.method] = setup.id;
   try {
     await runSettingsSave(
-      () => updateSettings((settings) => { settings.defaultSavedSetupIds = defaults; }),
-      `The ${method} default setup could not be saved.`,
+      () => updateSettings(settings => {
+        const defaults = settings.defaultSavedSetupIds ||= {};
+        for (const key of Object.keys(defaults)) {
+          if (savedSetupMethodKey(key) === savedSetupMethodKey(method)) delete defaults[key];
+        }
+        if (setup) defaults[setup.method] = setup.id;
+      }),
+      "The default setup could not be saved.",
       options
     );
-  } catch (error) {
-    renderSavedSetupSettings();
+  } catch {
+    setSavedSetupSettingsMessage("The default setup could not be saved.");
   }
+  refreshMethod(method);
 }
 
 export function savedSetupForCurrentMethod(setupId) {
@@ -373,8 +451,7 @@ export function renderSavedSetupPicker() {
   const method = getValue("method").trim();
   const setups = savedSetupsForMethod(method);
   const renderOption = (setup) => {
-    const rodSummary = setup.rows.map((row, index) => comboName(row.comboId) || `Rod ${index + 1}`).join(" · ");
-    const summary = `${setup.rows.length} rod${setup.rows.length === 1 ? "" : "s"} · ${rodSummary}`;
+    const summary = setupSummary(setup.rows);
     return html`
         <button class="saved-setup-picker-option" type="button" data-pick-saved-setup="${setup.id}">
           <span class="saved-setup-picker-option-copy">
@@ -406,6 +483,7 @@ export function applySavedSetup(setupId) {
   rows.forEach((row) => row.remove());
   replaceTripRows("gearUsed", []);
   setup.rows.forEach((row) => addTripGearRow({
+    ...(row.customFieldValues ? { customFieldValues: structuredClone(row.customFieldValues) } : {}),
     comboId: row.comboId,
     lureId: "",
     flasherId: "",
@@ -434,6 +512,7 @@ export function applyStartupSavedSetup() {
   const setup = savedSetupForCurrentMethod(setupId);
   if (!setup) return false;
   setup.rows.forEach((row) => addTripGearRow({
+    ...(row.customFieldValues ? { customFieldValues: structuredClone(row.customFieldValues) } : {}),
     comboId: row.comboId,
     lureId: "",
     flasherId: "",
@@ -469,10 +548,13 @@ function setupCreateSavedSetupDialog() {
   document.querySelector("#createSavedSetupButton")?.addEventListener("click", () => {
     const method = getValue("method");
     if (!method || isTrollingTrip()) return;
-    const hasCombos = state.rodReelCombos.some((combo) => tripRodIsAvailable(combo.rodId, method));
+    const hasCombos = hasCombosForMethod(method);
     settingsUi.newSavedSetupDraft = { id: createId(), method, name: "", rows: hasCombos ? [{ comboId: "" }] : [] };
     form.reset();
     form.querySelector("#newSavedSetupMethod").textContent = method;
+    form.querySelector('[data-record-scope="savedSetups"]')?.remove();
+    const fields = customInputs("savedSetups", settingsUi.newSavedSetupDraft, { method, draft: "newSavedSetupDraft" });
+    if (fields) insertHtml(rows, "beforebegin", fields);
     showMessage(hasCombos ? "" : "Create a rod / reel combo for this method in Gear before saving a setup.");
     addRod.disabled = save.disabled = !hasCombos;
     renderRows();
@@ -534,15 +616,12 @@ export function setup() {
       return;
     }
     const card = event.target.closest(".saved-setup-card");
-    if (event.target.closest(".edit-saved-setup")) {
-      editSavedSetup(card?.dataset.savedSetupId);
+    if (event.target.closest(".edit-saved-setup, .finish-saved-setup-edit")) {
+      if (card.dataset.savedSetupEditing === "true") finishSavedSetupEdit(card);
+      else editSavedSetup(card.dataset.savedSetupId);
       return;
     }
-    if (event.target.closest(".finish-saved-setup-edit")) {
-      finishSavedSetupEdit(card).catch(() => {});
-      return;
-    }
-    if (event.target.closest(".add-saved-setup-row")) {
+    if (event.target.closest(".add-saved-setup-row, .add-another-setup-rod")) {
       addSavedSetupRowToCard(card);
       return;
     }
@@ -550,10 +629,13 @@ export function setup() {
       const row = event.target.closest(".saved-setup-row");
       settingsUi.savedSetupsDraft?.[Number(card?.dataset.savedSetupIndex)]?.rows?.splice(Number(row?.dataset.sourceIndex), 1);
       row?.remove();
+      reindexSetupRows(card, "rows");
       scheduleSavedSetupAutosave(card);
       return;
     }
     if (event.target.closest(".cancel-saved-setup")) {
+      cancelSettingsAutosave();
+      setSettingsSaveStatus(translate("Autosave on"));
       savedSetupDraft = null;
       activeSavedSetupEditorId = "";
       setSavedSetupSettingsMessage("");
@@ -561,27 +643,12 @@ export function setup() {
       return;
     }
     if (event.target.closest(".delete-saved-setup")) {
-      deleteSavedSetup(card?.dataset.savedSetupId).catch(() => {});
+      deleteSavedSetup(card.dataset.savedSetupId);
       return;
     }
     if (event.target.closest(".add-saved-setup")) {
       addSavedSetup(event.target.closest("[data-saved-setup-new-method]")?.dataset.savedSetupNewMethod);
       return;
-    }
-    if (card) toggleSavedSetupCard(card, event);
-  });
-
-  els.savedSetupMethodSections?.addEventListener("change", (event) => {
-    if (event.target.matches(".saved-setup-combo")) scheduleSavedSetupAutosave(event.target.closest(".saved-setup-card"));
-    if (event.target.matches(".saved-setup-default")) {
-      saveDefaultSavedSetupId(event.target.dataset.savedSetupMethod).catch(() => {});
-    }
-  });
-
-  els.savedSetupMethodSections?.addEventListener("input", (event) => {
-    if (event.target.matches(".saved-setup-name")) {
-      setSavedSetupSettingsMessage("");
-      scheduleSavedSetupAutosave(event.target.closest(".saved-setup-card"));
     }
   });
 

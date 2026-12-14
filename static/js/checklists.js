@@ -1,4 +1,5 @@
 import { html, joinHtml, setHtml } from "./html.js";
+import { customInputs, savedFields } from "./logbook-field-inputs.js";
 import { createId } from "./app-defaults.js";
 import { state } from "./app-state.js";
 import { replaceChecklists } from "./actions.js";
@@ -42,6 +43,7 @@ export function checklistItemMarkup(item = {}, checklistIndex = 0, itemIndex = 0
       <input class="checklist-item-done" type="checkbox" ${item.done ? "checked" : ""} data-settings-draft="checklistsDraft" data-settings-bind="${checklistIndex}.items.${itemIndex}.done" aria-label="${translate("Mark checklist item complete")}" />
       ${label}
       ${editing ? html`<button class="icon-button" type="button" data-delete-checklist-item aria-label="${translate("Delete checklist item")}">×</button>` : ""}
+      ${editing ? customInputs("checklistItems", item, { draft: "checklistsDraft", path: `${checklistIndex}.items.${itemIndex}` }) : savedFields(item)}
     </li>
   `;
 }
@@ -70,6 +72,7 @@ export function checklistCardMarkup(checklist, index, total) {
         </div>
       </header>
       <div class="checklist-progress" aria-hidden="true"><span style="width: ${percent}%"></span></div>
+      ${editing ? customInputs("checklists", checklist, { draft: "checklistsDraft", path: index }) : savedFields(checklist)}
       <ul class="checklist-items">${joinHtml(checklist.items.map((item, itemIndex) => checklistItemMarkup(item, index, itemIndex, editing)))}</ul>
       <footer class="checklist-card-footer">
         ${editing ? html`
@@ -311,7 +314,7 @@ export function bindChecklistEvents() {
     });
   });
   els.checklistList?.addEventListener("input", (event) => {
-    if (!event.target.matches(".checklist-name, .checklist-item-label")) return;
+    if (!event.target.matches(".checklist-name, .checklist-item-label, [data-custom-field]")) return;
     queueChecklistSave(event.target.closest(".checklist-card"));
   });
   els.checklistList?.addEventListener("change", (event) => {
