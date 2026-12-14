@@ -47,3 +47,14 @@ test("blocked storage reports the failure without changing the language", () => 
   delete globalThis.window;
   dom.window.close();
 });
+
+test("French wiki sections render trusted markup while unknown keys keep their content", () => {
+  const dom = new JSDOM('<div data-i18n-html="wiki-start">Original</div><div data-i18n-html="unknown">Keep me</div>', { url: "http://localhost" });
+  globalThis.localStorage = dom.window.localStorage;
+  localStorage.setItem("fishing-logbook-language", "fr");
+  localize(dom.window.document);
+  assert.ok(dom.window.document.querySelector('[data-i18n-html="wiki-start"] ol li strong'));
+  assert.equal(dom.window.document.querySelector('[data-i18n-html="unknown"]').textContent, "Keep me");
+  delete globalThis.localStorage;
+  dom.window.close();
+});

@@ -58,7 +58,7 @@ assert.equal(friendlyWait(30000), "in a minute or so");
 assert.equal(friendlyWait(62 * 60000), "in about an hour");
 assert.match(String(currentProfileHtml(profile, 5)), /NOAA forecast for /);
 
-// Lakes shallower than the chosen depth are left blank and named in the status.
+// The status describes the model's depth range, not the lake's actual depth.
 assert.equal(tooShallowNote([{ model: "LOOFS", available: true }]), "");
-assert.equal(tooShallowNote([{ model: "LEOFS", tooShallow: true }, { model: "LEOFS", tooShallow: true }]), " Lake Erie isn't this deep, so it's left blank.");
-assert.equal(tooShallowNote([{ model: "LEOFS", tooShallow: true }, { model: "LOOFS", tooShallow: true }]), " Lake Erie and Lake Ontario aren't this deep, so they're left blank.");
+assert.equal(tooShallowNote([{ model: "LEOFS", tooShallow: true }, { model: "LEOFS", tooShallow: true }]), " The selected depth is below the model range for Lake Erie; no values are shown.");
+assert.equal(tooShallowNote([{ model: "LEOFS", tooShallow: true }, { model: "LOOFS", tooShallow: true }]), " The selected depth is below the model range for Lake Erie and Lake Ontario; no values are shown.");
