@@ -1144,6 +1144,12 @@
         "defaultTrollingSpreadId": {
           "type": "string"
         },
+        "trollingBoatStyle": {
+          "enum": ["hardtop", "sport", "tinCan", "tiller", "pontoon", "classic", "tinCat"]
+        },
+        "trollingSpreadOrientation": {
+          "enum": ["vertical", "horizontal", "auto"]
+        },
         "savedSetups": {
           "type": "array",
           "items": {

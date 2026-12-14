@@ -89,7 +89,7 @@ export function editRiggingOption(logbook, original, rawName, detailDrafts) {
       const detailLabel = typeof field.label === "string" ? field.label.trim() : "";
       if (!detailLabel) throw new Error("Enter a detail label.");
       const placeholder = typeof field.placeholder === "string" ? field.placeholder : "";
-      return [field.key, { label: detailLabel, placeholder }];
+      return [field.key, { ...previous.detailFields?.[field.key], label: detailLabel, placeholder }];
     }));
     if (!Object.keys(detailFields).length) detailFields = undefined;
   }
