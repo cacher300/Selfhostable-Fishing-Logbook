@@ -7,13 +7,16 @@
     </div>
   </header>
   <form class="work-ask" id="statsAskForm" role="search" aria-label="Ask your logbook" data-i18n-aria="Ask your logbook">
-    <label for="statsAskInput" data-i18n="Ask your logbook">Ask your logbook</label>
+    <div class="work-ask-heading">
+      <label for="statsAskInput" data-i18n="Ask your logbook">Ask your logbook</label>
+      <button type="button" class="work-link" id="statsAskNew" data-i18n="New question" hidden>New question</button>
+    </div>
     <div class="work-ask-row">
-      <input id="statsAskInput" type="search" autocomplete="off" spellcheck="false" placeholder="Try: biggest walleye · green vs red lures · fish per hour in the morning" data-i18n-placeholder="Try: biggest walleye · green vs red lures · fish per hour in the morning" aria-describedby="statsAskHelp">
+      <input id="statsAskInput" type="search" autocomplete="off" spellcheck="false" placeholder="Try: best lures at 9am" data-i18n-placeholder="Try: best lures at 9am" aria-describedby="statsAskHelp">
       <button class="button primary" type="submit" data-i18n="Show stats">Show stats</button>
     </div>
-    <p class="work-ask-examples" id="statsAskHelp"><span data-i18n="Try">Try</span><span id="statsAskExamples"></span></p>
-    <p class="work-ask-examples" data-i18n="Questions currently work in English only.">Questions currently work in English only.</p>
+    <p id="statsAskHelp" data-i18n="Questions currently work in English only.">Questions currently work in English only.</p>
+    <div class="work-ask-examples" id="statsAskExamples" role="group" aria-label="Sample questions" data-i18n-aria="Sample questions"></div>
     <div id="statsAskResult" aria-live="polite"></div>
     {% include 'partials/views/stats-ask-guide.html' %}
   </form>
@@ -63,6 +66,13 @@
         <p id="basicStatsGenderEmpty" class="work-empty" data-i18n="No landed fish with a recorded gender match these filters.">No landed fish with a recorded gender match these filters.</p>
       </section>
       <div id="basicStatsBreakdowns" class="basic-breakdowns"></div>
+    </div>
+  </details>
+  <details id="customStatsPanel" class="stats-disclosure" hidden>
+    <summary><h3 data-i18n="Custom fields">Custom fields</h3></summary>
+    <div class="stats-disclosure-content">
+      <div class="work-fields"><label><span data-i18n="Custom fields">Custom fields</span><select id="customStatsField"></select></label></div>
+      <div id="customStatsResults" aria-live="polite"></div>
     </div>
   </details>
   <details id="advancedStatsPanel" class="stats-disclosure">

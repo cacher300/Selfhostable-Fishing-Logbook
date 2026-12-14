@@ -450,6 +450,72 @@ export function statsGroupNameLookup(book, scope = {}, today = new Date()) {
   };
 }
 
+function customFieldStats(book, facts, id) {
+  const settings = book.settings || {};
+  const field = settings.customFields?.[id] || settings.recordFields?.[id];
+  const scope = field?.scope;
+  const groups = new Map();
+  let count = 0, sum = 0, minimum = Infinity, maximum = -Infinity;
+  function answer(record) {
+    const raw = text(record?.customFieldValues?.[id]?.value);
+    if (!raw) return;
+    const value = field.kind === "number" ? numeric(raw) : raw;
+    if (value === null) return;
+    if (typeof value === "number") {
+      sum += value;
+      minimum = Math.min(minimum, value);
+      maximum = Math.max(maximum, value);
+    }
+    count++;
+    const key = String(value).toLowerCase();
+    if (!groups.has(key)) groups.set(key, { value:String(value), answers:0, landed:0, missed:0 });
+    const group = groups.get(key);
+    group.answers++;
+    return group;
+  }
+  const standalone = ["homeLocations","lineHistory","savedSetups","trollingSpreads","checklists","checklistItems"].includes(scope);
+  const library = !["trip","setup","fish"].includes(scope);
+  const links = new Map();
+  if (library) {
+    const records = {
+      homeLocations: () => settings.privatePhotoLocations,
+      launches: () => book.locations?.flatMap(location => location.launches || []),
+      lineHistory: () => book.reels?.flatMap(reel => reel.lineHistory || []),
+      variants: () => book.experiments?.flatMap(experiment => experiment.variants || []),
+      checklistItems: () => settings.checklists?.flatMap(list => list.items || []),
+    };
+    const rows = records[scope]?.() || settings[scope] || book[scope] || [];
+    for (const record of rows) links.set(record.id, answer(record));
+  }
+  const combos = new Map((book.rodReelCombos || []).map(combo => [combo.id,combo]));
+  const linkedIds = {
+    lures:e => [e.lureId,e.secondBeadLureId,e.thirdBeadLureId], flashers:e => [e.flasherId],
+    rods:e => [e.rodId || combos.get(e.comboId)?.rodId], reels:e => [e.reelId || combos.get(e.comboId)?.reelId],
+    rodReelCombos:e => [e.comboId], people:e => [e.personId], locations:(_,t) => [t.locationId], launches:(_,t) => [t.launchId],
+    spots:e => [e.spotId], drifts:e => [e.driftId], expeditions:(_,t) => [t.expeditionId],
+    experiments:(_,t,assignments) => [...(t.experimentIds || []), ...assignments.map(a => a.experimentId)],
+    variants:(_,t,assignments) => assignments.map(a => a.variantId),
+  };
+  if (!standalone) for (const { t, events, lines } of facts) {
+    const tripGroup = scope === "trip" ? answer(t) : undefined;
+    const setups = new Map();
+    if (scope === "setup") {
+      for (const line of lines) if (!setups.has(line.id)) setups.set(line.id, answer(line));
+    }
+    const assignments = new Map((t.gearUsed || []).map(line => [line.id, line.experimentAssignments]));
+    for (const e of events) {
+      const matched = scope === "trip" ? [tripGroup] : scope === "fish" ? [answer(e)] : scope === "setup" ? [setups.get(e.setupLineId)]
+        : linkedIds[scope](e,t,assignments.get(e.setupLineId) || []).filter(Boolean).map(key => links.get(key));
+      // Two beads or experiments with the same answer still describe just one catch.
+      for (const group of new Set(matched)) if (group) group[e.lost ? "missed" : "landed"] += e.count;
+    }
+  }
+  const rows = [...groups.values()].sort((a,b) => field.kind === "number" ? Number(a.value) - Number(b.value)
+    : b.answers - a.answers || a.value.localeCompare(b.value));
+  const summary = count && field.kind === "number" ? { min:minimum, max:maximum, average:rounded(sum / count) } : null;
+  return { rows, count, summary, library, standalone };
+}
+
 export function buildBasicStats(book, scope = {}, today = new Date()) {
   const { c, facts, overview } = scopedStats(book, scope, today);
   const days = new Map();
@@ -576,7 +642,7 @@ export function buildBasicStats(book, scope = {}, today = new Date()) {
     key:day.date, name:day.date, secondary:"", tripIds:day.tripIds,
     values:{fish:day.fish, hours:day.hours, fishPerHour:ratio(day.timedFish,day.hours), meanWeight:ratio(day.totalWeight,day.weighed), weighed:day.weighed}
   }));
-  return { ...overview, breakdowns, daysFished, ...sizes, mostProductiveTrips, lureStats, speciesCount, timeline,
+  return { ...overview, customField:id => customFieldStats(book, facts, id), breakdowns, daysFished, ...sizes, mostProductiveTrips, lureStats, speciesCount, timeline,
     speciesWeights:[...speciesWeights.values()].map(row => ({ ...row, averageWeight:row.totalWeight / row.weighed })),
     topMonth:busiest(monthName, day => day.getMonth()), topWeekday:busiest(weekdayName, day => (day.getDay() + 6) % 7), peakHour };
 }

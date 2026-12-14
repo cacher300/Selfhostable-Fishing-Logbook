@@ -4,7 +4,7 @@ import { catalog, colorFamilies, colorFamilyNames, contextFor, rounded, text } f
 import { filterLabels, formatStat, statsDateOptions, statsFilterOptions, statsGroupNameLookup, whereDimension, whereReports } from "./stats-workbench-model.js";
 import { dateKey, statsMonthNames } from "./stats-calendar.js";
 import { convertUnitValue } from "./measurement-conversion.js";
-import { language, translate, translateMetricLabel } from "./language.js";
+import { language, locale, translate, translateMetricLabel } from "./language.js";
 
 const stem = w => w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? (w.endsWith("ies") ? `${w.slice(0,-3)}y` : w.slice(0,-1)) : w;
 const rawWords = value => text(value).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/['’]/g,"")
@@ -310,7 +310,10 @@ const SIZE_METRICS = new Set(["medianLength","meanLength","minLength","maxLength
 const LIST_METRICS = new Set(["maxLength","minLength","maxWeight","minWeight"]);
 const LENGTH_METRICS = new Set(["medianLength","meanLength","minLength","maxLength","over","under"]);
 const WEIGHT_METRICS = new Set(["medianWeight","meanWeight","minWeight","maxWeight","overWeight","underWeight"]);
-const TOTAL_METRICS = new Set(["fish","lost","strikes","trips","hours","fishPerHour","strikesPerHour","landingPercentage","fishPerTrip","skunk","produce","kept","released","releaseRate"]);
+const TOTAL_LABELS = { fish:"Landed fish", lost:"Lost fish", trips:"Trips", hours:"Fishing hours",
+  strikes:"Strikes", fishPerHour:"Fish per hour", strikesPerHour:"Strikes per hour", landingPercentage:"Landing rate|%", fishPerTrip:"Fish per trip",
+  skunk:"Skunked trips|%", produce:"Trips with fish|%", kept:"Kept", released:"Released", releaseRate:"Release rate|%" };
+const TOTAL_METRICS = new Set(Object.keys(TOTAL_LABELS));
 const TO_WEIGHT = { maxLength:"maxWeight", minLength:"minWeight", medianLength:"medianWeight", meanLength:"meanWeight" };
 const TO_LENGTH = Object.fromEntries(Object.entries(TO_WEIGHT).map(([k, v]) => [v, k]));
 const PERCENT_OF = { lost:"landingPercentage", kept:"releaseRate", released:"releaseRate", fish:"catchShare", hours:"timeShare" };
@@ -1191,8 +1194,13 @@ export function mergeStatsFollowUp(prev, next) {
   const where = [...prev.where.filter(w => !replaced.has(w.report)), ...next.where];
   const method = next.method || (replaced.has("method") ? "" : prev.method);
   const dates = next.date ? { date:next.date, from:next.from, to:next.to } : { date:prev.date, from:prev.from, to:prev.to };
-  // A single number or a list can't be drawn, so "chart that" breaks the same fish down by month (or species for a pie).
+  // A total needs a report before it can be broken down, measured by size or drawn.
   const chart = next.chart || prev.chart || "";
+  if (subject.total && subject.split) {
+    Object.assign(subject, { total:false, tripLength:0, report:subject.split, focus:subject.splitValue, split:"", splitValue:"" });
+  } else if (subject.total && !TOTAL_METRICS.has(measure.metric)) {
+    Object.assign(subject, { total:false, tripLength:0, report:SIZE_METRICS.has(measure.metric) ? "sizes" : "" });
+  }
   if (next.chart && !named && (subject.total || subject.list)) {
     const fallback = chartReport(next.chart, { filters:{ ...prev.filters, ...next.filters }, where:[...prev.where, ...next.where] });
     Object.assign(subject, { total:false, list:false, report:subject.split || fallback, split:"", splitValue:"" });
@@ -1234,29 +1242,35 @@ export function parseStatsQuery(input, book, today = new Date(), previous = null
   return done(result);
 }
 
-/** Example questions built from the most common names in this logbook. */
+/** Offer shortcuts for fields the angler actually records. */
 export function statsQueryExamples(book) {
   const ranked = values => [...values.reduce((counts, v) => counts.set(v, (counts.get(v) || 0) + 1), new Map())]
     .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([v]) => v);
   const [first, second] = ranked((book.lures || []).flatMap(l => colorFamilies(l.color, l)).filter(f => f !== "Other")).map(f => f.toLowerCase());
-  const [species] = ranked((book.trips || []).flatMap(t => (t.catches || []).map(c => text(c.species)).filter(Boolean)));
+  const trips = book.trips || [], fish = trips.flatMap(t => t.catches || []);
+  const question = (prompt, matches) => {
+    const [species] = ranked(matches.map(c => text(c.species)).filter(Boolean));
+    return species ? `${prompt} for ${species}` : prompt;
+  };
+  const timed = fish.filter(c => c.time && !c.timeUnknown);
+  const deep = fish.filter(c => c.depthDown || c.estimatedLureDepth || c.estimatedDepth || c.ballDepth || c.cheaterDepth);
+  const hasLures = first || book.lures?.length;
   return [
-    first ? `top ${first} lures` : "top lures",
-    first && second ? `${first} vs ${second} lures` : "best lure colors",
-    species ? `biggest ${species}` : "biggest fish",
-    species ? `best time of day for ${species}` : "best time of day",
-    "how many fish this year"
+    hasLures ? "top lures" : "fish by species",
+    timed.length ? question("best time of day",timed) : "fish by month",
+    deep.length ? question("best depth",deep)
+      : first && trips.some(t => t.waterClarity) ? "lure colors by clarity"
+        : first && second ? `${first} vs ${second} lures` : trips.some(t => t.waterTemp) ? "fish by water temperature" : "best waterbody",
+    fish.some(c => c.length) ? "my 5 biggest fish" : fish.some(c => c.weight) ? "my 5 heaviest fish" : "how many fish this year"
   ];
 }
 
-const sample = (m, r) => {
+export function statsAnswerSample(m, r) {
   const trips = `${r.values.trips} ${translate(r.values.trips === 1 ? "trip" : "trips")}`;
-  if (LENGTH_METRICS.has(m.metric)) return language() === "fr" ? `${r.values.measured} ${translate("mesurés")}, ${trips}` : `${r.values.measured} measured, ${trips}`;
-  if (WEIGHT_METRICS.has(m.metric)) return language() === "fr" ? `${r.values.weighed} ${translate("pesés")}, ${trips}` : `${r.values.weighed} weighed, ${trips}`;
-  const hours = m.columns.find(c => c.id === "hours")?.label.toLowerCase();
-  if (language() === "fr") return [Number.isFinite(r.values.hours) ? `${formatStat(r.values.hours)} h de pêche` : "", trips].filter(Boolean).join(" · ");
-  return [Number.isFinite(r.values.hours) && hours ? `${formatStat(r.values.hours)} ${hours}` : "", trips].filter(Boolean).join(", ");
-};
+  if (LENGTH_METRICS.has(m.metric)) return `${trips} · ${r.values.measured} ${language() === "fr" ? "mesurés" : "measured"}`;
+  if (WEIGHT_METRICS.has(m.metric)) return `${trips} · ${r.values.weighed} ${language() === "fr" ? "pesés" : "weighed"}`;
+  return Number.isFinite(r.values.hours) ? `${trips} · ${formatStat(r.values.hours)} h` : trips;
+}
 
 // Leading amount of a group name: "1/8 oz Jighead", "8'6\"", "8mm", "12–15 m". Grams become ounces so mixed tackle weights still order.
 const leadingAmount = name => {
@@ -1271,8 +1285,8 @@ export function statsExtremeRow(m, dir, rows = m.rows) {
   return measured.sort((x, y) => dir * (leadingAmount(y.name) - leadingAmount(x.name)))[0]?.name || "";
 }
 
-/** One plain-language sentence summarizing the visible comparison. */
-export function describeStatsAnswer(m, { a = "", b = "", ascending = false, count = 3, rows = m.rows, focus = "", lead = "" } = {}) {
+/** Keep the verdict short: the chart already shows the numbers and samples. */
+export function describeStatsAnswer(m, { a = "", b = "", ranked = m.rows, shown = ranked.length, focus = "", lead = "" } = {}) {
   const column = m.columns.find(c => c.id === m.metric);
   const french = language() === "fr";
   const metricLabel = translateMetricLabel(column?.label || "");
@@ -1283,70 +1297,40 @@ export function describeStatsAnswer(m, { a = "", b = "", ascending = false, coun
   if (french && (!m.compareOptions?.length || !m.rows.length || !column)) return "Aucun résultat correspondant. Essayez une période plus longue ou réduisez le nombre de filtres.";
   if (!m.rows.length && m.active?.chart === "histogram") return `No landed fish here have a ${m.active.id === "fishWeightBand" ? "weight" : "length"} logged, so there is no distribution to draw.`;
   if (!m.compareOptions?.length || !m.rows.length || !column) return "No matching records. Try a wider date range or fewer filters.";
-  const name = r => r.secondary ? `${r.name} (${r.secondary})` : r.name;
-  const value = r => formatStat(r.values[m.metric], column.label);
   if (a && b && !m.split) {
-    const [x, y] = [a, b].map(n => m.rows.find(r => r.name === n));
-    const part = (n, r) => french ? (r ? `${n} : ${value(r)} (${sample(m, r)})` : `aucune donnée pour ${n}`)
-      : r ? `${n} ${value(r)} (${sample(m, r)})` : `${n} has no records here`;
-    const [vx, vy] = [x, y].map(r => r?.values[m.metric]);
+    const [vx, vy] = [a, b].map(n => m.rows.find(r => r.name === n)?.values[m.metric]);
+    if (!Number.isFinite(vx) || !Number.isFinite(vy)) return french ? "Comparaison incomplète." : "Incomplete comparison.";
+    if (vx === vy) return french ? "Résultats égaux" : "Tied";
     const winner = vx > vy ? a : b;
-    const verdict = !Number.isFinite(vx) || !Number.isFinite(vy) ? "" : french ? (vx === vy ? " Les résultats sont égaux." : ` ${winner} affiche le meilleur résultat.`)
-      : vx === vy ? " They are even." : ` ${winner.charAt(0).toUpperCase()}${winner.slice(1)} is higher.`;
-    return french ? `${metricLabel} : ${part(a, x)} contre ${part(b, y)}.${verdict}` : `${column.label}: ${part(a, x)} vs ${part(b, y)}.${verdict}`;
+    return french ? `${winner} a la valeur la plus élevée` : `${winner} is higher`;
   }
-  const ranked = rows.filter(r => Number.isFinite(r.values[m.metric]))
-    .sort((x, y) => (ascending ? x.values[m.metric] - y.values[m.metric] : y.values[m.metric] - x.values[m.metric]) || x.name.localeCompare(y.name));
   if (focus) {
-    const row = rows.find(r => r.name === focus && !r.secondary) || rows.find(r => r.name === focus);
+    const row = ranked.find(r => r.name === focus) || m.rows.find(r => r.name === focus);
     if (!row) return french ? `Aucun résultat pour ${focus} dans ${translate(m.active.label)} pour cette période.` : `No records for ${focus} in ${m.active.label} for this scope.`;
-    if (!Number.isFinite(row.values[m.metric])) return french ? `Aucune valeur de ${metricLabel} pour ${focus} dans cette période.` : `No ${column.label} value for ${focus} in this scope.`;
-    const rank = ranked.indexOf(row) + 1, leader = ranked[0];
-    const standing = french ? ranked.length === 1 ? "C’est le seul groupe avec une valeur." : rank === 1 ? `Au rang 1 sur ${ranked.length}.`
-      : `Au rang ${rank} sur ${ranked.length}; ${name(leader)} est en tête avec ${value(leader)}.`
-      : ranked.length === 1 ? "It’s the only group with a value." : rank === 1 ? `Ranks 1 of ${ranked.length}.`
-        : `Ranks ${rank} of ${ranked.length}; ${name(leader)} ${ascending ? "is lowest" : "leads"} with ${value(leader)}.`;
-    const intro = lead && !french ? `${translate(lead)}: ${focus}. ` : "";
-    return french ? `${intro}${metricLabel} pour ${focus} : ${value(row)} (${sample(m, row)}). ${standing}`
-      : `${intro}${column.label} for ${focus}: ${value(row)} (${sample(m, row)}). ${standing}`;
+    if (!ranked.includes(row)) return french ? `Aucune valeur de ${metricLabel} affichée pour ${focus}.` : `No ${column.label} value shown for ${focus}.`;
+    const rank = ranked.findIndex(r => r.values[m.metric] === row.values[m.metric]) + 1;
+    const intro = lead && !french ? `${lead.charAt(0).toLocaleUpperCase(locale())}${lead.slice(1)}: ` : "";
+    return `${intro}${focus} · ${french ? "Rang" : "Rank"} ${rank} ${translate("of")} ${ranked.length}`;
   }
   if (!ranked.length) return french ? `Aucun groupe n’a de valeur enregistrée pour ${metricLabel} dans cette période.` : `No group has a recorded ${column.label} value in this scope.`;
-  if (ranked.length === 1) return french ? `${metricLabel} : ${name(ranked[0])}, ${value(ranked[0])} (${sample(m, ranked[0])}).` : `${column.label}: ${name(ranked[0])} ${value(ranked[0])} (${sample(m, ranked[0])}).`;
-  const top = ranked.slice(0, count).map((r, i) => `${i + 1}. ${name(r)} ${value(r)} (${sample(m, r)})`);
-  // "Longest" and "Shortest" already say which end of the list is first.
-  const plain = (/^max/.test(m.metric) && !ascending) || (/^min/.test(m.metric) && ascending);
-  return french ? `${plain ? "" : ascending ? "Plus faible " : "Plus élevé "}${metricLabel} parmi ${ranked.length} groupes : ${top.join("; ")}.`
-    : `${plain ? "" : ascending ? "Lowest " : "Highest "}${column.label} of ${ranked.length} groups: ${top.join("; ")}.`;
+  return shown < ranked.length ? `${shown} ${translate("of")} ${ranked.length}` : `${ranked.length} ${translate(ranked.length === 1 ? "result" : "results")}`;
 }
 
-// Leads for totals the closing sentence doesn't already state; a "%" suffix marks percentages.
-const TOTAL_LEADS = { strikes:"Strikes", fishPerHour:"Fish per hour", strikesPerHour:"Strikes per hour", landingPercentage:"Landing rate|%", fishPerTrip:"Fish per trip",
-  skunk:"Skunked trips|%", produce:"Trips with fish|%", kept:"Kept", released:"Released", releaseRate:"Release rate|%" };
-/** Whole-scope totals for count questions such as "how many fish this year"; tripLength 1/-1 adds the longest/shortest trip. */
-export function describeStatsTotals(m, metric = "fish", { tripLength = 0 } = {}) {
-  const t = m.totals, trips = m.trips?.length || 0;
-  const french = language() === "fr";
-  if (french && (!t || !trips)) return "Aucune sortie correspondante. Essayez une période plus longue ou réduisez le nombre de filtres.";
-  if (!t || !trips) return "No matching trips. Try a wider date range or fewer filters.";
-  const [label, suffix = ""] = (TOTAL_LEADS[metric] || "").split("|"), v = t[metric];
-  const lead = !label ? "" : Number.isFinite(v) ? `${french ? translate(label) : label}: ${formatStat(v, suffix)}.`
-    : ["fishPerHour","strikesPerHour"].includes(metric) ? (french ? "Aucune heure de pêche enregistrée; les taux horaires ne sont pas disponibles." : "No timed fishing hours in this scope, so hourly rates aren’t available.") : "";
-  const place = x => french ? `${x.date}${text(x.location) ? ` à ${text(x.location)}` : ""}` : `${x.date}${text(x.location) ? ` at ${text(x.location)}` : ""}`;
-  const hoursOf = x => m.hoursByTrip?.get(x.id);
-  const timed = tripLength ? m.trips.filter(x => hoursOf(x) > 0) : [];
-  const long = timed.reduce((pick, x) => !pick || tripLength * (hoursOf(x) - hoursOf(pick)) > 0 ? x : pick, null);
-  const tripLine = !tripLength ? "" : !long ? (french ? "Aucune durée de pêche enregistrée pour calculer la longueur des sorties." : "No timed fishing hours in this scope, so trip lengths aren’t available.")
-    : french ? `${tripLength > 0 ? "Sortie la plus longue" : "Sortie la plus courte"} : ${place(long)}, ${formatStat(hoursOf(long))} h de pêche et ${m.fishByTrip?.get(long.id) ?? 0} poissons.`
-      : `${tripLength > 0 ? "Longest" : "Shortest"} trip: ${place(long)}, ${formatStat(hoursOf(long))} fishing hours with ${m.fishByTrip?.get(long.id) ?? 0} fish.`;
-  const hours = Number.isFinite(t.hours) ? (french ? ` (${formatStat(t.hours)} h de pêche)` : ` (${formatStat(t.hours)} fishing hours)`) : "";
-  const tripLabel = `${trips} ${translate(trips === 1 ? "trip" : "trips")}`;
-  const parts = [tripLine, lead, french ? `${t.fish} poissons capturés et ${t.lost} perdus sur ${tripLabel}${hours}.`
-    : `${t.fish} fish landed and ${t.lost} lost across ${tripLabel}${hours}.`];
-  if (t.measured) parts.push(french ? `Poisson le plus long : ${formatStat(t.maxLength)} ${m.units.fishLength}.` : `Longest fish: ${formatStat(t.maxLength)} ${m.units.fishLength}.`);
-  if (t.weighed) parts.push(french ? `Poisson le plus lourd : ${formatStat(t.maxWeight)} ${m.units.fishWeight}.` : `Heaviest fish: ${formatStat(t.maxWeight)} ${m.units.fishWeight}.`);
-  const best = m.bestFish > 0 && m.trips.find(x => x.id === m.bestTripId);
-  if (best) parts.push(french ? `Meilleure sortie : ${place(best)} avec ${m.bestFish} poissons.` : `Best trip: ${place(best)} with ${m.bestFish} fish.`);
-  return parts.filter(Boolean).join(" ");
+/** Lead with the requested total and keep the relevant trip available for inspection. */
+export function statsTotalAnswer(m, metric = "fish", { tripLength = 0 } = {}) {
+  if (!m.trips.length) return { metrics:[], message:translate("No matching trips. Try a wider date range or fewer filters.") };
+  const metrics = [...new Set([metric, "fish", "lost", "trips", "hours"])].map(id => {
+    const [label, suffix] = TOTAL_LABELS[id].split("|");
+    return { label, value:Number.isFinite(m.totals[id]) ? formatStat(m.totals[id], suffix) : translate("None") };
+  });
+  const hours = t => m.hoursByTrip.get(t.id);
+  const trip = tripLength ? m.trips.filter(t => hours(t) > 0)
+    .reduce((pick, t) => !pick || tripLength * (hours(t) - hours(pick)) > 0 ? t : pick, null)
+    : m.bestFish > 0 && m.trips.find(t => t.id === m.bestTripId);
+  const tripLabel = !tripLength ? "Best trip" : tripLength > 0 ? "Longest trip" : "Shortest trip";
+  const message = (tripLength && !trip) || (["fishPerHour","strikesPerHour","hours"].includes(metric) && !m.totals.hours)
+    ? translate("No timed fishing hours in this scope.") : "";
+  return { metrics, trip, tripLabel, message };
 }
 
 const LIST_ORDER = { maxLength:"longest first", minLength:"shortest first", maxWeight:"heaviest first", minWeight:"lightest first" };
@@ -1359,11 +1343,8 @@ export function describeStatsCatchList(m, { limit = 10, metric = "" } = {}) {
   if (!fish.length) return french ? `Aucun poisson correspondant. Essayez une période plus longue ou réduisez le nombre de filtres.${missing}`
     : `No matching fish. Try a wider date range or fewer filters.${missing}`;
   const shown = Math.min(limit > 0 ? limit : 10, fish.length);
-  const size = f => [f.length !== null ? `${formatStat(f.length)} ${m.units.fishLength}` : "", f.weight !== null ? `${formatStat(f.weight)} ${m.units.fishWeight}` : ""].filter(Boolean).join(", ");
-  const line = (f, i) => `${i + 1}. ${f.count > 1 ? `${f.count} × ` : ""}${f.species}${size(f) ? ` ${size(f)}` : ""} ${french ? "le" : "on"} ${f.date}`;
   const count = french ? `${fish.length} ${fish.length === 1 ? "capture" : "captures"}${shown < fish.length ? `, ${shown} affichées` : ""}`
     : `${fish.length} ${fish.length === 1 ? "catch" : "catches"}${shown < fish.length ? `, showing ${shown}` : ""}`;
   const order = french ? translate(LIST_ORDER[metric] || "newest first") : LIST_ORDER[metric] || "newest first";
-  return french ? `${count}, ${order} : ${fish.slice(0, shown).map(line).join("; ")}.${missing}`
-    : `${count}, ${order}: ${fish.slice(0, shown).map(line).join("; ")}.${missing}`;
+  return `${count} · ${order}${missing}`;
 }

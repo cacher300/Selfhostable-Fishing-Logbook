@@ -11,6 +11,40 @@ const line = (id,lureId,startTime,endTime,extra = {}) => ({id,lureId,startTime,e
 const run = (b, report, opts = {}, scope = {}) => buildStats(b,scope,{report,...opts},today);
 const group = (m,name) => m.rows.find(r => r.name === name).values;
 
+test("custom stats cover every field placement, count each answer once and preserve filtered fish quantities", () => {
+  const record = (id, extra = {}) => ({id, customFieldValues:{[id]:{label:"Same name",value:"Yes"}}, ...extra});
+  const fish = record("fish",{setupLineId:"setup",species:"Walleye",quantity:3,personId:"people",spotId:"spots",driftId:"drifts"});
+  const setup = record("setup",{comboId:"rodReelCombos",lureId:"lures",flasherId:"flashers",hasCheater:true,
+    experimentAssignments:[{experimentId:"experiments",variantId:"variants"}]});
+  const data = book(trip("trip",record("trip",{gearUsed:[setup],catches:[fish],lostFish:[{...fish,possibleSpecies:"Perch",quantity:2}],
+    locationId:"locations",launchId:"launches",expeditionId:"expeditions"})),trip("open",{liveStatus:"active",catches:[fish]}));
+  for (const scope of ["people","rods","lures","flashers","spots","drifts","expeditions"]) data[scope] = [record(scope)];
+  data.rodReelCombos = [record("rodReelCombos",{rodId:"rods",reelId:"reels"})];
+  data.locations = [record("locations",{launches:[record("launches")]})];
+  data.reels = [record("reels",{lineHistory:[record("lineHistory")]})];
+  data.experiments = [record("experiments",{variants:[record("variants")]})];
+  data.settings = {customFields:{},recordFields:{},privatePhotoLocations:[record("homeLocations")],savedSetups:[record("savedSetups")],
+    trollingSpreads:[record("trollingSpreads")],checklists:[record("checklists",{items:[record("checklistItems")]})]};
+  const standalone = ["lineHistory","homeLocations","savedSetups","trollingSpreads","checklists","checklistItems"];
+  const scopes = ["trip","setup","fish","lures","flashers","rods","reels","rodReelCombos","locations","launches","spots","drifts","people","expeditions","experiments","variants",...standalone];
+  for (const scope of scopes) data.settings[["trip","fish","setup"].includes(scope) ? "customFields" : "recordFields"][scope] = {scope,kind:"choice",label:"Same name"};
+  const model = buildBasicStats(data,{species:"Walleye"},today);
+  for (const scope of scopes) {
+    const stats = model.customField(scope);
+    assert.deepEqual(stats.rows,[{value:"Yes", answers:1, landed:standalone.includes(scope) ? 0 : 3, missed:0}],scope);
+    assert.equal(stats.standalone,standalone.includes(scope),scope);
+  }
+  assert.deepEqual(buildBasicStats(data,{},today).customField("fish").rows,[{value:"Yes",answers:2,landed:3,missed:2}]);
+});
+
+test("numeric custom stats retain zero, merge equivalent values and omit blanks and invalid data", () => {
+  const data = book(trip("trip",{catches:["0","3","3.0"," ","bad"].map(value => ({customFieldValues:{depth:{value}}}))}));
+  data.settings = {customFields:{depth:{scope:"fish",kind:"number"}}};
+  const stats = buildBasicStats(data,{},today).customField("depth");
+  assert.deepEqual(stats.summary,{min:0,max:3,average:"2"});
+  assert.deepEqual(stats.rows.map(row => [row.value,row.answers]),[["0",1],["3",2]]);
+});
+
 test("Stats distinguishes zero counts from missing measurements without dash placeholders", () => {
   const model = buildBasicStats(book(trip("untimed",{catches:[{species:"Walleye"}]})),{},today);
   const overview = basicOverviewStats(model);

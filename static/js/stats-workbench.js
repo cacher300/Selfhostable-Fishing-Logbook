@@ -4,14 +4,16 @@ import { html, joinHtml, setHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { StatsActivityHeatmap } from "./stats-heatmap.js";
 import { isBaitLureType } from "./bait-lures.js";
+import { allFields, fieldSections } from "./field-rules.js";
 import { genderComparison } from "./gender-comparison.js";
-import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines } from "./stats-workbench-model.js";
+import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines, whereReports } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
+import { formatDisplayTime } from "./app-units.js";
 import { syncStatsUrl } from "./app-control-events.js";
 import { renderStatsLeaderboard } from "./leaderboard.js";
 import { scopedTrips, recordMatchesStatsFilters } from "./stats-scope.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
-import { describeStatsAnswer, describeStatsCatchList, describeStatsTotals, parseStatsQuery, reportLabel, statsExtremeRow, statsQueryExamples, statsQueryUnderstood } from "./stats-query.js";
+import { describeStatsAnswer, describeStatsCatchList, parseStatsQuery, reportLabel, statsAnswerSample, statsExtremeRow, statsQueryExamples, statsQueryUnderstood, statsTotalAnswer } from "./stats-query.js";
 import { language, translate, translateMetricLabel } from "./language.js";
 
 const byId = id => document.getElementById(id);
@@ -20,12 +22,13 @@ let heatMode = "days", heatContext, ask = null, askScope = {};
 let basicContext;
 const basicSorts = {};
 let currentReport, currentPie, currentTable, tableSort = null;
+const menuOptions = (entries, selected, first) => html`${first ? html`<option value="">${translate(first)}</option>` : ""}${entries.map(v => {
+  const [value, label] = typeof v === "string" ? [v,v] : [v.id,v.label];
+  return html`<option value="${value}" ${value === selected ? "selected" : ""}>${label}</option>`;
+})}`;
 const menu = (id, entries, selected, first) => {
   const el = byId(id);
-  setHtml(el, html`${first ? html`<option value="">${translate(first)}</option>` : ""}${entries.map(v => {
-    const [value, label] = typeof v === "string" ? [v,v] : [v.id,v.label];
-    return html`<option value="${value}" ${value === selected ? "selected" : ""}>${label}</option>`;
-  })}`);
+  setHtml(el, menuOptions(entries, selected, first));
   if (!selected && first) el.value = "";
 };
 const tab = (text, value, selected, key) => html`<button type="button" class="work-tab" data-work-action="${key}" data-value="${value}" aria-pressed="${String(selected)}">${translate(text)}</button>`;
@@ -68,14 +71,13 @@ function table(t, sortable = true) {
       : html`<th scope="col" class="work-plain-head">${translateMetricLabel(c.label)}</th>`)}
     </tr></thead><tbody>${tableBody(t)}</tbody></table></div>`;
 }
-function bars(m, rows, focus = "", headings = false) {
+function bars(m, rows, focus = "", answer = false) {
   const max = Math.max(0,...m.rows.map(r => r.values[m.metric] ?? 0)), label = lineMetric(m,m.metric);
   return html`<div class="work-bars" aria-label="${label}">
-    ${headings ? html`<div class="work-bar-head"><span>${translate(m.active.label)}</span><span>${translate("Relative")}</span><span>${label}</span></div>` : ""}
     ${rows.map(r => html`
-    <button type="button" class="work-bar${focus && r.name === focus ? " is-focus" : ""}" data-work-source="${r.key}">
-      <span class="work-bar-name">${title(r)}<small>${r.values.trips} ${translate(r.values.trips === 1 ? "trip" : "trips")}${r.values.hours !== null ? ` · ${formatStat(r.values.hours)} h` : ""}</small></span>
-      <span class="work-track" aria-hidden="true"><i style="width:${max ? (r.values[m.metric] || 0) / max * 100 : 0}%"></i></span><strong>${formatStat(r.values[m.metric],label)}</strong>
+    <button type="button" class="work-bar${focus && r.name === focus ? " is-focus" : ""}" data-work-source="${r.key}" ${answer ? html`aria-expanded="false" aria-controls="statsAskSources"` : ""}>
+      <span class="work-bar-name">${title(r)}<small>${answer ? statsAnswerSample(m,r) : `${r.values.trips} ${translate(r.values.trips === 1 ? "trip" : "trips")}${r.values.hours !== null ? ` · ${formatStat(r.values.hours)} h` : ""}`}</small></span>
+      <span class="work-track" aria-hidden="true"><i style="width:${max ? (r.values[m.metric] || 0) / max * 100 : 0}%"></i></span><strong>${formatStat(r.values[m.metric],label)}${answer ? html`<span class="visually-hidden"> ${label}</span>` : ""}</strong>
     </button>`)}</div>`;
 }
 // A trend line needs every group on an ordered axis and at least two steps along it.
@@ -120,7 +122,7 @@ function pieMessage(message) {
 }
 function pieCaption(caption) {
   const parts = caption.match(/^(.+): (.+) total in these groups$/);
-  return parts ? `${translateMetricLabel(parts[1])} : ${parts[2]} ${translate("total in these groups")}` : translate(caption);
+  return parts ? `${translateMetricLabel(parts[1])}${language() === "fr" ? " : " : ": "}${parts[2]} ${translate("total in these groups")}` : translate(caption);
 }
 function pie(plot) {
   if (!plot.slices.length) return html`<div class="work-pie-notice"><p>${pieMessage(plot.message)}</p>
@@ -173,6 +175,10 @@ function runQuery(query) {
     renderAsk();
     return;
   }
+  applyQuestion(q);
+}
+function applyQuestion(q, refining = false) {
+  clearPair();
   Object.assign(activeStatsFilters, defaultStatsFilters, q.filters);
   ui.activeStatsMethod = q.method || "All methods";
   ui.activeStatsDateRange = q.date || "all"; ui.statsDateFrom = q.from; ui.statsDateTo = q.to;
@@ -180,18 +186,96 @@ function runQuery(query) {
   threshold = q.threshold || 0; byId("workSize").value = q.threshold || "";
   const whole = q.total || q.list;
   ui.activeStatsCompareBy = whole ? "" : q.report; ui.activeStatsCompareSplit = whole ? "" : q.split; ui.activeStatsCompareMetric = whole ? "" : q.metric; ui.activeStatsLureSubtypeType = "";
-  ask = { q, pending:true, key:"", warnings:[] };
+  ask = { q, pending:true, key:"", warnings:[], refining, more:0 };
   syncStatsUrl(); renderAdvancedStats();
 }
 // "best lure in the morning" reads the lure × time-of-day split and keeps only the morning rows.
 function askView(m, q) {
   if (!q.splitValue || m.split !== q.split) return m;
   const rows = m.rows.filter(r => r.secondary === q.splitValue);
-  return rows.length ? { ...m, split:"", rows:rows.map(r => ({ ...r, secondary:"" })) } : m;
+  return { ...m, split:"", rows:rows.map(r => ({ ...r, secondary:"" })) };
 }
+
+function askHour(selected) {
+  const hours = Array.from({ length:24 }, (_, i) => {
+    const id = `${String(i).padStart(2,"0")}:00`;
+    return { id, label:formatDisplayTime(id) };
+  });
+  return html`<select data-ask-field="hour" aria-label="${translate("Hour")}">${menuOptions(hours,selected,"All hours")}</select>`;
+}
+
+function askRefinements(m, q) {
+  const field = (key, label, entries, selected, first) => html`<label>${translate(label)}
+    <select data-ask-field="${key}">${menuOptions(entries,selected,first)}</select></label>`;
+  const dates = statsDateOptions(state.trips).filter(d => d.id !== "custom" || q.date === "custom")
+    .map(d => ({ id:d.id, label:d.id === "custom" ? m.dateWindow.label : translate(d.label) }));
+  const filter = key => {
+    const selected = key === "method" ? q.method : q.filters[key];
+    const entries = basicContext.filters[key].map(id => ({ id, label:key === "method" ? translate(id) : id }));
+    const conditions = q.where.filter(w => w.report === whereReports[key]);
+    if (selected && !entries.some(v => v.id === selected)) entries.push({ id:selected, label:selected });
+    const empty = key === "method" ? "All methods" : defaultStatsFilters[key];
+    return html`<label>${translate(filterLabels[key])}<select data-ask-field="${key}">
+      ${conditions.length ? html`<option disabled selected>${conditions.map(w => translateQueryFilter(w.text)).join(" · ")}</option>` : ""}
+      ${menuOptions(entries,selected,empty)}
+    </select></label>`;
+  };
+  const comparison = !q.total && !q.list;
+  const hour = comparison && !q.split && m.splits.some(s => s.id === "hour");
+  const minTrips = [...new Set([2,3,5,10,q.minTrips])].filter(n => n > 0 && (!q.maxTrips || n <= q.maxTrips)).sort((x,y) => x-y);
+  return html`<div class="work-ask-fields" id="statsAskFields" ${ask.refining ? "" : "hidden"}>
+    ${field("date","Date range",dates,q.date || "all")}
+    ${filter("species")}${filter("location")}${filter("waterClarity")}
+    ${filter("method")}
+    ${comparison ? field("minTrips","Min trips",minTrips.map(String),String(q.minTrips),"No minimum") : ""}
+    ${hour ? html`<label>${translate("Hour")}${askHour("")}</label>` : ""}
+  </div>`;
+}
+
+function refineQuestion(key, value) {
+  const q = asked();
+  if (key === "date") Object.assign(q, { date:value, from:"", to:"" });
+  else if (key === "hour") Object.assign(q, { split:value ? "hour" : "", splitValue:value });
+  else if (key === "minTrips") q.minTrips = Number(value);
+  else {
+    q.where = q.where.filter(w => w.report !== whereReports[key]);
+    if (key === "method") q.method = value;
+    else if (value) q.filters[key] = value;
+    else delete q.filters[key];
+  }
+  applyQuestion(q,ask.refining);
+  const result = byId("statsAskResult");
+  const field = result.querySelector(`[data-ask-field="${key}"]`);
+  (field?.offsetWidth ? field : result.querySelector('[data-work-action="ask-refine"]')).focus({ preventScroll:true });
+}
+
+function askHeader(m, heading, summary, chips, comparison = false) {
+  return html`<div class="work-ask-toolbar">
+    <div class="work-ask-title"><h3>${heading}</h3>
+      ${comparison && ask.q.split === "hour" && ask.q.splitValue ? askHour(ask.q.splitValue) : ""}
+      <span>${summary}</span>
+    </div>
+    <div class="work-ask-controls">
+      ${comparison && m.columns.length ? html`<select id="statsAskMeasure" aria-label="${translate("Measure")}">
+        ${menuOptions(m.columns.map(c => ({ id:c.id, label:translateMetricLabel(c.label) })),m.metric)}
+      </select>` : ""}
+      <button type="button" class="button secondary" data-work-action="ask-refine" aria-expanded="${String(ask.refining)}" aria-controls="statsAskFields">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
+        ${translate("Refine")}
+      </button>
+    </div>
+  </div>
+  ${askRefinements(m,ask.q)}
+  ${chips.length ? html`<ul class="work-ask-chips" aria-label="${translate("How your question was read")}">${chips.map(c => html`<li>${c}</li>`)}</ul>` : ""}`;
+}
+
+const askMore = remaining => remaining > 0 ? html`<button type="button" class="work-link" data-work-action="ask-more">${translate("Show more")} (${remaining} ${translate("remaining")})</button>` : "";
+
 // Read back the settings that were actually applied so the answer never claims more than the workbench shows.
 function renderAsk(full, hideEmpty) {
   const result = byId("statsAskResult");
+  byId("statsAskExamples").hidden = !!asked();
+  byId("statsAskNew").hidden = !ask;
   if (!ask) { setHtml(result, ""); return; }
   const { q } = ask;
   if (ask.failed) {
@@ -205,25 +289,43 @@ function renderAsk(full, hideEmpty) {
   const filters = Object.entries(activeStatsFilters).filter(([, v]) => v && !/^All /.test(v));
   const method = ui.activeStatsMethod && ui.activeStatsMethod !== "All methods" ? translate(ui.activeStatsMethod) : "";
   const units = full.units;
-  const scopeChips = [...(q.followUp && q.previous ? [`${translate("Building on")}: “${q.previous}”`] : []), `${translate("Dates")}: ${full.dateWindow.label}`, ...(method ? [`${translate("Method")}: ${method}`] : []),
+  const scopeChips = [...(q.followUp && q.previous ? [`${translate("Building on")}: “${q.previous}”`] : []),
+    ...(q.date && q.date !== "all" ? [translate(full.dateWindow.label)] : []), ...(method ? [`${translate("Method")}: ${method}`] : []),
     ...filters.map(([k, v]) => `${translate(filterLabels[k] || k)}: ${v}`), ...q.where.map(w => translateQueryFilter(w.text)),
     ...(q.under ? [`${translate("Size")} < ${formatStat(q.under)} ${units.fishLength}`] : []), ...(q.overWeight ? [`${translate("Weight")} ≥ ${formatStat(q.overWeight)} ${units.fishWeight}`] : []),
     ...(q.underWeight ? [`${translate("Weight")} < ${formatStat(q.underWeight)} ${units.fishWeight}`] : []), ...q.corrections.map(c => `${translate("Read")} “${c.from}” ${translate("as")} “${c.to}”`)];
   const notes = [...q.notes.map(note => translateQueryNote(note)), ...(q.unknown.length ? [`${translate("Ignored")}: ${q.unknown.join(", ")}.`] : [])];
-  const chipList = chips => html`<ul class="work-ask-chips" aria-label="${translate("How your question was read")}">${chips.map(c => html`<li>${c}</li>`)}</ul>`;
+  const warningsHtml = warnings => warnings.map(w => html`<p class="work-ask-warning">${w}</p>`);
   if (q.total) {
-    setHtml(result, html`<div class="work-ask-answer">${chipList([translate("Totals"), ...scopeChips])}
-      <p class="work-ask-sentence">${describeStatsTotals(full, q.metric, { tripLength:q.tripLength })}</p>${notes.map(w => html`<p class="work-ask-warning">${w}</p>`)}</div>`);
+    const { metrics, trip, tripLabel, message } = statsTotalAnswer(full,q.metric,q);
+    const t = full.totals;
+    const tripLink = trip ? html`<button type="button" class="work-link work-ask-trip" data-view-trip="${trip.id}">
+      <span>${translate(tripLabel)} · ${trip.date}${trip.location ? ` · ${trip.location}` : ""}</span>
+      <strong>${full.fishByTrip.get(trip.id)} ${translate("fish landed")}${full.hoursByTrip.get(trip.id) ? ` · ${formatStat(full.hoursByTrip.get(trip.id))} h` : ""}</strong>
+    </button>` : "";
+    setHtml(result, html`<div class="work-ask-answer">${askHeader(full, translate("Totals"), message, scopeChips)}
+      ${warningsHtml(notes)}
+      ${q.tripLength ? tripLink : ""}
+      ${metrics.length ? html`<div class="work-ask-totals">${metricCards(metrics)}</div>` : ""}
+      ${q.tripLength ? "" : tripLink}
+      ${t.measured || t.weighed ? html`<p class="work-ask-size">${[
+        t.measured ? `${translate("Longest")}: ${formatStat(t.maxLength)} ${units.fishLength}` : "",
+        t.weighed ? `${translate("Heaviest")}: ${formatStat(t.maxWeight)} ${units.fishWeight}` : ""
+      ].filter(Boolean).join(" · ")}</p>` : ""}
+    </div>`);
     return;
   }
   if (q.list) {
     const list = buildCatchList(state, askScope, { metric:q.metric, threshold, under:q.under, overWeight:q.overWeight, underWeight:q.underWeight }, new Date());
-    const count = q.limit || 10, size = f => [f.length !== null ? `${formatStat(f.length)} ${units.fishLength}` : "", f.weight !== null ? `${formatStat(f.weight)} ${units.fishWeight}` : ""].filter(Boolean).join(" · ");
-    setHtml(result, html`<div class="work-ask-answer">${chipList([`${translate("Fish list")}${q.limit ? `: ${q.limit}` : ""}`, ...(threshold ? [`${translate("Size")} ≥ ${formatStat(threshold)} ${units.fishLength}`] : []), ...scopeChips])}
-      <p class="work-ask-sentence">${describeStatsCatchList(list, { limit:count, metric:q.metric })}</p>
-      ${list.fish.length ? html`<ol class="work-ask-list">${list.fish.slice(0, count).map(f => html`<li><button type="button" class="work-link" data-view-trip="${f.tripId}">${f.date}${f.time ? ` ${f.time}` : ""} · ${f.count > 1 ? `${f.count} × ` : ""}${f.species}</button>
-        <small>${[size(f), f.lure, f.location, f.released ? "Released" : ""].filter(Boolean).join(" · ")}</small></li>`)}</ol>` : ""}
-      ${notes.map(w => html`<p class="work-ask-warning">${w}</p>`)}</div>`);
+    const count = q.limit || 10 + ask.more, size = f => [f.length !== null ? `${formatStat(f.length)} ${units.fishLength}` : "", f.weight !== null ? `${formatStat(f.weight)} ${units.fishWeight}` : ""].filter(Boolean).join(" · ");
+    if (threshold) scopeChips.unshift(`${translate("Size")} ≥ ${formatStat(threshold)} ${units.fishLength}`);
+    setHtml(result, html`<div class="work-ask-answer">
+      ${askHeader(full, translate("Fish list"), describeStatsCatchList(list, { limit:count, metric:q.metric }), scopeChips)}
+      ${warningsHtml(notes)}
+      ${list.fish.length ? html`<ol class="work-ask-list">${list.fish.slice(0, count).map(f => html`<li><button type="button" class="work-link work-ask-trip" data-view-trip="${f.tripId}">
+        <span>${f.count > 1 ? `${f.count} × ` : ""}${f.species}<small>${[f.date, formatDisplayTime(f.time), f.lure, f.location, f.released ? translate("Released") : ""].filter(Boolean).join(" · ")}</small></span>
+        <strong>${size(f)}</strong></button></li>`)}</ol>` : ""}
+      ${!q.limit ? askMore(list.fish.length - count) : ""}</div>`);
     return;
   }
   const m = askView(full, q), narrowed = m !== full, own = m.active.id === q.report;
@@ -231,22 +333,17 @@ function renderAsk(full, hideEmpty) {
   const rows = comparisonRows(m, hideEmpty).filter(r => !only.length || only.includes(r.name));
   const extreme = own && q.extreme && !q.focus ? statsExtremeRow(m, q.extreme, rows) : "";
   const focus = own ? q.focus || extreme : "";
+  const heading = `${translate(m.active.id === "lure" ? "Lures" : m.active.label)}${m.split ? ` ${translate("by")} ${translate(reportLabel(m.split))}` : ""}`;
   const chips = [
-    `${translate("Compare")}: ${translate(m.active.label)}${m.split ? ` ${translate("by")} ${translate(reportLabel(m.split))}` : ""}`, ...(a && b ? [`${a} vs ${b}`] : []), ...(only.length ? [`${translate("Comparing")}: ${only.join(", ")}`] : []),
-    ...(narrowed ? [`${translate(reportLabel(q.split))}: ${q.splitValue}`] : []), ...(focus ? [`${translate("Showing")}: ${focus}`] : []),
-    ...(lineMetric(m, m.metric) ? [`${translate("Measure")}: ${lineMetric(m, m.metric)}`] : []), ...scopeChips,
+    ...(narrowed && q.split !== "hour" ? [`${translate(reportLabel(q.split))}: ${q.splitValue}`] : []), ...scopeChips,
     ...(ui.activeStatsMinTrips ? [`${translate("At least")} ${ui.activeStatsMinTrips} ${translate(ui.activeStatsMinTrips === 1 ? "trip" : "trips")}`] : []), ...(q.maxTrips ? [`${translate("At most")} ${q.maxTrips} ${translate(q.maxTrips === 1 ? "trip" : "trips")}`] : []),
     ...(ui.activeStatsMinHours ? [`${translate("At least")} ${formatStat(ui.activeStatsMinHours)} ${translate("Hours").toLowerCase()}`] : []), ...(q.maxHours ? [`${translate("At most")} ${formatStat(q.maxHours)} ${translate("Hours").toLowerCase()}`] : []),
     ...(threshold ? [`${translate("Size")} ≥ ${formatStat(threshold)} ${m.units.fishLength}`] : []), ...(q.ascending ? [translate("Lowest first")] : []), ...(q.limit ? [`${translate("Maximum")}: ${q.limit}`] : [])
   ];
   const warnings = [...ask.warnings];
-  const scoped = name => name === method || filters.some(([, v]) => v === name);
   if (q.report && m.active.id !== q.report) warnings.push(language() === "fr"
     ? `${translate(reportLabel(q.report))} n’est pas disponible dans ce périmètre; voici ${translate(m.active.label)}.`
     : `${reportLabel(q.report)} isn’t available in this scope, so this shows ${m.active.label}.`);
-  else if (!(a && b) && !focus && !only.length && m.rows.length === 1 && !m.split && !scoped(m.rows[0].name)) warnings.push(language() === "fr"
-    ? `Seul « ${m.rows[0].name} » correspond; il n’y a rien à quoi le comparer.`
-    : `Only ${m.rows[0].name} matches, so there’s nothing to rank it against.`);
   const absent = only.filter(name => !m.rows.some(r => r.name === name));
   if (absent.length) warnings.push(language() === "fr"
     ? `Aucune donnée pour ${absent.map(n => `« ${n} »`).join(" ou ")} dans ${translate(m.active.label)} pour cette période.`
@@ -268,7 +365,8 @@ function renderAsk(full, hideEmpty) {
   warnings.push(...notes);
   const ranked = rows.filter(r => Number.isFinite(r.values[m.metric]))
     .sort((x, y) => q.ascending ? x.values[m.metric] - y.values[m.metric] : y.values[m.metric] - x.values[m.metric]);
-  const shown = a && b && !m.split ? [a, b].map(name => m.rows.find(r => r.name === name)).filter(Boolean) : ranked.slice(0, Math.min(q.limit || Math.max(5, only.length), 10));
+  const pair = a && b && !m.split;
+  const shown = pair ? [a, b].map(name => m.rows.find(r => r.name === name)).filter(Boolean) : ranked.slice(0, q.limit || Math.max(5, only.length) + ask.more);
   const focusRow = focus && ranked.find(r => r.name === focus);
   if (focusRow && !shown.includes(focusRow)) shown.push(focusRow);
   let visual = shown.length && m.compareOptions.length ? bars(m, shown, focus, true) : "";
@@ -277,7 +375,7 @@ function renderAsk(full, hideEmpty) {
   if (chart && m.compareOptions.length && rows.length) {
     const mm = only.length ? { ...m, rows:m.rows.filter(r => only.includes(r.name)) } : m;
     const picked = askedChart(mm, chart, hideEmpty);
-    chips.splice(1, 0, `${translate("Chart")}: ${chart === "histogram" && picked.view === "bar" ? translate("Histogram") : chartNames[picked.view]}`);
+    chips.push(`${translate("Chart")}: ${chart === "histogram" && picked.view === "bar" ? translate("Histogram") : chartNames[picked.view]}`);
     if (picked.warning) warnings.push(picked.warning);
     if (picked.view === "pie") visual = pie(picked.plot);
     else if (picked.view === "line") visual = line(mm, hideEmpty, picked.plot);
@@ -292,17 +390,16 @@ function renderAsk(full, hideEmpty) {
       visual = html`${bars(m, list, focus, true)}${!q.limit && ordered.length > cap ? html`<p class="work-note">Showing the ${latest ? "latest" : steps ? "first" : q.ascending ? "lowest" : "top"} ${cap} of ${ordered.length}. The full comparison has the rest.</p>` : ""}`;
     }
   }
+  const summary = describeStatsAnswer(m, { a, b, ranked, shown:chart ? ranked.length : shown.length, focus, lead:extreme ? q.extremeWords : "" });
   setHtml(result, html`<div class="work-ask-answer">
-    ${chipList(chips)}
-    <label class="work-ask-measure">${translate("Measure")}
-      <select id="statsAskMeasure" ${m.columns.length ? "" : "disabled"}>
-        ${m.columns.map(column => html`<option value="${column.id}" ${column.id === m.metric ? "selected" : ""}>${column.label}</option>`)}
-      </select>
-    </label>
-    <p class="work-ask-sentence">${describeStatsAnswer(m, { a: m.split ? "" : a, b: m.split ? "" : b, ascending:q.ascending, count:Math.max(3, only.length), rows, focus, lead:extreme ? q.extremeWords : "" })}</p>
+    ${askHeader(m, heading, summary, chips, true)}
+    ${warningsHtml(warnings)}
     ${visual}
-    ${warnings.map(w => html`<p class="work-ask-warning">${w}</p>`)}
-    <button type="button" class="work-link" data-work-action="ask-details">${translate("See the full comparison")}</button>
+    <div id="statsAskSources"></div>
+    <div class="work-ask-footer">
+      ${!pair && !chart && !q.limit ? askMore(ranked.length - shown.length) : ""}
+      <button type="button" class="work-link" data-work-action="ask-details">${translate("See the full comparison")}</button>
+    </div>
   </div>`);
 }
 
@@ -329,9 +426,34 @@ function renderLeaderboardFilters() {
   }).error || translate("Includes both dates.");
 }
 
+function renderCustomStats() {
+  const panel = byId("customStatsPanel");
+  const options = Object.entries(allFields(state.settings)).map(([id,field]) => ({
+    id, label:[translate(fieldSections[field.scope]),field.label,...(field.methods || []),...(field.gearTypes || []),
+      field.outcome && translate(field.outcome === "catch" ? "Landed" : "Missed"),field.archived && translate("Archived")].filter(Boolean).join(" · ")
+  }));
+  panel.hidden = !options.length;
+  if (!panel.open || panel.hidden) return;
+  const select = byId("customStatsField");
+  menu(select.id, options, select.value);
+  const { rows, count, summary, library, standalone } = basicContext.model.customField(select.value);
+  const headings = standalone ? ["Answer","Answers"] : ["Answer","Answers","Landed","Missed"];
+  setHtml(byId("customStatsResults"), html`
+    ${library ? html`<p>${translate(standalone ? "All saved records, independent of trip filters." : "Answers count all saved records. Fish totals use filtered trips.")}</p>` : ""}
+    ${count ? html`<p>${translate("Answers")}: ${count}
+      ${summary ? html` · ${translate("Average")}: ${summary.average} · ${translate("Min")}: ${summary.min} · ${translate("Max")}: ${summary.max}` : ""}</p>
+      <div class="basic-table-scroll"><table class="basic-table">
+        <thead><tr>${headings.map(label => html`<th scope="col">${translate(label)}</th>`)}</tr></thead>
+        <tbody>${rows.map(row => html`<tr><th scope="row">${row.value}</th><td>${row.answers}</td>
+          ${standalone ? "" : html`<td>${row.landed}</td><td>${row.missed}</td>`}</tr>`)}</tbody>
+      </table></div>` : html`<p>${translate("No recorded results.")}</p>`}`);
+}
+
 function bind(root) {
   if (root.dataset.workBound) return;
   root.dataset.workBound = "true";
+  byId("customStatsPanel").addEventListener("toggle", renderCustomStats);
+  byId("customStatsField").addEventListener("change", renderCustomStats);
   const basicDialog = document.createElement("dialog");
   basicDialog.className = "dialog basic-ranking-dialog";
   basicDialog.setAttribute("aria-labelledby", "basicDialogTitle");
@@ -352,6 +474,20 @@ function bind(root) {
   root.addEventListener("click", e => {
     const source = e.target.closest("[data-work-source]");
     if (source) {
+      const answer = source.closest("#statsAskResult");
+      if (answer) {
+        const panel = byId("statsAskSources");
+        const key = source.dataset.workSource;
+        const row = panel.dataset.source === key ? null : currentReport.rows.find(r => r.key === key);
+        panel.dataset.source = row ? key : "";
+        for (const item of answer.querySelectorAll("button[data-work-source]")) {
+          item.setAttribute("aria-expanded", String(!!row && item.dataset.workSource === key));
+        }
+        if (source.classList.contains("work-bar")) source.after(panel);
+        setHtml(panel, sourceTrips(currentReport,row));
+        if (row) panel.scrollIntoView({block:"nearest",inline:"nearest"});
+        return;
+      }
       sourceKey = sourceKey === source.dataset.workSource ? "" : source.dataset.workSource;
       renderSources(currentReport);
       if (sourceKey) byId("workSources").scrollIntoView({block:"nearest",inline:"nearest"});
@@ -402,8 +538,31 @@ function bind(root) {
       byId("statsAskInput").value = btn.dataset.workAsk;
       runQuery(btn.dataset.workAsk);
       // Guide samples sit below the answer, so bring the answer into view.
-      if (btn.closest("#statsAskGuide")) byId("statsAskForm").scrollIntoView({ block:"start" });
+      if (btn.closest("#statsAskGuide")) {
+        byId("statsAskGuide").open = false;
+        byId("statsAskForm").scrollIntoView({ block:"start" });
+      }
+      if (e.detail === 0) byId("statsAskInput").focus({ preventScroll:true });
+      return;
+    }
+    if (btn.id === "statsAskNew") {
+      resetScope();
+      renderAdvancedStats();
       byId("statsAskInput").focus({ preventScroll:true });
+      return;
+    }
+    if (btn.dataset.workAction === "ask-refine") {
+      ask.refining = !ask.refining;
+      btn.setAttribute("aria-expanded",String(ask.refining));
+      byId("statsAskFields").hidden = !ask.refining;
+      return;
+    }
+    if (btn.dataset.workAction === "ask-more") {
+      const result = byId("statsAskResult"), selector = ".work-bar, .work-ask-trip";
+      const before = result.querySelectorAll(selector).length;
+      ask.more += 10;
+      renderAsk(ask.q.list ? basicContext.model : currentReport,ui.activeStatsHideEmpty);
+      result.querySelectorAll(selector)[before]?.focus({preventScroll:true});
       return;
     }
     if (btn.dataset.workAction === "ask-details") {
@@ -443,17 +602,18 @@ function bind(root) {
     if (e.target.id !== "statsAskForm") return;
     e.preventDefault();
     runQuery(byId("statsAskInput").value);
+    if (asked() && matchMedia("(pointer: coarse)").matches) byId("statsAskInput").blur();
   });
   root.addEventListener("change", e => {
     const el = e.target;
+    if (el.dataset.askField && asked()) {
+      refineQuestion(el.dataset.askField,el.value);
+      return;
+    }
     if (el.id === "statsAskMeasure" && ask && !ask.failed) {
-      ui.activeStatsCompareMetric = el.value;
       ask.q.metric = el.value;
       ask.q.metricWords = "";
-      ask.measureChanged = true;
-      sourceKey = "";
-      syncStatsUrl();
-      renderAdvancedStats();
+      applyQuestion(ask.q,ask.refining);
       byId("statsAskMeasure")?.focus({ preventScroll:true });
       return;
     }
@@ -579,10 +739,6 @@ export function renderAdvancedStats() {
   if (!root || activeView !== "stats") return;
   bind(root);
   const scopeKey = JSON.stringify(base);
-  if (ask?.measureChanged) {
-    ask.key = askKey(scopeKey);
-    delete ask.measureChanged;
-  }
   // Changing a control replaces the typed question, along with the settings only the question could set.
   if (ask && !ask.pending && !ask.failed && ask.key !== askKey(scopeKey)) ask = null;
   const extra = asked();
@@ -595,9 +751,10 @@ export function renderAdvancedStats() {
   const today = new Date();
   const basicKey = JSON.stringify([fullKey, hideEmpty, dateKey(today)]);
   const basicChanged = basicContext?.book !== state || basicContext?.key !== basicKey;
-  if (basicChanged) basicContext = { book:state, key:basicKey, model:buildBasicStats(state,scope,today) };
+  if (basicChanged) basicContext = { book:state, key:basicKey, model:buildBasicStats(state,scope,today), filters:statsFilterOptions(state) };
   const basic = basicContext.model;
-  const filterOptions = statsFilterOptions(state);
+  renderCustomStats();
+  const filterOptions = basicContext.filters;
   for (const [key, id, empty] of [
     ["method","statsMethodFilter","All methods"],["location","statsLocationFilter","All locations"],["launch","statsLaunchFilter","All areas"],
     ["person","statsPersonFilter","All people"],["species","statsSpeciesFilter","All species"],["lure","statsLureFilter","All lures"],
@@ -609,7 +766,7 @@ export function renderAdvancedStats() {
     const values = [empty,...entries,...(value === empty || entries.includes(value) ? [] : [value])];
     menu(id,values.map(item => ({ id:item, label:item === empty || key === "method" ? translate(item) : item })),value);
   }
-  setHtml(byId("statsAskExamples"),joinHtml(statsQueryExamples(state).map(q => html`<button type="button" class="work-ask-example" data-work-ask="${q}">${q}</button>`)));
+  if (basicChanged) setHtml(byId("statsAskExamples"),joinHtml(statsQueryExamples(state).map(q => html`<button type="button" class="work-ask-example" data-work-ask="${q}">${q}</button>`)));
   menu("workTarget",filterOptions.targetSpecies,scope.targetSpecies,"Any target");
   byId("workHideEmpty").checked = hideEmpty;
   menu("statsDateFilter",statsDateOptions(state.trips).map(option => ({...option,label:translate(option.label)})),scope.date);
@@ -728,5 +885,9 @@ function renderComparison(m, hideEmpty) {
 
 function renderSources(m) {
   const row = (currentPie ? currentPie.slices : m.rows).find(r => r.key === sourceKey);
-  setHtml(byId("workSources"),row ? html`<aside><h5>${translate("Trips behind")} ${title(row)}</h5>${m.evidence.filter(t => row.tripIds.includes(t.id)).map(sourceTrip)}</aside>` : "");
+  setHtml(byId("workSources"),sourceTrips(m,row));
+}
+
+function sourceTrips(m, row) {
+  return row ? html`<aside><h5>${translate("Trips behind")} ${title(row)}</h5>${m.evidence.filter(t => row.tripIds.includes(t.id)).map(sourceTrip)}</aside>` : "";
 }

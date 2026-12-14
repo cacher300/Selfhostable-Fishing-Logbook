@@ -1,5 +1,4 @@
 import { html, joinHtml, setHtml } from "./html.js";
-import { FLOAT_METHOD } from "./float-rig.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { renderExperiments } from "./experiments.js";
 import { weatherFrontLabel, weatherFrontOptions, weatherFrontValue } from "./weather-front.js";
@@ -14,7 +13,7 @@ import { populateTripExpeditionSelect, renderExpeditions } from "./expeditions.j
 import { mergePeople, tripIntent, tripRatingClass, tripRatingLabel, tripRatingValue } from "./trip-editor.js";
 import { updateAllRowSummaries } from "./trip-rows.js";
 import { flasherName, lureName } from "./gear-core.js";
-import { lureNameWithBaitType, lureTypeChoices } from "./bait-lures.js";
+import { lureNameWithBaitType } from "./bait-lures.js";
 import { renderGearLibrary } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { statsMonthNames } from "./stats-calendar.js";
@@ -633,12 +632,10 @@ export function renderSelectOptions() {
   populateTripExpeditionSelect();
   populateDatalist(els.personOptions, state.people.map((person) => person.name).filter(Boolean));
   populateOptionSelect(document.querySelector("#targetSpecies"), targetSpeciesOptions(), "Select target species");
-  const methods = state.methods.some(method => method.trim().toLowerCase() === FLOAT_METHOD.toLowerCase())
-    ? state.methods : [...state.methods, FLOAT_METHOD];
-  populateOptionSelect(document.querySelector("#method"), methods, "Select method");
+  populateOptionSelect(document.querySelector("#method"), optionLabels("methods"), "Select method");
   populateOptionSelect(document.querySelector("#waterClarity"), optionLabels("waterClarities"), "Select water clarity");
   populateOptionSelect(document.querySelector("#weather"), optionLabels("weatherTypes"), "Select weather");
-  populateOptionSelect(document.querySelector("#lureType"), lureTypeChoices(state.lureTypes), "Select lure type");
+  populateOptionSelect(document.querySelector("#lureType"), optionLabels("lureTypes"), "Select lure type");
   populateOptionSelect(document.querySelector("#flasherType"), state.flasherTypes, "Select flasher type");
   populateOptionSelect(document.querySelector("#lureBladeType"), optionLabels("lureBladeTypes"), "Select blade type");
   populateOptionSelect(document.querySelector("#lureSpoonSize"), optionLabels("lureSpoonSizes"), "Select spoon size");

@@ -49,6 +49,29 @@ async function seedComparisons(page) {
 }
 
 test.describe("stats comparisons", () => {
+  test("custom field stats switch between trip and library answers", async ({page}) => {
+    await stubExternalApis(page);
+    const original = await readLogbook(page);
+    const trip = trollingTrip("field-trip","2026-07-01","Clear",[],[{id:"fish",quantity:3}]);
+    trip.customFieldValues = {"field-rating":{label:"Wind score",value:"4"}};
+    const data = await freshLogbook(page,{trips:[trip]});
+    data.settings.customFields = {"field-rating":{scope:"trip",label:"Wind score",kind:"number",choices:[]}};
+    data.settings.recordFields = {"field-list":{scope:"checklists",label:"Kit",kind:"text",choices:[]}};
+    data.settings.checklists = [{id:"packing",name:"Packing",items:[],customFieldValues:{"field-list":{label:"Kit",value:"Rain gear"}}}];
+    await resetLogbook(page,data);
+    try {
+      await page.goto("/stats");
+      await page.locator("#customStatsPanel > summary").click();
+      const result = page.locator("#customStatsResults");
+      await expect(result).toContainText("Average: 4");
+      await expect(result.locator("tbody tr").first().locator("th,td")).toHaveText(["4","1","3","0"]);
+      await page.locator("#customStatsField").selectOption("field-list");
+      await expect(result).toContainText("Rain gear");
+      await expect(result).not.toContainText("Landed");
+    } finally {
+      await resetLogbook(page,original);
+    }
+  });
   test.describe.configure({ timeout: 90_000 });
   test.afterEach(async ({ page }) => {
     await resetLogbook(page, await freshLogbook(page));
@@ -63,20 +86,118 @@ test.describe("stats comparisons", () => {
     await ask.press("Enter");
     const measure = answer.getByRole("combobox", { name: "Measure", exact: true });
     await expect(measure).toHaveValue("fishPerHour");
-    await expect(answer.locator(".work-bar-head span")).toHaveText(["Color family", "Relative", "Fish / hr"]);
-    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5", "0.25"]);
+    await expect(answer.getByRole("heading")).toHaveText("Color family");
+    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5 Fish / hr", "0.25 Fish / hr"]);
     await measure.selectOption("fish");
     await expect(measure).toBeFocused();
-    await expect(answer.locator(".work-bar-head span")).toHaveText(["Color family", "Relative", "Landed"]);
-    await expect(answer.locator(".work-bar strong")).toHaveText(["4", "1"]);
-    await expect(answer.locator(".work-ask-sentence")).toContainText("Chartreuse 4");
+    await expect(answer.locator(".work-bar strong")).toHaveText(["4 Landed", "1 Landed"]);
+    await expect(answer.locator(".work-ask-title")).toContainText("Chartreuse is higher");
     await expect(page.locator("#statsCompareMetricSelect")).toHaveValue("fish");
     await expect(page.locator("#workA")).toHaveValue("Chartreuse");
     await expect(page.locator("#workB")).toHaveValue("Blue");
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await measure.selectOption("fishPerHour");
-    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5", "0.25"]);
+    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5 Fish / hr", "0.25 Fish / hr"]);
+  });
+
+  test("tablet questions refine the fishing hour and sample without losing the question or hiding trips", async ({ page }) => {
+    await page.setViewportSize({width:768,height:1024});
+    await seedComparisons(page);
+    await page.goto("/stats");
+    const input = page.getByRole("searchbox", {name:"Ask your logbook"});
+    const answer = page.locator("#statsAskResult");
+    const examples = page.locator("#statsAskExamples");
+    await expect(examples.getByRole("button",{name:/lure colors by clarity/i})).toBeVisible();
+    await input.fill("best lures at 9am");
+    await input.press("Enter");
+    await expect(examples).toBeHidden();
+    await expect(answer.getByRole("heading")).toHaveText("Lures");
+    await expect(answer.locator(".work-ask-title span")).toHaveText("2 results");
+    const hour = answer.getByRole("combobox",{name:"Hour", exact:true});
+    await expect(hour).toHaveValue("09:00");
+    await expect(answer.locator(".work-bar strong")).toHaveText(["1 Fish / hr","0.5 Fish / hr"]);
+    const blue = answer.getByRole("button",{name:/Blue Spoon/});
+    await blue.click();
+    await expect(blue).toHaveAttribute("aria-expanded","true");
+    await expect(answer.locator("[data-view-trip]")).toHaveAttribute("data-view-trip","trip-a");
+    await expect(page.locator("#advancedStatsPanel")).not.toHaveAttribute("open", "");
+    await blue.click();
+    await expect(answer.locator("[data-view-trip]")).toHaveCount(0);
+    await answer.getByRole("button",{name:"Refine"}).click();
+    for (const width of [1024,768,390,320]) {
+      await page.setViewportSize({width,height:900});
+      expect(await page.locator("#statsAskForm").evaluate(form => {
+        const controls = [...form.querySelectorAll("button, select, input")].filter(el => el.offsetWidth);
+        return form.scrollWidth <= form.clientWidth+1 && form.getBoundingClientRect().right <= innerWidth
+          && controls.every(el => el.getBoundingClientRect().height >= 44)
+          && form.querySelector("#statsAskMeasure").clientWidth >= 110;
+      }),`touch controls fit at ${width}px`).toBe(true);
+    }
+    await page.setViewportSize({width:768,height:1024});
+    await hour.selectOption("23:00");
+    await expect(hour).toBeFocused();
+    await expect(answer).toContainText("No matching records");
+    await expect(answer.locator(".work-bar")).toHaveCount(0);
+    await hour.selectOption("10:00");
+    await answer.getByRole("combobox",{name:"Min trips"}).selectOption("2");
+    await expect(answer.locator(".work-bar")).toHaveCount(1);
+    await expect(answer.locator(".work-bar")).toContainText("Chart Spoon");
+    await expect(page.locator("#statsMinTripsInput")).toHaveValue("2");
+    await answer.getByRole("combobox",{name:"Water clarity"}).selectOption("Clear");
+    await expect(answer.locator(".work-bar")).toHaveCount(0);
+    await answer.getByRole("combobox",{name:"Min trips"}).selectOption("");
+    await answer.getByRole("combobox",{name:"Catch species"}).selectOption("Walleye");
+    await expect(page.locator("#statsSpeciesFilter")).toHaveValue("Walleye");
+    await input.fill("as a table");
+    await input.press("Enter");
+    await expect(answer.locator(".work-table")).toBeVisible();
+    await expect(hour).toHaveValue("10:00");
+    await expect(answer).toContainText("Water clarity: Clear");
+    await page.getByRole("button",{name:"New question"}).click();
+    await expect(answer).toBeEmpty();
+    await expect(input).toHaveValue("");
+    await expect(examples).toBeVisible();
+    await expect(page.locator("#statsSpeciesFilter")).toHaveValue("All species");
+  });
+
+  test("total questions lead with the requested count and link to the best matching trip", async ({page}) => {
+    await seedComparisons(page);
+    await page.goto("/stats");
+    const input = page.getByRole("searchbox", {name:"Ask your logbook"});
+    const answer = page.locator("#statsAskResult");
+    await input.fill("how many lost fish");
+    await input.press("Enter");
+    await expect(answer.locator(".metric-card strong")).toHaveText(["1","5","3","12"]);
+    await expect(answer.locator(".metric-card span").first()).toHaveText("Lost fish");
+    await answer.getByRole("button",{name:"Refine"}).click();
+    await answer.getByRole("combobox",{name:"Date range"}).selectOption("2026");
+    await answer.getByRole("combobox",{name:"Water clarity"}).selectOption("Stained");
+    await expect(answer.locator(".metric-card strong")).toHaveText(["0","2","1","4"]);
+    await answer.getByRole("button",{name:/Best trip/}).click();
+    await expect(page.locator("#tripSummaryTitle")).toHaveText("Trip-b");
+  });
+
+  test("Show more expands an answer in place but respects an explicit top limit", async ({page}) => {
+    await stubExternalApis(page);
+    const lures = Array.from({length:7}, (_,i) => ({id:`l${i}`,name:`Spoon ${i}`,type:"Spoon",media:[]}));
+    const lines = lures.map(l => ({id:`line-${l.id}`,lureId:l.id,startTime:"08:00",endTime:"12:00"}));
+    const catches = lines.map((l,i) => ({id:`fish-${i}`,setupLineId:l.id,time:"09:30",quantity:i+1}));
+    await resetLogbook(page,await freshLogbook(page,{lures,trips:[trollingTrip("trip","2026-06-01","Clear",lines,catches)]}));
+    await page.goto("/stats");
+    const answer = page.locator("#statsAskResult");
+    await page.locator("#statsAskExamples").getByRole("button",{name:/top lures/i}).click();
+    await expect(answer.locator(".work-bar")).toHaveCount(5);
+    const more = answer.getByRole("button",{name:/Show more/});
+    await more.click();
+    await expect(answer.locator(".work-bar")).toHaveCount(7);
+    await expect(answer.locator(".work-bar").last()).toContainText("Spoon 0");
+    await expect(more).toHaveCount(0);
+    const input = page.getByRole("searchbox",{name:"Ask your logbook"});
+    await input.fill("top 3 lures");
+    await input.press("Enter");
+    await expect(answer.locator(".work-bar")).toHaveCount(3);
+    await expect(more).toHaveCount(0);
   });
 
   test("time trends appear above Basic Stats and fit wide and narrow screens", async ({ page }) => {
@@ -491,7 +612,7 @@ test.describe("stats comparisons", () => {
     const date = page.getByRole("combobox",{name:"Date range",exact:true});
     await date.selectOption("2025");
     await expect(grid).toHaveCount(0);
-    await expect(card.locator(".activity-heatmap-weekdays")).toContainText("Mon");
+    await expect(card.locator(".activity-heatmap-weekday")).toHaveText(["", "M", "", "W", "", "F", ""]);
     await expect(card.locator(".activity-heatmap-calendar [tabindex]")).toHaveCount(1);
     await expect(card.locator("#statsActivitySummary")).toHaveText("1 trip");
     await date.selectOption("all");
@@ -591,7 +712,8 @@ test.describe("stats comparisons", () => {
 
     await ask.fill("chartreuse vs blue lures");
     await ask.press("Enter");
-    await expect(answer).toContainText("Fish / hr: Chartreuse 0.5 (8 hr, 2 trips) vs Blue 0.25 (4 hr, 1 trip). Chartreuse is higher.");
+    await expect(answer).toContainText("Chartreuse is higher");
+    await expect(answer.locator(".work-bar small")).toHaveText(["2 trips · 8 h","1 trip · 4 h"]);
     await expect(page.locator("#statsCompareBySelect")).toHaveValue("lureColorFamily");
     await expect(page.locator("#workA")).toHaveValue("Chartreuse");
     await expect(page.locator("#workB")).toHaveValue("Blue");
@@ -604,26 +726,26 @@ test.describe("stats comparisons", () => {
     await page.getByRole("button", { name: "Show stats" }).click();
     await expect(page.locator("#statsLureTypeFilter")).toHaveValue("Spoon");
     await expect(answer.getByRole("listitem").filter({ hasText: "Lure type: Spoon" })).toBeVisible();
-    await expect(answer).toContainText("1. Chart Spoon 0.5 (8 hr, 2 trips); 2. Blue Spoon 0.25 (4 hr, 1 trip)");
+    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5 Fish / hr","0.25 Fish / hr"]);
 
     await page.getByText("More filters", { exact: true }).click();
     await page.locator("#statsLureTypeFilter").selectOption("All lure types");
     await expect(answer).toBeEmpty();
 
     const guide = page.locator("#statsAskGuide");
-    await guide.getByText("How to ask: examples, limits & glossary").click();
+    await guide.getByText("How to ask",{ exact:true }).click();
     await expect(guide.getByRole("heading", { name: "What isn’t supported" })).toBeVisible();
     await expect(guide.getByRole("heading", { name: "Glossary" })).toBeVisible();
     await guide.getByRole("button", { name: "top lures", exact: true }).click();
     await expect(ask).toHaveValue("top lures");
-    await expect(answer).toContainText("1. Chart Spoon 0.5 (8 hr, 2 trips); 2. Blue Spoon 0.25 (4 hr, 1 trip)");
+    await expect(answer.locator(".work-bar strong")).toHaveText(["0.5 Fish / hr","0.25 Fish / hr"]);
     await expect(page.locator("#statsAskForm")).toBeInViewport();
 
     await ask.fill("lures except blue");
     await ask.press("Enter");
     await expect(answer).toContainText("not Blue");
-    await expect(answer.locator(".work-ask-sentence")).toContainText("Chart Spoon");
-    await expect(answer.locator(".work-ask-sentence")).not.toContainText("Blue Spoon");
+    await expect(answer.locator(".work-bars")).toContainText("Chart Spoon");
+    await expect(answer.locator(".work-bars")).not.toContainText("Blue Spoon");
     await ask.fill("now by month");
     await ask.press("Enter");
     await expect(answer.getByRole("listitem").filter({ hasText: "Building on: “lures except blue”" })).toBeVisible();
@@ -653,7 +775,8 @@ test.describe("stats comparisons", () => {
 
     await ask.fill("list every fish");
     await ask.press("Enter");
-    await expect(answer.locator(".work-ask-sentence")).toContainText("5 catches, newest first: 1. Walleye on 2026-07-08;");
+    await expect(answer.locator(".work-ask-title span")).toHaveText("5 catches · newest first");
+    await expect(answer.locator(".work-ask-list li").first()).toContainText("2026-07-08");
     await expect(answer.locator(".work-ask-list li")).toHaveCount(5);
     await answer.locator(".work-ask-list [data-view-trip]").first().click();
     await expect(page.locator("#tripSummaryTitle")).toHaveText("Trip-b");

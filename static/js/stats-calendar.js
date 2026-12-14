@@ -103,7 +103,7 @@ export function buildActivityCalendar(trips, fishForTrip, {bounds, month, mode =
   const start = calendarDate(from), end = calendarDate(to);
   if (bounds === null || (bounds && Math.round((end-start)/86400000) > 365)) {
     const {rows,maxValue,dayCount} = monthDayGrid(activity,mode,selectedMonth,bounds);
-    const valueLabel = n => mode === "fish" ? `${n} ${translate("Fish")}` : unitCount(n,mode === "days" ? "day" : "trip");
+    const valueLabel = n => mode === "fish" ? `${n} ${translate("Fish").toLocaleLowerCase(locale())}` : unitCount(n,mode === "days" ? "day" : "trip");
     const period = bounds === null ? translate("All time") : rangeLabel(from,to);
     const legend = maxValue ? [valueLabel(0),valueLabel(maxValue)] : [translate(tripCount ? "No fish landed in this selection" : "No trips in this selection")];
     return {...totals,layout:"month-day",rows,dayCount,maxValue,legend,period,
@@ -131,12 +131,12 @@ export function buildActivityCalendar(trips, fishForTrip, {bounds, month, mode =
   const legend = !weeks.length ? [`${month} ${translate("is outside the selected date range.")}`]
     : mode === "days" ? [translate("No trip"),translate("Fished")]
       : mode === "trips" ? [`0 ${translate("trips")}`,`${maxTrips} ${translate(maxTrips === 1 ? "trip" : "trips")}`]
-        : [`0 ${translate("Fish")}`,`${maxFish} ${translate("Fish")}`];
+        : [`0 ${translate("Fish").toLocaleLowerCase(locale())}`,`${maxFish} ${translate("Fish").toLocaleLowerCase(locale())}`];
   const period = rangeLabel(from,to);
   return {...totals,layout:"weekday",weeks,months,maxValue,legend,period,
     description:bounds === undefined ? translate("Fishing activity over the last 12 months") : `${translate(activityModes.find(m => m.id === mode).label)} : ${period}`};
 }
 
 export function activityDayDescription(day) {
-  return `${fullFormat.format(day.date)} : ${day.isFuture ? translate("upcoming") : !day.trips ? translate("no trip logged") : `${day.trips} ${translate(day.trips === 1 ? "trip" : "trips")}, ${day.fish} ${translate("fish landed")}`}`;
+  return `${fullFormat.format(day.date)}${locale() === "fr-CA" ? " : " : ": "}${day.isFuture ? translate("upcoming") : !day.trips ? translate("no trip logged") : `${day.trips} ${translate(day.trips === 1 ? "trip" : "trips")}, ${day.fish} ${translate("fish landed")}`}`;
 }

@@ -14,6 +14,11 @@ interface FishMeasurement { value: number; species: string; date: string; }
 interface BasicRateRow { name: string; fish: number; hours: number | null; rate: number | null; }
 interface BasicPeriod { name: string; fish: number; trips: number; }
 export interface BasicStatsModel<T extends SourceTrip = SourceTrip> extends StatsOverview<T> {
+  customField(id:string): {
+    rows: {value:string; answers:number; landed:number; missed:number}[];
+    count:number; library:boolean; standalone:boolean;
+    summary:{min:number; max:number; average:string} | null;
+  };
   timeline: StatsRow[];
   daysFished: number; speciesCount: number;
   topMonth: BasicPeriod | null; topWeekday: BasicPeriod | null;
