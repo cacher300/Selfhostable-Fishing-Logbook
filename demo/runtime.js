@@ -2,7 +2,14 @@
 (() => {
   const nativeFetch = window.fetch.bind(window);
   function gallery(category) {
-    const book = JSON.parse(sessionStorage.getItem("fishing-logbook-v2"));
+    let book;
+    try {
+      const saved = sessionStorage.getItem("fishing-logbook-v2");
+      book = saved ? JSON.parse(saved) : null;
+    } catch {
+      return [];
+    }
+    if (!book || !Array.isArray(book.trips)) return [];
     const photos = new Map();
     function add(items = []) {
       for (const item of items) {
@@ -13,9 +20,9 @@
     }
     for (const trip of book.trips) {
       add(trip.notePhotos);
-      for (const fish of [...trip.catches, ...trip.lostFish]) add(fish.photos);
+      for (const fish of [...(trip.catches || []), ...(trip.lostFish || [])]) add(fish.photos);
     }
-    for (const item of [...book.lures, ...book.flashers, ...book.rods, ...book.reels]) add(item.media);
+    for (const item of [...(book.lures || []), ...(book.flashers || []), ...(book.rods || []), ...(book.reels || [])]) add(item.media);
     return [...photos.values()];
   }
   window.fetch = async (input, options = {}) => {
