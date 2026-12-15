@@ -86,8 +86,9 @@ export function renameFieldFilters(settings, list, replacements) {
 }
 
 export function missingDefaults(defaults, rows) {
-  const names = new Set(rows.flatMap(row => [key(row.label), key(row.value)]));
-  return defaults.filter(option => !names.has(key(option.label)) && (!option.value || !names.has(key(option.value))));
+  const values = item => typeof item === "string" ? [item] : [item?.label, item?.value];
+  const names = new Set(rows.flatMap(values).filter(Boolean).map(key));
+  return defaults.filter(option => !values(option).some(value => value && names.has(key(value))));
 }
 
 export function profileEnabled(settings, name) {

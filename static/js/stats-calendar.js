@@ -1,17 +1,34 @@
 import { locale, translate } from "./language.js";
 
-const dateFormat = new Intl.DateTimeFormat(locale(), { month:"short", day:"numeric", year:"numeric" });
-const monthFormat = new Intl.DateTimeFormat(locale(), { month:"short" });
-const longMonthFormat = new Intl.DateTimeFormat(locale(), { month:"long" });
-export const statsMonthNames = Array.from({length:12}, (_,i) => longMonthFormat.format(new Date(2020,i,1)));
-export const monthName = date => statsMonthNames[Number(String(date).slice(5,7))-1] || "";
-const weekdayFormat = new Intl.DateTimeFormat(locale(), { weekday:"long" });
-const hourFormat = new Intl.DateTimeFormat(locale(), { hour:"numeric" });
-export const weekdayName = date => { const d = calendarDate(date); return d ? weekdayFormat.format(d) : ""; };
-export const shortDate = date => { const d = calendarDate(date); return d ? dateFormat.format(d) : ""; };
-export const hourLabel = hour => hourFormat.format(new Date(2020,0,1,hour));
-const fullFormat = new Intl.DateTimeFormat(locale(), { weekday:"long", month:"long", day:"numeric", year:"numeric" });
-const monthDayFormat = new Intl.DateTimeFormat(locale(), { month:"long", day:"numeric" });
+let formatterLocale = "";
+let dateFormat, monthFormat, weekdayFormat, hourFormat, fullFormat, monthDayFormat;
+const monthNames = [];
+function formatters() {
+  const activeLocale = locale();
+  if (activeLocale !== formatterLocale) {
+    formatterLocale = activeLocale;
+    dateFormat = new Intl.DateTimeFormat(activeLocale, { month:"short", day:"numeric", year:"numeric" });
+    monthFormat = new Intl.DateTimeFormat(activeLocale, { month:"short" });
+    const longMonthFormat = new Intl.DateTimeFormat(activeLocale, { month:"long" });
+    monthNames.splice(0, monthNames.length, ...Array.from({length:12}, (_,i) => longMonthFormat.format(new Date(2020,i,1))));
+    weekdayFormat = new Intl.DateTimeFormat(activeLocale, { weekday:"long" });
+    hourFormat = new Intl.DateTimeFormat(activeLocale, { hour:"numeric" });
+    fullFormat = new Intl.DateTimeFormat(activeLocale, { weekday:"long", month:"long", day:"numeric", year:"numeric" });
+    monthDayFormat = new Intl.DateTimeFormat(activeLocale, { month:"long", day:"numeric" });
+  }
+  return { dateFormat, monthFormat, weekdayFormat, hourFormat, fullFormat, monthDayFormat };
+}
+export const statsMonthNames = new Proxy(monthNames, {
+  get(target, property, receiver) {
+    formatters();
+    return Reflect.get(target, property, receiver);
+  }
+});
+formatters();
+export const monthName = date => { formatters(); return statsMonthNames[Number(String(date).slice(5,7))-1] || ""; };
+export const weekdayName = date => { const d = calendarDate(date); return d ? formatters().weekdayFormat.format(d) : ""; };
+export const shortDate = date => { const d = calendarDate(date); return d ? formatters().dateFormat.format(d) : ""; };
+export const hourLabel = hour => formatters().hourFormat.format(new Date(2020,0,1,hour));
 export const datePresets = [
   {id:"all",label:"All time"}, {id:"season",label:"This season"},
   {id:"30",label:"Last 30 days"}, {id:"90",label:"Last 90 days"}, {id:"custom",label:"Custom range"}
@@ -24,7 +41,7 @@ export function calendarDate(value) {
   return dateKey(d) === value ? d : null;
 }
 const addDays = (d,n) => { const copy = new Date(d); copy.setDate(copy.getDate()+n); return copy; };
-const rangeLabel = (a,b) => a === b ? dateFormat.format(calendarDate(a)) : `${dateFormat.format(calendarDate(a))} – ${dateFormat.format(calendarDate(b))}`;
+const rangeLabel = (a,b) => { const { dateFormat } = formatters(); return a === b ? dateFormat.format(calendarDate(a)) : `${dateFormat.format(calendarDate(a))} – ${dateFormat.format(calendarDate(b))}`; };
 export const inDateRange = (day,bounds) => !bounds || (day >= bounds[0] && day <= bounds[1] && !!calendarDate(day));
 
 export function statsDateWindow({date = "all", from = "", to = ""}, today = new Date()) {
@@ -54,6 +71,7 @@ function includesLeapDay(bounds) {
 }
 
 function monthDayGrid(activity,mode,selectedMonth,bounds) {
+  const { monthFormat, monthDayFormat } = formatters();
   const buckets = new Map();
   let maxValue = 0;
   // Each activity entry is already one distinct logbook date, even with multiple trips.
@@ -124,7 +142,7 @@ export function buildActivityCalendar(trips, fishForTrip, {bounds, month, mode =
     const firstOfMonth = week.find(d => !d.outside && d.key.slice(0,7) !== previousMonth);
     if (firstOfMonth) {
       previousMonth = firstOfMonth.key.slice(0,7);
-      months.push({key:previousMonth,label:monthFormat.format(firstOfMonth.date),column:weeks.length+1});
+      months.push({key:previousMonth,label:formatters().monthFormat.format(firstOfMonth.date),column:weeks.length+1});
     }
     weeks.push(week);
   }
@@ -138,5 +156,6 @@ export function buildActivityCalendar(trips, fishForTrip, {bounds, month, mode =
 }
 
 export function activityDayDescription(day) {
+  const { fullFormat } = formatters();
   return `${fullFormat.format(day.date)}${locale() === "fr-CA" ? " : " : ": "}${day.isFuture ? translate("upcoming") : !day.trips ? translate("no trip logged") : `${day.trips} ${translate(day.trips === 1 ? "trip" : "trips")}, ${day.fish} ${translate("fish landed")}`}`;
 }

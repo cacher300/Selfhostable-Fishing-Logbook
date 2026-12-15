@@ -550,9 +550,9 @@ async function deleteEditor() {
 }
 
 function bind() {
-  document.querySelector("#fishingAreaFields")?.addEventListener("input", event => updateRecordField(event.target, draft));
   if (bound || !activeDialog()) return;
   bound = true;
+  document.querySelector("#fishingAreaFields")?.addEventListener("input", event => updateRecordField(event.target, draft));
   document.addEventListener("click", (event) => {
     const fitButton = event.target.closest("[data-fit-fishing-area-overview]");
     if (fitButton) {

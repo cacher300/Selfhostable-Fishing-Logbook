@@ -2,7 +2,7 @@ import { state, ui } from "./app-state.js";
 import { optionLabels } from "./app-normalization.js";
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
 import { translate } from "./language.js";
-import { customFieldChoices } from "./logbook-customization.js";
+import { customFieldChoices, logbookFieldVisible } from "./logbook-customization.js";
 import { fieldsFor, gearFieldContext, isGear, recordFieldRows } from "./field-rules.js";
 
 export function customInputs(scope, record, context = {}) {
@@ -11,7 +11,7 @@ export function customInputs(scope, record, context = {}) {
   const fields = fieldsFor(settings, scope, { method, gearType, outcome: context.outcome });
   if (!fields.length && !methods?.length) return "";
   const controls = fields.map(([id, field]) => {
-    const value = record.customFieldValues?.[id]?.value || "";
+    const value = record.customFieldValues?.[id]?.value ?? "";
     const control = field.kind === "choice" ? html`
       <select data-custom-field="${id}">
         <option value="">${translate("None")}</option>
@@ -38,6 +38,11 @@ export function savedFields(record) {
 }
 
 export function renderLogbookFieldInputs(container, scope, record) {
+  for (const field of container.querySelectorAll(`[data-logbook-input^="${scope}."]`)) {
+    const name = field.dataset.logbookInput.slice(scope.length + 1);
+    if (logbookFieldVisible(state?.settings || {}, scope, name)) delete field.dataset.logbookHidden;
+    else field.dataset.logbookHidden = "true";
+  }
   const target = container.querySelector(`[data-custom-fields="${scope}"]`);
   if (!target || !record) return;
   const content = customInputs(scope, record, {

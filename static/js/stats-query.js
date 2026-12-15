@@ -1321,7 +1321,7 @@ export function statsTotalAnswer(m, metric = "fish", { tripLength = 0 } = {}) {
   if (!m.trips.length) return { metrics:[], message:translate("No matching trips. Try a wider date range or fewer filters.") };
   const metrics = [...new Set([metric, "fish", "lost", "trips", "hours"])].map(id => {
     const [label, suffix] = TOTAL_LABELS[id].split("|");
-    return { label, value:Number.isFinite(m.totals[id]) ? formatStat(m.totals[id], suffix) : translate("None") };
+    return { label:translate(label), value:Number.isFinite(m.totals[id]) ? formatStat(m.totals[id], suffix) : translate("None") };
   });
   const hours = t => m.hoursByTrip.get(t.id);
   const trip = tripLength ? m.trips.filter(t => hours(t) > 0)

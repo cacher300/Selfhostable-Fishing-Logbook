@@ -683,7 +683,9 @@ export function filterSettingsMenu(value) {
       const headings = panel ? [...panel.querySelectorAll("h4[data-i18n], legend[data-i18n]")].filter(node =>
         !node.id || !document.querySelector(`[data-settings-target="${node.id}"]`)
       ).map(node => node.textContent) : [];
-      button.hidden = ![title, button.textContent, ...headings].some(text => text.toLocaleLowerCase().includes(query));
+      const target = button.dataset.settingsTarget && document.getElementById(button.dataset.settingsTarget);
+      const targetText = target?.closest(".settings-section")?.textContent || target?.textContent || "";
+      button.hidden = ![title, button.textContent, ...headings, targetText].some(text => text.toLocaleLowerCase().includes(query));
       if (!button.hidden) {
         visible = true;
         matches++;
