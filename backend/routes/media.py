@@ -7,6 +7,7 @@ from werkzeug.utils import secure_filename
 
 from ..backend_config import UPLOAD_CATEGORIES
 from ..media_service import referenced_uploads, upload_captions
+from ..storage import RevisionConflict
 from . import read_document, storage
 
 
@@ -93,9 +94,25 @@ def copy_photo_queue_item() -> tuple[Response, int] | Response:
 
 
 @blueprint.delete("/api/photo-queue/<filename>")
-def delete_photo_queue_item(filename: str) -> Response:
-    storage().media.delete_queue_item(secure_filename(filename))
-    return jsonify({"ok": True})
+def delete_photo_queue_item(filename: str) -> tuple[Response, int] | Response:
+    stores = storage()
+    name = secure_filename(filename)
+    snapshot = stores.logbook.read()
+    inbox = snapshot.document.get("mediaInbox") or []
+    remaining = [item for item in inbox if not isinstance(item, dict)
+                 or item.get("category") != "queue" or item.get("filename") != name]
+    document = {**snapshot.document, "mediaInbox": remaining}
+    if ("queue", name) in referenced_uploads(document):
+        return jsonify({"error": "This upload is still attached to the logbook"}), 409
+    response = jsonify({"ok": True})
+    if len(remaining) != len(inbox):
+        expected = request.headers.get("If-Match")
+        if expected and expected != snapshot.revision:
+            raise RevisionConflict(snapshot.revision)
+        revision = stores.logbook.write(document, snapshot.revision)
+        response.headers["ETag"] = revision
+    stores.media.delete_queue_item(name)
+    return response
 
 
 @blueprint.get("/uploads/<category>/_previews/<filename>")

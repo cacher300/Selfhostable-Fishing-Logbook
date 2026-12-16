@@ -1,11 +1,22 @@
+import { calendarDate, dateKey } from "./stats-calendar.js";
+import { catchQuantity } from "./stats-workbench-model.js";
+
 export const ExpeditionAnalytics = (() => {
   function number(value) {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : 0;
   }
 
-  function fishCount(catchItem) {
-    return Math.max(1, number(catchItem?.quantity) || 1);
+  function completed(expedition, today = dateKey(new Date())) {
+    return Boolean(calendarDate(expedition?.startDate) && calendarDate(expedition.endDate)
+      && expedition.startDate <= expedition.endDate && expedition.endDate < today);
+  }
+
+  function statsBook(book, expeditionId) {
+    if (!expeditionId) return book;
+    const expeditions = book.expeditions.filter(item => item.id === expeditionId);
+    const trips = expeditions.length ? book.trips.filter(trip => trip.expeditionId === expeditionId) : [];
+    return { ...book, expeditions, trips };
   }
 
   function inclusiveDays(startDate, endDate) {
@@ -41,7 +52,9 @@ export const ExpeditionAnalytics = (() => {
     memberTrips.forEach((trip) => {
       hours += number(tripHours(trip));
       (trip.catches || []).forEach((catchItem) => {
-        fish += fishCount(catchItem);
+        const count = catchQuantity(catchItem);
+        if (!count) return;
+        fish += count;
         if (catchItem.species) species.add(catchItem.species);
       });
     });
@@ -61,6 +74,8 @@ export const ExpeditionAnalytics = (() => {
   }
 
   return {
+    completed,
+    statsBook,
     inclusiveDays,
     sortedExpeditions,
     summarize,

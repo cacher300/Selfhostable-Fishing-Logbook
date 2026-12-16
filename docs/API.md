@@ -54,7 +54,7 @@ Every successful write increments a revision stored with the document. Writes ac
 
 Replaces the complete logbook document. The browser saves every change this way, sending `If-Match` with the revision it last read. If startup cannot read a valid server document with an ETag, the browser permits viewing its cached copy but refuses changed saves until a successful reload. It never sends an unconditional PUT from fallback state. The direct-file fallback can still save locally.
 
-The request must be a complete v2 document. It is validated before replacement; ordinary reads, writes, and imports preserve the document without reshaping. Documents without `schemaVersion` and unsupported schema versions are rejected.
+The request must be a complete v2 document. Documents without `schemaVersion` and unsupported schema versions are rejected. A normal save may remove only one trip and must add exactly that ID to `deletedTripIds` in the same request, otherwise the server rejects the change (`409`). A full archive import is a separate operation and does not carry deletion markers into the receiving logbook.
 
 Experiment definitions require an ID and name. For compatibility, `variants` may be absent on older v2 records and is preserved as stored; when present, it must contain at least two named variants.
 
@@ -109,11 +109,15 @@ Body `{deviceName}`. Creates a new shared logbook on the website, then starts th
 
 ### `POST /api/sync/pair`
 
-Body `{code, deviceName, strategy}`. Joins an existing shared logbook with a pairing code from another device, then starts the first sync. With `strategy` `merge` (default), records from both sides are kept. With `use-remote`, this computer's logbook is replaced by the shared one.
+Body `{code, deviceName, strategy}`. Joins an existing shared logbook with a pairing code from another device, then starts the first sync. Both logbooks are merged, including when a legacy client requests `use-remote`.
 
 ### `POST /api/sync/run`
 
-Body `{strategy?}`. Starts a sync (`202`), or returns `409` while one is running. With `merge` (default), a three-way merge runs against the last synced copy. `use-remote` replaces this computer's logbook with the shared copy, and `use-local` replaces the shared copy with this computer's logbook (sent as the changes from the shared copy when the website holds it), even when another device has newer changes the website no longer holds. The merged document is validated before it is saved on either side. Records changed on only one side are taken from that side. When both sides changed the same field, this computer's value is kept and a conflict is listed. A record deleted on one side and unchanged on the other is deleted. A record deleted on one side but edited on the other is kept and listed as a conflict. Records still referenced by merged data are restored.
+Body `{}`. Starts a sync (`202`). Sync always merges; legacy `use-local` and `use-remote` requests cannot overwrite either copy. Empty devices receive the populated logbook. The merge uses the last agreed revision, keeps independent changes, and lists conflicting edits for review. A missing trip is restored unless a fresh `deletedTripIds` entry records an explicit deletion of that shared trip. Concurrent edits win over deletion.
+
+### `POST /api/sync/recover`
+
+Body `{source: "base"}` for the last agreed copy or `{source: "previous"}` for the last pre-removal copy (`hasRecovery` in status). Adds missing records locally, preferring current edits. Returns sync status without uploading or advancing the shared revision. Review the result before syncing.
 
 ### `POST /api/sync/pairing-code`
 
@@ -190,7 +194,7 @@ Same body as claim. Copies a queued file (and preview) to a non-queue category f
 
 ### `DELETE /api/photo-queue/<filename>`
 
-Deletes queued media, sidecar, and preview. It is idempotent and returns `{ "ok": true }` even when files are absent.
+Deletes queued media, sidecar, and preview. It is idempotent and returns `{ "ok": true }` even when files are absent. When removing a Mobile `mediaInbox` entry, it checks `If-Match` if supplied, returns the new logbook `ETag`, and keeps any file still referenced elsewhere.
 
 ### `GET /api/gallery?category=<value>`
 

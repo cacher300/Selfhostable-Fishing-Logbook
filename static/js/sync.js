@@ -2,8 +2,8 @@
 //
 // The server runs each sync in the background (backend/sync_service.py). This
 // module shows the Settings controls, starts a sync only when one of them is
-// used (Start syncing, Join, Sync now, Add a device, a conflict switch or a
-// replace), polls its progress, and reloads the logbook when a sync brought in
+// used (Start syncing, Join, Sync now, Add a device or a conflict switch),
+// polls its progress, and reloads the logbook when a sync brought in
 // changes from another device. Nothing syncs on its own.
 import { html, joinHtml, setHtml } from "./html.js";
 import { protectedFetch } from "./app-config.js";
@@ -32,7 +32,7 @@ const CONFLICT_KINDS = {
 
 const syncEls = {};
 let syncStatus = null;
-let seenSyncAt = null;
+let seenRevision = null;
 let pollTimer = 0;
 let actionInProgress = false;
 let pairing = null;
@@ -90,24 +90,23 @@ const PENDING_TEXT = "Some photos, videos or changes are still on their way betw
 
 export function syncResultText(result) {
   if (!result) return "";
+  const next = result.pendingTransfers ? translate(PENDING_TEXT) : result.nextDevices?.length
+    ? translate("Next, choose Sync now on {devices}.").replace("{devices}", () => joinNames(result.nextDevices)) : "";
+  const parts = [];
   if (language() === "fr") {
-    const parts = [];
     if (result.pulled) parts.push("modifications reçues");
     if (result.pushed) parts.push("modifications envoyées");
     if (result.uploadedMedia) parts.push(`${result.uploadedMedia} ${result.uploadedMedia === 1 ? "fichier téléversé" : "fichiers téléversés"}`);
     if (result.downloadedMedia) parts.push(`${result.downloadedMedia} ${result.downloadedMedia === 1 ? "fichier téléchargé" : "fichiers téléchargés"}`);
-    if (!parts.length) return result.pendingTransfers ? translate(PENDING_TEXT) : translate("Everything is up to date.");
-    const text = parts.join(", ");
-    return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${result.pendingTransfers ? ` ${translate(PENDING_TEXT)}` : ""}`;
+  } else {
+    if (result.pulled) parts.push("received changes");
+    if (result.pushed) parts.push("sent changes");
+    if (result.uploadedMedia) parts.push(`uploaded ${plural(result.uploadedMedia, "file")}`);
+    if (result.downloadedMedia) parts.push(`downloaded ${plural(result.downloadedMedia, "file")}`);
   }
-  const parts = [];
-  if (result.pulled) parts.push("received changes");
-  if (result.pushed) parts.push("sent changes");
-  if (result.uploadedMedia) parts.push(`uploaded ${plural(result.uploadedMedia, "file")}`);
-  if (result.downloadedMedia) parts.push(`downloaded ${plural(result.downloadedMedia, "file")}`);
-  if (!parts.length) return result.pendingTransfers ? PENDING_TEXT : "Everything is up to date.";
+  if (!parts.length) return next || translate("Everything is up to date.");
   const text = parts.join(", ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${result.pendingTransfers ? ` ${PENDING_TEXT}` : ""}`;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.${next ? ` ${next}` : ""}`;
 }
 
 const syncRecordNouns = [
@@ -209,14 +208,14 @@ function syncMediaGroup(title, count, files) {
 function changeSummaryHtml(result) {
   if (!result) return "";
   const { sent = [], received = [] } = result.changeSummary || {};
-  return html`<div class="logbook-sync-change-summary">
-    <strong>${translate("Latest sync change summary")}</strong>
+  return html`<details><summary><strong>${translate("Latest sync change summary")}</strong></summary>
+    <div class="logbook-sync-change-summary">
     ${result.waiting ? html`<p>${translate("Waiting for another device to share its latest copy. Any work completed before waiting is listed below.")}</p>` : !result.changeSummary ? html`<p>${translate("Detailed changes will appear after the next sync.")}</p>` : ""}
     ${syncMediaGroup("Photos/videos sent", Number(result.uploadedMedia || 0), result.uploadedFiles)}
     ${syncMediaGroup("Photos/videos received", Number(result.downloadedMedia || 0), result.downloadedFiles)}
     ${!result.changeSummary ? "" : syncChangeGroup("Sent to the shared logbook", sent)}
     ${!result.changeSummary ? "" : syncChangeGroup("Applied to this computer", received)}
-  </div>`;
+  </div></details>`;
 }
 
 function joinNames(names) {
@@ -257,7 +256,9 @@ function summaryHtml(current) {
     }
   } else if (current.waitingFor?.length) {
     rows.push(html`<p class="logbook-sync-waiting">${syncWaitingText(current.waitingFor)}</p>`);
-    rows.push(html`<p>${translate("If that device is lost, remove it under Devices, or choose Replace the synced logbook under Fix a sync problem to share this computer's copy instead.")}${current.lastSyncAt ? ` ${translate("Last synced")} ${formatWhen(current.lastSyncAt)}.` : ""}</p>`);
+    rows.push(html`<p>${translate("If that device is lost, export a backup before removing it under Devices.")}${current.lastSyncAt ? ` ${translate("Last synced")} ${formatWhen(current.lastSyncAt)}.` : ""}</p>`);
+  } else if (current.localRevision && logbookRevision && current.localRevision !== logbookRevision) {
+    rows.push(html`<p class="logbook-sync-waiting">${translate("Changes saved here. Choose Sync now to send them.")}</p>`);
   } else if (current.lastSyncAt) {
     rows.push(html`<p>${translate("Last synced")} ${formatWhen(current.lastSyncAt)}. ${syncResultText(current.lastResult)}</p>`);
   } else {
@@ -267,14 +268,14 @@ function summaryHtml(current) {
   if (messages.length) {
     rows.push(html`<ul class="logbook-sync-messages">${joinHtml(messages.map((message) => html`<li>${syncNoteText(message)}</li>`))}</ul>`);
   }
-  rows.push(changeSummaryHtml(current.lastResult));
   return joinHtml(rows);
 }
 
 function conflictHtml(conflict) {
   const keptLocal = conflict.kept === "local";
   const otherDevice = conflict.remoteDevice || translate("Other device");
-  const canSwitch = !conflict[`${keptLocal ? "remote" : "local"}TooLarge`];
+  const deletesTrip = conflict.path?.[0] === "trips" && conflict.path.length === 2 && conflict[keptLocal ? "remoteDeleted" : "localDeleted"];
+  const canSwitch = !deletesTrip && !conflict[`${keptLocal ? "remote" : "local"}TooLarge`];
   return html`
     <article class="logbook-sync-conflict">
       <div>
@@ -388,13 +389,16 @@ function render() {
     return;
   }
   setHtml(syncEls.summary, summaryHtml(current));
+  if (syncEls.changes) setHtml(syncEls.changes, current.running || current.lastError ? "" : changeSummaryHtml(current.lastResult));
   setHtml(syncEls.conflicts, conflictsHtml(current.conflicts));
   const busy = Boolean(current.running);
   const actionsDisabled = busy || actionInProgress;
   syncEls.syncNowButton.disabled = actionsDisabled;
   syncEls.syncNowButton.classList.toggle("is-loading", busy);
   syncEls.syncNowButton.setAttribute("aria-busy", String(busy));
-  for (const button of [syncEls.pairButton, syncEls.disconnectButton, syncEls.useRemoteButton, syncEls.useLocalButton]) {
+  if (syncEls.recoverBaseButton) syncEls.recoverBaseButton.hidden = !current.baseRevision;
+  if (syncEls.recoverPreviousButton) syncEls.recoverPreviousButton.hidden = !current.hasRecovery;
+  for (const button of [syncEls.pairButton, syncEls.disconnectButton, syncEls.recoverBaseButton, syncEls.recoverPreviousButton]) {
     if (button) button.disabled = actionsDisabled;
   }
   syncEls.conflicts?.querySelectorAll("button").forEach(button => { button.disabled = actionsDisabled; });
@@ -491,11 +495,10 @@ async function startAccountSignin() {
 
 async function connectAccountLogbook() {
   if (!confirm(translate("Connect this computer's local logbook to the signed-in account? This may upload or merge records and photos. The sync relay is temporary storage, not a backup."))) return;
-  const strategy = document.querySelector("input[name='logbookSyncJoinStrategy']:checked")?.value || "merge";
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/connect", {
       method: "POST",
-      body: { deviceName: deviceName(), strategy },
+      body: { deviceName: deviceName(), strategy: "merge" },
     });
     accountMessage = result.createdVault
       ? translate("Account logbook created; this computer's local data is being uploaded.")
@@ -514,7 +517,7 @@ async function claimLegacyLogbook() {
 }
 
 async function signOutAccount() {
-  if (!confirm(translate("Sign out and disconnect this computer from sync? Local logbook data will remain on this computer."))) return;
+  if (!confirm(translate("Sign out and disconnect from sync? Your logbook stays here, but local sync recovery copies will be deleted."))) return;
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/logout", { method: "POST", body: {} });
     accountStatus = { signedIn: false };
@@ -539,18 +542,17 @@ async function applyStatus(next) {
   syncStatus = next;
   clearTimeout(pollTimer);
   if (next.running) pollTimer = setTimeout(loadStatus, POLL_MS);
-  const lastSyncAt = next.lastSyncAt || null;
-  if (!next.running && lastSyncAt !== seenSyncAt) {
-    seenSyncAt = lastSyncAt;
+  if (!next.running && next.localRevision && next.localRevision !== seenRevision) {
     // Reload only when a sync saved a newer copy than the one on this page;
     // before startup has loaded the logbook there is nothing to replace.
-    if (next.lastResult?.pulled && logbookRevision && next.localRevision && next.localRevision !== logbookRevision) {
+    if (next.lastResult?.changed && logbookRevision && next.localRevision !== logbookRevision) {
       try {
         await refreshLogbook();
+        seenRevision = next.localRevision;
       } catch (error) {
         setSyncMessage(error.message, "error");
       }
-    }
+    } else seenRevision = next.localRevision;
   }
   render();
 }
@@ -563,11 +565,12 @@ async function loadStatus() {
   }
 }
 
-async function startSync(strategy) {
+async function startSync() {
   if (!syncStatus?.connected) return;
   try {
-    await applyStatus(await syncRequest("/api/sync/run", { method: "POST", body: strategy ? { strategy } : {} }));
+    const next = await exclusive(() => syncRequest("/api/sync/run", { method: "POST", body: {} }));
     setSyncMessage("");
+    await applyStatus(next);
   } catch (error) {
     setSyncMessage(error.message, "error");
   }
@@ -609,14 +612,11 @@ async function joinVault() {
     syncEls.codeInput?.focus();
     return;
   }
-  const strategy = document.querySelector("input[name='logbookSyncJoinStrategy']:checked")?.value || "merge";
-  const prompt = strategy === "use-remote"
-    ? translate("Replace this computer's logbook with the synced logbook? Records only on this computer will be removed.")
-    : translate("Merge this computer's local logbook with the synced logbook? Records and photos may be transferred.");
+  const prompt = translate("Merge this computer's local logbook with the synced logbook? Records and photos may be transferred.");
   if (!confirm(prompt)) return;
   await runAction(async () => {
     setSyncMessage("Joining…");
-    await applyStatus(await syncRequest("/api/sync/pair", { method: "POST", body: { code, deviceName: deviceName(), strategy } }));
+    await applyStatus(await syncRequest("/api/sync/pair", { method: "POST", body: { code, deviceName: deviceName(), strategy: "merge" } }));
     if (syncEls.codeInput) syncEls.codeInput.value = "";
     setSyncMessage("Connected. Click Sync now on both devices to share changes.", "success");
   }, syncEls.joinButton);
@@ -666,7 +666,7 @@ async function removeDevice(button) {
 }
 
 async function disconnect() {
-  if (!confirm(translate("Stop syncing this computer? Its logbook stays here, but changes will no longer sync."))) return;
+  if (!confirm(translate("Stop syncing? Your logbook stays here, but local sync recovery copies will be deleted."))) return;
   await runAction(async () => {
     const result = await syncRequest("/api/sync/disconnect", { method: "POST", body: {} });
     pairing = null;
@@ -678,12 +678,14 @@ async function disconnect() {
   }, syncEls.disconnectButton);
 }
 
-async function replaceSide(strategy) {
-  const message = strategy === "use-remote"
-    ? translate("Replace this computer's logbook with the synced logbook? Changes that exist only on this computer will be lost.")
-    : translate("Replace the synced logbook with this computer's logbook? Changes that exist only on your other devices will be lost when they sync.");
-  if (!confirm(message)) return;
-  await runAction(() => startSync(strategy));
+async function recoverRecords(source) {
+  if (!confirm(translate("Add missing records to this device? This can bring back deleted records. Nothing will be sent."))) return;
+  await runAction(async () => {
+    const next = await exclusive(() => syncRequest("/api/sync/recover", { method: "POST", body: { source } }));
+    await refreshLogbook();
+    await applyStatus(next);
+    setSyncMessage("Review the logbook and photos before syncing again.", "success");
+  });
 }
 
 async function dismissConflict(conflictId) {
@@ -712,6 +714,7 @@ export function setup() {
     codeInput: document.querySelector("#logbookSyncCodeInput"),
     joinButton: document.querySelector("#logbookSyncJoinButton"),
     summary: document.querySelector("#logbookSyncSummary"),
+    changes: document.querySelector("#logbookSyncChanges"),
     syncNowButton: document.querySelector("#logbookSyncNowButton"),
     pairButton: document.querySelector("#logbookSyncPairButton"),
     disconnectButton: document.querySelector("#logbookSyncDisconnectButton"),
@@ -719,8 +722,8 @@ export function setup() {
     conflicts: document.querySelector("#logbookSyncConflicts"),
     devicesDetails: document.querySelector("#logbookSyncDevicesDetails"),
     devices: document.querySelector("#logbookSyncDevices"),
-    useRemoteButton: document.querySelector("#logbookSyncUseRemoteButton"),
-    useLocalButton: document.querySelector("#logbookSyncUseLocalButton"),
+    recoverBaseButton: document.querySelector("#logbookSyncRecoverBaseButton"),
+    recoverPreviousButton: document.querySelector("#logbookSyncRecoverPreviousButton"),
     status: document.querySelector("#logbookSyncStatus"),
     accountStatus: document.querySelector("#logbookAccountStatus"),
     accountSignInButton: document.querySelector("#logbookAccountSignInButton"),
@@ -740,10 +743,13 @@ export function setup() {
     if (event.key === "Enter") joinVault();
   });
   syncEls.syncNowButton?.addEventListener("click", () => runAction(() => startSync()));
+  document.addEventListener("logbook-revision-changed", () => {
+    if (syncStatus?.connected) setHtml(syncEls.summary, summaryHtml(syncStatus));
+  });
   syncEls.pairButton?.addEventListener("click", showPairingCode);
   syncEls.disconnectButton?.addEventListener("click", disconnect);
-  syncEls.useRemoteButton?.addEventListener("click", () => replaceSide("use-remote"));
-  syncEls.useLocalButton?.addEventListener("click", () => replaceSide("use-local"));
+  syncEls.recoverBaseButton?.addEventListener("click", () => recoverRecords("base"));
+  syncEls.recoverPreviousButton?.addEventListener("click", () => recoverRecords("previous"));
   syncEls.devicesDetails?.addEventListener("toggle", () => {
     if (syncEls.devicesDetails.open) loadDevices();
   });

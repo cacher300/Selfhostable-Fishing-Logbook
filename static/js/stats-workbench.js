@@ -6,10 +6,12 @@ import { StatsActivityHeatmap } from "./stats-heatmap.js";
 import { isBaitLureType } from "./bait-lures.js";
 import { allFields, fieldSections } from "./field-rules.js";
 import { genderComparison } from "./gender-comparison.js";
+import { ExpeditionAnalytics } from "./expedition-analytics.js";
 import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines, whereReports } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
 import { formatDisplayTime } from "./app-units.js";
 import { syncStatsUrl } from "./app-control-events.js";
+import { navigate } from "./router.js";
 import { renderStatsLeaderboard } from "./leaderboard.js";
 import { scopedTrips, recordMatchesStatsFilters } from "./stats-scope.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
@@ -164,12 +166,21 @@ function resetScope() {
   byId("statsAskInput").value = ""; ask = null;
   clearPair(); syncStatsUrl();
 }
+
+export function showExpeditionStats(id) {
+  ui.statsExpeditionId = id;
+  ui.statsAdvancedOpen = false;
+  byId("basicStatsPanel").open = true;
+  resetScope();
+  navigate("stats");
+  byId("statsPanel").scrollIntoView({ block:"start" });
+}
 // The question's own settings (exclusions, maximums, extra size cuts) apply only while its answer is showing.
 const asked = () => ask && !ask.failed ? ask.q : null;
 const askKey = scopeKey => JSON.stringify([scopeKey,ui.activeStatsCompareBy,ui.activeStatsCompareSplit,ui.activeStatsCompareMetric,a,b,threshold,ui.activeStatsMinTrips,ui.activeStatsMinHours]);
 function runQuery(query) {
   // "What about coho" or "now by month" builds on the answer that is showing.
-  const q = parseStatsQuery(query, state, new Date(), asked());
+  const q = parseStatsQuery(query, basicContext.logbook, new Date(), asked());
   if (!query.trim() || !statsQueryUnderstood(q)) {
     ask = query.trim() ? { q, failed:true } : null;
     renderAsk();
@@ -207,7 +218,7 @@ function askHour(selected) {
 function askRefinements(m, q) {
   const field = (key, label, entries, selected, first) => html`<label>${translate(label)}
     <select data-ask-field="${key}">${menuOptions(entries,selected,first)}</select></label>`;
-  const dates = statsDateOptions(state.trips).filter(d => d.id !== "custom" || q.date === "custom")
+  const dates = statsDateOptions(basicContext.logbook.trips).filter(d => d.id !== "custom" || q.date === "custom")
     .map(d => ({ id:d.id, label:d.id === "custom" ? m.dateWindow.label : translate(d.label) }));
   const filter = key => {
     const selected = key === "method" ? q.method : q.filters[key];
@@ -316,7 +327,7 @@ function renderAsk(full, hideEmpty) {
     return;
   }
   if (q.list) {
-    const list = buildCatchList(state, askScope, { metric:q.metric, threshold, under:q.under, overWeight:q.overWeight, underWeight:q.underWeight }, new Date());
+    const list = buildCatchList(basicContext.logbook, askScope, { metric:q.metric, threshold, under:q.under, overWeight:q.overWeight, underWeight:q.underWeight }, new Date());
     const count = q.limit || 10 + ask.more, size = f => [f.length !== null ? `${formatStat(f.length)} ${units.fishLength}` : "", f.weight !== null ? `${formatStat(f.weight)} ${units.fishWeight}` : ""].filter(Boolean).join(" · ");
     if (threshold) scopeChips.unshift(`${translate("Size")} ≥ ${formatStat(threshold)} ${units.fishLength}`);
     setHtml(result, html`<div class="work-ask-answer">
@@ -403,9 +414,9 @@ function renderAsk(full, hideEmpty) {
   </div>`);
 }
 
-function renderLeaderboardFilters() {
-  const filters = statsFilterOptions(state);
-  const dates = statsDateOptions(state.trips);
+function renderLeaderboardFilters(book) {
+  const filters = statsFilterOptions(book);
+  const dates = statsDateOptions(book.trips);
   const methods = ["All methods", ...filters.method];
   if (!dates.some((option) => option.id === ui.activeStatsDateRange)) ui.activeStatsDateRange = "all";
   if (!methods.includes(ui.activeStatsMethod)) ui.activeStatsMethod = "All methods";
@@ -570,7 +581,11 @@ function bind(root) {
       advanced.scrollIntoView({ block:"start" });
       return;
     }
-    if (btn.id === "workReset") resetScope();
+    if (btn.id === "workAllTrips") {
+      ui.statsExpeditionId = "";
+      resetScope();
+    }
+    else if (btn.id === "workReset") resetScope();
     else if (btn.dataset.workAction === "show-empty") {
       setHideEmpty(false);
       (byId("workViews").querySelector('[aria-pressed="true"]') || byId("statsCompareBySelect")).focus({preventScroll:true});
@@ -704,7 +719,7 @@ function renderBasic(model, scope, hideEmpty, today) {
     grid.closest(".basic-section").hidden = !shown;
   }
   const genderGrid = byId("basicStatsGender");
-  const genderMetrics = genderComparison(state, scope, model, hideEmpty, today);
+  const genderMetrics = genderComparison(basicContext.logbook, scope, model, hideEmpty, today);
   setHtml(genderGrid, metricCards(genderMetrics));
   genderGrid.closest(".basic-section").hidden = empty;
   byId("basicStatsGenderEmpty").hidden = genderMetrics.length > 0;
@@ -727,17 +742,25 @@ function renderBasic(model, scope, hideEmpty, today) {
 export function renderAdvancedStats() {
   const root = els.statsPanel;
   const activeView = document.body.dataset.activeView;
-  const base = { ...activeStatsFilters, method:ui.activeStatsMethod, date:ui.activeStatsDateRange, from:ui.statsDateFrom, to:ui.statsDateTo };
+  if (activeView !== "leaderboard" && (!root || activeView !== "stats")) return;
+  const book = basicContext?.source === state && basicContext.expeditionId === ui.statsExpeditionId
+    ? basicContext.logbook : ExpeditionAnalytics.statsBook(state, ui.statsExpeditionId);
+  const expedition = ui.statsExpeditionId ? book.expeditions[0]?.name || translate("No expedition") : "";
+  if (activeView === "leaderboard") renderLeaderboardFilters(book);
+  const base = { ...activeStatsFilters, expeditionId:ui.statsExpeditionId, method:ui.activeStatsMethod, date:ui.activeStatsDateRange, from:ui.statsDateFrom, to:ui.statsDateTo };
   if (activeView === "leaderboard") {
-    renderLeaderboardFilters();
-    renderStatsLeaderboard(scopedTrips(), (record,trip) => {
+    byId("leaderboardExpedition").hidden = !expedition;
+    byId("leaderboardExpedition").textContent = expedition;
+    renderStatsLeaderboard(scopedTrips(book), (record,trip) => {
       const r = resolveTripLineRecord({ ...record,trip });
       return recordMatchesStatsFilters({ ...r, personId:r.personId || r.setupLine?.personId || "" });
     }, base);
     return;
   }
-  if (!root || activeView !== "stats") return;
   bind(root);
+  byId("workAllTrips").hidden = !expedition;
+  byId("workAllTrips").textContent = language() === "fr" ? "Toutes les sorties" : "All trips";
+  if (expedition && basicContext?.expeditionId !== ui.statsExpeditionId) byId("basicStatsPanel").open = true;
   const scopeKey = JSON.stringify(base);
   // Changing a control replaces the typed question, along with the settings only the question could set.
   if (ask && !ask.pending && !ask.failed && ask.key !== askKey(scopeKey)) ask = null;
@@ -750,8 +773,8 @@ export function renderAdvancedStats() {
   const hideEmpty = ui.activeStatsHideEmpty;
   const today = new Date();
   const basicKey = JSON.stringify([fullKey, hideEmpty, dateKey(today)]);
-  const basicChanged = basicContext?.book !== state || basicContext?.key !== basicKey;
-  if (basicChanged) basicContext = { book:state, key:basicKey, model:buildBasicStats(state,scope,today), filters:statsFilterOptions(state) };
+  const basicChanged = basicContext?.logbook !== book || basicContext?.key !== basicKey;
+  if (basicChanged) basicContext = { source:state, logbook:book, expeditionId:ui.statsExpeditionId, key:basicKey, model:buildBasicStats(book,scope,today), filters:statsFilterOptions(book) };
   const basic = basicContext.model;
   renderCustomStats();
   const filterOptions = basicContext.filters;
@@ -766,15 +789,15 @@ export function renderAdvancedStats() {
     const values = [empty,...entries,...(value === empty || entries.includes(value) ? [] : [value])];
     menu(id,values.map(item => ({ id:item, label:item === empty || key === "method" ? translate(item) : item })),value);
   }
-  if (basicChanged) setHtml(byId("statsAskExamples"),joinHtml(statsQueryExamples(state).map(q => html`<button type="button" class="work-ask-example" data-work-ask="${q}">${q}</button>`)));
+  if (basicChanged) setHtml(byId("statsAskExamples"),joinHtml(statsQueryExamples(book).map(q => html`<button type="button" class="work-ask-example" data-work-ask="${q}">${q}</button>`)));
   menu("workTarget",filterOptions.targetSpecies,scope.targetSpecies,"Any target");
   byId("workHideEmpty").checked = hideEmpty;
-  menu("statsDateFilter",statsDateOptions(state.trips).map(option => ({...option,label:translate(option.label)})),scope.date);
+  menu("statsDateFilter",statsDateOptions(book.trips).map(option => ({...option,label:translate(option.label)})),scope.date);
   byId("workCustomDates").hidden = scope.date !== "custom";
   byId("workDateFrom").value = scope.from;
   byId("workDateTo").value = scope.to;
   byId("workDateHint").textContent = basic.dateWindow.error || translate("Includes both dates.");
-  byId("statsActiveScope").textContent = [translate(basic.dateWindow.label),scope.method === "All methods" ? translate("All methods") : scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v)),...(scope.where || []).map(w => w.text)].join(" · ");
+  byId("statsActiveScope").textContent = [expedition,translate(basic.dateWindow.label),scope.method === "All methods" ? translate("All methods") : scope.method,...Object.values(activeStatsFilters).filter(v => v && !/^All /.test(v)),...(scope.where || []).map(w => w.text)].filter(Boolean).join(" · ");
   for (const section of [els.statsMetricGrid, heatCard, byId("statsTimeTrends"), basicPanel, advancedPanel]) section.hidden = !!basic.dateWindow.error;
   if (basic.dateWindow.error) { finishAsk(basic,scopeKey,hideEmpty); return; }
   syncHeatmap(basic,fullKey,scope.month);
@@ -800,21 +823,21 @@ export function renderAdvancedStats() {
   const options = () => ({ report:ui.activeStatsCompareBy, split:ui.activeStatsCompareSplit, metric:ui.activeStatsCompareMetric, lureSubtypeType:ui.activeStatsCompareBy === "lureType" ? ui.activeStatsLureSubtypeType : "",
     a,b,matched,threshold,minTrips:ui.activeStatsMinTrips,minHours:ui.activeStatsMinHours,
     maxTrips:extra?.maxTrips || 0, maxHours:extra?.maxHours || 0, under:extra?.under || 0, overWeight:extra?.overWeight || 0, underWeight:extra?.underWeight || 0 });
-  let comparison = buildStats(state,scope,options(),today);
+  let comparison = buildStats(book,scope,options(),today);
   if (ask?.pending && [a, b].some(name => name && !comparison.names.includes(name))) {
     const absent = [a, b].filter(name => name && !comparison.names.includes(name));
     ask.warnings.push(language() === "fr"
       ? `Aucune donnée pour ${absent.map(n => `« ${n} »`).join(" ou ")} dans ${translate(comparison.active.label)} pour cette période.`
       : `No records for ${absent.map(n => `“${n}”`).join(" or ")} in ${comparison.active.label} for this scope.`);
     a = ""; b = "";
-    comparison = buildStats(state,scope,options(),today);
+    comparison = buildStats(book,scope,options(),today);
   }
   if (ask?.pending && ask.q.chart) {
     // A pie needs counts that add up, so "pie chart of lures" shows landed fish rather than fish per hour.
     const plot = ask.q.chart === "pie" && !ask.q.metric ? piePlot(comparison) : null;
     if (plot && !plot.slices.length && plot.suggestion && plot.suggestion.id !== comparison.metric) {
       ui.activeStatsCompareMetric = plot.suggestion.id; syncStatsUrl();
-      comparison = buildStats(state,scope,options(),today);
+      comparison = buildStats(book,scope,options(),today);
     }
     view = askedChart(comparison,ask.q.chart,hideEmpty).view;
   }

@@ -11,8 +11,53 @@ from PIL import Image
 
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.logbook_store import validate_logbook
-from backend.shared_trip_archive import build_shared_logbook, read_shared_archive
+from backend.shared_trip_archive import SharedTripArchive, build_shared_logbook, merge_shared_archive, read_shared_archive
 from conftest import make_app
+
+
+def test_shared_trip_converts_measurements_to_recipient_units():
+    source = shared_source()
+    source["settings"]["units"].update(fishLength="cm", waterTemperature="C", depth="m")
+    trip = source["trips"][0]
+    trip["notePhotos"] = []
+    trip["waterTemp"] = "10"
+    trip["catches"][0].update(length="60.96", fowCaught="15.24 FOW", photos=[])
+    archive = SharedTripArchive(build_shared_logbook(source, trip["id"]), {})
+    merged, _, imported_id = merge_shared_archive(archive, target_logbook(), {"source-jose": "local-jose"}, "add")
+    imported = next(t for t in merged["trips"] if t["id"] == imported_id)
+    assert imported["waterTemp"] == "50"
+    assert imported["catches"][0]["length"] == "24"
+    assert imported["catches"][0]["fowCaught"] == "50 FOW"
+    assert archive.logbook["trips"][0]["waterTemp"] == "10"
+
+
+def test_import_preserves_setup_dependencies_and_polygon_but_not_live_state():
+    source = shared_source()
+    trip = source["trips"][0]
+    trip.update(liveStatus="paused", notePhotos=[], wind="NW 10,5 mph")
+    trip["gearUsed"][0].update(cheaterLureId="unused-lure", personId="source-jose")
+    trip["catches"][0].update(photos=[], quantity="1,000")
+    local = target_logbook()
+    local["spots"] = [dict(source["spots"][0], id="circle")]
+    source["spots"][0].update(boundaryType="polygon", polygon=source["drifts"][0]["polygon"])
+    local["lures"] = [{"id": "unused-lure", "name": "Another lure"}]
+    source["settings"]["units"]["windSpeed"] = "mph"
+    archive = SharedTripArchive(build_shared_logbook(source, trip["id"]), {})
+    assert archive.logbook["trips"][0]["liveStatus"] == "completed"
+    archive.logbook["trips"][0]["liveStatus"] = "active"
+    merged, _, _ = merge_shared_archive(archive, local, {"source-jose": "local-jose"}, "add")
+    imported = merged["trips"][-1]
+    assert imported["liveStatus"] == "completed" and trip["liveStatus"] == "paused"
+    assert imported["wind"] == "NW 16.898 kph"
+    assert imported["people"] == local["people"]
+    line = imported["gearUsed"][0]
+    assert line["personId"] == "local-jose"
+    assert line["cheaterLureId"] != "unused-lure"
+    assert next(item for item in merged["lures"] if item["id"] == line["cheaterLureId"])["name"] == "Do not share"
+    assert merged["rods"][0]["id"] == merged["rodReelCombos"][0]["rodId"]
+    assert merged["reels"][0]["id"] == merged["rodReelCombos"][0]["reelId"]
+    assert imported["catches"][0]["spotId"] == merged["spots"][1]["id"]
+    assert merged["spots"][1]["polygon"] == source["spots"][0]["polygon"]
 
 
 def shared_source() -> dict:
@@ -305,7 +350,7 @@ def test_shared_trip_overlap_requires_explicit_selection_and_can_keep_local_or_r
         assert replaced.status_code == 200
         stored_ids = {trip["id"] for trip in fish.logbook.read().document["trips"]}
         assert "local-history" in stored_ids
-        assert "local-overlap" not in stored_ids
+        assert replaced.get_json()["tripId"] == "local-overlap"
         assert replaced.get_json()["tripId"] in stored_ids
 
 

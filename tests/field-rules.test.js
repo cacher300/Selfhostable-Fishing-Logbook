@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyFieldLists, fieldsFor, gearFieldContext, missingDefaults, recordFieldRows, saveField } from "../static/js/field-rules.js";
+import { applyFieldLists, deleteField, fieldsFor, gearFieldContext, missingDefaults, recordFieldRows, saveField } from "../static/js/field-rules.js";
+import { riggingFields, saveRiggingOption } from "../static/js/rigging-detail-fields.js";
 import { editRiggingOption } from "../static/js/logbook-customization.js";
 
 test("editing rigging labels preserves Mobile field type metadata", () => {
@@ -12,6 +13,36 @@ test("editing rigging labels preserves Mobile field type metadata", () => {
   assert.deepEqual(book.settings.riggingOptions.Jighead.detailFields, {
     riggingWeight: { label: "Sinker", placeholder: "7 g", kind: "choice", choices: ["Light", "Heavy"], extra: true }
   });
+});
+
+test("built-in and custom rig details round-trip types, normalized choices and extra properties", () => {
+  const book = { riggings: ["Jighead"], settings: { riggingOptions: { Jighead: { extra: 1, detailFields: {
+    riggingWeight: { extra: true }, futureField: { label: "Future" }, customRiggingField_deleted: { label: "Old" }
+  } } } } };
+  const weight = { key: "riggingWeight", label: "Weight", kind: "number", placeholder: "g" };
+  const color = { key: "customRiggingField_color", label: "Color", kind: "choice", choices: "Blue\n Red\nBlue\n " };
+  assert.throws(() => saveRiggingOption(book, "Jighead", "Jig", [{ ...color, choices: "\n " }]), /at least one choice/);
+  saveRiggingOption(book, "Jighead", "Jig", [weight, color]);
+  const option = book.settings.riggingOptions.Jighead;
+  assert.equal(option.extra, 1);
+  assert.equal(option.detailFields.riggingWeight.extra, true);
+  assert.equal(option.detailFields.futureField.label, "Future");
+  assert.equal(option.detailFields.customRiggingField_deleted, undefined);
+  const fields = riggingFields("Jig head", book.settings);
+  assert.deepEqual(fields[0], { ...weight, choices: [] });
+  assert.equal(fields[1].kind, "text");
+  assert.deepEqual(fields.at(-1), { ...color, placeholder: "", choices: ["Blue", "Red"] });
+});
+
+test("deleting either custom field definition keeps the stored label and answer", () => {
+  const settings = { customFields: { trip: { scope: "trip", label: "Trip field" } },
+    recordFields: { gear: { scope: "rods", label: "Rod field" }, other: { scope: "reels" } } };
+  const record = { customFieldValues: { trip: { label: "Before", value: "0" }, gear: { label: "Gear", value: "Fast" } } };
+  deleteField(settings, "trip");
+  deleteField(settings, "gear");
+  assert.deepEqual(settings, { customFields: {}, recordFields: { other: { scope: "reels" } } });
+  assert.deepEqual(recordFieldRows(settings, record), [["Before", "0"], ["Gear", "Fast"]]);
+  assert.throws(() => deleteField(settings, "gear"), /already changed/);
 });
 
 test("rules reject overlapping names, allow different outcomes, and keep answers when fields move", () => {

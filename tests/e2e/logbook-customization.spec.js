@@ -100,6 +100,12 @@ test("method and catch rules, hidden answers, and rigging labels survive a trip 
     await page.getByRole("button", { name: "Logbook Fields", exact: true }).click();
     await settings.getByRole("button", { name: "Hide Wind drift notes", exact: true }).click();
     await expect(settings.getByRole("button", { name: "Show Wind drift notes", exact: true })).toBeVisible();
+    await settings.getByRole("button", { name: "Edit Permit", exact: true }).click();
+    await settings.getByRole("button", { name: "Delete custom field", exact: true }).click();
+    await expect(settings.getByRole("button", { name: "Edit Permit", exact: true })).toHaveCount(0);
+    const afterDelete = await readLogbook(page);
+    expect(afterDelete.settings.recordFields?.["field-license"]).toBeUndefined();
+    expect(afterDelete.people.find(person => person.id === "angler").customFieldValues["field-license"].value).toBe("Local");
     await page.goto("/trips");
     await page.locator('[data-view-trip="customization-trip"]').first().click();
     await expect(page.getByText("Wind pushed west", { exact: true })).toBeVisible();

@@ -14,20 +14,31 @@ async function readLogbook(page) {
 }
 
 async function resetLogbook(page, document) {
-  const { etag } = await readLogbookWithRevision(page);
+  let { document: current, etag } = await readLogbookWithRevision(page);
   const csrfResponse = await page.request.get("/api/csrf-token");
   await expect(csrfResponse, "GET /api/csrf-token").toBeOK();
   const csrf = await csrfResponse.json();
-  const response = await page.request.put("/api/logbook", {
-    headers: {
-      "Content-Type": "application/json",
-      "If-Match": etag,
-      "X-CSRF-Token": csrf.csrfToken || csrf.csrf_token || csrf.token || ""
-    },
-    data: document
-  });
-  const responseDetail = response.ok() ? "" : `: ${await response.text()}`;
-  await expect(response, `PUT /api/logbook${responseDetail}`).toBeOK();
+  async function save(data) {
+    const response = await page.request.put("/api/logbook", {
+      headers: {
+        "Content-Type": "application/json",
+        "If-Match": etag,
+        "X-CSRF-Token": csrf.csrfToken || csrf.csrf_token || csrf.token || ""
+      },
+      data
+    });
+    const responseDetail = response.ok() ? "" : `: ${await response.text()}`;
+    await expect(response, `PUT /api/logbook${responseDetail}`).toBeOK();
+    etag = response.headers().etag;
+  }
+  // Clear trips from the preceding fixture through the same guarded save as the editor.
+  const kept = new Set(document.trips.map(trip => trip.id));
+  for (const { id } of current.trips.filter(trip => !kept.has(trip.id))) {
+    current.trips = current.trips.filter(trip => trip.id !== id);
+    current.deletedTripIds = [...(current.deletedTripIds || []), id];
+    await save(current);
+  }
+  await save({ ...document, deletedTripIds: undefined });
 }
 
 async function freshLogbook(page, overrides = {}) {

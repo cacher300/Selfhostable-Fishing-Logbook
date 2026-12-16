@@ -41,15 +41,18 @@ import socket
 import tempfile
 import threading
 import time
+import uuid
+import zlib
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, BinaryIO, Callable
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
-from .backend_config import DEFAULT_LOGBOOK, PREVIEW_DIRNAME, UPLOAD_CATEGORIES
-from .logbook_store import LogbookStorageError, validate_logbook
-from .media_service import referenced_uploads, scrub_private_photo_metadata
-from .shared_trip_archive import ArchiveMedia
+from .backend_config import DEFAULT_LOGBOOK, PREVIEW_DIRNAME
+from .logbook_store import OBJECT_COLLECTION_KEYS, LogbookStorageError, canonical_trip_times, validate_logbook
+from .media_service import queued_reference, referenced_uploads, scrub_private_photo_metadata
+from .shared_trip_archive import ArchiveMedia, rewrite_media_references
 from .storage import RevisionConflict, Storage
 from .sync_client import StaleRevision, SyncClient, SyncRemoteError, Transport, json_bytes, urllib_transport
 from .sync_patch import PatchError, apply_changes, diff, digest, summarize_changes
@@ -103,11 +106,77 @@ class SyncError(RuntimeError):
         self.status = status
 
 
+EMPTY_SYNC = "Sync stopped to protect your records. An empty copy cannot replace a saved logbook or erase all trips. Use the device with your records or recover missing records."
+BULK_SYNC = "Sync stopped to prevent a large deletion. Export a backup on both devices, then recover missing records under Fix a sync problem."
+MISSING_COPY = "The latest synced copy is unavailable. Sync the device with your records first. Nothing was replaced."
+BAD_BASE = "The last sync copy cannot be read. Export a backup before reconnecting."
+BACKUP_FAILED = "Could not save the recovery copy. Check available storage and try again. Nothing was replaced."
+
+
+def _record_groups(document: dict) -> dict[str, set]:
+    def ids(record: dict, collection: str) -> set:
+        return {(collection, str(item.get("id", index))) for index, item in enumerate(record.get(collection) or [])
+                if isinstance(item, dict)}
+
+    trips = ids(document, "trips")
+    records = set()
+    for key in OBJECT_COLLECTION_KEYS | {"experiments"}:
+        records.update(ids(document, key))
+    settings = document.get("settings") or {}
+    for key in ("checklists", "savedSetups", "trollingSpreads", "privatePhotoLocations"):
+        records.update(ids(settings, key))
+    for key in ("customFields", "recordFields"):
+        records.update((key, name) for name in settings.get(key) or {})
+    fish = {(trip["id"], *key) for trip in document.get("trips", [])
+            for group in ("catches", "lostFish") for key in ids(trip, group)}
+    return {"trips": trips, "records": records, "fish": fish, "queue": ids(document, "mediaInbox"),
+            "media": referenced_uploads(document)}
+
+
+def _empty_copy(document: dict, base: dict | None) -> bool:
+    if document["trips"] or document.get("mediaInbox") or any(_record_groups(document).values()):
+        return False
+    if base and not base["trips"] and not _record_groups(base)["records"]:
+        return False
+    return not (set(document.get("deletedTripIds", [])) - set((base or {}).get("deletedTripIds", [])))
+
+
+def _protect_records(merged: dict, sources: list[dict | None], base: dict | None = None) -> dict | None:
+    """Reject wipes before publishing. Prefer the local pre-deletion copy for recovery."""
+    after = _record_groups(merged)
+    confirmed = set(merged.get("deletedTripIds", [])) & {trip["id"] for trip in (base or {}).get("trips", [])}
+    previous = None
+    for source in sources:
+        if source is None:
+            continue
+        remaining = [trip for trip in source["trips"] if trip["id"] not in confirmed]
+        if len(remaining) != len(source["trips"]):
+            previous = previous or source
+        before = _record_groups({**source, "trips": remaining})
+        if before["trips"] - after["trips"]:
+            raise SyncError("Save stopped. Use Delete trip to remove a trip.", 409)
+        if before["records"] and not after["records"]:
+            raise SyncError(EMPTY_SYNC, 409)
+        for group, old in before.items():
+            # Re-uploading photos can legitimately change every storage key.
+            lost = len(old) - len(after[group]) if group == "media" else len(old - after[group])
+            if lost <= 0:
+                continue
+            if previous is None:
+                previous = source
+            # A single catch or queued file can legitimately be removed or assigned.
+            if lost == 1 and group in {"fish", "queue", "media"}:
+                continue
+            if lost * 2 > len(old):
+                raise SyncError(BULK_SYNC, 409)
+    return previous
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def _remote_document(fetched: dict, base: tuple[int, dict] | None) -> tuple[dict | None, str | None]:
+def _remote_document(fetched: dict, base: tuple[int, dict, dict] | None) -> tuple[dict | None, str | None]:
     """The website's latest revision rebuilt from what it sent, and whether it came as ``"full"`` or ``"changes"``.
 
     ``(None, None)`` when the website sent nothing usable. Raises :class:`PatchError`
@@ -266,6 +335,7 @@ class _Uploads:
         self.count = 0
         self.tried: set[tuple[str, str]] = set()
         self.sent: set[tuple[str, str]] = set()
+        self.replacements: dict[tuple[str, str], ArchiveMedia] = {}
         # The website is holding as much as it may until other devices download it.
         self.blocked = False
 
@@ -283,12 +353,15 @@ def _retry_while_locked(action: Callable[[], Any]) -> Any:
     return None
 
 
-def _atomic_write(path: Path, content: bytes) -> None:
+def _atomic_write(path: Path, content: bytes | Callable[[BinaryIO], None]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}-")
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            handle.write(content)
+            if callable(content):
+                content(handle)
+            else:
+                handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
         _retry_while_locked(lambda: os.replace(temporary, path))
@@ -314,6 +387,7 @@ class LogbookSyncService:
         self.validate = validate
         self._state_path = self.directory / "state.json"
         self._base_path = self.directory / "base.json.gz"
+        self._recovery_path = self.directory / "before-removal.zip"
         self._account_token_path = self.directory / "account-token"
         self._sync_lock = _FileLock(self.directory / "sync.lock")
         self._state_lock = _FileLock(self.directory / "state.lock")
@@ -346,17 +420,20 @@ class LogbookSyncService:
             finally:
                 self._state_lock.release(handle)
 
-    def _read_base(self) -> tuple[int, dict] | None:
+    def _read_base(self) -> tuple[int, dict, dict] | None:
         try:
             payload = json.loads(gzip.decompress(_retry_while_locked(self._base_path.read_bytes)))
-            return int(payload["revision"]), payload["document"]
+            if type(payload["revision"]) is not int or payload["revision"] < 1 or not isinstance(payload["document"], dict):
+                raise SyncError(BAD_BASE, 409)
+            return payload["revision"], payload["document"], payload.get("mediaVersions", {})
         except FileNotFoundError:
             return None
-        except (OSError, ValueError, KeyError, TypeError, EOFError):
-            return None
+        except (OSError, ValueError, KeyError, TypeError, EOFError, zlib.error) as error:
+            raise SyncError(BAD_BASE, 409) from error
 
-    def _write_base(self, revision: int, document: dict) -> None:
-        _atomic_write(self._base_path, gzip.compress(json_bytes({"revision": revision, "document": document}), 6))
+    def _write_base(self, revision: int, document: dict, versions: dict) -> None:
+        payload = {"revision": revision, "document": document, "mediaVersions": versions}
+        _atomic_write(self._base_path, gzip.compress(json_bytes(payload), 6))
 
     def _account_token(self) -> str:
         try:
@@ -430,7 +507,7 @@ class LogbookSyncService:
             device_name.strip() or default_device_name()
         )
         created_vault = credentials.get("createdVault") is True
-        self._save_credentials(credentials, "use-local" if created_vault else strategy, account_owned=True)
+        self._save_credentials(credentials, account_owned=True)
         return {"createdVault": created_vault}
 
     def claim_legacy_vault_to_account(self) -> dict:
@@ -459,6 +536,7 @@ class LogbookSyncService:
 
     def _clear(self) -> None:
         self._base_path.unlink(missing_ok=True)
+        self._recovery_path.unlink(missing_ok=True)
         self._update_state(lambda _state: {})
 
     def _connected_state(self) -> dict:
@@ -483,7 +561,11 @@ class LogbookSyncService:
         connected = bool(state.get("token"))
         running = connected and self.is_running()
         public = {key: state.get(key) for key in PUBLIC_STATE_KEYS if key in state}
-        base = self._read_base() if connected else None
+        try:
+            base = self._read_base() if connected else None
+        except SyncError as error:
+            base = None
+            public["lastError"] = str(error)
         return {
             **public,
             "connected": connected,
@@ -492,6 +574,7 @@ class LogbookSyncService:
             "serverUrl": state.get("serverUrl") or self.server_url,
             "defaultDeviceName": default_device_name(),
             "baseRevision": base[0] if base else None,
+            "hasRecovery": connected and self._recovery_path.is_file(),
             "conflicts": state.get("conflicts") or [],
             "notes": state.get("notes") or [],
             "warnings": state.get("warnings") or [],
@@ -499,8 +582,9 @@ class LogbookSyncService:
 
     # Connection -------------------------------------------------------------------
 
-    def _save_credentials(self, credentials: dict, strategy: str, *, account_owned: bool = False) -> None:
+    def _save_credentials(self, credentials: dict, *, account_owned: bool = False) -> None:
         self._base_path.unlink(missing_ok=True)
+        self._recovery_path.unlink(missing_ok=True)
         self._update_state(lambda _state: {
             "serverUrl": self.server_url,
             "vaultId": credentials["vaultId"],
@@ -509,7 +593,7 @@ class LogbookSyncService:
             "token": credentials["token"],
             "accountOwned": account_owned,
             "connectedAt": _now_iso(),
-            "pendingStrategy": strategy,
+            "pendingStrategy": "merge",
             "conflicts": [],
             "notes": [],
             "warnings": [],
@@ -526,7 +610,7 @@ class LogbookSyncService:
         client = SyncClient(self.server_url, account_token, self.transport)
         name = device_name.strip() or default_device_name()
         credentials = client.create_account_vault(name) if account_token else client.create_vault(name)
-        self._save_credentials(credentials, "use-local", account_owned=bool(account_token))
+        self._save_credentials(credentials, account_owned=bool(account_token))
         return self.status()
 
     def join_vault(self, code: str, device_name: str, strategy: str) -> dict:
@@ -538,7 +622,7 @@ class LogbookSyncService:
         client = SyncClient(self.server_url, account_token, self.transport)
         name = device_name.strip() or default_device_name()
         credentials = client.claim_account_pairing(code, name) if account_token else client.claim_pairing(code, name)
-        self._save_credentials(credentials, strategy, account_owned=bool(account_token))
+        self._save_credentials(credentials, account_owned=bool(account_token))
         return self.status()
 
     def create_pairing_code(self) -> dict:
@@ -569,7 +653,72 @@ class LogbookSyncService:
         self._clear()
         return {**self.status(), "warning": warning}
 
-    # Conflicts --------------------------------------------------------------------
+    def _save_recovery(self, document: dict, retiring: set[tuple[str, str]]) -> None:
+        def write(handle: BinaryIO) -> None:
+            with ZipFile(handle, "w") as bundle:
+                bundle.writestr("logbook.json", json_bytes(document), compress_type=ZIP_DEFLATED)
+                # Only queue originals are physically deleted during sync.
+                for category, filename in retiring:
+                    item = self.storage.media.shared_archive_item(category, filename)
+                    if not item:
+                        raise SyncError(f"{filename} changed during sync. Try again.", 409)
+                    bundle.writestr(f"queue/{filename}", item.content)
+                    bundle.writestr(f"metadata/{filename}", json_bytes(item.metadata))
+                    if item.preview:
+                        bundle.writestr(f"preview/{filename}", item.preview)
+
+        try:
+            _atomic_write(self._recovery_path, write)
+        except OSError as error:
+            raise SyncError(BACKUP_FAILED, 507) from error
+
+    def recover_records(self, source: str) -> dict:
+        """Local only. Union by ID, preferring the current device's edits."""
+        self._connected_state()
+        handle = self._sync_lock.acquire(blocking=False)
+        if handle is None:
+            raise SyncError("A sync is already running.", 409)
+        try:
+            media = []
+            if source == "previous" and self._recovery_path.is_file():
+                try:
+                    with ZipFile(self._recovery_path) as bundle:
+                        saved = json.loads(bundle.read("logbook.json"))
+                        if not isinstance(saved, dict):
+                            raise SyncError("The recovery copy cannot be read.", 409)
+                        entries = set(bundle.namelist())
+                        for category, filename in referenced_uploads(saved.get("mediaInbox")):
+                            if category != "queue" or f"queue/{filename}" not in entries:
+                                continue
+                            if self.storage.media.shared_archive_item(category, filename) is not None:
+                                continue
+                            media.append(ArchiveMedia(
+                                category, filename, bundle.read(f"queue/{filename}"),
+                                json.loads(bundle.read(f"metadata/{filename}")),
+                                bundle.read(f"preview/{filename}") if f"preview/{filename}" in entries else None,
+                            ))
+                except (OSError, ValueError, KeyError, EOFError, BadZipFile, zlib.error) as error:
+                    raise SyncError("The recovery copy cannot be read.", 409) from error
+            elif source == "base" and (base := self._read_base()):
+                saved = base[1]
+            else:
+                raise SyncError("No recovery copy is available.", 404)
+            valid, message = self.validate(saved)
+            if not valid:
+                raise SyncError(f"The recovery copy is not valid ({message}).")
+            snapshot = self.storage.logbook.read()
+            restored, _, _ = merge_documents(None, snapshot.document, saved, self.validate, prefer="local")
+            _protect_records(restored, [snapshot.document])
+            references = referenced_uploads(restored)
+            media = [item for item in media if (item.category, item.filename) in references]
+            if media:
+                self.storage.media.import_shared_media(media, lambda: self.storage.logbook.write(restored, snapshot.revision))
+            elif not json_equal(restored, snapshot.document):
+                self.storage.logbook.write(restored, snapshot.revision)
+            self._update_state(lambda state: state.update(pendingStrategy="merge", lastError=None, waitingFor=[]))
+        finally:
+            self._sync_lock.release(handle)
+        return self.status()
 
     def dismiss_conflicts(self, conflict_ids: list[str] | None) -> dict:
         def change(state: dict) -> None:
@@ -591,12 +740,14 @@ class LogbookSyncService:
             raise SyncError("That conflict was already resolved.", 404)
         snapshot = self.storage.logbook.read()
         try:
-            document = apply_path_value(snapshot.document, conflict.get("path") or [], conflict_alternative(conflict))
+            units = snapshot.document["settings"].get("units", {})
+            document = apply_path_value(snapshot.document, conflict.get("path") or [], conflict_alternative(conflict, units))
         except SyncMergeError as error:
             raise SyncError(str(error)) from error
         valid, message = self.validate(document)
         if not valid:
             raise SyncError(f"That change can no longer be applied ({message}).")
+        _protect_records(document, [snapshot.document])
         revision = self.storage.logbook.write(document, snapshot.revision or None)
         self._update_state(lambda current: current.update(
             conflicts=[item for item in current.get("conflicts", []) if item.get("id") != conflict_id]
@@ -618,9 +769,9 @@ class LogbookSyncService:
             try:
                 if app is not None:
                     with app.app_context():
-                        self._run_passes(strategy, for_pairing)
+                        self._run_passes(for_pairing)
                 else:
-                    self._run_passes(strategy, for_pairing)
+                    self._run_passes(for_pairing)
             except Exception:  # noqa: BLE001 - recorded in state by _run_locked
                 pass
             finally:
@@ -644,31 +795,31 @@ class LogbookSyncService:
         if handle is None:
             raise SyncError("A sync is already running.", 409)
         try:
-            return self._run_passes(strategy, for_pairing)
+            return self._run_passes(for_pairing)
         finally:
             self._sync_lock.release(handle)
 
-    def _run_passes(self, strategy: str | None, for_pairing: bool) -> dict:
-        result = self._run_locked(strategy)
+    def _run_passes(self, for_pairing: bool) -> dict:
+        result = self._run_locked()
         if for_pairing and result.get("download"):
             # The website only asks a computer that already had the latest revision to share
             # its copy, so after catching up, sync once more to leave one for the joining device.
-            result = _combine_sync_passes(result, self._run_locked(strategy))
+            result = _combine_sync_passes(result, self._run_locked())
             self._update_state(lambda state: state.update(lastResult=result) if state.get("token") else None)
         return result
 
     def _activity(self, phase: str, **details: Any) -> None:
         self._update_state(lambda state: state.update(activity={"phase": phase, "startedAt": (state.get("activity") or {}).get("startedAt") or _now_iso(), **details}))
 
-    def _run_locked(self, strategy: str | None) -> dict:
+    def _run_locked(self) -> dict:
         attempted_at = _now_iso()
         try:
-            result, conflicts, notes, warnings = self._sync(strategy)
+            result, conflicts, notes, warnings = self._sync()
         except Exception as error:
             needs_reconnect = isinstance(error, SyncRemoteError) and error.status == 401
             message = str(error) if isinstance(error, (SyncError, SyncRemoteError, SyncMergeError, LogbookStorageError, ValueError)) else "Sync failed unexpectedly."
             self._update_state(lambda state: state.update(
-                lastAttemptAt=attempted_at, lastError=message, needsReconnect=needs_reconnect, activity=None
+                lastAttemptAt=attempted_at, lastError=message, needsReconnect=needs_reconnect, activity=None, pendingStrategy="merge"
             ) if state.get("token") else None)
             raise
 
@@ -687,10 +838,8 @@ class LogbookSyncService:
                 activity=None,
             )
             if result.get("waiting"):
-                # Nothing was saved: keep the chosen option for when the latest copy arrives.
                 state["waitingFor"] = result["waitingFor"]
-                if result.get("strategy") in {"use-remote", "use-local"}:
-                    state["pendingStrategy"] = result["strategy"]
+                state["pendingStrategy"] = "merge"
                 return
             if notes:
                 kept_notes = notes[-MAX_WARNINGS:]
@@ -714,9 +863,10 @@ class LogbookSyncService:
         self._update_state(finish)
         return result
 
-    def _sync(self, requested: str | None) -> tuple[dict, list[dict], list[str], list[str]]:
+    def _sync(self) -> tuple[dict, list[dict], list[str], list[str]]:
         state = self._connected_state()
-        strategy = requested or state.get("pendingStrategy") or "merge"
+        # Old clients and saved pairing choices may still request a directional replacement.
+        strategy = "merge"
         client = self._client(state)
         pending_media = {tuple(key) for key in state.get("missingMedia") or [] if isinstance(key, list) and len(key) == 2}
         warnings: list[str] = []
@@ -732,6 +882,8 @@ class LogbookSyncService:
         full_copy = False
         for _attempt in range(MAX_ATTEMPTS):
             base = self._read_base()
+            if (not base and state.get("lastSyncAt")) or (base and not self.validate(base[1])[0]):
+                raise SyncError(BAD_BASE, 409)
             base_revision = base[0] if base else None
             merge_base = base[1] if base else None
             snapshot = self.storage.logbook.read()
@@ -760,7 +912,7 @@ class LogbookSyncService:
                         raise SyncError("The synced logbook could not be read. Try again in a moment.", 502) from None
                     full_copy = True
                     continue
-                if remote is None and remote_revision > 0 and strategy != "use-local":
+                if remote is None and remote_revision > 0:
                     if not fetched.get("canUpload"):
                         return self._waiting(client, server_media, snapshot.revision, base_revision, strategy, fetched["waitingFor"], uploads, pending_media, warnings)
                     # No connected device has a newer copy than this computer: continue from this computer's.
@@ -773,27 +925,56 @@ class LogbookSyncService:
                         "The synced logbook continued from an older copy than this computer's, so both were combined. "
                         "Records deleted on another device in the meantime may have come back."
                     )
-            if remote is None or strategy == "use-local":
-                merged = local
-            elif strategy == "use-remote":
-                merged = deepcopy(remote)
+            if remote is not None and remote is not merge_base:
+                valid, message = self.validate(canonical_trip_times(remote))
+                if not valid:
+                    raise SyncError(f"The synced logbook is not valid ({message}). Nothing was changed.", 409)
+            versions = base[2] if base else {}
+            local_refs = referenced_uploads(local)
+            inventory = self.storage.media.sync_inventory(local_refs | referenced_uploads(remote), versions)
+            # Desktop queue uploads start as files, before there is an inbox record.
+            unlisted = {name for category, name in inventory.keys() - local_refs if category == "queue"}
+            if unlisted:
+                for item in self.storage.media.list_queue():
+                    if item["filename"] in unlisted:
+                        local.setdefault("mediaInbox", []).append(queued_reference(item["filename"], item))
+            local = self._version_replacements(local, inventory, versions, uploads)
+            # Merge equivalent clock fields, but diff against the exact verified wire revision.
+            if remote is None:
+                merged = canonical_trip_times(local)
                 valid, message = self.validate(merged)
                 if not valid:
-                    raise SyncMergeError(f"The synced logbook is not valid on this computer ({message}). Nothing was changed.")
+                    raise SyncError(f"The local logbook is not valid ({message}). Nothing was changed.", 409)
             else:
+                here, there = local, remote
+                local_empty, remote_empty = _empty_copy(local, merge_base), _empty_copy(remote, merge_base)
+                if local_empty and not remote_empty:
+                    here = merge_base or remote
+                elif remote_empty and not local_empty:
+                    there = merge_base or local
                 merged, conflicts, merge_notes = merge_documents(
-                    None if forked else merge_base,
-                    local,
-                    remote,
+                    None if forked or merge_base is None else canonical_trip_times(merge_base),
+                    canonical_trip_times(here),
+                    canonical_trip_times(there),
                     self.validate,
                     prefer="local" if base or forked else "remote",
                 )
                 notes.extend(merge_notes)
                 for conflict in conflicts:
                     conflict["remoteDevice"] = remote_device
+            previous = _protect_records(merged, [local, remote, merge_base], merge_base)
+            if remote_revision > 0 and force_upload and not _record_groups(merged)["records"]:
+                raise SyncError(MISSING_COPY, 409)
+            references = referenced_uploads(merged)
+            retiring = {key for key in referenced_uploads(snapshot.document.get("mediaInbox")) - references
+                        if key[0] == "queue" and key in inventory}
+            if retiring or previous is local:
+                previous = snapshot.document
+            if previous is not None:
+                self._save_recovery(previous, retiring)
             revision = remote_revision
             self._activity("uploading-media")
-            added = referenced_uploads(merged) - (referenced_uploads(remote) if remote is not None else set())
+            added = references - (referenced_uploads(remote) if remote is not None else set())
             self._upload_media(client, server_media, sorted(added) if others else [], uploads, warnings)
             self._upload_media(client, server_media, sorted(server_media.wanted()), uploads, warnings)
             upload = None
@@ -802,7 +983,7 @@ class LogbookSyncService:
                 try:
                     if remote is None or force_upload:
                         revision = client.put_logbook(
-                            merged, remote_revision, base_revision=remote_holds, replace=strategy == "use-local"
+                            merged, remote_revision, base_revision=remote_holds
                         )
                         upload = "full"
                     else:
@@ -826,21 +1007,18 @@ class LogbookSyncService:
                         return self._waiting(client, server_media, snapshot.revision, base_revision, strategy, names, uploads, pending_media, warnings)
                     raise
             local_revision = snapshot.revision
-            local_changed = not json_equal(merged, local)
+            local_changed = not json_equal(merged, snapshot.document)
             held = server_media.held()
-            # A new revision, or one whose check was never acknowledged (a failed ack, a rejoin or an
-            # interrupted sync), checks every referenced file so the website learns which ones to request.
             unchecked = state.get("ackedRevision") != revision
             media: list[ArchiveMedia] = []
-            present: set[tuple[str, str]] = set()
             missing: set[tuple[str, str]] = set()
-            if local_changed or pending_media or held or unchecked:
-                present = self._present_media()
-                needed = referenced_uploads(merged) - present
-                if needed:
-                    self._activity("downloading-media")
-                    media, missing = self._download_media(client, server_media, merged, needed, warnings)
-            if local_changed or media:
+            replacements = [item for key, item in uploads.replacements.items() if key in references]
+            needed = references - inventory.keys() - uploads.replacements.keys()
+            if needed:
+                self._activity("downloading-media")
+                media, missing = self._download_media(client, server_media, merged, needed, warnings)
+            staged = media + replacements
+            if local_changed or staged:
                 self._activity("saving")
 
                 def commit() -> str:
@@ -849,16 +1027,26 @@ class LogbookSyncService:
                     return snapshot.revision
 
                 try:
-                    local_revision = self.storage.media.import_shared_media(media, commit) if media else commit()
+                    local_revision = self.storage.media.import_shared_media(staged, commit) if staged else commit()
                 except RevisionConflict:
                     # Edited on this computer during the sync; merge again from
                     # the old base so neither change is lost.
                     continue
                 downloaded += len(media)
                 downloaded_files.extend(f"{item.category}/{item.filename}" for item in media)
-            self._write_base(revision, merged)
-            saved = present | {(item.category, item.filename) for item in media}
-            received = sorted((held - uploads.sent) & saved)
+            if staged:
+                installed = self.storage.media.sync_inventory({(item.category, item.filename) for item in staged}, versions)
+                for item in staged:
+                    key = item.category, item.filename
+                    inventory[key] = installed[key]
+            saved_versions = {f"{category}/{name}": inventory[category, name]
+                              for category, name in references & inventory.keys()}
+            if revision != base_revision or versions != saved_versions or full_copy:
+                self._write_base(revision, merged, saved_versions)
+            # Do not retire an original until both the document and its new base are durable.
+            for _, filename in retiring:
+                self.storage.media.delete_queue_item(filename)
+            received = sorted((held - uploads.sent) & inventory.keys())
             acked = True
             if revision != base_revision or received or missing != pending_media or unchecked:
                 try:
@@ -869,7 +1057,7 @@ class LogbookSyncService:
                 "revision": revision,
                 "localRevision": local_revision,
                 "pushed": revision != remote_revision,
-                "pulled": local_changed,
+                "pulled": not json_equal(merged, local),
                 "changed": local_changed or revision != remote_revision,
                 "uploadedMedia": uploads.count,
                 "downloadedMedia": downloaded,
@@ -879,6 +1067,9 @@ class LogbookSyncService:
                 "waitingFor": [],
                 # Sync again soon: media are still on their way, or a device is waiting for this computer.
                 "pendingTransfers": bool(missing) or uploads.blocked or share,
+                "nextDevices": [item["name"] for item in vault.get("devices", [])
+                                if not item.get("current") and item.get("name")
+                                and (uploads.count or (item.get("syncedRevision") or 0) < revision)],
                 "uploadedFiles": [f"{category}/{filename}" for category, filename in sorted(uploads.sent)],
                 "downloadedFiles": sorted(downloaded_files),
                 "changeSummary": {
@@ -928,11 +1119,29 @@ class LogbookSyncService:
         }
         return result, [], [], warnings
 
-    def _present_media(self) -> set[tuple[str, str]]:
-        return {
-            (str(item.get("category")), str(item.get("filename")))
-            for item in self.storage.media.list_gallery(sorted(UPLOAD_CATEGORIES), None)
-        }
+    def _version_replacements(self, local: dict, inventory: dict, versions: dict, uploads: _Uploads) -> dict:
+        # Keys are immutable on receiving devices. Give an in-place replacement a fresh key,
+        # keeping its display name and record ID, and commit the copy with the document.
+        mapping = {}
+        for category, filename in referenced_uploads(local) & inventory.keys():
+            key = f"{category}/{filename}"
+            checksum = inventory[category, filename]["digest"]
+            if key not in versions or versions[key]["digest"] == checksum:
+                continue
+            target = uuid.uuid5(uuid.NAMESPACE_URL, f"{key}:{checksum}").hex + Path(filename).suffix
+            if (category, target) not in uploads.replacements:
+                source = self.storage.media.shared_archive_item(category, filename)
+                if not source:
+                    raise SyncError(f"{filename} changed during sync. Try again.", 409)
+                metadata = dict(source.metadata or {})
+                metadata.pop("previewFilename", None)
+                uploads.replacements[category, target] = ArchiveMedia(category, target, source.content, metadata)
+            mapping[category, filename] = uploads.replacements[category, target]
+        if not mapping:
+            return local
+        rewritten = rewrite_media_references(local, mapping)
+        assert isinstance(rewritten, dict)
+        return rewritten
 
     def _upload_media(
         self,
@@ -949,7 +1158,7 @@ class LogbookSyncService:
                 return
             self._activity("uploading-media", done=index - 1, total=len(pending))
             uploads.tried.add((category, filename))
-            item = self.storage.media.shared_archive_item(category, filename)
+            item = uploads.replacements.get((category, filename)) or self.storage.media.shared_archive_item(category, filename)
             if item is None:
                 continue
             if uploads.max_media_bytes and len(item.content) > uploads.max_media_bytes:

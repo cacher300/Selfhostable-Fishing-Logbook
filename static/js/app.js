@@ -2,7 +2,7 @@ import { createId } from "./app-defaults.js";
 import { loadState, state, ui } from "./app-state.js";
 import { replaceState } from "./store.js";
 import { els } from "./app-elements.js";
-import { applyThemePreference, renderSettings } from "./settings.js";
+import { applyThemePreference, bindUnitPresets, renderSettings } from "./settings.js";
 import { applyStartupSavedSetup } from "./saved-setups.js";
 import { renderAll, restoreStatsFilters } from "./dashboard.js";
 import { renderExpeditions } from "./expeditions.js";
@@ -13,13 +13,15 @@ import { renderFishMap } from "./maps.js";
 import { renderAdvancedStats } from "./stats.js";
 import { renderPersonalBests } from "./personal-bests.js";
 import { renderExperiments, setupExperiments } from "./experiments.js";
+import { renderHistorical, setupHistorical } from "./historical.js";
+import { renderPeople, setupPeople } from "./people.js";
+import { setupNavigation, updateNavigation } from "./navigation.js";
 import { isTrollingTrip, updateTrollingVisibility } from "./form-utils.js";
 import { renderGallery } from "./gallery.js";
 import { renderChecklists } from "./checklists.js";
 import { initRouter, replaceInitialRoute } from "./router.js";
 import { draftRecordForRow, updateTripRow } from "./draft-binding.js";
 import { renderLogbookFieldInputs } from "./logbook-field-inputs.js";
-import { translate } from "./language.js";
 
 export function updateMethodVisibility({ applyStartupSpread = false } = {}) {
   updateTrollingVisibility();
@@ -39,6 +41,8 @@ export function updateMethodVisibility({ applyStartupSpread = false } = {}) {
 }
 
 export function setView(view) {
+  const showingHistorical = view === "historical";
+  const showingPeople = view === "people";
   const showingExpeditions = view === "expeditions";
   const showingBests = view === "bests";
   const showingStats = view === "stats";
@@ -50,38 +54,12 @@ export function setView(view) {
   const showingChecklists = view === "checklists";
   const showingWiki = view === "wiki";
   const showingSettings = view === "settings";
-  const viewButtons = {
-    trips: els.tripsViewButton,
-    expeditions: els.expeditionsViewButton,
-    bests: els.bestsViewButton,
-    stats: els.statsViewButton,
-    experiments: document.querySelector("#experimentsViewButton"),
-    map: els.mapViewButton,
-    gear: els.gearViewButton,
-    gallery: els.galleryViewButton,
-    checklists: els.checklistsViewButton,
-    settings: els.settingsViewButton,
-  };
-  const viewTitles = {
-    trips: "Trips",
-    expeditions: "Expeditions",
-    bests: "Personal Bests",
-    stats: "Stats",
-    experiments: "Experiments",
-    leaderboard: "Leaderboard",
-    map: "Map",
-    gear: "Gear",
-    gallery: "Gallery",
-    checklists: "Checklists",
-    wiki: "Wiki",
-    settings: "Settings",
-  };
-  const activeNavigationView = showingWiki ? "settings" : view;
   document.body.dataset.activeView = view;
   if (showingSettings) window.scrollTo(0, 0);
-  const panelsToHide = showingExpeditions || showingBests || showingStats || showingExperiments || showingLeaderboard || showingMap || showingGear || showingGallery || showingChecklists || showingWiki || showingSettings;
-  els.tripControls?.classList.toggle("hidden", panelsToHide);
-  els.tripListPanel?.classList.toggle("hidden", panelsToHide);
+  els.tripControls?.classList.toggle("hidden", view !== "trips");
+  els.tripListPanel?.classList.toggle("hidden", view !== "trips");
+  document.querySelector("#historicalPanel")?.classList.toggle("hidden", !showingHistorical);
+  document.querySelector("#peoplePanel")?.classList.toggle("hidden", !showingPeople);
   els.expeditionsPanel?.classList.toggle("hidden", !showingExpeditions);
   els.personalBestsPanel?.classList.toggle("hidden", !showingBests);
   els.statsPanel?.classList.toggle("hidden", !showingStats);
@@ -93,24 +71,11 @@ export function setView(view) {
   els.checklistsPanel?.classList.toggle("hidden", !showingChecklists);
   els.wikiPanel?.classList.toggle("hidden", !showingWiki);
   els.settingsPanel?.classList.toggle("hidden", !showingSettings);
-  Object.entries(viewButtons).forEach(([buttonView, button]) => {
-    const active = buttonView === activeNavigationView;
-    button?.classList.toggle("is-active", active);
-    button?.setAttribute("aria-current", active ? "page" : "false");
-  });
-  document.querySelector(".topbar h2").textContent = translate(viewTitles[view] || "Trips");
+  document.querySelector(".topbar h2").textContent = updateNavigation(view);
   els.newTripButton?.classList.toggle("hidden", showingExpeditions || showingChecklists || showingExperiments);
   els.newExpeditionButton?.classList.toggle("hidden", !showingExpeditions);
-  if (window.matchMedia("(max-width: 640px)").matches) {
-    const activeButton = viewButtons[activeNavigationView];
-    const navigation = activeButton?.closest(".view-nav");
-    if (activeButton && navigation) {
-      navigation.scrollTo({
-        left: Math.max(0, activeButton.offsetLeft - ((navigation.clientWidth - activeButton.offsetWidth) / 2)),
-        behavior: "smooth"
-      });
-    }
-  }
+  if (showingHistorical) renderHistorical();
+  if (showingPeople) renderPeople();
   if (showingBests) renderPersonalBests();
   if (showingExpeditions) renderExpeditions();
   // The leaderboard panel is rendered as part of the advanced stats pass.
@@ -140,6 +105,10 @@ export async function init() {
   applyThemePreference();
   renderAll();
   initRouter(setView);
+  setupNavigation();
+  bindUnitPresets();
+  setupHistorical();
+  setupPeople(renderAll);
   setView(replaceInitialRoute());
 }
 

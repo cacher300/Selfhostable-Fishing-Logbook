@@ -7,7 +7,7 @@ import { setupLineMinutes } from "./stats-performance.js";
 import { openFlasherInfoDialog, openLureInfoDialog } from "./gear-dialogs.js";
 import { openInventoryItemInfo } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
-import { leaderStrengthRows } from "./stats-workbench-model.js";
+import { leaderboardTackle, leaderStrengthRows, setupLureIds } from "./stats-workbench-model.js";
 import { language, locale, translate } from "./language.js";
 
 const leaderboardSorts = new Map();
@@ -82,6 +82,7 @@ export function fishingGearLeaderboardRows(trips = [], collections = {}, { recor
     { collection: "rodReelCombos", type: "combo", field: "comboId", label: "Rod + reel combo" }
   ];
   const rowsById = new Map();
+  const tackle = leaderboardTackle(collections.rodReelCombos || []);
 
   gearTypes.forEach(({ collection, type, field, label }) => {
     (collections[collection] || []).forEach((item) => {
@@ -106,9 +107,11 @@ export function fishingGearLeaderboardRows(trips = [], collections = {}, { recor
     const tripId = String(trip.id || `trip-${tripIndex}`);
     (trip.gearUsed || []).forEach((line) => {
       if (!lineFilter(line, trip)) return;
+      const ids = tackle(line);
       gearTypes.forEach(({ type, field }) => {
-        const row = rowsById.get(`${type}:${String(line[field] || "")}`);
-        if (row) {
+        for (const id of type === "lure" ? setupLureIds(line) : [ids[field] ?? line[field]]) {
+          const row = rowsById.get(`${type}:${id}`);
+          if (!row) continue;
           row.tripIds.add(tripId);
           row.minutes += Math.max(0, setupLineMinutes(line));
         }
@@ -117,14 +120,17 @@ export function fishingGearLeaderboardRows(trips = [], collections = {}, { recor
 
     const countRecords = (records, field) => {
       records.forEach((record) => {
+        const count = fishCount(record);
+        if (!count) return;
         const resolved = typeof resolveTripLineRecord === "function"
           ? resolveTripLineRecord({ ...record, trip })
           : record;
         if (!recordFilter(record, trip, resolved.setupLine)) return;
+        const ids = tackle(record, resolved.setupLine);
         gearTypes.forEach(({ type, field: gearField }) => {
-          const row = rowsById.get(`${type}:${String(resolved[gearField] || "")}`);
+          const row = rowsById.get(`${type}:${ids[gearField] ?? resolved[gearField]}`);
           if (!row) return;
-          row[field] += field === "landed" && typeof fishCount === "function" ? fishCount(record) : 1;
+          row[field] += count;
           row.tripIds.add(tripId);
         });
       });
@@ -137,6 +143,22 @@ export function fishingGearLeaderboardRows(trips = [], collections = {}, { recor
     [...rowsById.values()],
     { shareGroup: (row) => row.gearType }
   );
+}
+
+export function speciesLeaderboardRows(trips = [], { recordFilter = () => true } = {}) {
+  const rows = new Map();
+  trips.forEach((trip, index) => {
+    for (const record of trip.catches || []) {
+      const name = String(record.species || "").trim();
+      const count = fishCount(record);
+      if (!name || !count || !recordFilter(record, trip)) continue;
+      const row = rows.get(name) || { name, landed: 0, lost: 0, tripIds: new Set() };
+      row.landed += count;
+      row.tripIds.add(trip.id || `trip-${index}`);
+      rows.set(name, row);
+    }
+  });
+  return finalizeLeaderboardRows([...rows.values()]);
 }
 
 export function anglerLeaderboardRows(trips = [], people = [], { recordFilter = () => true } = {}) {
@@ -164,6 +186,8 @@ export function anglerLeaderboardRows(trips = [], people = [], { recordFilter = 
 
     const countRecords = (records, field) => {
       records.forEach((record) => {
+        const count = fishCount(record);
+        if (!count) return;
         const resolved = resolveTripLineRecord({ ...record, trip });
         if (!recordFilter(record, trip, resolved.setupLine)) return;
         const personId = String(record.personId || resolved.setupLine?.personId || "");
@@ -173,7 +197,7 @@ export function anglerLeaderboardRows(trips = [], people = [], { recordFilter = 
           || tripPeople.get(personId);
         const row = ensurePerson(person);
         if (!row) return;
-        row[field] += field === "landed" && typeof fishCount === "function" ? fishCount(record) : 1;
+        row[field] += count;
         row.tripIds.add(tripId);
       });
     };
@@ -278,10 +302,10 @@ export function leaderboardRowMarkup(row, rank, kind) {
         </div>
       </div>
       <div class="leaderboard-performance">
-        <div class="leaderboard-metrics${row.gearType ? "" : " leaderboard-metrics--angler"}">
+        <div class="leaderboard-metrics${row.gearType ? "" : ` leaderboard-metrics--${kind}`}">
           <div><strong>${row.landed}</strong></div>
-          <div><strong>${row.lost}</strong></div>
-          <div><strong>${leaderboardPercent(row.landingRate)}</strong></div>
+          ${kind === "species" ? "" : html`<div><strong>${row.lost}</strong></div>
+          <div><strong>${leaderboardPercent(row.landingRate)}</strong></div>`}
           ${row.gearType ? html`<div><strong>${row.fishPerHour === null ? "—" : leaderboardDecimal(row.fishPerHour)}</strong></div>` : ""}
           <div><strong>${leaderboardPercent(row.catchShare)}</strong></div>
           <div><strong>${leaderboardDecimal(row.catchesPerTrip)}</strong></div>
@@ -306,21 +330,18 @@ function leaderboardSortButton(listId, key, label, sort) {
   `;
 }
 
-function leaderboardColumnsMarkup(listId, itemLabel, gear, sort) {
+function leaderboardColumnsMarkup(listId, itemLabel, kind, sort) {
   const translatedItemLabel = translate(itemLabel);
-  const metrics = [
-    ["landed", "Landed"],
-    ["lost", "Lost"],
-    ["landingRate", "Landing rate"]
-  ];
-  if (gear) metrics.push(["fishPerHour", "Fish / hr"]);
+  const metrics = [["landed", "Landed"]];
+  if (kind !== "species") metrics.push(["lost", "Lost"], ["landingRate", "Landing rate"]);
+  if (kind === "gear") metrics.push(["fishPerHour", "Fish / hr"]);
   metrics.push(["catchShare", "Catch share"], ["catchesPerTrip", "Catches / trip"]);
 
   return html`
     <div class="leaderboard-columns" role="group" aria-label="${language() === "fr" ? `Colonnes triables du classement : ${translatedItemLabel}` : `Sortable ${itemLabel} leaderboard columns`}">
       ${leaderboardSortButton(listId, "rank", "Rank", sort)}
       ${leaderboardSortButton(listId, "name", itemLabel, sort)}
-      <div class="leaderboard-column-metrics${gear ? "" : " leaderboard-column-metrics--angler"}" role="group" aria-label="${translate("Sort by statistics")}">
+      <div class="leaderboard-column-metrics${kind === "gear" ? "" : ` leaderboard-column-metrics--${kind}`}" role="group" aria-label="${translate("Sort by statistics")}">
         ${joinHtml(metrics.map(([key, label]) => leaderboardSortButton(listId, key, label, sort)))}
       </div>
     </div>
@@ -390,7 +411,7 @@ function renderLeaderboardList(container, rows, kind, itemLabel, emptyMessage, e
   }
   const sort = leaderboardSorts.get(container.id) || defaultLeaderboardSort;
   setHtml(container, html`
-    ${leaderboardColumnsMarkup(container.id, itemLabel, kind === "gear", sort)}
+    ${leaderboardColumnsMarkup(container.id, itemLabel, kind, sort)}
     ${joinHtml(rows.map((row, index) => leaderboardRowMarkup(row, index + 1, kind)))}
   `);
   sortLeaderboardList(container, sort);
@@ -448,7 +469,7 @@ export function gearPerformanceStats(type, id, trips = state.trips) {
     });
     (trip.lostFish || []).forEach((record) => {
       if (recordValue(record, trip) !== String(id)) return;
-      lost += 1;
+      lost += fishCount(record);
       usedTrips.add(tripId);
       if (trip.date && (!lastUsed || trip.date > lastUsed)) lastUsed = trip.date;
     });
@@ -466,6 +487,7 @@ export function gearPerformanceStats(type, id, trips = state.trips) {
 }
 
 export function renderStatsLeaderboard(trips = state.trips, recordFilter = () => true, scope = {}) {
+  const speciesContainer = document.querySelector("#statsSpeciesLeaderboard");
   const rodContainer = document.querySelector("#statsRodLeaderboard");
   const reelContainer = document.querySelector("#statsReelLeaderboard");
   const comboContainer = document.querySelector("#statsComboLeaderboard");
@@ -487,6 +509,9 @@ export function renderStatsLeaderboard(trips = state.trips, recordFilter = () =>
   const flasherRows = visibleGearRows.filter((row) => row.gearType === "flasher");
   const anglerRows = anglerLeaderboardRows(trips, state.people, { recordFilter })
     .filter((row) => selectedPerson === "All people" || row.name === selectedPerson);
+  if (speciesContainer) {
+    renderLeaderboardList(speciesContainer, speciesLeaderboardRows(trips, { recordFilter }), "species", "Species", "No fish landed in this selection", "Try another report or widen your filters.");
+  }
   renderLeaderboardList(rodContainer, rodRows, "gear", "Rod", "No rods in this scope", "Add rods to your setup lines to rank them here.");
   renderLeaderboardList(reelContainer, reelRows, "gear", "Reel", "No reels in this scope", "Add reels to your setup lines to rank them here.");
   renderLeaderboardList(comboContainer, comboRows, "gear", "Rod + reel combo", "No combos in this scope", "Add rod and reel combos to rank them here.");
@@ -494,7 +519,7 @@ export function renderStatsLeaderboard(trips = state.trips, recordFilter = () =>
   renderLeaderboardList(flasherContainer, flasherRows, "gear", "Flasher", "No flashers in this scope", "Add flashers to your setup lines to rank them here.");
   renderLeaderboardList(anglerContainer, anglerRows, "angler", "Angler", "No attributed anglers in this scope", "Choose an angler on catches and missed fish.");
   if (leaderContainer) {
-    const rows = leaderStrengthRows(state, scope).map(({ name, values }) => ({
+    const rows = leaderStrengthRows({ ...state, trips }, scope).map(({ name, values }) => ({
       name, gearType: "leaderStrength", landed: values.fish, lost: values.lost, trips: values.trips,
       landingRate: values.landingPercentage ?? 0, fishPerHour: values.fishPerHour,
       catchShare: values.catchShare ?? 0, catchesPerTrip: values.fishPerTrip ?? 0

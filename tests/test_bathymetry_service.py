@@ -10,6 +10,11 @@ from backend import bathymetry_service
 
 
 class BathymetryServiceTests(unittest.TestCase):
+    def test_lake_calibration_blends_shallow_and_offshore_offsets(self):
+        offsets = {"Erie": {"shallowOffsetFeet": -2, "offshoreOffsetFeet": 6}}
+        for depth, expected in [(20, -2), (30, -2), (55, 2), (80, 6), (100, 6)]:
+            self.assertEqual(bathymetry_service.lake_depth_offset_feet("Erie", -depth, None, offsets), expected)
+
     def setUp(self) -> None:
         # These tests exercise the remote contour/model fallback, independent
         # of which local NOAA contour assets are installed on the machine.

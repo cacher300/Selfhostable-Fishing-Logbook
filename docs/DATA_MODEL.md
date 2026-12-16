@@ -93,7 +93,7 @@ Optional `methods`, `gearTypes` and fish `outcome` (`catch` or `missed`) narrow 
 
 Lists edits the existing top-level arrays and three optional arrays in `settings.gearOptions`: `beadMaterials`, `beadFinishes` and `reelArbors`. Missing gear option arrays use starter choices; empty arrays stay empty. Restore appends missing defaults, comparing both labels and stable IDs. Method and equipment type renames update matching field rules, not historical records. `settings.methodTemperatureProfiles` stores per-method temperature profile overrides using trimmed lowercase keys. Customized methods and lure lists use Mobile’s `floatMethodSeeded` and `beadLureTypeSeeded` markers to distinguish intentional removals from older books.
 
-Settings → Logbook Fields contains custom fields, predefined lists, and rigging. Editors keep built-in fields available wherever they apply, including for logbooks with legacy `settings.hiddenLogbookFields` preferences. Hiding a custom field preserves its saved values. Rigging options live in `riggings`, with display labels, visibility and per-rig detail definitions in `settings.riggingOptions`. Mobile can configure detail types (`text`, `number`, or `choice`) and choice lists; desktop preserves these settings but currently uses text inputs. Custom rig detail values are stored on the setup or fish record using the same stable `customRiggingField_` keys as Mobile.
+Settings → Logbook Fields contains custom fields, predefined lists, and rigging. Hiding or deleting a custom field definition preserves its saved answers. Both clients configure and render rigging details as `text`, `number`, or `choice`. Definitions live in `settings.riggingOptions`; setup and fish records store answers under stable `customRiggingField_` keys.
 
 Typed fishing measurements such as `waterTemp`, `weight`, and `fowCaught` are strings. When a unit preference changes, the client converts persisted numeric fishing values in the same save transaction, then updates the preference. This keeps existing trips, catches, lost fish, analytics, and edit forms physically consistent in the newly selected display unit. Free-form nonnumeric text is left unchanged.
 
@@ -124,7 +124,7 @@ their saved waterbody by ID, then by name for older records. River trips show
 
 Coordinates must be within latitude/longitude bounds and cannot be `(0,0)`. A person is `{ id, name, photo? }`; `photo` is an optional image media reference in the `people` upload category. Trips reference the top-level people library by ID.
 
-The optional greatLakesOverride field is a manual yes/no correction. When unset, the app checks whether the waterbody map pin falls inside one of the five Great Lakes using bundled simplified outlines. Both waterbody editors fill the checkbox from the pin and let the user correct it. Launch pins do not determine Great Lakes membership; small islands and shoreline-edge positions may need the checkbox correction.
+The optional `greatLakesOverride` field takes precedence over automatic detection for trolling and jigging. When unset, either the waterbody or selected area pin can qualify. Per-lake depth corrections use the shallow offset through 30 ft and the offshore offset from 80 ft, interpolating between them. Corrections affect future lookups only.
 
 When coordinate detection identifies a Great Lake waterbody, both clients
 default its editable `waterbodyType` to `lake`. Typing a whole-word `lake`,
@@ -141,9 +141,7 @@ Saving spot changes recalculates automatic matches for landed catches and lost f
 
 ## Drift
 
-A drift is `{ id, name, waterbody?, polygon }`. `polygon` contains at least three latitude/longitude vertices and must enclose a nonzero, non-self-intersecting area. The area editor shows saved trip, catch, and missed-fish locations, and prevents saving a polygon that crosses itself or overlaps another drift. IDs and case-insensitive names are unique. The 14 starter areas are approximate interpretations of the [Lower Niagara drift maps](https://greatlakestrolling.com/blog/lower-niagara-river-drift-names), and can be edited or deleted. Red Can, Green Can, and Devil’s Hole are outside the mapped drift set.
-
-New logbooks use shoreline-following starter outlines. Updating the app does not replace existing or hand-edited polygons. To adopt an outline in an existing logbook, open the drift under Settings → Waterbodies, choose **Preview updated Niagara outline**, and select **Save area**. Cancel leaves the saved drift untouched.
+A drift is `{ id, name, waterbody?, polygon }`. `polygon` contains at least three latitude/longitude vertices and must enclose a nonzero, non-self-intersecting area. The area editor shows saved trip, catch, and missed-fish locations, and prevents saving a polygon that crosses itself or overlaps another drift. IDs and case-insensitive names are unique. New logbooks start with empty `locations` and `drifts` arrays. Changing the defaults does not replace saved polygons.
 
 On Drifting trips, landed catches and lost fish use `driftId` and `driftAssignmentMode` (`automatic` or `manual`). Automatic assignment checks manual catch coordinates first, then recorded coordinates, and selects the smallest containing polygon; an ID tie-breaker keeps imported or older overlapping areas deterministic. Manual assignment can select any existing drift or explicitly clear the assignment. These fields remain optional on records from other methods.
 
@@ -202,6 +200,8 @@ Setup lines, landed catches, and lost fish share the optional string fields `rig
 
 Catch depth uses named fields. A generic `depth` field is not part of v2 because it cannot distinguish `waterDepth` from `depthDown`.
 
+Each newly logged fish has its own record. Legacy `quantity` values count toward fish totals and rates, not the number of attachments or editable records. A missing or empty quantity means one fish. Single-trip shares include the source units; a merge converts the incoming trip and reel measurements only. A full logbook restore replaces the document and media, including the previous queue, using the units recorded in the archive.
+
 Landed catches additionally use `species`, `released`, `length`, and `weight`; both landed catches and lost fish can use `manualCoordinates`, `coordinates`, `lockedLocationCoordinates`, `spotId`, `spotAssignmentMode`, `driftId`, `driftAssignmentMode`, `photoLocationId`, `heroPhotoId`, `photos[]`, and optional `weatherData`. Lost fish use `possibleSpecies` and force `released: false` while retaining the shared location and media fields.
 
 Landed catches can store `gender` as `male`, `female`, or `unknown`. Both clients display missing values as Unknown. Basic Stats compares the landed quantities and percentages for Male and Female under the current filters, excluding Unknown from the comparison totals. Advanced Stats offers Gender as a comparison and a split, using the same known-gender catches.
@@ -231,6 +231,10 @@ Embedded media references use `id`, `category`, and `filename`, with optional `n
 
 Upload categories are `catch-photos`, `trip-photos`, `lures`, `flashers`, `reels`, `rods`, `people`, and `queue`.
 
+Full backups build `mediaInbox` from queued originals included in the ZIP, retaining matching Mobile IDs and annotations. Sidecars and previews are not queue items. During cloud restore, overwritten originals and previews are backed up until the new document is installed.
+
+Sync compares the base and both edited copies in the merged measurement units. Changing a unit conflict also converts the stored measurements. Numeric input supports a leading sign and decimal comma; a legacy fish `quantity` such as `1,000` uses thousands grouping.
+
 ## Weather Data
 
 Trip `weatherData` may contain:
@@ -251,6 +255,8 @@ Catch `weatherData` contains source/fetch/timezone/units and one nearest normali
 Backend validation recursively checks JSON value types, requires schema version 2 and the complete collection set, and validates record IDs, expedition dates, settings, units, locations, coordinates, people, and trip child collections. Errors include the failing JSON path. Normal reads and writes return or store the validated document unchanged. Canonical defaults are used only when storage is empty.
 
 ## Shared Trip ZIP
+
+Shared copies stop recording and cannot become a second live trip. Setup references include the owner, cheater lure, and both components of a rod/reel combo. Matching a spot requires the same boundary type and polygon as well as the same name, lake, centre and radius.
 
 A Shared Trip ZIP is a portable, single-trip snapshot rather than a database backup. Its manifest format is `fishing-logbook-shared-trip` version 2 and its `logbook.json` contains exactly one trip with only the people, location/launch, spots, used gear, and media references required to display it. Import creates a new local trip ID, maps people through the recipient's reviewed choices, and never imports another user's settings, expedition history, or unrelated records.
 

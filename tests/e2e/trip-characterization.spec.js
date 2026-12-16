@@ -264,7 +264,9 @@ test.describe("trip editor characterization", () => {
     await expect(page.locator("#tripDialog")).toBeHidden();
     await expect(page.locator('.table-row[data-view-trip="trip-delete"]')).toHaveCount(0);
 
-    expect((await readLogbook(page)).trips.find((trip) => trip.id === "trip-delete")).toBeUndefined();
+    const saved = await readLogbook(page);
+    expect(saved.trips.find((trip) => trip.id === "trip-delete")).toBeUndefined();
+    expect(saved.deletedTripIds).toEqual(["trip-delete"]);
   });
 
   test("uses a seeded location and launch from the trip editor", async ({ page }) => {

@@ -1,7 +1,8 @@
 import { html, safeUrl } from "./html.js";
 import { protectedFetch } from "./app-config.js";
 import { createId } from "./app-defaults.js";
-import { state } from "./app-state.js";
+import { logbookRevision, state } from "./app-state.js";
+import { exclusive, replaceState } from "./store.js";
 
 
 export function displayMedia(item) {
@@ -139,6 +140,20 @@ export function markMediaEditSessionSaved(scope) {
   if (session) session.saved = true;
 }
 
+export function removeQueuedOriginal(filename) {
+  return exclusive(async () => {
+    const headers = logbookRevision ? { "If-Match": logbookRevision } : {};
+    const response = await protectedFetch(`/api/photo-queue/${encodeURIComponent(filename)}`, { method: "DELETE", headers });
+    if (!response.ok) throw new Error(`Could not delete queued photo (${response.status})`);
+    // A Mobile inbox reference makes this a document change as well as a file deletion.
+    const revision = response.headers.get("ETag");
+    if (revision && logbookRevision) {
+      const mediaInbox = (state.mediaInbox || []).filter(item => mediaReferenceKey(item) !== `queue/${filename}`);
+      replaceState({ ...state, mediaInbox }, { revision });
+    }
+  });
+}
+
 export async function finishMediaEditSession(scope) {
   const session = mediaEditSession(scope);
   if (!session) return;
@@ -152,8 +167,7 @@ export async function finishMediaEditSession(scope) {
     .map(([, filename]) => filename));
   for (const filename of claimedSources) {
     try {
-      const response = await protectedFetch(`/api/photo-queue/${encodeURIComponent(filename)}`, { method: "DELETE" });
-      if (!response.ok) console.warn(`Could not remove claimed queue media ${filename} (${response.status}).`);
+      await removeQueuedOriginal(filename);
     } catch (error) {
       console.warn(`Could not remove claimed queue media ${filename}.`, error);
     }

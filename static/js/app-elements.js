@@ -21,6 +21,7 @@ export const els = {
   expeditionSearchInput: document.querySelector("#expeditionSearchInput"),
   expeditionSortSelect: document.querySelector("#expeditionSortSelect"),
   personalBestsPanel: document.querySelector("#personalBestsPanel"),
+  bestsPersonFilter: document.querySelector("#bestsPersonFilter"),
   bestsYearFilter: document.querySelector("#bestsYearFilter"),
   bestsMonthFilter: document.querySelector("#bestsMonthFilter"),
   bestsRankFilter: document.querySelector("#bestsRankFilter"),

@@ -23,6 +23,10 @@ assert.equal(isGreatLakesFishingTrip({ location: "Lake Michigan", method: "jiggi
 assert.equal(isGreatLakesFishingTrip({ locationId: "override", method: "jigging" }, locations), true);
 assert.equal(isGreatLakesFishingTrip({ locationId: "excluded", method: "jigging" }, locations), false);
 assert.equal(isGreatLakesFishingTrip({ locationId: "erie", method: "casting" }, locations), false);
+const launchOnly = { id: "port", launches: [{ id: "dock", name: "Dock", coordinates: locations[0].coordinates }] };
+const fromDock = { locationId: "port", launchId: "dock", method: "Jigging" };
+assert.equal(isGreatLakesFishingTrip(fromDock, [launchOnly]), true);
+assert.equal(isGreatLakesFishingTrip(fromDock, [{ ...launchOnly, greatLakesOverride: false }]), false);
 assert.equal(isGreatLakesFishingTrip({ locationId: "claire", method: "trolling" }, locations), false);
 assert.equal(isGreatLakesFishingTrip({ location: "Lake St. Clair", method: "trolling" }), false);
 

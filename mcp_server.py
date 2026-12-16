@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from backend import logbook_repository
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.config import APP_NAME, AppConfig, windows_data_dir
-from backend.logbook_store import COLLECTION_KEYS, validate_logbook
+from backend.logbook_store import COLLECTION_KEYS, canonical_trip_times, validate_logbook
 
 
 Record = dict[str, Any]
@@ -60,7 +60,7 @@ def _read_logbook(database_file: Path) -> Record:
     valid, _ = validate_logbook(document)
     if not valid:
         raise ToolError("The database is not a valid version 2 Desktop logbook. Check it in Fishing Logbook.")
-    return document
+    return canonical_trip_times(document)
 
 
 def _text(value: object) -> str:

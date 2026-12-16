@@ -41,6 +41,8 @@ export interface StatsModel<T extends SourceTrip = SourceTrip> extends StatsOver
 }
 export const filterLabels: Record<FilterKey, string>;
 export function catchQuantity(record:{quantity?:unknown}):number;
+export function leaderboardTackle(combos: {id:string; rodId?:string; reelId?:string}[]): (record:object, line?:object) => {comboId:string; rodId:string; reelId:string};
+export function setupLureIds(line: {lureId?:string; cheaterLureId?:string; secondBeadLureId?:string; thirdBeadLureId?:string}): string[];
 export function reportForMethod(method?: string): string;
 export function buildStats<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, options?: ReportOptions, today?: Date): StatsModel<T>;
 export function buildBasicStats<T extends SourceTrip>(book: {trips: T[]}, scope?: StatsScope, today?: Date): BasicStatsModel<T>;

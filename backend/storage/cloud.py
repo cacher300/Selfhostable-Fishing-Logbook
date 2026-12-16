@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import mimetypes
 import uuid
+from contextlib import ExitStack
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Callable, Iterable
 from zipfile import ZipFile
 
@@ -20,7 +22,7 @@ from werkzeug.utils import secure_filename
 
 from .. import cloud_storage
 from ..backend_config import PREVIEW_DIRNAME, UPLOAD_CATEGORIES
-from ..logbook_store import validate_logbook
+from ..logbook_store import canonical_trip_times, validate_logbook
 from ..media_service import MediaNotFound, upload_media_type, upload_payload
 from ..shared_trip_archive import ArchiveMedia
 from .base import LogbookSnapshot, archive_media_entries
@@ -39,7 +41,7 @@ class CloudLogbookStore:
         is_valid, error = validate_logbook(payload)
         if not is_valid:
             raise cloud_storage.CloudStorageError(f"Cloud logbook is invalid: {error}", 500)
-        return LogbookSnapshot(payload, revision)
+        return LogbookSnapshot(canonical_trip_times(payload), revision)
 
     def write(self, document: dict, expected_revision: str | None) -> str:
         is_valid, error = validate_logbook(document)
@@ -49,10 +51,10 @@ class CloudLogbookStore:
 
     def write_validated(self, document: dict, expected_revision: str | None) -> str:
         """Persist a document validated by its caller."""
-        return cloud_storage.put_logbook(document, expected_revision or "")
+        return cloud_storage.put_logbook(canonical_trip_times(document), expected_revision or "")
 
     def install(self, document: dict) -> str:
-        return cloud_storage.put_logbook(document)
+        return cloud_storage.put_logbook(canonical_trip_times(document))
 
 
 def _inventory_metadata(item: dict) -> dict:
@@ -92,6 +94,12 @@ class CloudMediaStore:
         items = [cloud_storage.payload_from_inventory(item) for item in cloud_storage.list_media("queue")]
         items.sort(key=lambda item: item["modified"], reverse=True)
         return items
+
+    def sync_inventory(self, references: set[tuple[str, str]], previous: dict) -> dict[tuple[str, str], dict]:
+        return {
+            (item["category"], item["filename"]): {"digest": item.get("etag") or f"{item.get('uploaded_at')}:{item.get('byte_size')}"}
+            for item in cloud_storage.list_media()
+        }
 
     def list_gallery(self, categories: Iterable[str], single_category: str | None) -> list[dict]:
         inventory = cloud_storage.list_media(single_category)
@@ -207,10 +215,56 @@ class CloudMediaStore:
                         raise
 
     def import_archive(self, bundle: ZipFile, names: list[str], install_logbook: Callable[[], None]) -> None:
-        for name in archive_media_entries(names):
+        previous = cloud_storage.list_media()
+        entries = set(archive_media_entries(names))
+        originals = {(item["category"], item["filename"]): item for item in previous}
+        previews = {(item["category"], _inventory_metadata(item).get("previewFilename")) for item in previous}
+        with TemporaryDirectory() as directory, ExitStack() as rollback:
+            def protect(category: str, filename: str, *, preview: bool = False) -> None:
+                key = category, filename
+                if key in (previews if preview else originals):
+                    try:
+                        data, headers = cloud_storage.get_object(category, filename, preview=preview)
+                    except cloud_storage.CloudStorageError as error:
+                        if error.status != 404:
+                            raise
+                    else:
+                        # Spill originals to disk so a large restore does not hold every video in RAM.
+                        backup = Path(directory) / uuid.uuid4().hex
+                        backup.write_bytes(data)
+                        if preview:
+                            rollback.callback(lambda: cloud_storage.put_preview(category, filename, backup.read_bytes()))
+                        else:
+                            item = originals[key]
+                            metadata = _inventory_metadata(item)
+                            content_type = item.get("content_type") or metadata.get("mimeType") or headers.get("content-type", "")
+                            original_name = item.get("original_name") or metadata.get("name") or filename
+                            rollback.callback(lambda: cloud_storage.put_media(
+                                category, filename, backup.read_bytes(), content_type, original_name, metadata))
+                        return
+                rollback.callback(cloud_storage.delete_object, category, filename, preview=preview, missing_ok=True)
+
+            self._upload_archive(bundle, entries, protect)
+            install_logbook()
+            rollback.pop_all()
+        # Do not retire the previous inventory until the new document is installed.
+        for item in previous:
+            category, filename = item.get("category"), item.get("filename")
+            if category not in UPLOAD_CATEGORIES or not filename:
+                continue
+            preview = _inventory_metadata(item).get("previewFilename")
+            if preview and f"media/{category}/{PREVIEW_DIRNAME}/{preview}" not in entries:
+                cloud_storage.delete_object(category, preview, preview=True, missing_ok=True)
+            if f"media/{category}/{filename}" not in entries:
+                cloud_storage.delete_object(category, filename, missing_ok=True)
+
+    @staticmethod
+    def _upload_archive(bundle: ZipFile, entries: set[str], protect: Callable[..., None]) -> None:
+        for name in sorted(entries):
             _, category, *relative = Path(name).parts
             if relative[0] == PREVIEW_DIRNAME:
                 if len(relative) == 2:
+                    protect(category, relative[1], preview=True)
                     cloud_storage.put_preview(category, relative[1], bundle.read(name))
                 continue
             filename = relative[0]
@@ -218,7 +272,7 @@ class CloudMediaStore:
                 continue
             metadata_name = f"media/{category}/{filename}.json"
             try:
-                metadata = json.loads(bundle.read(metadata_name)) if metadata_name in names else {}
+                metadata = json.loads(bundle.read(metadata_name)) if metadata_name in entries else {}
             except json.JSONDecodeError:
                 metadata = {}
             content_type = metadata.get("mimeType") or mimetypes.guess_type(filename)[0] or ""
@@ -227,6 +281,7 @@ class CloudMediaStore:
                 continue
             if not content_type:
                 content_type = f"{media_type}/jpeg" if media_type == "image" else "video/mp4"
+            protect(category, filename)
             cloud_storage.put_media(
                 category,
                 filename,
@@ -235,7 +290,6 @@ class CloudMediaStore:
                 metadata.get("name") or filename,
                 metadata,
             )
-        install_logbook()
 
     def shared_archive_item(self, category: str, filename: str) -> ArchiveMedia | None:
         item = cloud_storage.inventory_item(category, filename)

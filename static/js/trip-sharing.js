@@ -12,8 +12,12 @@ import { displaySentenceText, displayTitleText } from "./trip-summary.js";
 import { formatTimelineDisplayTime } from "./trip-timeline.js";
 import { trimNumber } from "./form-utils.js";
 import { catchQuantity } from "./stats-workbench-model.js";
+import { tripEventMinute } from "./stats-dimensions.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { translate } from "./language.js";
+import { loadShareBathymetry, shareTrackMap } from "./share-track-map.js";
+import { printLayouts, printPalette } from "./share-print-art.js";
+import { printMark, sharePrint } from "./share-prints.js";
 
 export let activeShareTrip = null;
 export let activeShareMode = "image";
@@ -22,24 +26,43 @@ export let shareBestLurePhotoFlipped = false;
 
 export const SHARE_REPORT_WIDTH = 1200;
 const compactHidden = ["shareShowTimeline", "shareShowConditions", "shareShowBestLure", "shareShowBestFlasher"];
+const printHidden = {
+  daybreak: [...compactHidden, "shareStatMissed", "shareStatRate", "shareStatFow", "shareShowHighlights"],
+  ticket: ["shareShowConditions", "shareShowBestLure", "shareShowBestFlasher", "shareShowNotes", "shareStatRate", "shareStatFow", "shareStatSpecies", "shareShowHighlights"],
+  sonar: [...compactHidden, "shareStatSpecies", "shareShowNotes"]
+};
 const layouts = {
   journal: { name: "Field journal", description: "The complete record, from conditions to catch timeline.", hidden: [] },
   postcard: { name: "Postcard", description: "A photo-led keepsake with a short note and catch totals.", hidden: [...compactHidden, "shareShowHighlights", "shareStatRate", "shareStatHours", "shareStatFow"] },
   scorecard: { name: "Scorecard", description: "Big numbers and highlights from the day on the water.", hidden: [...compactHidden, "shareShowNotes"] },
+  brief: { name: "Trip brief", description: "A clean recap of the day's numbers and conditions.", hidden: ["shareShowTimeline", "shareShowBestLure", "shareShowBestFlasher", "shareShowNotes"] },
+  catchlog: { name: "Catch log", description: "A catch-by-catch record with room for the whole trip.", hidden: ["shareShowNotes", "shareShowConditions", "shareShowBestLure", "shareShowBestFlasher"] },
+  ...Object.fromEntries(printLayouts.map(layout => [layout.id, { ...layout, hidden: printHidden[layout.id] }]))
 };
 let activeLayout = "journal";
 let layoutOptions = {};
+let customColors = false;
+let customHeadline = false;
 
 function selectLayout(id) {
   activeLayout = id;
+  if (!customColors) shareApplyAppearance();
+  if (!customHeadline) shareControl("shareTripHeadline").value = defaultShareHeadline(activeShareTrip, id);
   document.querySelectorAll(".share-image-settings input[type=checkbox]").forEach(box => {
-    box.checked = layoutOptions[id]?.[box.id] ?? !layouts[id].hidden.includes(box.id);
+    box.checked = layoutOptions[id]?.[box.id] ?? (box.id !== "shareShowTrackMap" && !layouts[id].hidden.includes(box.id));
   });
   shareControl("shareLayoutDescription").textContent = translate(layouts[id].description);
 }
 
-export function shareLaunch(trip) {
-  return displayTitleText(trip.launch || "Area not logged");
+function sharePlaceNames(trip) {
+  const places = [displayTitleText(trip.launch), displayTitleText(trip.location)];
+  return [...new Set(places.filter(Boolean))];
+}
+
+function defaultShareHeadline(trip, layout) {
+  const [place] = sharePlaceNames(trip);
+  if (place && layout in printHidden) return place;
+  return place ? translate("Fishing report from {location}").replace("{location}", place) : translate("Fishing report");
 }
 
 export function sharePhotoUrl(media) {
@@ -99,10 +122,12 @@ export function shareRenderAppearanceOptions(selected = "deep-water") {
 export function shareApplyAppearance(value = shareControl("shareTripTheme")?.value || "deep-water") {
   const preset = value.startsWith("preset:") ? shareAppearancePresets().find((item) => item.id === value.slice(7)) : null;
   const lightTheme = (preset?.theme || value) === "clean-light";
-  shareControl("shareTripAccent").value = preset?.accent || "#42c98a";
-  shareControl("shareTripBackground").value = preset?.background || (lightTheme ? "#f8fafb" : "#131b24");
-  shareControl("shareTripTextColor").value = preset?.textColor || (lightTheme ? "#17212b" : "#edf3f8");
-  shareControl("shareTripCardBackground").value = preset?.cardBackground || (lightTheme ? "#ffffff" : "#141f29");
+  const print = printPalette(activeLayout, lightTheme);
+  customColors = Boolean(preset);
+  shareControl("shareTripAccent").value = preset?.accent || print?.accent || "#42c98a";
+  shareControl("shareTripBackground").value = preset?.background || print?.background || (lightTheme ? "#f8fafb" : "#131b24");
+  shareControl("shareTripTextColor").value = preset?.textColor || print?.text || (lightTheme ? "#17212b" : "#edf3f8");
+  shareControl("shareTripCardBackground").value = preset?.cardBackground || print?.card || (lightTheme ? "#ffffff" : "#141f29");
 }
 
 export function shareChecked(id) {
@@ -159,7 +184,7 @@ export function shareEventRecords(trip, includeMisses = shareChecked("shareInclu
         number: landed.length + index + 1
       }))
     : [];
-  return [...landed, ...misses].sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")) || a.number - b.number);
+  return [...landed, ...misses].sort((a, b) => tripEventMinute(trip, a.time) - tripEventMinute(trip, b.time) || a.number - b.number);
 }
 
 export function shareSpecies(trip) {
@@ -248,9 +273,7 @@ export function shareBestMethods(trip) {
 }
 
 export function shareLocationText(trip) {
-  const pieces = [shareLaunch(trip)];
-  if (trip.location) pieces.push(displayTitleText(trip.location));
-  return pieces.filter(Boolean).join(" · ");
+  return sharePlaceNames(trip).join(" · ");
 }
 
 export function shareWeatherParts(trip) {
@@ -315,10 +338,12 @@ export function shareEndTime(trip) {
 export function shareOverviewItems(trip) {
   const directions = [...new Set((trip.catches || []).map((fish) => fish.direction).filter(Boolean))].join(", ");
   const fows = (trip.catches || []).map((fish) => shareNumber(fish.fowCaught || fish.waterDepth)).filter((value) => value != null);
-  const items = [
-    ["Direction", directions],
-    ["Water depth", fows.length ? `${Math.round(Math.min(...fows))}–${Math.round(Math.max(...fows))}` : ""]
-  ];
+  const items = [["Direction", directions]];
+  if (fows.length) {
+    const min = Math.round(Math.min(...fows));
+    const max = Math.round(Math.max(...fows));
+    items.push(["Water depth", min === max ? String(min) : `${min}–${max}`]);
+  }
   return items.filter(([, value]) => value);
 }
 
@@ -330,11 +355,17 @@ export function shareStatTime(value) {
 export function shareMetricData(trip) {
   const landed = (trip.catches || []).reduce((sum, fish) => sum + catchQuantity(fish), 0);
   const misses = (trip.lostFish || []).reduce((sum, fish) => sum + catchQuantity(fish), 0);
+  const released = (trip.catches || []).reduce((sum, fish) => sum + (fish.released ? catchQuantity(fish) : 0), 0);
+  const species = new Set((trip.catches || [])
+    .filter((fish) => catchQuantity(fish) > 0 && String(fish.species || "").trim())
+    .map((fish) => String(fish.species).trim().toLocaleLowerCase())).size;
   const encounters = landed + misses;
   const hours = Number(tripHours(trip)) || 0;
   return {
     landed,
     misses,
+    released,
+    species,
     encounters,
     hours
   };
@@ -378,9 +409,23 @@ export function shareTimelineHtml(trip) {
   return html`<section class="report-timeline report-timeline-grid"><div class="report-section-heading"><h4>${translate("Trip Timeline")}</h4></div><table><colgroup><col class="timeline-number" /><col class="timeline-time" /><col class="timeline-result" /><col class="timeline-species" /><col class="timeline-size" /><col class="timeline-fow" /><col class="timeline-method" /><col class="timeline-depth" /><col class="timeline-speed" /><col class="timeline-lure" /><col class="timeline-flasher" /></colgroup><thead><tr><th>#</th><th>${translate("Time")}</th><th>${translate("Result")}</th><th>${translate("Species")}</th><th>${translate("Size")}</th><th>${translate("Water depth")}</th><th>${translate("Method")}</th><th>${translate("Depth")}</th><th>${translate("Speed")}</th><th>${translate("Lure")}</th><th>${translate("Flasher")}</th></tr></thead><tbody>${rows || html`<tr><td colspan="11" class="report-timeline-empty">${translate("No events recorded")}</td></tr>`}</tbody></table></section>`;
 }
 
+function printEvent(trip, fish) {
+  const { lureId, flasherId, presentation } = shareLineRecord(trip, fish);
+  const count = catchQuantity(fish);
+  const depth = fish.fowCaught || fish.waterDepth;
+  return {
+    time: fish.time ? formatTimelineDisplayTime(fish.time) : "",
+    name: `${count !== 1 ? `${count} × ` : ""}${fish.species || fish.possibleSpecies || translate("Fish")}`,
+    result: translate(fish.eventType),
+    details: [shareFormatSize(fish), presentation && translate(presentation), lureName(lureId), flasherName(flasherId),
+      depth && `${translate("Water depth")} ${shareFow(depth)}`, shareDepthText(fish),
+      fish.gpsSpeed && displayStoredMeasurement(fish.gpsSpeed, "speed")].filter(Boolean).join(" · ")
+  };
+}
+
 export function shareReportHtml(trip) {
   const theme = shareAppearanceTheme();
-  const headline = shareControl("shareTripHeadline")?.value.trim() || translate("Fishing report from {location}").replace("{location}", shareLaunch(trip));
+  const headline = shareControl("shareTripHeadline")?.value.trim() || defaultShareHeadline(trip, activeLayout);
   const subtitle = shareControl("shareTripSubtitle")?.value.trim() || "";
   const metrics = shareMetricData(trip);
   const biggest = shareBiggestFish(trip);
@@ -402,11 +447,11 @@ export function shareReportHtml(trip) {
   const showHighlights = shareChecked("shareShowHighlights");
   const species = shareSpecies(trip);
   const biggestSize = biggest ? shareFormatSize(biggest) || (biggest.shaker ? translate("Shaker") : translate("Size not logged")) : "";
-  const biggestLabel = biggest ? [biggestSize, biggest.species || translate("Fish")].filter(Boolean).join(" ") : translate("No landed fish");
+  const biggestLabel = biggest ? [biggestSize, biggest.species || translate("Fish")].filter(Boolean).join(" ") : translate(metrics.landed ? "Size not logged" : "No landed fish");
   const fishPerHour = metrics.hours ? trimNumber(metrics.landed / metrics.hours) : translate("Not logged");
   const startTime = shareStartTime(trip);
   const startHeaderTime = startTime ? shareStatTime(startTime) : "";
-  const biggestWeight = biggest ? shareFormatSize(biggest) : translate("Not logged");
+  const biggestWeight = biggest ? [shareFormatSize(biggest), biggest.species || translate("Fish")].filter(Boolean).join(" · ") : translate("Not logged");
   const fowRange = overview.find(([label]) => label === "Water depth")?.[1] || translate("Not logged");
   const headerMeta = [
     formatDate(trip.date),
@@ -416,30 +461,58 @@ export function shareReportHtml(trip) {
   const topMetrics = [
     ["shareStatLanded", translate("Landed"), metrics.landed],
     ["shareStatMissed", translate("Lost"), metrics.misses],
+    ["shareStatReleased", translate("Released"), metrics.released],
+    ["shareStatSpecies", translate("Species"), metrics.species],
     biggest ? ["shareStatBiggest", translate("Biggest fish"), biggestWeight] : null,
     ["shareStatRate", translate("Fish / hr"), fishPerHour],
     ["shareStatHours", translate("Hours"), trimNumber(metrics.hours)],
     ["shareStatFow", translate("Water depth"), fowRange]
   ].filter(Boolean).filter(([controlId]) => shareChecked(controlId));
   const highlightItems = [
-    [translate("Biggest fish"), biggestLabel],
+    [translate("Biggest fish"), biggest && shareChecked("shareStatBiggest") ? "" : biggestLabel],
     [translate("Best presentation"), bestMethods.map(translate).join(" / ")]
   ].filter(([, value]) => value);
   const notesText = shareChecked("shareShowNotes") ? displaySentenceText(trip.notes || "") : "";
   const notes = notesText ? html`<section class="report-notes"><h4>${translate("Trip Notes")}</h4><p>${notesText}</p></section>` : "";
+  const accent = shareColor(shareControl("shareTripAccent")?.value, "#42c98a");
+  const background = shareColor(shareControl("shareTripBackground")?.value, "#131b24");
+  const print = activeLayout in printHidden;
+  const map = shareChecked("shareShowTrackMap")
+    ? shareTrackMap(trip, shareEventRecords(trip), accent, background, shareControl("shareMapBasemap")?.value || "standard", print) : "";
+  if (print) {
+    const [place, ...rest] = sharePlaceNames(trip);
+    const usePlace = headline === place;
+    const facts = topMetrics.filter(([id, , value]) => id !== "shareStatBiggest" && value !== translate("Not logged"))
+      .map(([id, label, value]) => ({ label, value, landed: id === "shareStatLanded" }));
+    const details = [];
+    if (biggest && (shareChecked("shareStatBiggest") || showHighlights)) details.push([translate("Biggest fish"), biggestWeight]);
+    if (showHighlights && bestMethods.length) details.push([translate("Best presentation"), bestMethods.map(translate).join(" / ")]);
+    if (showBestLure) details.push([translate("Best lure"), bestLures.join(" / "), sharePhotoUrl(bestLurePhoto), shareBestLurePhotoFlipped ? -90 : 90]);
+    if (showBestFlasher) details.push([translate("Best flasher"), bestFlashers.join(" / "), sharePhotoUrl(bestFlasherPhoto)]);
+    details.push(...conditionItems.map(([label, value]) => [translate(label), value]));
+    return sharePrint(activeLayout, {
+      accent, background, text: shareColor(shareControl("shareTripTextColor").value, "#edf3f8"),
+      card: shareColor(shareControl("shareTripCardBackground").value, "#141f29"),
+      title: headline, subtitle, place: usePlace ? rest.join(" · ") : shareLocationText(trip),
+      date: formatDate(trip.date), time: startHeaderTime, stamp: trip.date || "",
+      facts, details, species: showHighlights ? species : [], notes: notesText, heroUrl, heroFallback, map,
+      events: shareChecked("shareShowTimeline") ? shareEventRecords(trip).map(fish => printEvent(trip, fish)) : []
+    });
+  }
   const branding = html`<footer>${translate("Fishing Logbook")}</footer>`;
-  return html`<article class="share-report layout-${activeLayout} theme-${theme}" data-dynamic="true" style="--report-accent:${shareControl("shareTripAccent")?.value || "#42c98a"};--report-bg:${shareControl("shareTripBackground")?.value || "#131b24"};--report-text:${shareControl("shareTripTextColor")?.value || "#edf3f8"};--report-surface-2:${shareControl("shareTripCardBackground")?.value || "#141f29"}">
-    <p class="report-masthead">${translate(layouts[activeLayout].name)} / ${translate("Fishing Logbook")}</p>
+  return html`<article class="share-report layout-${activeLayout} theme-${theme}" data-dynamic="true" style="--report-accent:${accent};--report-bg:${background};--report-text:${shareControl("shareTripTextColor")?.value || "#edf3f8"};--report-surface-2:${shareControl("shareTripCardBackground")?.value || "#141f29"}">
     <header class="report-header">
       <div class="report-title"><p class="report-meta">${headerMeta}</p><h3>${headline}</h3>${subtitle ? html`<p class="report-subtitle">${subtitle}</p>` : ""}</div>
       ${hero}
     </header>
     ${topMetrics.length ? html`<section class="report-metrics" style="--report-metric-count:${topMetrics.length}">${joinHtml(topMetrics.map(([, label, value]) => html`<div${label === "Start / end" ? html` class="report-metric-time"` : ""}><strong>${String(value)}</strong><span>${label}</span></div>`), "")}</section>` : ""}
-    <div class="report-body">${notes}</div>
+    <div class="report-body">${notes}
+      ${map}
+    </div>
     ${shareTimelineHtml(trip)}
     ${(conditionItems.length || showHighlights) ? html`<section class="report-highlights${conditionItems.length && showHighlights ? "" : " is-single"}">
       ${conditionItems.length ? html`<section class="report-highlight-group report-conditions"><h4>${translate("Conditions")}</h4><dl>${joinHtml(conditionItems.map(([label, value]) => html`<div><dt>${translate(label)}</dt><dd>${value || translate("Not logged")}</dd></div>`), "")}</dl></section>` : ""}
-      ${showHighlights ? html`<section class="report-highlight-group"><h4>${translate("Trip Highlights")}</h4><dl>${highlightItems.length ? joinHtml(highlightItems.map(([label, value]) => html`<div><dt>${translate(label)}</dt><dd>${value || translate("Not logged")}</dd></div>`), "") : html`<div><dd>${translate("No highlights logged")}</dd></div>`}</dl>${species.length ? html`<table class="report-species-table"><thead><tr><th>${translate("Species")}</th><th>${translate("Count")}</th></tr></thead><tbody>${joinHtml(species.map(([name, count]) => html`<tr><td>${name}</td><td>${String(count)}</td></tr>`), "")}</tbody></table>` : ""}</section>` : ""}
+      ${showHighlights ? html`<section class="report-highlight-group report-trip-highlights"><h4>${translate("Trip Highlights")}</h4>${highlightItems.length ? html`<dl>${joinHtml(highlightItems.map(([label, value]) => html`<div><dt>${translate(label)}</dt><dd>${value}</dd></div>`), "")}</dl>` : ""}${species.length ? html`<table class="report-species-table"><thead><tr><th>${translate("Species")}</th><th>${translate("Count")}</th></tr></thead><tbody>${joinHtml(species.map(([name, count]) => html`<tr><td>${name}</td><td>${String(count)}</td></tr>`), "")}</tbody></table>` : !highlightItems.length ? html`<p>${translate("No highlights logged")}</p>` : ""}</section>` : ""}
     </section>` : ""}
     ${(showBestLure || showBestFlasher) ? html`<section class="report-best-gear-row">
       ${showBestLure ? html`<section class="report-best-gear-section"><div class="report-best-gear-copy"><h4>${translate("Best lure")}</h4><p>${bestLures.join(" / ")}</p></div>${bestLurePhoto ? html`<figure class="report-best-lure-photo" style="--best-lure-rotation:${shareBestLurePhotoFlipped ? "-90deg" : "90deg"}"><img src="${sharePhotoUrl(bestLurePhoto)}" alt="${bestLurePhoto.name}" /></figure>` : ""}</section>` : ""}
@@ -492,14 +565,15 @@ export function shareGroupedEventParagraphs(trip) {
 }
 
 export function shareTextReport(trip) {
-  const headline = shareControl("shareTripHeadline")?.value.trim() || translate("Fishing report from {location}").replace("{location}", shareLaunch(trip));
+  const headline = shareControl("shareTripHeadline")?.value.trim() || defaultShareHeadline(trip);
   const subtitle = shareControl("shareTripSubtitle")?.value.trim();
   const metrics = shareMetricData(trip);
   const startTime = shareStartTime(trip);
   const location = shareLocationText(trip);
   const intro = [translate("{headline} — {date}.").replace("{headline}", headline).replace("{date}", formatDate(trip.date)), subtitle].filter(Boolean).join("\n");
   const timing = [
-    translate("From {location}{start}").replace("{location}", location).replace("{start}", startTime ? translate(", departing at {time}").replace("{time}", formatTimelineDisplayTime(startTime)) : ""),
+    location ? translate("From {location}").replace("{location}", location) : "",
+    startTime ? translate("departing at {time}").replace("{time}", formatTimelineDisplayTime(startTime)) : "",
     shareEndTime(trip) ? translate("returning at {time}").replace("{time}", formatTimelineDisplayTime(shareEndTime(trip))) : ""
   ].filter(Boolean).join(", ");
   const timingSentence = timing ? `${timing.charAt(0).toUpperCase()}${timing.slice(1)}.` : "";
@@ -537,9 +611,19 @@ export function sharePreview() {
   if (frame) {
     frame.classList.add("is-dynamic");
   }
+  shareSetStatus("");
   setHtml(shareControl("shareTripPreview"), shareReportHtml(activeShareTrip));
   shareFitReport();
   shareValidatePreviewImages();
+  if (shareChecked("shareShowTrackMap") && shareControl("shareTripPreview")?.querySelector(".share-track-frame")) {
+    const preview = shareControl("shareTripPreview").firstElementChild;
+    void loadShareBathymetry().then(() => {
+      if (preview === shareControl("shareTripPreview")?.firstElementChild) {
+        setHtml(shareControl("shareTripPreview"), shareReportHtml(activeShareTrip));
+        shareValidatePreviewImages();
+      }
+    }).catch(error => shareSetStatus(error.message, "error"));
+  }
   document.fonts?.ready.then(shareFitReport);
 }
 
@@ -562,11 +646,16 @@ export function shareFitReport() {
 }
 
 export function shareValidatePreviewImages() {
-  const hero = shareControl("shareTripPreview")?.querySelector(".report-hero img");
+  shareControl("shareTripPreview")?.querySelectorAll(".share-track-frame img").forEach(tile => {
+    const failed = () => { if (tile.isConnected) shareSetStatus("Map background could not be loaded. Check your connection and try again.", "error"); };
+    if (tile.complete && !tile.naturalWidth) failed();
+    else tile.addEventListener("error", failed, { once: true });
+  });
+  const hero = shareControl("shareTripPreview")?.querySelector(".report-hero img, .print-photo img");
   if (hero) {
     const applyNaturalAspectRatio = () => {
       if (!hero.naturalWidth || !hero.naturalHeight) return;
-      const figure = hero.closest(".report-hero");
+      const figure = hero.closest(".report-hero, .print-photo");
       figure?.style.setProperty("--hero-ratio", `${hero.naturalWidth} / ${hero.naturalHeight}`);
       figure?.style.setProperty("--hero-aspect", String(hero.naturalWidth / hero.naturalHeight));
       figure?.classList.toggle("is-portrait", hero.naturalHeight > hero.naturalWidth);
@@ -579,7 +668,7 @@ export function shareValidatePreviewImages() {
         hero.src = hero.dataset.fallback;
         return;
       }
-      hero.closest(".report-hero")?.remove();
+      hero.closest(".report-hero, .print-photo")?.remove();
       requestAnimationFrame(shareFitReport);
     };
     hero.addEventListener("load", applyNaturalAspectRatio);
@@ -591,6 +680,7 @@ export function shareValidatePreviewImages() {
 
 export function setShareMode(mode) {
   activeShareMode = mode;
+  if (!customHeadline) shareControl("shareTripHeadline").value = defaultShareHeadline(activeShareTrip, mode === "image" ? activeLayout : "journal");
   document.querySelectorAll("[data-share-mode]").forEach((button) => {
     const selected = button.dataset.shareMode === mode;
     button.classList.toggle("is-active", selected);
@@ -623,15 +713,15 @@ export function openTripShareStudio(trip) {
   shareControl("shareTripPhoto").value = String(defaultSharePhotoIndex(trip));
   shareRenderAppearanceOptions();
   shareControl("shareTripTheme").value = "deep-water";
-  shareControl("shareTripHeadline").value = translate("Fishing report from {location}").replace("{location}", shareLaunch(trip));
+  customHeadline = false;
   shareControl("shareTripSubtitle").value = "";
-  shareApplyAppearance("deep-water");
+  customColors = false;
   shareControl("shareTripAppearanceName").value = "";
   shareBestLurePhotoFlipped = false;
   layoutOptions = {};
   setHtml(shareControl("shareLayoutChoices"), joinHtml(Object.entries(layouts).map(([id, layout]) => html`<label class="share-layout-card">
     <input type="radio" name="shareLayout" value="${id}" ${id === "journal" ? html`checked` : ""} />
-    <i class="layout-mark mark-${id}" aria-hidden="true"><i></i><i></i>${id === "scorecard" ? html`<i></i>` : ""}</i>
+    ${id in printHidden ? printMark(id) : html`<i class="layout-mark mark-${id}" aria-hidden="true"><i></i><i></i>${id === "scorecard" ? html`<i></i>` : ""}</i>`}
     <strong>${translate(layout.name)}</strong></label>`), ""));
   selectLayout("journal");
   shareControl("shareSettings").querySelectorAll("details").forEach(details => { details.open = false; });
@@ -686,8 +776,16 @@ export async function shareWithStatus(button, action, successMessage) {
 }
 
 export async function shareReportCanvas() {
+  if (shareChecked("shareShowTrackMap") && shareControl("shareTripPreview")?.querySelector(".share-track-frame")) {
+    await loadShareBathymetry();
+    setHtml(shareControl("shareTripPreview"), shareReportHtml(activeShareTrip));
+    shareValidatePreviewImages();
+  }
   const report = shareControl("shareTripPreview")?.querySelector(".share-report");
   if (!report) throw new Error("The report preview is unavailable.");
+  if (report.querySelector(".share-track-frame") && !report.querySelector(".share-basemap-tile")) {
+    throw new Error("Map background could not be loaded. Check your connection and try again.");
+  }
   await document.fonts?.ready;
   await Promise.all([...report.querySelectorAll("img")].map((image) => {
     if (image.complete) return Promise.resolve();
@@ -696,6 +794,9 @@ export async function shareReportCanvas() {
       image.addEventListener("error", resolve, { once: true });
     });
   }));
+  if ([...report.querySelectorAll(".share-track-frame img")].some(image => !image.naturalWidth)) {
+    throw new Error("Map background could not be loaded. Check your connection and try again.");
+  }
   shareFitReport();
   const scale = SHARE_REPORT_WIDTH / report.getBoundingClientRect().width;
   const targetHeight = Math.ceil(report.getBoundingClientRect().height * scale);
@@ -803,6 +904,8 @@ export function setup() {
   const form = shareControl("shareTripForm");
   form?.addEventListener("submit", event => event.preventDefault());
   form?.addEventListener("input", ({ target }) => {
+    if (target.id === "shareTripHeadline") customHeadline = Boolean(target.value.trim());
+    if (target.type === "color") customColors = true;
     if (target.name === "shareLayout") selectLayout(target.value);
     if (target.type === "checkbox" && target.closest(".share-image-settings")) {
       (layoutOptions[activeLayout] ??= {})[target.id] = target.checked;

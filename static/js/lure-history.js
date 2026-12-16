@@ -25,7 +25,7 @@ export function rankLuresByTripHistory(lures, trips, context = {}, today = new D
   const todayTime = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const tripDay = Date.parse(context.date || "");
   const cutoff = Number.isFinite(tripDay) ? Math.min(tripDay, todayTime) : todayTime;
-  const currentStart = context.launchTime || context.linesSetTime || "";
+  const currentStart = context.launchTime || "";
   const method = key(context.method);
   const species = key(context.targetSpecies);
   const available = new Map(lures.map((lure) => [lure.id, lure]));
@@ -35,7 +35,7 @@ export function rankLuresByTripHistory(lures, trips, context = {}, today = new D
     if ((context.id && trip.id === context.id) || trip.isDraft || ["active", "paused"].includes(trip.liveStatus)) continue;
     const date = Date.parse(trip.date || "");
     if (!Number.isFinite(date) || date > cutoff) continue;
-    const start = trip.launchTime || trip.linesSetTime || "";
+    const start = trip.launchTime || "";
     if (trip.date === context.date && start && currentStart && start > currentStart) continue;
 
     const sameMethod = Boolean(method && key(trip.method) === method);

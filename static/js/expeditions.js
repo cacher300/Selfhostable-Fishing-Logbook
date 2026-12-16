@@ -5,6 +5,7 @@ import { deleteExpeditionRecord, saveExpeditionRecord } from "./actions.js";
 import { els } from "./app-elements.js";
 import { catchRate, formatDate, renderAll, totalCaught, tripHours } from "./dashboard.js";
 import { ExpeditionAnalytics } from "./expedition-analytics.js";
+import { showExpeditionStats } from "./stats-workbench.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { trimNumber } from "./form-utils.js";
 import { bindDialogFields, updateTripField } from "./draft-binding.js";
@@ -240,6 +241,8 @@ export function renderExpeditionDetail(expedition) {
       ${expeditionMetric("Catch Rate", trimNumber(summary.catchRate), translate("Fish / Hour"))}
       ${expeditionMetric("Species", summary.species)}
     </div>
+    ${ExpeditionAnalytics.completed(expedition) ? html`
+      <button class="button primary" type="button" data-expedition-stats="${expedition.id}">${language() === "fr" ? "Voir les statistiques détaillées" : "View detailed stats"}</button>` : ""}
     <section class="expedition-member-section">
       <h4>${translate("Member Trips")}</h4>
       ${renderExpeditionTripTable(summary.trips)}
@@ -413,6 +416,8 @@ export function setup() {
     }
     const editButton = event.target.closest("[data-edit-expedition]");
     if (editButton) openExpeditionDialog(state.expeditions.find((item) => item.id === editButton.dataset.editExpedition));
+    const statsButton = event.target.closest("[data-expedition-stats]");
+    if (statsButton) showExpeditionStats(statsButton.dataset.expeditionStats);
     if (event.target.closest("[data-go-to-trips]")) navigate("trips");
   });
 

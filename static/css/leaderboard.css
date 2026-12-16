@@ -359,7 +359,8 @@
   width: 100%;
 }
 
-.stats-leaderboard-board .leaderboard-metrics {
+.stats-leaderboard-board .leaderboard-metrics,
+.stats-leaderboard-board .leaderboard-column-metrics {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
 }
@@ -369,9 +370,9 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.stats-leaderboard-board .leaderboard-column-metrics {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+.stats-leaderboard-board .leaderboard-metrics--species,
+.stats-leaderboard-board .leaderboard-column-metrics--species {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .stats-leaderboard-board .leaderboard-identity strong,

@@ -1,8 +1,9 @@
 import { defaultChopRanges, defaultUnits, unitOptions } from "./app-defaults.js";
 import { state } from "./app-state.js";
 import { trimNumber } from "./form-utils.js";
-import { convertUnitValue } from "./measurement-conversion.js";
-export { convertUnitValue };
+import { convertUnitValue, explicitMeasurementUnit, unitSymbolForValue, convertStoredMeasurements as convertDocumentMeasurements } from "./measurement-conversion.js";
+export { convertUnitValue, explicitMeasurementUnit, unitSymbolForValue };
+export { measurementUnitAliases, convertedMeasurementText, trimConvertedMeasurement } from "./measurement-conversion.js";
 
 
 export function themePreference() {
@@ -74,54 +75,6 @@ export function unitSymbol(key) {
   return unit;
 }
 
-export const measurementUnitAliases = {
-  feet: "ft", foot: "ft", ft: "ft",
-  meter: "m", meters: "m", metre: "m", metres: "m", m: "m",
-  kilometer: "km", kilometers: "km", kilometre: "km", kilometres: "km", km: "km",
-  mile: "mi", miles: "mi", mi: "mi",
-  inch: "in", inches: "in", in: "in",
-  millimeter: "mm", millimeters: "mm", millimetre: "mm", millimetres: "mm", mm: "mm",
-  centimeter: "cm", centimeters: "cm", centimetre: "cm", centimetres: "cm", cm: "cm",
-  pound: "lb", pounds: "lb", lbs: "lb", lb: "lb",
-  kilogram: "kg", kilograms: "kg", kg: "kg",
-  c: "C", f: "F", kph: "kph", mph: "mph", kn: "kn",
-  hpa: "hPa", kpa: "kPa", inhg: "inHg", mmhg: "mmHg"
-};
-
-export function explicitMeasurementUnit(suffix) {
-  return measurementUnitAliases[String(suffix || "").trim().replace(/^°/, "").toLowerCase()] || "";
-}
-
-export function convertedMeasurementText(value, fromUnit, toUnit) {
-  if (value === null || value === undefined || value === "" || fromUnit === toUnit) return value;
-  const text = String(value).trim();
-  const range = text.match(/^(-?(?:\d+(?:\.\d+)?|\.\d+))\s*-\s*(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*([a-zA-Z°]+))?$/);
-  if (range) {
-    const explicitUnit = explicitMeasurementUnit(range[3]);
-    const first = convertUnitValue(range[1], explicitUnit || fromUnit, toUnit);
-    const second = convertUnitValue(range[2], explicitUnit || fromUnit, toUnit);
-    if (first === null || second === null) return value;
-    const suffix = explicitUnit ? ` ${unitSymbolForValue(toUnit)}` : (range[3] ? ` ${range[3]}` : "");
-    return `${trimConvertedMeasurement(first)}-${trimConvertedMeasurement(second)}${suffix}`;
-  }
-  const match = text.match(/^(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*([a-zA-Z°]+))?$/);
-  if (!match) return value;
-  const explicitUnit = explicitMeasurementUnit(match[2]);
-  const converted = convertUnitValue(match[1], explicitUnit || fromUnit, toUnit);
-  if (converted === null) return value;
-  const number = trimConvertedMeasurement(converted);
-  if (explicitUnit) return `${number} ${unitSymbolForValue(toUnit)}`;
-  return match[2] ? `${number} ${match[2]}` : number;
-}
-
-export function unitSymbolForValue(unit) {
-  return unit === "C" || unit === "F" ? `°${unit}` : unit;
-}
-
-export function trimConvertedMeasurement(value) {
-  return String(Math.round(Number(value) * 1000) / 1000);
-}
-
 export function displayStoredMeasurement(value, key) {
   const text = String(value || "").trim();
   if (!text) return "";
@@ -138,59 +91,7 @@ export function displayStoredMeasurement(value, key) {
 }
 
 export function convertStoredMeasurements(previousUnits, nextUnits, document = state) {
-  const tripMeasurements = [
-    ["waterTemp", "waterTemperature"],
-    ["thermoclineDepth", "depth"],
-    ["waveHeight", "waveHeight"],
-    ["structure", "depth"]
-  ];
-  const catchMeasurements = [
-    ["length", "fishLength"],
-    ["weight", "fishWeight"],
-    ["waterDepth", "depth"],
-    ["depthDown", "depth"],
-    ["fowCaught", "depth"],
-    ["gpsSpeed", "speed"],
-    ["ballSpeed", "speed"],
-    ["ballTemp", "waterTemperature"],
-    ["ballDepth", "depth"],
-    ["lineBehindBoard", "depth"],
-    ["estimatedLureDepth", "depth"],
-    ["lineOut", "depth"],
-    ["estimatedDepth", "depth"]
-  ];
-  const convertRecord = (record, measurements) => {
-    if (!record || typeof record !== "object") return;
-    measurements.forEach(([field, unitKey]) => {
-      const fromUnit = previousUnits[unitKey];
-      const toUnit = nextUnits[unitKey];
-      if (fromUnit !== toUnit) record[field] = convertedMeasurementText(record[field], fromUnit, toUnit);
-    });
-  };
-
-  (document.trips || []).forEach((trip) => {
-    convertRecord(trip, tripMeasurements);
-    if (previousUnits.waterTemperature !== nextUnits.waterTemperature) {
-      (Array.isArray(trip.probeTemperatureProfile) ? trip.probeTemperatureProfile : []).forEach((entry) => {
-        if (!entry || typeof entry !== "object") return;
-        entry.temperature = convertedMeasurementText(entry.temperature, previousUnits.waterTemperature, nextUnits.waterTemperature);
-      });
-    }
-    if (previousUnits.windSpeed !== nextUnits.windSpeed && trip.wind) {
-      trip.wind = String(trip.wind).replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))\s*(kph|mph|kn)\b/gi, (match, number, sourceUnit) => {
-        const converted = convertUnitValue(number, explicitMeasurementUnit(sourceUnit), nextUnits.windSpeed);
-        return converted === null ? match : `${trimConvertedMeasurement(converted)} ${unitSymbolForValue(nextUnits.windSpeed)}`;
-      });
-    }
-    (trip.catches || []).forEach((catchItem) => convertRecord(catchItem, catchMeasurements));
-    (trip.lostFish || []).forEach((fishItem) => convertRecord(fishItem, catchMeasurements));
-    // Older imports can put the same measurements on a setup line.
-    (trip.gearUsed || []).forEach((gearItem) => convertRecord(gearItem, catchMeasurements));
-  });
-  (document.reels || []).forEach((reel) => {
-    convertRecord(reel, [["maxDrag", "fishWeight"]]);
-    (reel.lineHistory || []).forEach((line) => convertRecord(line, [["weight", "fishWeight"]]));
-  });
+  convertDocumentMeasurements(previousUnits, nextUnits, document);
 }
 
 export function formatUnitValue(value, key, fromUnit, options = {}) {

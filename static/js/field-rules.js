@@ -25,6 +25,12 @@ export function allFields(settings) {
   return { ...settings.customFields, ...settings.recordFields };
 }
 
+export function deleteField(settings, id) {
+  if (!Object.hasOwn(allFields(settings), id)) throw new Error("This value has already changed.");
+  delete settings.customFields?.[id];
+  delete settings.recordFields?.[id];
+}
+
 export function fieldsFor(settings, scope, { method, outcome, gearType } = {}) {
   return Object.entries(allFields(settings)).filter(([, field]) => field.scope === scope && !field.archived
     && matches(field.methods, method) && matches(field.gearTypes, gearType) && (!field.outcome || field.outcome === outcome));

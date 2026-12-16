@@ -129,6 +129,8 @@ def summarize_changes(before: dict, after: dict) -> list[dict]:
     groups: dict[tuple[str, str], dict] = {}
     for change in diff(before, after):
         path = change["path"]
+        if path[0] == "deletedTripIds":
+            continue
         last = path[-1]
         is_entity = isinstance(last, dict)
         action = "reordered" if change["op"] == "order" else "removed" if change["op"] == "remove" and is_entity else "added" if change["op"] == "set" and is_entity else "updated"

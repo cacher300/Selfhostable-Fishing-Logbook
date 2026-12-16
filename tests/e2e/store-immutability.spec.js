@@ -1,33 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-async function readLogbookWithRevision(page) {
-  const response = await page.request.get("/api/logbook");
-  await expect(response, "GET /api/logbook").toBeOK();
-  return {
-    document: await response.json(),
-    etag: response.headers()["etag"] || ""
-  };
-}
-
-async function readLogbook(page) {
-  return (await readLogbookWithRevision(page)).document;
-}
-
-async function resetLogbook(page, document) {
-  const { etag } = await readLogbookWithRevision(page);
-  const csrfResponse = await page.request.get("/api/csrf-token");
-  await expect(csrfResponse, "GET /api/csrf-token").toBeOK();
-  const csrf = await csrfResponse.json();
-  const response = await page.request.put("/api/logbook", {
-    headers: {
-      "Content-Type": "application/json",
-      "If-Match": etag,
-      "X-CSRF-Token": csrf.csrfToken || csrf.csrf_token || csrf.token || ""
-    },
-    data: document
-  });
-  await expect(response, "PUT /api/logbook").toBeOK();
-}
+const { readLogbook, resetLogbook } = require("./helpers");
 
 async function freshLogbook(page, overrides = {}) {
   const base = structuredClone(await readLogbook(page));
@@ -228,7 +201,7 @@ test.describe("store-backed actions stay immutable", () => {
     expect(saved.settings.checklists[1].items[0].done).toBe(false);
 
     page.once("dialog", (dialog) => dialog.accept());
-    await page.locator(".checklist-card").first().getByRole("button", { name: "Reset Checklist", exact: true }).click();
+    await page.locator(".checklist-card").first().getByRole("button", { name: "Uncheck all", exact: true }).click();
     await expect.poll(async () => (await readLogbook(page)).settings.checklists?.[0]?.items?.[0]?.done).toBe(false);
 
     page.once("dialog", (dialog) => dialog.accept());

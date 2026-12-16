@@ -6,6 +6,7 @@ import { leaderStrengthLabel } from "./leader-strength.js";
 import { riggingRows } from "./rigging-detail-fields.js";
 import { html, insertHtml, joinHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
+import { tripEventMinute } from "./stats-dimensions.js";
 import { storageKey } from "./app-config.js";
 import { state, ui } from "./app-state.js";
 import { findLocationByIdOrName, hasFishHawk, isRunningTrip, spotName, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
@@ -21,6 +22,7 @@ import { isTrollingTripRecord, renderTrollingSpread, resolveTripLineRecord, setu
 import { catchMapRecordsForTrip } from "./maps.js";
 import { compactSetupDisplayLabel, displayPhotoTitle, displaySentenceText, displaySpeedValue, displayTitleText, reportAdditionalConditionRows, summaryPhotoGrid, tripSpeciesSummary } from "./trip-summary.js";
 import { formatTimelineDisplayTime } from "./trip-timeline.js";
+import { renderReportTrack } from "./trip-track.js";
 import { presentationLabel } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
 import { reportPersonLink } from "./person-card.js";
@@ -204,7 +206,11 @@ export function renderReportTimeline(trip) {
   const columns = reportColumns();
   let records = reportTimelineRecords(trip).filter((row) => ui.activeReportTimelineFilter === "all" || row.result.toLowerCase() === ui.activeReportTimelineFilter);
   const { key, direction } = ui.activeReportTimelineSort;
-  records = records.sort((a, b) => String(a[key] || "").localeCompare(String(b[key] || ""), undefined, { numeric: true }) * (direction === "asc" ? 1 : -1));
+  records.sort((a, b) => {
+    const difference = key === "time" ? tripEventMinute(trip, a.time) - tripEventMinute(trip, b.time)
+      : String(a[key] || "").localeCompare(String(b[key] || ""), undefined, { numeric: true });
+    return direction === "asc" ? difference : -difference;
+  });
   const visible = definitions.filter(([key]) => columns.has(key));
   const filters = [["all", "All results"], ["kept", "Kept"], ["released", "Released"], ["lost", "Lost"]];
   return html`<section class="report-timeline-section">
@@ -318,7 +324,7 @@ export function reportLiveEvents(trip) {
   const events = (Array.isArray(trip?.liveEvents) ? trip.liveEvents : [])
     .filter((event) => event && typeof event === "object" && (event.title || event.kind));
   const origin = minutes(events.find((event) => event.kind === "trip-started")?.time)
-    ?? minutes(trip?.launchTime) ?? minutes(trip?.linesSetTime) ?? 0;
+    ?? minutes(trip?.launchTime) ?? 0;
   const elapsed = (value) => {
     const minute = minutes(value);
     return minute === null ? Number.POSITIVE_INFINITY : (minute - origin + 1440) % 1440;
@@ -375,6 +381,7 @@ export function renderTripReport(trip) {
     ${renderReportSetupTable(trip)}
     ${renderReportTimeline(trip)}
     ${renderReportLiveLog(trip)}
+    ${renderReportTrack(trip)}
     ${mapRecords.length ? html`<section class="report-map-section"><div class="report-section-title"><h3>${translate("Fish map")}</h3></div><div class="summary-map-tools"><label><span>${translate("Species")}</span><select id="tripSummaryMapFilter"></select></label></div><div id="tripSummaryMap" class="fish-map trip-summary-map"></div></section>` : ""}
     <section class="report-photos"><h3>${translate("Photos")}</h3>${summaryPhotoGrid(trip.notePhotos || [], translate("No trip photos"), { compact: true, openable: true })}</section>
     <div id="catchDetailHost"></div>

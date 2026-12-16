@@ -619,7 +619,7 @@ test("overview and trip rates count quantities, skunks and only measured effort;
   const b = book(trip("yes",{linesSetTime:"23:00",launchTime:"22:00",linesPulledTime:"03:00",idleHours:1,catches:[{species:"Walleye",quantity:3,released:true}],lostFish:[{possibleSpecies:"Perch",quantity:2}]}),
     trip("zero",{hours:1}),trip("untimed",{catches:[{species:"Walleye",quantity:2}]}),trip("live",{liveStatus:"active",hours:9}));
   const m = run(b,"target"), v = m.totals;
-  assert.deepEqual([v.trips,v.hours,v.fish,v.lost,v.timedFish,v.fishPerHour,v.kept,v.released],[3,4,5,2,3,.75,2,3]);
+  assert.deepEqual([v.trips,v.hours,v.fish,v.lost,v.timedFish,v.fishPerHour,v.kept,v.released],[3,5,5,2,3,.6,2,3]);
   assert.equal(v.landingPercentage, 5/7*100);
   assert.ok(Math.abs(v.skunk - 100/3) < 1e-10);
   assert.equal(group(m,"Walleye").targetRate,2/3*100);

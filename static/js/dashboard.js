@@ -1,6 +1,8 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { sortIndicator } from "./sort-indicator.js";
 import { renderExperiments } from "./experiments.js";
+import { renderHistorical } from "./historical.js";
+import { renderPeople } from "./people.js";
 import { weatherFrontLabel, weatherFrontOptions, weatherFrontValue } from "./weather-front.js";
 import { activeStatsFilters, defaultStatsFilters, state, ui } from "./app-state.js";
 import { isRunningTrip, locationNames, optionChoices, optionLabels, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
@@ -17,7 +19,7 @@ import { lureNameWithBaitType } from "./bait-lures.js";
 import { renderGearLibrary } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { statsMonthNames } from "./stats-calendar.js";
-import { statsDateOptions, usedStatsMethods } from "./stats-workbench-model.js";
+import { catchQuantity, statsDateOptions, usedStatsMethods } from "./stats-workbench-model.js";
 import { calculateHours, parseFirstNumber, renderAdvancedStats } from "./stats.js";
 import { renderPersonalBests } from "./personal-bests.js";
 import { locale, translate } from "./language.js";
@@ -70,9 +72,7 @@ export function catchWeight(catchItem) {
 }
 
 export function fishCount(catchItem) {
-  if (!catchItem) return 0;
-  if (catchItem.quantity !== undefined && catchItem.quantity !== "") return Math.max(0, number(catchItem.quantity));
-  return 1;
+  return catchItem ? catchQuantity(catchItem) : 0;
 }
 
 export function catchRate(trip) {
@@ -81,7 +81,7 @@ export function catchRate(trip) {
 }
 
 export function tripHours(trip) {
-  const calculated = calculateHours(trip.launchTime, trip.linesPulledTime);
+  const calculated = calculateHours(trip.launchTime || trip.linesSetTime, trip.linesPulledTime);
   if (calculated) return Math.max(0, calculated - number(trip.idleHours));
   return number(trip.hours);
 }
@@ -136,9 +136,9 @@ export function longestConsecutiveRun(dayNumbers) {
 }
 
 export function fishingDateMetrics(trips, hasCatch = (trip) => totalCaught(trip) > 0) {
-  const tripDays = uniqueSortedTripDays(trips);
-  const catchDays = uniqueSortedTripDays(trips.filter(hasCatch));
   const today = todayDayNumber();
+  const tripDays = uniqueSortedTripDays(trips).filter(day => day <= today);
+  const catchDays = uniqueSortedTripDays(trips.filter(hasCatch)).filter(day => day <= today);
   const lastTripDay = tripDays.at(-1);
   const lastCatchDay = catchDays.at(-1);
 
@@ -344,6 +344,7 @@ export function renderFilters() {
 export function restoreStatsFilters(methods = ["All methods", ...usedStatsMethods(state.trips)]) {
   if (window.location.pathname.replace(/\/$/, "").toLowerCase() !== "/stats") return;
   const params = new URLSearchParams(window.location.search);
+  ui.statsExpeditionId = params.get("expedition") || "";
   const legacyKeys = ["range","from","to","method","sort","minTrips","minHours","nonzero","outcome","compare","subtypeType","split","show",...Object.keys(defaultStatsFilters)];
   const tab = params.get("tab");
   ui.statsAdvancedOpen = params.has("advanced") ? params.get("advanced") === "1"
@@ -674,6 +675,8 @@ export function populateChoiceSelect(select, options, placeholder, selectedValue
 }
 
 export function renderAll() {
+  if (document.body.dataset.activeView === "historical") renderHistorical();
+  if (document.body.dataset.activeView === "people") renderPeople();
   if (document.body.dataset.activeView === "experiments") renderExperiments();
   renderSelectOptions();
   renderFilters();

@@ -25,6 +25,24 @@ def v2(partial: dict) -> dict:
     return {**deepcopy(DEFAULT_LOGBOOK), **partial}
 
 
+def test_legacy_trip_clocks_are_read_without_rewriting_and_saved_canonically(tmp_path: Path) -> None:
+    database = tmp_path / "logbook.sqlite3"
+    trip = {"id": "old", "title": "Old", "catches": [], "lostFish": [], "extra": {"linesSetTime": "untouched"}}
+    old = v2({"trips": [
+        {**trip, "linesSetTime": "23:00"},
+        {**trip, "id": "both", "linesSetTime": "07:00", "launchTime": "06:00"},
+    ]})
+    canonical = v2({"trips": [{**trip, "launchTime": "23:00"}, {**trip, "id": "both", "launchTime": "06:00"}]})
+    logbook_repository.write(database, old, logbook_store.COLLECTION_KEYS, logbook_store.OBJECT_COLLECTION_KEYS)
+    store = LocalLogbookStore(database)
+    snapshot = store.read()
+    assert snapshot.document == canonical
+    assert logbook_repository.read(database, logbook_store.COLLECTION_KEYS) == old
+    store.write(old, snapshot.revision)
+    assert logbook_repository.read(database, logbook_store.COLLECTION_KEYS) == canonical
+    assert "linesSetTime" in old["trips"][0]
+
+
 def test_archive_contains_v2_logbook_and_media_and_import_restores_it() -> None:
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -50,6 +68,7 @@ def test_archive_contains_v2_logbook_and_media_and_import_restores_it() -> None:
             assert "media/trip-photos/photo.jpg" in bundle.namelist()
 
         fish.logbook.write(v2({"trips": [{"id": "changed", "title": "Changed", "catches": [], "lostFish": []}]}), None)
+        (media / "old-only.jpg").write_bytes(b"replace-me")
         imported = fish.client.post(
             "/api/archive",
             data={"archive": (io.BytesIO(exported.data), "fishing-logbook-archive.logbook")},
@@ -58,7 +77,32 @@ def test_archive_contains_v2_logbook_and_media_and_import_restores_it() -> None:
         )
 
         assert imported.status_code == 200
-        assert fish.logbook.read().document["trips"][0]["id"] == "sqlite-trip"
+        assert fish.logbook.read().document == payload
+        assert not (media / "old-only.jpg").exists()
+
+
+def test_queue_backup_matches_actual_files_after_desktop_delete(tmp_path):
+    fish = make_app(tmp_path)
+    queue = fish.uploads / "queue"
+    queue.mkdir(exist_ok=True, parents=True)
+    (queue / "gone.jpg").write_bytes(b"old")
+    (queue / "new.mp4").write_bytes(b"new")
+    (queue / "new.mp4.json").write_text('{"name":"test movie"}')
+    fish.logbook.write(v2({"mediaInbox": [{"id": "mobile", "category": "queue", "filename": "gone.jpg"}]}), None)
+    headers = {"X-CSRF-Token": fish.csrf()}
+    stale = fish.client.delete("/api/photo-queue/gone.jpg", headers={**headers, "If-Match": '"0"'})
+    assert stale.status_code == 412
+    assert (queue / "gone.jpg").exists()
+    response = fish.client.delete("/api/photo-queue/gone.jpg", headers=headers)
+    assert response.status_code == 200
+    assert fish.logbook.read().document["mediaInbox"] == []
+    assert response.headers["ETag"] == fish.logbook.read().revision
+    archive = fish.client.get("/api/archive").data
+    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+        [item] = json.loads(bundle.read("logbook.json"))["mediaInbox"]
+        assert (item["filename"], item["mediaType"], item["name"]) == ("new.mp4", "video", "test movie")
+    response = fish.client.post("/api/archive", data={"archive": (io.BytesIO(archive), "copy.logbook")}, headers=headers)
+    assert response.status_code == 200
 
 
 def test_cloud_archive_export_creates_missing_data_directory() -> None:
@@ -236,6 +280,8 @@ def test_archive_import_rolls_back_media_when_logbook_write_fails() -> None:
         target = uploads / "trip-photos" / "photo.jpg"
         target.parent.mkdir(parents=True)
         target.write_bytes(b"existing-media")
+        previous = target.with_name("previous.jpg")
+        previous.write_bytes(b"previous-only")
         original = {
             "schemaVersion": 2,
             "trips": [{"id": "original-trip", "title": "Original", "catches": [], "lostFish": []}],
@@ -267,6 +313,7 @@ def test_archive_import_rolls_back_media_when_logbook_write_fails() -> None:
 
         assert response.status_code == 400
         assert target.read_bytes() == b"existing-media"
+        assert previous.read_bytes() == b"previous-only"
         assert fish.logbook.read().document["trips"][0]["id"] == "original-trip"
 
 

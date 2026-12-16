@@ -77,6 +77,15 @@ def test_checklists_route_renders_the_app(fish) -> None:
     assert 'id="checklistsPanel"' in response.get_data(as_text=True)
 
 
+def test_directory_routes_render_the_app(fish) -> None:
+    for view in ("historical", "people"):
+        response = fish.client.get(f"/{view}")
+        assert response.status_code == 200
+        markup = response.get_data(as_text=True)
+        assert f'id="{view}Panel"' in markup
+        assert f'id="{view}ViewButton"' in markup
+
+
 def test_wiki_route_renders_the_app(fish) -> None:
     response = fish.client.get("/wiki")
 

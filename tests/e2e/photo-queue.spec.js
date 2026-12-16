@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { stubExternalApis } = require("./helpers");
+const { readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -7,6 +7,37 @@ const pixel = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=",
   "base64"
 );
+
+test("deleting two Mobile queue items advances the revision without a reload", async ({ page }) => {
+  await stubExternalApis(page);
+  const original = await readLogbook(page);
+  const { csrfToken } = await (await page.request.get("/api/csrf-token")).json();
+  const mediaInbox = [];
+  for (const name of ["first.png", "second.png"]) {
+    const response = await page.request.post("/api/uploads/queue", {
+      headers: { "X-CSRF-Token": csrfToken }, multipart: { file: { name, mimeType: "image/png", buffer: pixel } }
+    });
+    await expect(response).toBeOK();
+    mediaInbox.push({ ...await response.json(), id: name });
+  }
+  try {
+    await resetLogbook(page, { ...original, mediaInbox });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Photo Queue", exact: true }).click();
+    const remove = page.getByRole("button", { name: "Remove queued photo" });
+    await expect(remove).toHaveCount(2);
+    for (const count of [1, 0]) {
+      await remove.first().click();
+      await expect(remove).toHaveCount(count);
+      expect((await readLogbook(page)).mediaInbox).toHaveLength(count);
+    }
+  } finally {
+    await resetLogbook(page, original);
+    for (const item of mediaInbox) {
+      await page.request.delete(`/api/photo-queue/${item.filename}`, { headers: { "X-CSRF-Token": csrfToken } });
+    }
+  }
+});
 
 test("shows a saved photo while the rest of the batch is uploading", async ({ page }) => {
   await stubExternalApis(page);

@@ -6,6 +6,7 @@ import {
   riggingSelectionPatch as builtInSelectionPatch,
   riggingSnapshot as builtInSnapshot
 } from "./rigging-fields.js";
+import { defineCustomField, editRiggingOption } from "./logbook-customization.js";
 
 const CUSTOM_DETAIL_PREFIX = "customRiggingField_";
 const clean = value => typeof value === "string" ? value.trim() : "";
@@ -21,10 +22,34 @@ export function riggingFields(rigging, settings) {
   if (!key) return result;
   const options = settings?.riggingOptions || {};
   const option = Object.hasOwn(options, rigging) ? options[rigging] : Object.entries(options).find(([name]) => rigKey(name) === key)?.[1];
-  const customFields = Object.entries(option?.detailFields || {})
+  const details = option?.detailFields || {};
+  const customFields = Object.entries(details)
     .filter(([fieldKey]) => isCustomRiggingFieldKey(fieldKey))
     .map(([key, field]) => ({ key, label: clean(field.label) || key, placeholder: field.placeholder || "" }));
-  return [...result, ...customFields];
+  return [...result, ...customFields].map(field => {
+    const detail = details[field.key];
+    return {
+      ...field,
+      kind: detail?.kind ?? "text",
+      choices: Array.isArray(detail?.choices) ? detail.choices : []
+    };
+  });
+}
+
+export function saveRiggingOption(logbook, original, name, drafts) {
+  const id = original || name.trim();
+  const details = drafts.map(draft => {
+    const { kind, choices } = defineCustomField(undefined, draft);
+    if (kind === "choice" && !choices.length) throw new Error("Enter at least one choice.");
+    return { ...draft, kind, choices };
+  });
+  const previous = logbook.settings.riggingOptions?.[id]?.detailFields || {};
+  editRiggingOption(logbook, original, name, details);
+  // Keep future detail definitions the editor doesn't know how to display.
+  const retained = Object.fromEntries(Object.entries(previous).filter(([key]) => !isCustomRiggingFieldKey(key)));
+  const option = logbook.settings.riggingOptions[id];
+  option.detailFields = { ...retained, ...option.detailFields };
+  for (const { key, kind, choices } of details) Object.assign(option.detailFields[key], { kind, choices });
 }
 
 export function normalizeRiggingFields(record, enabled = true) {

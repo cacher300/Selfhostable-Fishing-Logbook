@@ -1,17 +1,15 @@
 const { expect, test } = require("@playwright/test");
+const { readLogbook, resetLogbook } = require("./helpers");
 
 test("home launch designation is shared with the saved waterbody and protected from deletion", async ({ page }) => {
-  const current = await page.request.get("/api/logbook");
-  const document = await current.json();
+  const document = await readLogbook(page);
   document.locations = [{ id: "lake", name: "Lake Ontario", launches: [
     { id: "home", name: "Offshore home", coordinates: { latitude: 43.7, longitude: -77.6 } },
     { id: "inland", name: "Inland point", coordinates: { latitude: 40, longitude: -75 } },
   ] }];
   document.trips = [];
   delete document.settings.homePort;
-  const csrf = await (await page.request.get("/api/csrf-token")).json();
-  const saved = await page.request.put("/api/logbook", { headers: { "Content-Type": "application/json", "If-Match": current.headers().etag, "X-CSRF-Token": csrf.csrfToken || csrf.csrf_token || csrf.token }, data: document });
-  expect(saved.ok()).toBeTruthy();
+  await resetLogbook(page, document);
 
   await page.goto("/settings");
   await page.getByRole("button", { name: "Waterbodies", exact: true }).click();

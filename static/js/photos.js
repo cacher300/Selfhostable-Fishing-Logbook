@@ -4,7 +4,7 @@ import { createId } from "./app-defaults.js";
 import { returnToTripDialog, state, ui } from "./app-state.js";
 import { formatDisplayTime } from "./app-units.js";
 import { els } from "./app-elements.js";
-import { canonicalMediaRef, isUsableCoordinates, isVideoMedia, mediaEditSession, mediaMarkup, trackCreatedMedia } from "./app-media.js";
+import { canonicalMediaRef, isUsableCoordinates, isVideoMedia, mediaEditSession, mediaMarkup, removeQueuedOriginal, trackCreatedMedia } from "./app-media.js";
 import { catchLocationFromRow, flashAutoFilledField, setCatchLocationForRow, updateCatchFowFromLocation, updateCatchLocationSummary } from "./locations.js";
 import { formatDate } from "./dashboard.js";
 import { markTripFormChanged, showTripFormMessage } from "./trip-editor.js";
@@ -24,10 +24,10 @@ export function getExifAscii(view, offset, count) {
   return value;
 }
 
-export async function uploadImageFile(file, category, metadata = {}) {
+export async function uploadImageFile(file, category, metadata = {}, personEditor = "trip") {
   const scope = {
     "trip-photos": "trip", "catch-photos": "trip",
-    people: "trip", lures: "lure", flashers: "flasher", reels: "reel", rods: "rod"
+    people: personEditor, lures: "lure", flashers: "flasher", reels: "reel", rods: "rod"
   }[category];
   const session = scope ? mediaEditSession(scope) : null;
   if (scope && !session) throw new Error("Open an editor before uploading media.");
@@ -1030,8 +1030,7 @@ export async function claimQueuedPhoto(filename) {
 
 export async function deleteQueuedPhoto(filename) {
   try {
-    const response = await protectedFetch(`/api/photo-queue/${encodeURIComponent(filename)}`, { method: "DELETE" });
-    if (!response.ok) throw new Error("Could not delete queued photo");
+    await removeQueuedOriginal(filename);
     queueLoad?.removed.add(filename);
     const index = queuedPhotos.findIndex((photo) => photo.filename === filename);
     if (index >= 0) {

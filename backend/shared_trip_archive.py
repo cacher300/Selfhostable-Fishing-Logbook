@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 import uuid
@@ -12,8 +13,9 @@ from typing import Callable
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 from .backend_config import ALLOWED_IMAGE_EXTENSIONS, DEFAULT_LOGBOOK, PREVIEW_DIRNAME, UPLOAD_CATEGORIES
-from .logbook_store import validate_logbook
+from .logbook_store import canonical_trip_times, validate_logbook
 from .media_service import media_key_from_reference, referenced_uploads, shared_image_preview
+from .shared_trip_units import convert_incoming_measurements
 
 
 SHARED_ARCHIVE_FORMAT = "fishing-logbook-shared-trip"
@@ -24,15 +26,25 @@ def _checked_logbook(document: dict) -> dict:
     valid, error = validate_logbook(document)
     if not valid:
         raise SharedTripArchiveError(error or "Only v2 logbooks are supported.")
-    return deepcopy(document)
+    return deepcopy(canonical_trip_times(document))
 
 
 _GEAR_COLLECTIONS = ("lures", "flashers", "reels", "rods", "rodReelCombos")
 _ID_COLLECTIONS = ("lures", "flashers", "reels", "rods", "rodReelCombos")
+_FISH_GEAR = (("lures", "secondBeadLureId"), ("lures", "thirdBeadLureId"), ("lures", "lureId"),
+              ("flashers", "flasherId"), ("rods", "rodId"))
+_SETUP_GEAR = (*_FISH_GEAR, ("lures", "cheaterLureId"), ("reels", "reelId"), ("rodReelCombos", "comboId"))
 
 
-def _strip_trip_experiments(trip):
+def _detach_shared_trip(trip):
     if isinstance(trip, dict):
+        if isinstance(trip.get("track"), dict):
+            trip["track"]["recording"] = False
+        if trip.get("liveStatus") in ("active", "paused") or any(
+            isinstance(event, dict) and event.get("kind") == "trip-started" for event in trip.get("liveEvents") or []
+        ):
+            trip["liveStatus"] = "completed"
+        trip.pop("pausedAt", None)
         trip.pop("experimentId", None)
         trip.pop("experimentIds", None)
     if isinstance(trip, dict) and isinstance(trip.get("gearUsed"), list):
@@ -76,7 +88,7 @@ def _records_by_ids(records: list[dict], ids: set[str]) -> list[dict]:
     return [deepcopy(item) for item in records if str(item.get("id") or "") in ids]
 
 
-def _referenced_trip_ids(trip: dict) -> dict[str, set[str]]:
+def _referenced_trip_ids(trip: dict, combos: list[dict]) -> dict[str, set[str]]:
     referenced = {key: set() for key in (*_ID_COLLECTIONS, "people", "spots", "drifts")}
     for person in trip.get("people", []):
         if isinstance(person, dict) and person.get("id"):
@@ -85,15 +97,20 @@ def _referenced_trip_ids(trip: dict) -> dict[str, set[str]]:
         for record in trip.get(record_group, []):
             if not isinstance(record, dict):
                 continue
-            for key, field in (("people", "personId"), ("spots", "spotId"), ("drifts", "driftId"), ("lures", "secondBeadLureId"), ("lures", "thirdBeadLureId"), ("lures", "lureId"), ("flashers", "flasherId"), ("rods", "rodId")):
+            for key, field in (("people", "personId"), ("spots", "spotId"), ("drifts", "driftId"), *_FISH_GEAR):
                 if record.get(field):
                     referenced[key].add(str(record[field]))
     for setup in trip.get("gearUsed", []):
         if not isinstance(setup, dict):
             continue
-        for key, field in (("lures", "secondBeadLureId"), ("lures", "thirdBeadLureId"), ("lures", "lureId"), ("flashers", "flasherId"), ("reels", "reelId"), ("rods", "rodId"), ("rodReelCombos", "comboId")):
+        for key, field in (("people", "personId"), *_SETUP_GEAR):
             if setup.get(field):
                 referenced[key].add(str(setup[field]))
+    for combo in combos:
+        if combo.get("id") in referenced["rodReelCombos"]:
+            for key, field in (("rods", "rodId"), ("reels", "reelId")):
+                if combo.get(field):
+                    referenced[key].add(str(combo[field]))
     return referenced
 
 
@@ -105,17 +122,12 @@ def build_shared_logbook(logbook: dict, trip_id: str) -> dict:
         raise SharedTripArchiveError("Trip not found.")
 
     selected_trip = deepcopy(trip)
-    _strip_trip_experiments(selected_trip)
+    _detach_shared_trip(selected_trip)
     # An expedition represents other trip history, so a single-trip share stands alone.
     selected_trip["expeditionId"] = ""
-    referenced = _referenced_trip_ids(selected_trip)
+    referenced = _referenced_trip_ids(selected_trip, normalized["rodReelCombos"])
 
     selected_combos = _records_by_ids(normalized["rodReelCombos"], referenced["rodReelCombos"])
-    for combo in selected_combos:
-        if combo.get("rodId"):
-            referenced["rods"].add(str(combo["rodId"]))
-        if combo.get("reelId"):
-            referenced["reels"].add(str(combo["reelId"]))
 
     people_sources = [*normalized.get("people", []), *(selected_trip.get("people", []))]
     people_by_id: dict[str, dict] = {}
@@ -140,6 +152,7 @@ def build_shared_logbook(logbook: dict, trip_id: str) -> dict:
         locations.append(selected_location)
 
     shared = deepcopy(DEFAULT_LOGBOOK)
+    shared["settings"]["units"].update(normalized["settings"].get("units", {}))
     shared.pop("experiments", None)
     shared.update({
         "schemaVersion": 2,
@@ -228,7 +241,7 @@ def read_shared_archive(stream) -> SharedTripArchive:
                 payload.pop("experiments", None)
                 if isinstance(payload.get("trips"), list):
                     for trip in payload["trips"]:
-                        _strip_trip_experiments(trip)
+                        _detach_shared_trip(trip)
             normalized = _checked_logbook(payload)
             if len(normalized.get("trips", [])) != 1:
                 raise SharedTripArchiveError("A shared trip archive must contain exactly one trip.")
@@ -278,6 +291,21 @@ def read_shared_archive(stream) -> SharedTripArchive:
         raise SharedTripArchiveError("Could not read the shared trip archive.") from error
 
 
+def _fish_count(records: list[dict]) -> float:
+    total = 0
+    for fish in records:
+        quantity = fish.get("quantity", "")
+        if isinstance(quantity, str) and re.fullmatch(r"\d{1,3}(,\d{3})+", quantity.strip()):
+            quantity = quantity.replace(",", "")
+        try:
+            value = 1 if quantity == "" else float(quantity)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(value):
+            total += max(0, value)
+    return total
+
+
 def _trip_summary(trip: dict) -> dict:
     return {
         "id": str(trip.get("id") or ""),
@@ -288,8 +316,8 @@ def _trip_summary(trip: dict) -> dict:
         "method": str(trip.get("method") or ""),
         "launchTime": str(trip.get("launchTime") or ""),
         "linesPulledTime": str(trip.get("linesPulledTime") or ""),
-        "caught": len(trip.get("catches") or []),
-        "lost": len(trip.get("lostFish") or []),
+        "caught": _fish_count(trip.get("catches") or []),
+        "lost": _fish_count(trip.get("lostFish") or []),
         "people": [str(person.get("name") or "") for person in trip.get("people", []) if isinstance(person, dict) and person.get("name")],
     }
 
@@ -357,7 +385,7 @@ def archive_preview(archive: SharedTripArchive, local_logbook: dict) -> dict:
     local = _checked_logbook(local_logbook)
     local_people = [person for person in local.get("people", []) if person.get("id") and person.get("name")]
     source_people = {str(person.get("id")): person for person in trip.get("people", []) if isinstance(person, dict) and person.get("id") and person.get("name")}
-    for record_group in ("catches", "lostFish"):
+    for record_group in ("catches", "lostFish", "gearUsed"):
         for record in trip.get(record_group, []):
             person_id = str(record.get("personId") or "")
             if person_id and person_id not in source_people:
@@ -398,12 +426,12 @@ def _canonical_record(record: dict) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
 
-def _rewrite_media_references(value: object, mapping: dict[tuple[str, str], ArchiveMedia]) -> object:
+def rewrite_media_references(value: object, mapping: dict[tuple[str, str], ArchiveMedia]) -> object:
     if isinstance(value, list):
-        return [_rewrite_media_references(item, mapping) for item in value]
+        return [rewrite_media_references(item, mapping) for item in value]
     if not isinstance(value, dict):
         return value
-    rewritten = {key: _rewrite_media_references(item, mapping) for key, item in value.items()}
+    rewritten = {key: rewrite_media_references(item, mapping) for key, item in value.items()}
     key = media_key_from_reference(rewritten)
     if not key or key not in mapping:
         return rewritten
@@ -469,7 +497,9 @@ def _merge_people(local: dict, incoming: dict, trip: dict, person_mappings: dict
     for person in trip.get("people", []):
         if isinstance(person, dict) and str(person.get("id") or "") in people_map:
             person["id"] = people_map[str(person["id"])]
-    for record_group in ("catches", "lostFish"):
+            if person["id"] in existing_people:
+                person["name"] = existing_people[person["id"]]["name"]
+    for record_group in ("catches", "lostFish", "gearUsed"):
         for record in trip.get(record_group, []):
             source_person_id = str(record.get("personId") or "")
             if source_person_id in people_map:
@@ -547,7 +577,7 @@ def _merge_source_location(local: dict, incoming: dict, trip: dict) -> None:
 
 def _merge_referenced_spots(local: dict, incoming: dict, trip: dict) -> dict[str, set[str]]:
     """Reuse matching spots and rewrite the trip's spot references."""
-    referenced = _referenced_trip_ids(trip)
+    referenced = _referenced_trip_ids(trip, incoming.get("rodReelCombos", []))
     spot_map: dict[str, str] = {}
     used_spot_ids = {str(item.get("id") or "") for item in local["spots"]}
     used_spot_names = {normalized_name(item.get("name")) for item in local["spots"]}
@@ -560,6 +590,8 @@ def _merge_referenced_spots(local: dict, incoming: dict, trip: dict) -> dict[str
                 and normalized_name(item.get("lake")) == normalized_name(source_spot.get("lake"))
                 and item.get("coordinates") == source_spot.get("coordinates")
                 and item.get("radiusMeters") == source_spot.get("radiusMeters")
+                and (item.get("boundaryType") or "circle") == (source_spot.get("boundaryType") or "circle")
+                and (item.get("polygon") or []) == (source_spot.get("polygon") or [])
             ),
             None,
         )
@@ -642,13 +674,13 @@ def _merge_referenced_gear(local: dict, incoming: dict, trip: dict, referenced: 
         imported_gear_ids["rodReelCombos"].add(copied["id"])
 
     for setup in trip.get("gearUsed", []):
-        for collection, field in (("lures", "secondBeadLureId"), ("lures", "thirdBeadLureId"), ("lures", "lureId"), ("flashers", "flasherId"), ("reels", "reelId"), ("rods", "rodId"), ("rodReelCombos", "comboId")):
+        for collection, field in _SETUP_GEAR:
             source_id = str(setup.get(field) or "")
             if source_id in id_maps[collection]:
                 setup[field] = id_maps[collection][source_id]
     for record_group in ("catches", "lostFish"):
         for record in trip.get(record_group, []):
-            for collection, field in (("lures", "secondBeadLureId"), ("lures", "thirdBeadLureId"), ("lures", "lureId"), ("flashers", "flasherId"), ("rods", "rodId")):
+            for collection, field in _FISH_GEAR:
                 source_id = str(record.get(field) or "")
                 if source_id in id_maps[collection]:
                     record[field] = id_maps[collection][source_id]
@@ -696,12 +728,12 @@ def _rewrite_imported_media(
 
     for collection in _GEAR_COLLECTIONS:
         local[collection] = [
-            _rewrite_media_references(item, media_map)
+            rewrite_media_references(item, media_map)
             if str(item.get("id") or "") in imported_gear_ids[collection]
             else item
             for item in local[collection]
         ]
-    return _rewrite_media_references(trip, media_map), rewritten_media
+    return rewrite_media_references(trip, media_map), rewritten_media
 
 
 def merge_shared_archive(
@@ -719,8 +751,9 @@ def merge_shared_archive(
 
     local = _checked_logbook(local_logbook)
     incoming = deepcopy(archive.logbook)
+    convert_incoming_measurements(incoming, local["settings"].get("units", {}))
     trip = deepcopy(incoming["trips"][0])
-    _strip_trip_experiments(trip)
+    _detach_shared_trip(trip)
     source_trip_id = str(trip.get("id") or "")
     candidates = {item["id"] for item in likely_overlaps(trip, local)}
     discarded_media = (
@@ -736,7 +769,7 @@ def merge_shared_archive(
     imported_gear = _merge_referenced_gear(local, incoming, trip, referenced)
     trip, rewritten_media = _rewrite_imported_media(archive, local, trip, imported_gear)
 
-    trip["id"] = _unique_id({str(item.get("id") or "") for item in local["trips"]}, source_trip_id)
+    trip["id"] = replacement_trip_id if action == "replace" else _unique_id({str(item.get("id") or "") for item in local["trips"]}, source_trip_id)
     trip["expeditionId"] = ""
     local["trips"].append(trip)
     valid, error = validate_logbook(local)

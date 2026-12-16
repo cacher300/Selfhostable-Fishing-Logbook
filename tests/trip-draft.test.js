@@ -44,6 +44,14 @@ const additiveTrip = {
   lostFish: [{ id: "lost-1", possibleSpecies: "Trout", setupLineValue: "line-1", presentation: "Downrigger", lureId: "lure-1", time: "09:30", notes: "hit" }]
 };
 
+const legacyTrip = { ...additiveTrip, people: [], launchTime: "", linesSetTime: "08:00" };
+const legacyDraft = createTripDraft(legacyTrip);
+assert.deepEqual(tripFromDraft(legacyDraft), { ...additiveTrip, people: [] });
+assert.equal(legacyTrip.launchTime, "");
+legacyDraft.launchTime = "";
+assert.equal(tripFromDraft(legacyDraft, { state: appState }).launchTime, "");
+assert.deepEqual(tripFromDraft(createTripDraft({ ...additiveTrip, people: [], linesSetTime: "10:00" })), { ...additiveTrip, people: [] });
+
 const trollingTrip = tripFromDraft(additiveTrip, { state: appState });
 assert.equal(trollingTrip.location, "Lake Ontario");
 assert.equal(trollingTrip.launch, "Port Bay");

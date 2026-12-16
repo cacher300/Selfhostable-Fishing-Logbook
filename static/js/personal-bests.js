@@ -3,7 +3,7 @@ import { activePersonalBestsFilters, state } from "./app-state.js";
 import { unitSymbol } from "./app-units.js";
 import { els } from "./app-elements.js";
 import { isVideoMedia, mediaMarkup, previewImage } from "./app-media.js";
-import { formatDate } from "./dashboard.js";
+import { fishCount, formatDate } from "./dashboard.js";
 import { lureName } from "./gear-core.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
@@ -87,14 +87,19 @@ export function measuredCatchRecords() {
   }).filter((record) => {
     const hasSpecies = String(record.species || "").trim();
     const score = personalBestScore(record);
-    return hasSpecies && (score.weight || score.length);
+    return hasSpecies && fishCount(record) > 0 && (score.weight || score.length);
   });
 }
 
-export function filteredPersonalBestRecords() {
-  return measuredCatchRecords().filter((record) => {
+function personRecords(records = measuredCatchRecords()) {
+  const { personId } = activePersonalBestsFilters;
+  return records.filter(record => !personId || (record.personId || record.setupLine?.personId) === personId);
+}
+
+export function filteredPersonalBestRecords(records = personRecords()) {
+  return records.filter((record) => {
     const parts = record.dateParts;
-  const matchesYear = activePersonalBestsFilters.year === "All years"
+    const matchesYear = activePersonalBestsFilters.year === "All years"
       || (parts && String(parts.year) === activePersonalBestsFilters.year);
     const matchesMonth = activePersonalBestsFilters.month === "All months"
       || (parts && String(parts.month) === activePersonalBestsFilters.month);
@@ -103,7 +108,23 @@ export function filteredPersonalBestRecords() {
 }
 
 export function renderPersonalBestFilters() {
-  const yearOptions = ["All years", ...new Set(measuredCatchRecords()
+  const people = new Map();
+  for (const person of [...(state.people || []), ...state.trips.flatMap(trip => trip.people || [])]) {
+    if (person.id && person.name?.trim() && !people.has(person.id)) people.set(person.id, person.name.trim());
+  }
+  if (!people.has(activePersonalBestsFilters.personId)) activePersonalBestsFilters.personId = "";
+  const names = new Map();
+  const personOptions = [...people].sort(([a, first], [b, second]) => first.localeCompare(second) || a.localeCompare(b))
+    .map(([id, name]) => {
+      const index = (names.get(name) || 0) + 1;
+      names.set(name, index);
+      return { id, name, index };
+    });
+  setHtml(els.bestsPersonFilter, html`<option value="">${translate("All people")}</option>
+    ${joinHtml(personOptions.map(({ id, name, index }) => html`<option value="${id}">${names.get(name) > 1 ? `${name} (${index})` : name}</option>`))}`);
+  els.bestsPersonFilter.value = activePersonalBestsFilters.personId;
+  const records = measuredCatchRecords();
+  const yearOptions = ["All years", ...new Set(records
     .map((record) => record.dateParts?.year)
     .filter(Boolean))]
     .sort((a, b) => {
@@ -117,7 +138,7 @@ export function renderPersonalBestFilters() {
     html`<option value="${year}" ${year === activePersonalBestsFilters.year ? "selected" : ""}>${year === "All years" ? translate(year) : year}</option>`
   )), ""));
 
-  const availableMonths = new Set(measuredCatchRecords()
+  const availableMonths = new Set(records
     .filter((record) => activePersonalBestsFilters.year === "All years" || String(record.dateParts?.year) === activePersonalBestsFilters.year)
     .map((record) => record.dateParts?.month)
     .filter(Boolean)
@@ -136,11 +157,12 @@ export function renderPersonalBestFilters() {
   if (els.bestsRankFilter) {
     els.bestsRankFilter.value = activePersonalBestsFilters.rankBy;
   }
+  return personRecords(records);
 }
 
-export function personalBestItems() {
+export function personalBestItems(records = filteredPersonalBestRecords()) {
   const bySpecies = new Map();
-  filteredPersonalBestRecords().forEach((record) => {
+  records.forEach((record) => {
     const species = String(record.species || "").trim();
     const current = bySpecies.get(species);
     if (!current || comparePersonalBestCatches(record, current) > 0) bySpecies.set(species, record);
@@ -227,7 +249,7 @@ export function renderPersonalBestMetrics(items, records) {
   const heaviest = items.reduce((best, item) => (!best || comparePersonalBestCatches(item, best, "weight") > 0 ? item : best), null);
   const longest = items.reduce((best, item) => (!best || comparePersonalBestCatches(item, best, "length") > 0 ? item : best), null);
   const newest = items.reduce((best, item) => (!best || personalBestDateValue(item) > personalBestDateValue(best) ? item : best), null);
-  const measuredCatches = records.length;
+  const measuredCatches = records.reduce((sum, record) => sum + fishCount(record), 0);
   setHtml(els.personalBestsMetricGrid, joinHtml([
     {
       label: translate("Species With PBs"),
@@ -345,9 +367,8 @@ export function renderPersonalBestProgression(records) {
 
 export function renderPersonalBests() {
   if (!els.personalBestsPanel) return;
-  renderPersonalBestFilters();
-  const records = filteredPersonalBestRecords();
-  const items = personalBestItems();
+  const records = filteredPersonalBestRecords(renderPersonalBestFilters());
+  const items = personalBestItems(records);
   renderPersonalBestMetrics(items, records);
   renderPersonalBestProgression(records);
   if (!items.length) {

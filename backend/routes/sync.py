@@ -83,8 +83,7 @@ def connect_account_device() -> tuple[Response, int]:
     strategy = _text(payload, "strategy", 16) or "merge"
     service = _service()
     result = service.connect_account_device(_text(payload, "deviceName"), strategy)
-    sync_strategy = "use-local" if result["createdVault"] else strategy
-    return jsonify({**service.start(sync_strategy, app=current_app._get_current_object()), **result}), 202
+    return jsonify({**service.start(app=current_app._get_current_object()), **result}), 202
 
 
 @blueprint.post("/api/sync/account/claim")
@@ -143,6 +142,11 @@ def revoke_device(device_id: str) -> Response:
 @blueprint.post("/api/sync/disconnect")
 def disconnect() -> Response:
     return jsonify(_service().disconnect())
+
+
+@blueprint.post("/api/sync/recover")
+def recover() -> Response:
+    return jsonify(_service().recover_records(_text(_body(), "source")))
 
 
 @blueprint.post("/api/sync/conflicts/dismiss")

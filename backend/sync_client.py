@@ -213,7 +213,7 @@ class SyncClient:
         payload["share"] = False
         return payload
 
-    def put_logbook(self, document: dict, expected_revision: int, *, base_revision: int | None = None, replace: bool = False) -> int:
+    def put_logbook(self, document: dict, expected_revision: int, *, base_revision: int | None = None) -> int:
         encoded = json_bytes(document)
         headers = {
             "Content-Type": "application/json",
@@ -221,8 +221,6 @@ class SyncClient:
             "If-Match": f'"{expected_revision}"',
             "X-Sync-Base": f'"{base_revision or 0}"',
         }
-        if replace:
-            headers["X-Sync-Replace"] = "1"
         payload = self._json("PUT", "/logbook", body=gzip.compress(encoded, 6), headers=headers)
         return int(payload["revision"])
 

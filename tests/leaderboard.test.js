@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { installBrowserEnv } from "./helpers/browser-env.mjs";
 
 installBrowserEnv();
-const { anglerLeaderboardRows, fishingGearLeaderboardRows } = await import("../static/js/leaderboard.js");
+const { anglerLeaderboardRows, fishingGearLeaderboardRows, speciesLeaderboardRows } = await import("../static/js/leaderboard.js");
 
 const gear = {
   lures: [
@@ -77,6 +77,17 @@ const trips = [
 ];
 
 const gearResult = structuredClone(fishingGearLeaderboardRows(trips, gear));
+const timed = fishingGearLeaderboardRows([{
+  id: "trip", method: "Trolling",
+  gearUsed: [{ id: "line", startTime: "06:00", endTime: "08:00", comboId: "main-combo",
+    lureId: "silver-lure", hasCheater: true, cheaterLureId: "green-lure" }],
+  catches: [{ id: "fish", setupLineId: "line", setupLineTarget: "cheater" }]
+}], gear);
+for (const id of ["main-combo", "trolling-rod", "line-counter", "green-lure"]) {
+  const row = timed.find(item => item.id === id);
+  assert.deepEqual([row.trips, row.landed, row.fishPerHour], [1, 1, 0.5]);
+}
+assert.equal(timed.find(item => item.id === "silver-lure").fishPerHour, 0);
 assert.equal(gearResult.length, 6);
 assert.deepEqual(
   [...new Set(gearResult.map((row) => row.gearType))].sort(),
@@ -135,3 +146,17 @@ assert.doesNotMatch(leaderboardMarkup, /Boat leaderboard|Deck performance|statsE
 assert.match(leaderboardMarkup, /id="leaderboardPanel"/);
 assert.match(leaderboardMarkup, /id="statsLureLeaderboard"/);
 assert.match(leaderboardMarkup, /People Leaderboard/);
+
+const grouped = [
+  { id: "one", catches: [
+    { species: " Perch ", personId: "alex", quantity: "3" },
+    { species: "Perch", personId: "alex" },
+    { species: "Bass", personId: "sam", quantity: 12 },
+    { species: "Pike", personId: "alex", quantity: 0 },
+  ], lostFish: [{ possibleSpecies: "Perch", personId: "alex", quantity: 5 }] },
+  { id: "two", catches: [{ species: "Bass", personId: "alex", quantity: 2 }] },
+];
+const ranked = speciesLeaderboardRows(grouped, { recordFilter: record => record.personId === "alex" });
+assert.deepEqual(ranked.map(row => [row.name, row.landed, row.trips, row.catchesPerTrip]), [["Perch", 4, 1, 4], ["Bass", 2, 1, 2]]);
+assert.equal(Math.round(ranked[0].catchShare), 67);
+assert.equal(anglerLeaderboardRows(grouped, people).find(row => row.id === "alex").lost, 5);

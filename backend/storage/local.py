@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import sqlite3
@@ -19,7 +20,7 @@ from werkzeug.utils import secure_filename
 
 from .. import logbook_repository
 from ..backend_config import ALLOWED_MEDIA_EXTENSIONS, DEFAULT_LOGBOOK, PREVIEW_DIRNAME, UPLOAD_CATEGORIES
-from ..logbook_store import COLLECTION_KEYS, OBJECT_COLLECTION_KEYS, LogbookStorageError, validate_logbook
+from ..logbook_store import COLLECTION_KEYS, OBJECT_COLLECTION_KEYS, LogbookStorageError, canonical_trip_times, validate_logbook
 from ..media_service import (
     MediaNotFound,
     UploadLibrary,
@@ -113,6 +114,7 @@ class LocalLogbookStore:
             raise LogbookStorageError(f"Stored logbook could not be validated: {validation_error}") from validation_error
         if not is_valid:
             raise LogbookStorageError(f"Stored logbook is invalid: {error}")
+        loaded = canonical_trip_times(loaded)
         self._remember(revision, loaded)
         return LogbookSnapshot(loaded, revision_tag(revision))
 
@@ -125,6 +127,7 @@ class LocalLogbookStore:
     def write_validated(self, document: dict, expected_revision: str | None) -> str:
         """Persist a document validated by its caller."""
         expected = parse_revision_tag(expected_revision)
+        document = canonical_trip_times(document)
         try:
             revision = logbook_repository.write(
                 self.database_file,
@@ -142,6 +145,7 @@ class LocalLogbookStore:
         is_valid, error = validate_logbook(document)
         if not is_valid:
             raise ValueError(error)
+        document = canonical_trip_times(document)
         try:
             revision = logbook_repository.write(self.database_file, document, COLLECTION_KEYS, OBJECT_COLLECTION_KEYS)
         except (OSError, sqlite3.Error) as write_error:
@@ -248,6 +252,24 @@ class LocalMediaStore:
         items.sort(key=lambda item: item["modified"], reverse=True)
         return items
 
+    def sync_inventory(self, references: set[tuple[str, str]], previous: dict) -> dict[tuple[str, str], dict]:
+        versions = {}
+        queued = {("queue", path.name) for path in self.library.category_path("queue").iterdir()
+                  if path.suffix != ".json" and path.is_file()}
+        for category, filename in references | queued:
+            path = self.library.category_path(category) / filename
+            if not path.is_file():
+                continue
+            info = path.stat()
+            stamp = f"{info.st_ino}:{info.st_mtime_ns}:{info.st_size}"
+            cached = previous.get(f"{category}/{filename}", {})
+            if cached.get("stamp") == stamp:
+                versions[category, filename] = cached
+            else:
+                with path.open("rb") as source:
+                    versions[category, filename] = {"stamp": stamp, "digest": hashlib.file_digest(source, "sha256").hexdigest()}
+        return versions
+
     def list_gallery(self, categories: Iterable[str], single_category: str | None) -> list[dict]:
         items: list[dict] = []
         for category in categories:
@@ -341,14 +363,21 @@ class LocalMediaStore:
 
     def import_archive(self, bundle: ZipFile, names: list[str], install_logbook: Callable[[], None]) -> None:
         with self._transaction() as transaction:
+            incoming = set()
             for name in archive_media_entries(names):
                 _, category, *relative = Path(name).parts
                 root = self.library.category_path(category).resolve()
                 target = (root / Path(*relative)).resolve()
                 if root not in target.parents:
                     raise MediaRequestError("Archive media path escapes its category.")
+                incoming.add(target)
                 with bundle.open(name) as source:
                     transaction.stage_stream(target, source, overwrite=True)
+            for category in UPLOAD_CATEGORIES:
+                root = self.library.category_path(category).resolve()
+                for item in root.rglob("*"):
+                    if item.is_file() and item not in incoming and root in item.resolve().parents:
+                        transaction.remove(item)
             transaction.promote()
             install_logbook()
 

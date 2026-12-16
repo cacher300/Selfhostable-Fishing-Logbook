@@ -23,7 +23,8 @@ from ..shared_trip_archive import (
     merge_shared_archive,
     read_shared_archive,
 )
-from ..storage import MediaRequestError
+from ..storage import MediaRequestError, RevisionConflict
+from ..storage.local import LocalLogbookStore, parse_revision_tag
 from . import app_config, read_document, storage
 
 
@@ -42,30 +43,34 @@ def get_logbook() -> Response:
     return _with_revision(jsonify(snapshot.document), snapshot.revision)
 
 
-def _refuse_unreadable_storage() -> tuple[Response, int] | None:
-    # A normal save must never replace an unreadable database with the
-    # browser's fallback state. Archive import is the explicit recovery path
-    # and is allowed to replace the stored document.
-    try:
-        storage().logbook.read()
-    except LogbookStorageError:
-        return jsonify({
-            "error": "The stored logbook database is unavailable. Restore a valid archive before saving changes.",
-            "databaseUnavailable": True,
-        }), 503
-    return None
-
-
 @blueprint.put("/api/logbook")
 def update_logbook() -> tuple[Response, int] | Response:
     payload = request.get_json(silent=True)
     is_valid, error = validate_logbook(payload)
     if not is_valid:
         return jsonify({"error": error}), 400
-    refused = _refuse_unreadable_storage()
-    if refused:
-        return refused
-    revision = storage().logbook.write_validated(payload, request.headers.get("If-Match"))
+    store = storage().logbook
+    # A normal save must never replace an unreadable database with the
+    # browser's fallback state. Archive import is the explicit recovery path
+    # and is allowed to replace the stored document.
+    try:
+        snapshot = store.read()
+    except LogbookStorageError:
+        return jsonify({
+            "error": "The stored logbook database is unavailable. Restore a valid archive before saving changes.",
+            "databaseUnavailable": True,
+        }), 503
+    expected = request.headers.get("If-Match")
+    if isinstance(store, LocalLogbookStore) and parse_revision_tag(expected) not in {None, parse_revision_tag(snapshot.revision)}:
+        raise RevisionConflict(snapshot.revision)
+    previous = snapshot.document
+    removed = {item["id"] for item in previous["trips"]} - {item["id"] for item in payload["trips"]}
+    markers = payload.get("deletedTripIds", [])
+    if not isinstance(markers, list) or not all(isinstance(item, str) for item in markers):
+        return jsonify({"error": "Invalid trip deletion records."}), 400
+    if len(removed) > 1 or removed != set(markers) - set(previous.get("deletedTripIds", [])):
+        return jsonify({"error": "Save stopped. Use Delete trip to remove a trip."}), 409
+    revision = store.write_validated(payload, snapshot.revision if expected in (None, "*") else expected)
     return _with_revision(jsonify({"ok": True}), revision)
 
 
@@ -113,6 +118,7 @@ def import_archive() -> tuple[Response, int] | Response:
     try:
         with ZipFile(upload.stream) as bundle:
             payload, names = read_import_bundle(bundle)
+            payload.pop("deletedTripIds", None)
             stores.media.import_archive(bundle, names, lambda: stores.logbook.install(payload))
     except (ArchiveImportError, MediaRequestError) as error:
         return jsonify({"error": str(error)}), 400

@@ -1,25 +1,20 @@
 const { expect, test } = require("@playwright/test");
 const { freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
-const { drifts: starterDrifts } = require("../../schema/default-logbook.json");
 
-test("a saved Niagara drift adopts the new outline only after an explicit save", async ({ page }) => {
-  const starter = starterDrifts.find(area => area.id === "niagara-jackson");
-  const original = { ...starter, name: "My Jackson", polygon: starter.polygon.slice(0, 3) };
+test("an existing customized drift remains editable without starter outlines", async ({ page }) => {
+  const original = { id: "niagara-jackson", name: "My Jackson", polygon: [
+    { latitude: 43.20, longitude: -79.05 }, { latitude: 43.21, longitude: -79.05 }, { latitude: 43.21, longitude: -79.04 }
+  ] };
   await resetLogbook(page, await freshLogbook(page, { drifts: [original] }));
   await stubExternalApis(page);
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
   await page.locator('[data-settings-tab="waterbodies"]').click();
   const row = page.getByRole("button", { name: /My Jackson/ });
   await row.click();
-  await page.getByRole("button", { name: "Preview updated Niagara outline" }).click();
-  await expect(page.locator("#fishingAreaVertices [data-remove-vertex]")).toHaveCount(starter.polygon.length);
+  await expect(page.locator("#fishingAreaVertices [data-remove-vertex]")).toHaveCount(original.polygon.length);
+  await page.locator("#fishingAreaName").fill("Changed drift");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await readLogbook(page)).drifts).toEqual([original]);
-  await row.click();
-  await page.getByRole("button", { name: "Preview updated Niagara outline" }).click();
-  await page.getByRole("button", { name: "Save area" }).click();
-  await expect(page.locator("#fishingAreaDialog")).toBeHidden();
-  expect((await readLogbook(page)).drifts).toEqual([{ ...original, polygon: starter.polygon }]);
 });
 
 test("spots and drifts open a focused map editor and save once", async ({ page }) => {

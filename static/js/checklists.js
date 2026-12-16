@@ -77,7 +77,7 @@ export function checklistCardMarkup(checklist, index, total) {
       <footer class="checklist-card-footer">
         ${editing ? html`
           <button class="button secondary" type="button" data-add-checklist-item>${translate("Add Item")}</button>
-          <button class="button secondary" type="button" data-reset-checklist ${done ? "" : "disabled"}>${translate("Reset Checklist")}</button>
+          <button class="button secondary" type="button" data-reset-checklist ${done ? "" : "disabled"}>${translate("Uncheck all")}</button>
           <button class="button secondary" type="button" data-duplicate-checklist>${translate("Duplicate")}</button>
           <button class="button danger" type="button" data-delete-checklist>${translate("Delete")}</button>
         ` : ""}

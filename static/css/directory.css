@@ -1,0 +1,160 @@
+.directory-tools,
+.directory-person,
+.guide-strip,
+.historical-match {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.directory-page h3,
+.guide-strip p,
+.directory-person dl,
+.directory-person dd {
+  margin: 0;
+}
+
+.directory-tools p,
+.guide-strip p {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.directory-fields,
+.guide-strip,
+#unitPresets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.directory-fields label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.directory-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+
+#historicalResults,
+#peopleDirectory,
+.directory-person,
+#navigationChoices {
+  display: grid;
+  gap: 12px;
+}
+
+.historical-match,
+.directory-person header,
+#navigationChoices > div,
+.directory-person label,
+#navigationChoices label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.historical-match,
+#navigationChoices > div {
+  justify-content: space-between;
+}
+
+.historical-match {
+  text-align: start;
+  font-size: 1rem;
+}
+
+.historical-match > strong {
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.historical-match:hover {
+  background: var(--hover);
+}
+
+.historical-match span span,
+.directory-person dt {
+  display: block;
+  color: var(--muted);
+  font-size: .9rem;
+  margin-top: 4px;
+}
+
+#peopleDirectory {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
+
+.directory-person header :is(span, img) {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 1.5rem;
+}
+
+.directory-person header span,
+#unitPresets [aria-pressed="true"] {
+  background: var(--active-bg);
+  color: var(--active-text);
+  border: 1px solid var(--green);
+}
+
+.directory-person dl,
+#navigationChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+}
+
+.directory-person dd {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+#navigationChoices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  margin-bottom: 16px;
+}
+
+#navigationChoices > div {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+#navigationChoices input,
+.directory-person input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+  flex-shrink: 0;
+}
+
+.guide-strip {
+  align-items: center;
+  border-inline-start: 4px solid var(--green);
+  margin-bottom: 16px;
+}
+
+.guide-strip > :first-child {
+  flex: 1 1 300px;
+}
+
+#unitPresets {
+  margin-bottom: 14px;
+  align-items: center;
+}
+
+#unitPresets p {
+  flex: 1 1 250px;
+}

@@ -19,6 +19,8 @@ import { renderSpreadDiagram, spreadBoatImage, spreadPreview } from "./trolling-
 import { renderFishMap } from "./maps.js";
 import { translate } from "./language.js";
 import { renderLogbookFieldSettings } from "./logbook-field-settings.js";
+import { renderUnitPresets, setupUnitPresets } from "./unit-presets.js";
+import { copy } from "./directory-language.js";
 import { refreshTimeDisplays } from "./time-picker.js";
 import { openTripSummary } from "./trip-timeline.js";
 import { syncFishHawkVisibility, trimNumber } from "./form-utils.js";
@@ -650,7 +652,7 @@ export function renderDefaultPeopleSettings() {
           <span>${person.name}</span>
         </label>
       `), "")
-    : html`<span class="default-people-empty">${translate("Add people from a trip to choose defaults.")}</span>`);
+    : html`<span class="default-people-empty">${copy("Add someone in People or on a trip to choose defaults.", "Ajoutez une personne dans Personnes ou dans une sortie pour choisir les participants par défaut.")}</span>`);
 }
 
 export async function saveDefaultPeople(options = {}) {
@@ -679,8 +681,9 @@ export function filterSettingsMenu(value) {
     const title = group.querySelector("h3").textContent;
     let visible = false;
     for (const button of group.querySelectorAll(".settings-tab")) {
-      const panel = button.dataset.settingsTab && document.querySelector(`[data-settings-panel="${button.dataset.settingsTab}"]`);
-      const headings = panel ? [...panel.querySelectorAll("h4[data-i18n], legend[data-i18n]")].filter(node =>
+      const tab = button.getAttribute("data-settings-tab");
+      const panel = tab && document.querySelector(`[data-settings-panel="${tab}"]`);
+      const headings = panel ? [...panel.querySelectorAll("h4[data-i18n], h4[data-fr], legend[data-i18n]")].filter(node =>
         !node.id || !document.querySelector(`[data-settings-target="${node.id}"]`)
       ).map(node => node.textContent) : [];
       const target = button.dataset.settingsTarget && document.getElementById(button.dataset.settingsTarget);
@@ -751,10 +754,18 @@ export async function saveThemePreference(options = {}) {
   }
 }
 
+export function bindUnitPresets() {
+  setupUnitPresets(preset => {
+    settingsUi.unitsDraft = { ...settingsUi.unitsDraft, ...preset };
+    return saveUnitSettings({ autosave: true });
+  });
+}
+
 export function renderUnitSettings() {
   if (!els.unitSettingsFields) return;
   settingsUi.unitsDraft = unitsDraftFromSettings(state.settings || {});
   const units = settingsUi.unitsDraft;
+  renderUnitPresets(units);
   const rows = [
     ["depth", "Depth"],
     ["distance", "Distance"],
@@ -785,14 +796,16 @@ export function renderFowCalibrationSettings() {
   const calibrationUnit = unitPreference("depth") || "ft";
   const lakeCalibrations = state.settings?.bathymetryLakeCalibrationsFeet || {};
   settingsUi.bathymetryLakeCalibrationDisplayDraft = {};
-  setHtml(els.fowCalibrationFields, joinHtml(["Erie", "Ontario", "St. Clair", "Huron", "Michigan", "Superior"].map((lake) => html`
+  const ends = [["shallowOffsetFeet", "Shallow"], ["offshoreOffsetFeet", "Offshore"]];
+  setHtml(els.fowCalibrationFields, joinHtml(["Erie", "Ontario", "St. Clair", "Huron", "Michigan", "Superior"].flatMap(lake => ends.map(([key, label]) => html`
     <label class="settings-control">
-      <span>${lake} FOW adjustment</span>
-      <input data-bathymetry-lake-calibration="${lake}" data-bathymetry-calibration-end="offshoreOffsetFeet" data-settings-draft="bathymetryLakeCalibrationDisplayDraft" data-settings-bind="${lake}.offshoreOffsetFeet" type="number" step="0.1" value="${bathymetryOffsetDisplayValue(lakeCalibrations[lake]?.offshoreOffsetFeet ?? 0, calibrationUnit)}" />
+      <span>${lake} - ${translate(label)} (${calibrationUnit})</span>
+      <input data-bathymetry-lake-calibration="${lake}" data-bathymetry-calibration-end="${key}" data-settings-draft="bathymetryLakeCalibrationDisplayDraft" data-settings-bind="${lake}.${key}" type="number" step="0.01" value="${bathymetryOffsetDisplayValue(lakeCalibrations[lake]?.[key] ?? 0, calibrationUnit)}" />
     </label>
-  `), ""));
+  `)), ""));
   Object.entries(lakeCalibrations).forEach(([lake, calibration]) => {
     settingsUi.bathymetryLakeCalibrationDisplayDraft[lake] = {
+      shallowOffsetFeet: bathymetryOffsetDisplayValue(calibration?.shallowOffsetFeet ?? 0, calibrationUnit),
       offshoreOffsetFeet: bathymetryOffsetDisplayValue(calibration?.offshoreOffsetFeet ?? 0, calibrationUnit)
     };
   });
@@ -827,7 +840,7 @@ export async function saveUnitSettings(options = {}) {
     const currentDisplayValue = bathymetryOffsetDisplayValue(existing[field] ?? 0, previousUnits.depth);
     if (String(value).trim() === currentDisplayValue) return;
     lakeCalibrations[lake] = {
-      ...existing,
+      ...lakeCalibrations[lake],
       [field]: bathymetryOffsetFeetFromDisplay(value, previousUnits.depth)
     };
     });
@@ -837,10 +850,11 @@ export async function saveUnitSettings(options = {}) {
     await runSettingsSave(
       async () => {
         await updateLogbook((draft) => {
-          convertStoredMeasurements(previousUnits, nextUnits, draft);
+          // A previous edit may have finished while this conversion waited in the save queue.
+          convertStoredMeasurements(normalizeUnits(draft.settings?.units), nextUnits, draft);
           draft.settings = {
             ...(draft.settings || {}),
-            units: nextUnits,
+            units: { ...draft.settings?.units, ...nextUnits },
             bathymetryLakeCalibrationsFeet: lakeCalibrations
           };
         });

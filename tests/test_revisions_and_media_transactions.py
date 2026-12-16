@@ -36,6 +36,18 @@ def test_logbook_get_and_put_etags_are_local_revisions(fish) -> None:
     assert LocalLogbookStore(fish.config.database_file).read().document == payload
 
 
+def test_save_cannot_drop_a_trip_without_its_delete_action(fish) -> None:
+    original = document(trips=[trip("a", "First"), trip("b", "Second")])
+    revision = fish.logbook.write(original, None)
+    headers = {"If-Match": revision, "X-CSRF-Token": fish.csrf()}
+    updated = document(trips=original["trips"][1:])
+    assert fish.client.put("/api/logbook", json=updated, headers=headers).status_code == 409
+    assert fish.logbook.read().document == original
+    updated["deletedTripIds"] = ["a"]
+    assert fish.client.put("/api/logbook", json=updated, headers=headers).status_code == 200
+    assert fish.logbook.read().document == updated
+
+
 def test_stale_if_match_put_returns_conflict_without_changing_document(fish) -> None:
     original = document(trips=[trip("trip-1", "Original")])
     current = fish.client.put(

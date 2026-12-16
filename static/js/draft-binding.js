@@ -1,4 +1,4 @@
-import { editCustomFieldValue } from "./logbook-customization.js";
+import { customFieldChoices, editCustomFieldValue } from "./logbook-customization.js";
 import { customInputs, renderGearFields } from "./logbook-field-inputs.js";
 ﻿import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
@@ -9,11 +9,13 @@ import { assignedExperimentIds, setExperimentVariant, tripExperimentIds } from "
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
 import { isCustomRiggingFieldKey, riggingFields, riggingSelectionPatch } from "./rigging-detail-fields.js";
 import { refreshTimeDisplay } from "./time-picker.js";
+import { translate } from "./language.js";
 
 export function populateRiggingFields(row, record) {
+  const definitions = riggingFields(record.rigging, state.settings);
   const target = row.querySelector("[data-custom-rigging-inputs]");
   if (target) {
-    const fields = riggingFields(record.rigging, state.settings).filter(({ key }) => isCustomRiggingFieldKey(key));
+    const fields = definitions.filter(({ key }) => isCustomRiggingFieldKey(key));
     const current = [...target.querySelectorAll("[data-rigging-field]")].map(input => input.dataset.bind);
     if (fields.length !== current.length || fields.some(({ key }, index) => key !== current[index])) {
       setHtml(target, joinHtml(fields.map(({ key, label }) => html`
@@ -22,8 +24,33 @@ export function populateRiggingFields(row, record) {
         </label>`)));
     }
   }
-  for (const input of row.querySelectorAll("[data-rigging-field]")) {
-    input.value = record[input.dataset.bind] ?? "";
+  for (let input of row.querySelectorAll("[data-rigging-field]")) {
+    const key = input.dataset.bind;
+    const field = definitions.find(field => field.key === key);
+    const value = record[key] ?? "";
+    const choice = field?.kind === "choice";
+    if (choice !== input.matches("select")) {
+      const replacement = document.createElement(choice ? "select" : "input");
+      replacement.dataset.riggingField = "";
+      replacement.dataset.bind = key;
+      replacement.className = input.className;
+      replacement.disabled = input.disabled;
+      input.replaceWith(replacement);
+      input = replacement;
+    }
+    if (choice) {
+      setHtml(input, html`<option value="">${translate("None")}</option>
+        ${joinHtml(customFieldChoices(field, value).map(item => html`<option value="${item}">${item}</option>`))}`);
+    } else {
+      input.type = field?.kind === "number" ? "number" : "text";
+      if (input.type === "number") input.step = "any";
+    }
+    input.value = value;
+    // Changing a text definition to number must not hide a saved fraction or unit.
+    if (value && input.type === "number" && !input.value) {
+      input.type = "text";
+      input.value = value;
+    }
   }
 }
 
@@ -639,6 +666,14 @@ export function handleGearDraftControlEvent(event) {
 
 function updateSettingsDraftPath(draftName, path, value) {
   if (!draftName || !path || !settingsUi[draftName]) return null;
+  if (draftName === "bathymetryLakeCalibrationDisplayDraft") {
+    // Lake names such as St. Clair can contain a dot.
+    const separator = path.lastIndexOf(".");
+    const lake = path.slice(0, separator);
+    const field = path.slice(separator + 1);
+    settingsUi[draftName][lake] = { ...settingsUi[draftName][lake], [field]: value };
+    return settingsUi[draftName];
+  }
   setPath(settingsUi[draftName], path, cloneDraftValue(value));
   return settingsUi[draftName];
 }

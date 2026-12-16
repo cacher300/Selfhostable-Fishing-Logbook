@@ -6,6 +6,7 @@ const { defaults } = await import("../static/js/app-defaults.js");
 const { setState } = await import("../static/js/app-state.js");
 const { renderReportLiveLog, reportLiveEvents } = await import("../static/js/trip-report.js");
 const { renderCatchDetailPopout } = await import("../static/js/trip-summary.js");
+const { downsampleTrackSegments, renderReportTrack, tripTrackSegments } = await import("../static/js/trip-track.js");
 setState(structuredClone(defaults));
 
 for (const gender of [undefined, "", "unknown", " UNKNOWN ", "invalid", "male", "female"]) {
@@ -44,6 +45,25 @@ assert.ok(markup.indexOf("Trip started") < markup.indexOf("Trip ended"));
 
 assert.equal(String(renderReportLiveLog({})), "");
 assert.equal(String(renderReportLiveLog({ liveEvents: [] })), "");
+
+const point = { latitude: 43, longitude: -79, timestamp: 1, segmentId: "a" };
+const route = { liveStatus: "completed", track: { points: [
+  point, null, { ...point, latitude: 110 }, { ...point, timestamp: 60_001, latitude: 43.005 },
+  { ...point, timestamp: 120_001, latitude: 43.01 }, { ...point, timestamp: 240_002, latitude: 44 },
+  { ...point, timestamp: 240_003, latitude: 45, segmentId: "b" }
+] } };
+const savedRoute = structuredClone(route);
+const segments = tripTrackSegments(route);
+assert.deepEqual(segments.map(segment => segment.length), [3, 1, 1]);
+assert.deepEqual(downsampleTrackSegments(segments, 2)[0], [point, route.track.points[4]]);
+assert.match(String(renderReportTrack(route)), /1\.11 km/);
+assert.match(String(renderReportTrack({ track: { points: [point] } })), /Not enough GPS data/);
+assert.equal(renderReportTrack({ ...route, liveStatus: "paused" }), "");
+assert.equal(renderReportTrack({ track: { points: "invalid" } }), "");
+setState({ ...structuredClone(defaults), settings: { units: { distance: "mi" } } });
+assert.match(String(renderReportTrack(route)), /0\.69 mi/);
+assert.deepEqual(route, savedRoute);
+setState(structuredClone(defaults));
 
 const trip = { liveStatus: "completed", liveEvents: [
   { id: "end", kind: "trip-ended", time: "01:00", title: "Trip ended" },

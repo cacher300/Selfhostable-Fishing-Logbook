@@ -23,6 +23,11 @@
             <div class="share-image-settings">
               <label><span data-i18n="Appearance">Appearance</span><select id="shareTripTheme"></select></label>
               <label><span data-i18n="Photo">Photo</span><select id="shareTripPhoto"></select></label>
+              <label><span data-i18n="Map background">Map background</span><select id="shareMapBasemap">
+                <option value="standard" data-i18n="Standard">Standard</option>
+                <option value="satellite" data-i18n="Satellite">Satellite</option>
+                <option value="terrain" data-i18n="Terrain">Terrain</option>
+              </select></label>
             </div>
             <details class="share-image-settings share-option-group">
               <summary data-i18n="Customize colors">Customize colors</summary>
@@ -46,6 +51,8 @@
               <div>
                 <label class="share-check share-content-card"><input id="shareStatLanded" type="checkbox" checked /><span data-i18n="Landed">Landed</span></label>
                 <label class="share-check share-content-card"><input id="shareStatMissed" type="checkbox" checked /><span data-i18n="Lost">Lost</span></label>
+                <label class="share-check share-content-card"><input id="shareStatReleased" type="checkbox" checked /><span data-i18n="Released">Released</span></label>
+                <label class="share-check share-content-card"><input id="shareStatSpecies" type="checkbox" checked /><span data-i18n="Species">Species</span></label>
                 <label class="share-check share-content-card"><input id="shareStatBiggest" type="checkbox" checked /><span data-i18n="Biggest fish">Biggest fish</span></label>
                 <label class="share-check share-content-card"><input id="shareStatRate" type="checkbox" checked /><span data-i18n="Fish / hr">Fish / hr</span></label>
                 <label class="share-check share-content-card"><input id="shareStatHours" type="checkbox" checked /><span data-i18n="Hours">Hours</span></label>
@@ -57,6 +64,7 @@
                 <label class="share-check share-content-card"><input id="shareIncludeMisses" type="checkbox" checked /><span data-i18n="Missed or lost fish">Missed or lost fish</span></label>
                 <label class="share-check share-content-card"><input id="shareShowBestLure" type="checkbox" checked /><span data-i18n="Show best lure">Show best lure</span></label>
                 <label class="share-check share-content-card"><input id="shareShowBestFlasher" type="checkbox" checked /><span data-i18n="Show best flasher">Show best flasher</span></label>
+                <label class="share-check share-content-card"><input id="shareShowTrackMap" type="checkbox" /><span data-i18n="Track &amp; catch map">Track &amp; catch map</span></label>
                 <button class="share-lure-flip-button" id="shareFlipBestLurePhoto" type="button" data-i18n="Flip best lure photo">Flip best lure photo</button>
               </div>
             </details>

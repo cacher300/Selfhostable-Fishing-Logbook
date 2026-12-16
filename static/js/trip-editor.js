@@ -238,7 +238,7 @@ export function validateTripForm() {
   }
   if (tripNeedsReview(ui.tripDraft)) {
     const validTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value || "");
-    if (!validTime(ui.tripDraft.launchTime) && !validTime(ui.tripDraft.linesSetTime)) {
+    if (!validTime(ui.tripDraft.launchTime)) {
       missing.push({ field: document.querySelector("#launchTime"), label: "Start time" });
     }
     if (!validTime(ui.tripDraft.linesPulledTime)) {
@@ -284,7 +284,7 @@ export function tripSaveWarnings() {
     warnings.push({ label, detail, field });
   };
 
-  const startValue = trip.linesSetTime || trip.launchTime;
+  const startValue = trip.launchTime;
   const endValue = trip.linesPulledTime;
   const start = clock(startValue);
   const end = clock(endValue);
@@ -494,7 +494,7 @@ export function openTripDialog(trip = null) {
   populateLocationSelect(location?.id || "");
   const launch = findLaunchByIdOrName(location, tripDraft.launchId, tripDraft.launch);
   populateLaunchSelect(launch?.id || "");
-  setValue("launchTime", tripDraft.launchTime || tripDraft.linesSetTime || "");
+  setValue("launchTime", tripDraft.launchTime || "");
   setValue("linesPulledTime", tripDraft.linesPulledTime || "");
   setValue("tripThermoclineDepth", tripDraft.thermoclineDepth ?? "");
   document.querySelector("#tripThermoclineDepth").placeholder = tripDraft.thermoclineStatus === "none" ? "None" : "";

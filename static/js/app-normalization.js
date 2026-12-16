@@ -129,10 +129,19 @@ export function tripNeedsReview(trip) {
   return trip?.reviewPending === true && !isRunningTrip(trip);
 }
 
+export function canonicalTripTime(trip) {
+  if (!trip || !Object.hasOwn(trip, "linesSetTime")) return trip;
+  const { linesSetTime, ...rest } = trip;
+  return { ...rest, launchTime: trip.launchTime || linesSetTime || "" };
+}
+
 /** Throw unless `document` is a valid v2 logbook (shared schema + semantic rules). */
 export function validateState(document) {
   const { valid, error } = validateLogbook(document);
   if (!valid) throw new Error(error || "The logbook is not a valid v2 document.");
+  if (document.trips.some(trip => Object.hasOwn(trip, "linesSetTime"))) {
+    return { ...document, trips: document.trips.map(canonicalTripTime) };
+  }
   return document;
 }
 

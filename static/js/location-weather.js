@@ -75,7 +75,7 @@ export function tripDraftForWeather() {
   return {
     id: draft.id || els.tripId.value || "",
     date: draft.date || getValue("tripDate"),
-    launchTime: draft.launchTime || draft.linesSetTime || getValue("launchTime"),
+    launchTime: draft.launchTime || getValue("launchTime"),
     linesPulledTime: draft.linesPulledTime || getValue("linesPulledTime"),
     location: location?.name || "",
     locationId: location?.id || "",

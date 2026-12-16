@@ -5,12 +5,14 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
+from zipfile import ZipFile
 
 from PIL import Image
 
 from backend.cloud_storage import CloudStorageError
 from backend.backend_config import DEFAULT_LOGBOOK
+from backend.storage.cloud import CloudMediaStore
 from conftest import make_app
 
 
@@ -19,6 +21,34 @@ def sample_logbook() -> dict:
 
 
 class CloudStorageRouteTests(unittest.TestCase):
+    @patch("backend.cloud_storage.delete_object")
+    @patch("backend.cloud_storage.put_media")
+    @patch("backend.cloud_storage.list_media")
+    @patch("backend.cloud_storage.get_object", return_value=(b"previous", {}))
+    @patch("backend.cloud_storage.put_preview")
+    def test_archive_retires_only_previous_media_after_success(self, put_preview, get_object, inventory, put_media, delete):
+        metadata = {"previewFilename": "same-preview.jpg", "name": "original.jpg", "mimeType": "image/jpeg"}
+        inventory.return_value = [
+            {"category": "queue", "filename": "old.jpg", "metadata": {"previewFilename": "small.jpg"}},
+            {"category": "trip-photos", "filename": "same.jpg", "metadata": metadata},
+        ]
+        store = CloudMediaStore(Mock())
+        with ZipFile(io.BytesIO(), "w") as bundle:
+            bundle.writestr("media/trip-photos/same.jpg", b"incoming")
+            bundle.writestr("media/trip-photos/_previews/same-preview.jpg", b"incoming-preview")
+            bundle.writestr("media/trip-photos/added.jpg", b"new")
+            with self.assertRaises(RuntimeError):
+                store.import_archive(bundle, bundle.namelist(), Mock(side_effect=RuntimeError("not installed")))
+            put_media.assert_called_with("trip-photos", "same.jpg", b"previous", "image/jpeg", "original.jpg", metadata)
+            put_preview.assert_called_with("trip-photos", "same-preview.jpg", b"previous")
+            delete.assert_called_once_with("trip-photos", "added.jpg", preview=False, missing_ok=True)
+            delete.reset_mock()
+            store.import_archive(bundle, bundle.namelist(), Mock())
+            self.assertEqual(delete.call_args_list, [
+                call("queue", "small.jpg", preview=True, missing_ok=True),
+                call("queue", "old.jpg", missing_ok=True),
+            ])
+
     def setUp(self) -> None:
         self._directory = tempfile.TemporaryDirectory()
         self.addCleanup(self._directory.cleanup)

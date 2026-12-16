@@ -33,6 +33,28 @@ def merge(base, local, remote, **options):
     return merge_documents(base, local, remote, validate_logbook, **options)
 
 
+def test_sync_normalizes_units_before_comparing_changes_and_adding_records():
+    base = v2(trips=[trip("a", catches=[{"id": "one", "length": "24"}])])
+    local, remote = deepcopy(base), deepcopy(base)
+    local["settings"]["units"].update(fishLength="cm", depth="m", waterTemperature="C")
+    local["trips"][0]["catches"][0]["length"] = "60.96"
+    remote["trips"][0]["catches"][0]["length"] = "25"
+    remote["trips"].append(trip("b", waterTemp="+50,5", catches=[{"id": "two", "length": "24", "fowCaught": "50"}]))
+    for first, second in [(local, remote), (remote, local)]:
+        result, conflicts, _ = merge(base, first, second)
+        assert conflicts == []
+        assert result["trips"][0]["catches"][0]["length"] == "63.5"
+        assert result["trips"][1]["waterTemp"] == "10.278"
+        assert result["trips"][1]["catches"][0] == {"id": "two", "length": "60.96", "fowCaught": "15.24"}
+    assert remote["trips"][1]["waterTemp"] == "+50,5"
+    switched = apply_path_value(result, ["settings", "units", "fishLength"], "in")
+    assert switched["trips"][0]["catches"][0]["length"] == "25"
+    local["trips"][0]["catches"][0]["length"] = "70"
+    _, [conflict], _ = merge(base, local, remote)
+    assert conflict_alternative(conflict) == "63.5"
+    assert conflict_alternative(conflict, switched["settings"]["units"]) == "25"
+
+
 def test_json_equal_follows_json_semantics() -> None:
     assert json_equal({"a": 1, "b": [1.0]}, {"b": [1], "a": 1.0})
     assert not json_equal(True, 1)
@@ -106,12 +128,15 @@ def test_deletion_wins_unless_the_other_side_edited_the_record() -> None:
     base = v2(trips=[trip("deleted"), trip("edited")])
     local = deepcopy(base)
     local["trips"] = []
+    assert merge(base, local, base)[0]["trips"] == base["trips"]
+    local["deletedTripIds"] = ["deleted", "edited"]
     remote = deepcopy(base)
     remote["trips"][1]["notes"] = "changed elsewhere"
 
     merged, conflicts, _notes = merge(base, local, remote)
 
     assert [item["id"] for item in merged["trips"]] == ["edited"]
+    assert merged["deletedTripIds"] == ["deleted"]
     assert merged["trips"][0]["notes"] == "changed elsewhere"
     [conflict] = conflicts
     assert conflict["kind"] == "deleted-here"

@@ -40,12 +40,35 @@ function validDocument(overrides = {}) {
 }
 
 {
+  const input = validDocument({ trips: [{ id: "old", linesSetTime: "08:00" }] });
+  replaceState(input, { revision: '"2"' });
+  assert.deepEqual(appState.state.trips, [{ id: "old", launchTime: "08:00" }]);
+  assert.equal(input.trips[0].linesSetTime, "08:00");
+  let sent;
+  setFetch(async (url, options) => {
+    if (url === "/api/csrf-token") return okJson({ csrfToken: "test-token" });
+    sent = JSON.parse(options.body);
+    return okJson({}, { headers: { ETag: '"3"' } });
+  });
+  await commit(draft => {
+    draft.trips.push({ id: "both", launchTime: "10:00", linesSetTime: "11:00" });
+  });
+  assert.deepEqual(sent.trips, [{ id: "old", launchTime: "08:00" }, { id: "both", launchTime: "10:00" }]);
+}
+
+{
   const original = replaceState(validDocument({ trips: [{ id: "kept", title: "Kept" }] }), { revision: '"3"' });
   await assert.rejects(
     commit(() => ({ invalid: true })),
     /schemaVersion/,
   );
   assert.deepEqual(appState.state, original, "validation failure leaves state unchanged");
+  await assert.rejects(commit(draft => { draft.trips = []; }), /Use Delete trip/);
+  assert.deepEqual(appState.state, original);
+  const { deleteTrip } = await import("../static/js/actions.js");
+  await deleteTrip("kept");
+  assert.deepEqual(appState.state.deletedTripIds, ["kept"]);
+  assert.deepEqual(appState.state.trips, []);
 }
 
 {

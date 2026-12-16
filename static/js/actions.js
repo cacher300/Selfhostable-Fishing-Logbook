@@ -168,7 +168,11 @@ export function saveTripRecord(trip, updateDraft = () => {}) {
 }
 
 export function deleteTrip(id) {
-  return deleteRecord("trips", id);
+  return commit((draft) => {
+    if (!draft.trips.some((trip) => trip.id === id)) throw new Error("Trip not found.");
+    draft.trips = draft.trips.filter((trip) => trip.id !== id);
+    draft.deletedTripIds = [...new Set([...(draft.deletedTripIds || []), id])];
+  });
 }
 
 export function deleteReel(id, modelGroupId = "", nextGroupQuantity = "") {

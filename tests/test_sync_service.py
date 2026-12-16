@@ -416,6 +416,55 @@ def test_two_computers_share_records_and_media(tmp_path: Path, server: FakeSyncS
     assert unchanged["changed"] is False and unchanged["pendingTransfers"] is False
 
 
+def test_one_letter_and_replaced_photo_transfer_only_changed_parts(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, send, second, receive = paired(tmp_path, server, v2(trips=[trip("lake", notes="red")]))
+    add_photo(first, "one.png", b"abc")
+    add_photo(first, "two.png", b"xyz")
+    assert send.run()["uploadedMedia"] == receive.run()["downloadedMedia"] == 2
+    edited = document(first)
+    edited["trips"][0]["notes"] = "Red"
+    save(first, edited)
+    assert send.run()["uploadedMedia"] == 0
+    assert server.rows[server.revision, "patch"]["body"]["changes"] == [
+        {"op": "set", "path": ["trips", {"id": "lake"}, "notes"], "value": "Red"}
+    ]
+    assert receive.run()["download"] == "changes"
+    assert document(second)["trips"][0]["notes"] == "Red"
+
+    for name, data in [("one.png", b"Abc"), ("two.png", b"xyz")]:
+        path = second.uploads / "trip-photos" / name
+        path.write_bytes(data)
+        os.utime(path, (1000000, 1000000))
+    sent = receive.run()
+    assert sent["upload"] == "changes" and sent["uploadedMedia"] == 1
+    assert sent["nextDevices"] == ["First"]
+    assert send.run()["downloadedMedia"] == 1
+    photo, unchanged = document(first)["trips"][0]["notePhotos"]
+    assert unchanged["filename"] == "two.png"
+    assert photo["id"] == "one.png"
+    assert send.storage.media.shared_archive_item("trip-photos", photo["filename"]).content == b"Abc"
+    assert document(first) == document(second)
+    assert not send.run()["changed"] and not receive.run()["changed"]
+
+
+def test_file_backed_queue_syncs_and_does_not_return_after_removal(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, send, second, receive = paired(tmp_path, server, v2(mediaInbox=[]))
+    send.storage.media.import_shared_media([ArchiveMedia("queue", "queue.png", b"image", {"name": "photo.png"})], lambda: "")
+    assert send.run()["uploadedMedia"] == 1
+    assert receive.run()["downloadedMedia"] == 1
+    assert document(second)["mediaInbox"][0]["name"] == "photo.png"
+    receive.storage.media.delete_queue_item("queue.png")
+    save(second, {**document(second), "mediaInbox": []})
+    assert receive.run()["upload"] == "changes"
+    assert send.run()["download"] == "changes"
+    assert document(first)["mediaInbox"] == [] and send.storage.media.list_queue() == []
+    assert send.run()["upload"] is None
+    send.recover_records("previous")
+    assert document(first)["mediaInbox"][0]["name"] == "photo.png"
+    assert send.storage.media.shared_archive_item("queue", "queue.png").content == b"image"
+    assert document(second)["mediaInbox"] == []
+
+
 def test_a_new_trip_travels_as_a_change_not_the_whole_logbook(tmp_path: Path, server: FakeSyncServer) -> None:
     first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared", notes="x" * 5000)]))
     uploaded = len(server.uploads)
@@ -460,6 +509,21 @@ def test_changes_from_another_device_are_applied_and_merged(tmp_path: Path, serv
     assert trip_ids(first) == ["shared", "typed-here"] and document(first)["trips"][0]["notes"] == "from the phone"
     assert second_sync.run()["download"] == "changes"
     assert document(second) == document(first) == server.document
+
+
+def test_legacy_clock_patch_merges_and_reaches_both_devices(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared", launchTime="07:00")]))
+    phone = deepcopy(server.document)
+    del phone["trips"][0]["launchTime"]
+    phone["trips"][0]["linesSetTime"] = "08:00"
+    server.publish(phone, changes=True)
+    local = document(first)
+    local["trips"][0]["notes"] = "edited locally"
+    save(first, local)
+    assert first_sync.run()["upload"] == "changes"
+    assert second_sync.run()["download"] == "changes"
+    assert document(second) == document(first) == server.document
+    assert server.document["trips"] == [trip("shared", launchTime="08:00", notes="edited locally")]
 
 
 def test_text_with_a_lone_surrogate_syncs(tmp_path: Path, server: FakeSyncServer) -> None:
@@ -536,15 +600,120 @@ def test_edit_on_this_computer_during_a_sync_is_kept(tmp_path: Path, server: Fak
     assert sorted(item["id"] for item in server.document["trips"]) == ["from-phone", "shared", "typed-meanwhile"]
 
 
-def test_replace_options_choose_one_side(tmp_path: Path, server: FakeSyncServer) -> None:
+def test_reset_cannot_publish_deletions_and_last_sync_can_recover_offline(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, send, second, receive = paired(tmp_path, server, v2(trips=[trip("a"), trip("b"), trip("c")]))
+    add_photo(first, "lake.png")
+    send.run()
+    receive.run()
+    previous = document(first)
+    revision = server.revision
+    server.expire()
+    for strategy in ("merge", "use-local"):
+        save(first, v2())
+        assert not send.run(strategy)["pushed"]
+        assert document(first) == previous
+    save(first, v2(trips=[trip("b", title="Newer")]))
+    assert server.revision == revision and document(second) == previous
+    assert send.status()["baseRevision"] == revision and has_media(first, "lake.png")
+    response = first.client.post("/api/sync/recover", json={"source": "base"}, headers={"X-CSRF-Token": first.csrf()})
+    assert response.status_code == 200 and server.revision == revision
+    assert sorted(trip_ids(first)) == ["a", "b", "c"]
+    assert next(item for item in document(first)["trips"] if item["id"] == "b")["title"] == "Newer"
+    assert send.run()["upload"] == "changes"
+    receive.run()
+    assert document(first) == document(second)
+
+
+def test_empty_remote_patch_cannot_erase_trips_or_queue(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, sync, _, _ = paired(tmp_path, server, v2(trips=[trip("a")]))
+    sync.storage.media.import_shared_media([ArchiveMedia("queue", "q.png", b"image", {})], lambda: "")
+    sync.run()
+    saved = document(first)
+    for strategy in ("merge", "use-remote"):
+        server.publish(v2(), changes=True)
+        assert sync.run(strategy)["pushed"]
+        assert document(first) == saved and server.document == saved
+        assert sync.storage.media.shared_archive_item("queue", "q.png").content == b"image"
+
+
+def test_missing_or_damaged_base_does_not_turn_a_reset_into_first_sync(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, sync, _, _ = paired(tmp_path, server, v2(people=[{"id": "a", "name": "Ada"}]))
+    save(first, v2())
+    sync.run()
+    assert document(first)["people"] == [{"id": "a", "name": "Ada"}]
+    save(first, v2())
+    sync._base_path.write_bytes(b"broken")
+    for _ in range(2):
+        with pytest.raises(SyncError, match="last sync copy"):
+            sync.run()
+        assert sync.status()["lastError"] and len(server.document["people"]) == 1
+        sync._base_path.unlink(missing_ok=True)
+
+
+def test_confirmed_final_trip_deletion_is_recoverable_and_failed_writes_stop_sync(tmp_path: Path, server: FakeSyncServer, monkeypatch) -> None:
+    first, sync, _, _ = paired(tmp_path, server, v2(trips=[trip("local")]))
+    add_photo(first, "photo.png")
+    sync.run()
+    saved = document(first)
+    base = sync._read_base()
+    server.publish(v2(deletedTripIds=["local"]))
+
+    def disk_full(*args):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sync, "_save_recovery", disk_full)
+        with pytest.raises(OSError, match="disk full"):
+            sync.run("use-local")
+    assert document(first) == saved and sync._read_base() == base
+    with monkeypatch.context() as patch:
+        patch.setattr(first.logbook, "write", disk_full)
+        with pytest.raises(OSError, match="disk full"):
+            sync.run("use-remote")
+    assert document(first) == saved and sync._read_base() == base and has_media(first, "photo.png")
+    assert sync.status()["hasRecovery"]
+    sync.run()
+    assert trip_ids(first) == []
+    assert not sync.run()["changed"]
+    sync.recover_records("previous")
+    assert trip_ids(first) == ["local"] and not document(first).get("deletedTripIds")
+    assert has_media(first, "photo.png")
+    assert sync.run()["upload"] == "changes"
+
+
+def test_even_legacy_replace_options_preserve_every_trip(tmp_path: Path, server: FakeSyncServer) -> None:
     first, first_sync, second, second_sync = paired(tmp_path, server, v2(trips=[trip("shared")]))
     save(first, v2(trips=[trip("only-first")]))
     save(second, v2(trips=[trip("only-second")]))
 
     first_sync.run("use-local")
-    assert [item["id"] for item in server.document["trips"]] == ["only-first"]
+    assert sorted(item["id"] for item in server.document["trips"]) == ["only-first", "shared"]
     second_sync.run("use-remote")
-    assert trip_ids(second) == ["only-first"]
+    first_sync.run()
+    assert sorted(trip_ids(second)) == sorted(trip_ids(first)) == ["only-first", "only-second", "shared"]
+
+
+def test_empty_host_receives_history_and_only_confirmed_trip_deletion_propagates(tmp_path: Path, server: FakeSyncServer) -> None:
+    first, send = device(tmp_path / "first", server)
+    second, receive = device(tmp_path / "second", server)
+    send.create_vault("Empty")
+    save(second, v2(trips=[trip("a"), trip("b"), trip("c")]))
+    receive.join_vault(invite(send), "Populated", "use-remote")
+    receive.run()
+    send.run()
+    assert trip_ids(first) == trip_ids(second) == ["a", "b", "c"]
+    save(first, v2(trips=[trip("a"), trip("c")]))
+    send.run()
+    assert sorted(trip_ids(first)) == ["a", "b", "c"]
+    save(first, v2(trips=[trip("a"), trip("c")], deletedTripIds=["b"]))
+    assert send.run()["upload"] == "changes"
+    receive.run()
+    assert sorted(trip_ids(second)) == ["a", "c"]
+    receive.recover_records("previous")
+    assert sorted(trip_ids(second)) == ["a", "b", "c"]
+    receive.run()
+    send.run()
+    assert sorted(trip_ids(first)) == ["a", "b", "c"]
 
 
 def test_media_too_large_or_not_uploaded_yet_is_retried(tmp_path: Path, server: FakeSyncServer) -> None:
@@ -649,6 +818,9 @@ def test_device_that_missed_the_copy_waits_for_one_that_has_it(tmp_path: Path, s
     save(second, {**document(second), "trips": [*document(second)["trips"], trip("from-second")]})
     base_revision = second_sync.status()["baseRevision"]
 
+    for strategy in ("use-local", "use-remote"):
+        assert second_sync.run(strategy)["waiting"]
+        assert server.document["trips"][-1]["id"] == "from-first"
     waiting = second_sync.run()
     assert waiting["waiting"] is True and waiting["waitingFor"] == ["First"] and waiting["pendingTransfers"] is True
     status = second_sync.status()

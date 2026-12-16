@@ -6,6 +6,7 @@ import { fishCount } from "./dashboard.js";
 import { catchMapRecordsForTrip, destroyCatchDetailLocationMap, renderCatchDetailLocationMap, renderTripSummaryMap } from "./maps.js";
 import { displayTitleText, renderCatchDetailLocationPopout, renderCatchDetailPopout, renderCatchMediaGallery } from "./trip-summary.js";
 import { renderTripReport } from "./trip-report.js";
+import { mountReportTrack } from "./trip-track.js";
 
 export function setupLineCounts(trip, gearItem) {
   const fish = (trip.catches || [])
@@ -13,7 +14,7 @@ export function setupLineCounts(trip, gearItem) {
     .reduce((sum, catchItem) => sum + fishCount(catchItem), 0);
   const lost = (trip.lostFish || [])
     .filter((fishItem) => fishItem.setupLineId === gearItem.id && fishItem.setupLineTarget !== "cheater")
-    .length;
+    .reduce((sum, fishItem) => sum + fishCount(fishItem), 0);
   return { fish, lost };
 }
 
@@ -123,6 +124,7 @@ export function openTripSummary(trip) {
   els.tripSummaryTitle.textContent = displayTitleText(tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip Summary");
   setHtml(els.tripSummaryBody, renderTripReport(trip));
   els.tripSummaryDialog.showModal();
+  mountReportTrack(els.tripSummaryDialog, trip);
   if (catchMapRecordsForTrip(trip).length) renderTripSummaryMap(trip);
 }
 
@@ -137,6 +139,7 @@ export function refreshOpenTripSummary(tripId) {
   ui.tripSummaryMapMarkers = null;
   els.tripSummaryTitle.textContent = displayTitleText(tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip Summary");
   setHtml(els.tripSummaryBody, renderTripReport(trip));
+  mountReportTrack(els.tripSummaryDialog, trip);
   if (catchMapRecordsForTrip(trip).length) renderTripSummaryMap(trip);
   return true;
 }

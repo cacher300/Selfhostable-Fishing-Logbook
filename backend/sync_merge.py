@@ -29,6 +29,8 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
+from .shared_trip_units import convert_incoming_measurements
+
 
 class _Missing:
     def __repr__(self) -> str:
@@ -324,7 +326,7 @@ def referenced_ids(document: Any) -> set[str]:
             for key, item in value.items():
                 if key.endswith("Id") and isinstance(item, str) and item:
                     found.add(item)
-                elif key.endswith("Ids"):
+                elif key.endswith("Ids") and key != "deletedTripIds":
                     values = item.values() if isinstance(item, dict) else item if isinstance(item, list) else ()
                     found.update(entry for entry in values if isinstance(entry, str) and entry)
                 if isinstance(item, (dict, list)):
@@ -406,6 +408,13 @@ def repair_document(merged: dict, local: dict | None, remote: dict | None) -> li
     return notes
 
 
+def _trip_deletions(document: dict) -> set[str]:
+    ids = document.get("deletedTripIds", [])
+    if not isinstance(ids, list) or not all(isinstance(item, str) and item for item in ids):
+        raise SyncMergeError("Invalid trip deletion records.")
+    return set(ids)
+
+
 def merge_documents(
     base: dict | None,
     local: dict,
@@ -423,15 +432,44 @@ def merge_documents(
             "The synced logbook uses a different logbook format "
             f"(version {remote.get('schemaVersion')!r}). Update this app on every device, then sync again."
         )
-    base_value = base if isinstance(base, dict) else MISSING
+    # Compare edits in the winning units, leaving preference keys intact for conflict reporting.
+    settings, _, _ = merge_values(
+        base.get("settings", MISSING) if base is not None else MISSING,
+        local.get("settings", {}), remote.get("settings", {}), prefer=prefer,
+    )
+    units = settings.get("units", {})
+    base_value = deepcopy(base) if isinstance(base, dict) else MISSING
+    local, remote = deepcopy(local), deepcopy(remote)
+    for working in (base_value, local, remote):
+        if working is not MISSING:
+            convert_incoming_measurements(working, units)
+    # Absence alone is never a trip deletion. Fill gaps from the common copy
+    # before the three-way merge so concurrent edits still win over deletion.
+    for side in (local, remote):
+        deleted = _trip_deletions(side)
+        if base_value is not MISSING:
+            deleted -= _trip_deletions(base_value)
+            present = {trip["id"]: trip for trip in side["trips"]}
+            missing = {trip["id"]: trip for trip in base_value["trips"]
+                       if trip["id"] not in present and trip["id"] not in deleted}
+            if missing:
+                kept = {**present, **deepcopy(missing)}
+                order = _merged_order([], list(present), [trip["id"] for trip in base_value["trips"]], kept)
+                side["trips"] = [kept[key] for key in order]
     error: str | None = None
     for coarse in (False, True):
-        merged, conflicts, omitted = merge_values(base_value, deepcopy(local), deepcopy(remote), prefer=prefer, coarse=coarse)
+        merged, conflicts, omitted = merge_values(base_value, local, remote, prefer=prefer, coarse=coarse)
         notes = repair_document(merged, local, remote)
+        if "deletedTripIds" in merged:
+            live = {trip["id"] for trip in merged["trips"]}
+            merged["deletedTripIds"] = [key for key in merged["deletedTripIds"] if key not in live]
         if omitted:
             notes.append(f"{omitted} more conflicting changes were resolved automatically but not listed.")
         valid, error = validate(merged)
         if valid:
+            for conflict in conflicts:
+                if conflict["path"][:1] in (["trips"], ["reels"]):
+                    conflict["units"] = units
             if coarse:
                 notes.append("Some records were merged as whole records because a field-by-field merge was not valid.")
             return merged, conflicts, notes
@@ -482,14 +520,29 @@ def apply_path_value(document: dict, path: list, value: Any) -> dict:
             node.pop(last, None)
         else:
             node[last] = deepcopy(value)
+    if path[0] == "settings" and (len(path) == 1 or path[1] == "units"):
+        convert_incoming_measurements(result, result.get("settings", {}).get("units", {}),
+                                      source=document.get("settings", {}).get("units", {}))
     return result
 
 
-def conflict_alternative(conflict: dict) -> Any:
+def conflict_alternative(conflict: dict, destination: dict | None = None) -> Any:
     """The value that was *not* kept for ``conflict`` (MISSING for a deletion)."""
     other = "remote" if conflict.get("kept") == "local" else "local"
     if conflict.get(f"{other}Deleted"):
         return MISSING
     if f"{other}Value" not in conflict:
         raise SyncMergeError("This change is too large to restore automatically.")
-    return conflict[f"{other}Value"]
+    value = conflict[f"{other}Value"]
+    source = conflict.get("units")
+    if destination is None or source is None or source == destination:
+        return value
+    # A conflict may outlive a unit switch. Convert only its subtree, never re-round unrelated records.
+    path = conflict["path"]
+    subtree = deepcopy(value)
+    for segment in reversed(path):
+        subtree = [subtree] if isinstance(segment, dict) else {segment: subtree}
+    convert_incoming_measurements(subtree, destination, source=source)
+    for segment in path:
+        subtree = subtree[0] if isinstance(segment, dict) else subtree[segment]
+    return subtree

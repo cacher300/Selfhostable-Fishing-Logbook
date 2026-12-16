@@ -17,6 +17,7 @@ ui.activeReportTimelineColumns = null;
 ui.activeNotePhotos = [];
 ui.activeTripSort = { key: "date", direction: "desc" };
 ui.activeStatsMethod = "All methods";
+ui.statsExpeditionId = "";
 ui.statsAdvancedOpen = false;
 ui.activeStatsDateRange = "all";
 ui.statsDateFrom = "";
@@ -49,6 +50,7 @@ export const defaultStatsFilters = {
 };
 export const activeStatsFilters = { ...defaultStatsFilters };
 export const activePersonalBestsFilters = {
+  personId: "",
   year: "All years",
   month: "All months",
   rankBy: "weight"
@@ -150,7 +152,7 @@ export async function loadState() {
       const response = await fetch("/api/logbook");
       if (response.ok) {
         const document = validateState(await response.json());
-        logbookRevision = response.headers.get("ETag") || "";
+        setLogbookRevision(response.headers.get("ETag") || "");
         return document;
       }
     } catch {
@@ -182,6 +184,8 @@ export function setState(value) {
 }
 
 export function setLogbookRevision(value) {
+  const changed = value !== logbookRevision;
   logbookRevision = value;
+  if (changed) document.dispatchEvent(new Event("logbook-revision-changed"));
   return value;
 }

@@ -103,6 +103,12 @@ export function commit(mutate) {
     const draft = structuredClone(state);
     const replacement = await mutate(draft);
     const next = validateState(jsonDocument(replacement === undefined ? draft : replacement));
+    const kept = new Set(next.trips.map((trip) => trip.id));
+    const removed = state.trips.filter((trip) => !kept.has(trip.id));
+    if (removed.length && (removed.length !== 1 || !next.deletedTripIds?.includes(removed[0].id) || state.deletedTripIds?.includes(removed[0].id))) {
+      throw new Error("Save stopped. Use Delete trip to remove a trip.");
+    }
+    if (next.deletedTripIds) next.deletedTripIds = next.deletedTripIds.filter((id) => !kept.has(id));
     const serialized = await persist(next);
     const installed = installState(next);
     persistedJson = serialized;

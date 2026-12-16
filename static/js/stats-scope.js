@@ -5,7 +5,8 @@ import { flasherName } from "./gear-core.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { personName } from "./stats.js";
 import { inDateRange, statsDateWindow } from "./stats-calendar.js";
-import { colorFamilies } from "./stats-dimensions.js";
+import { colorFamilies, contextFor, waterbody } from "./stats-dimensions.js";
+import { isCompletedPeopleTrip } from "./people-stats.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
 import { locale } from "./language.js";
 
@@ -19,10 +20,8 @@ export function tripMonthName(trip) {
 
 export function tripHasSpecies(trip, species) {
   if (species === "All species") return true;
-  return [
-    ...(trip.catches || []).map((catchItem) => catchItem.species),
-    ...(trip.lostFish || []).map((fish) => fish.possibleSpecies || fish.species)
-  ].includes(species);
+  return (trip.catches || []).some(record => record.species === species && fishCount(record) > 0)
+    || (trip.lostFish || []).some(record => (record.possibleSpecies || record.species) === species && fishCount(record) > 0);
 }
 
 export function tripHasPerson(trip, person) {
@@ -65,12 +64,14 @@ export function tripHasFlasher(trip, flasher) {
   ].some((record) => flasherName(record.flasherId) === flasher);
 }
 
-export function scopedTrips() {
+export function scopedTrips(book = state) {
   const window = statsDateWindow({date:ui.activeStatsDateRange,from:ui.statsDateFrom,to:ui.statsDateTo});
-  return state.trips.filter((trip) => (
-    !window.error && inDateRange(trip.date,window.bounds)
+  const context = contextFor(book);
+  return book.trips.filter((trip) => (
+    !window.error && isCompletedPeopleTrip(trip) && inDateRange(trip.date,window.bounds)
     && (ui.activeStatsMethod === "All methods" || trip.method === ui.activeStatsMethod)
-    && (activeStatsFilters.location === "All locations" || trip.location === activeStatsFilters.location)
+    && (!activeStatsFilters.targetSpecies || trip.targetSpecies === activeStatsFilters.targetSpecies)
+    && (activeStatsFilters.location === "All locations" || waterbody(trip, context) === activeStatsFilters.location)
     && (activeStatsFilters.launch === "All areas" || trip.launch === activeStatsFilters.launch)
     && (activeStatsFilters.waterClarity === "All clarity" || trip.waterClarity === activeStatsFilters.waterClarity)
     && (activeStatsFilters.weather === "All weather" || trip.weather === activeStatsFilters.weather)
@@ -104,7 +105,7 @@ export function gearUseRecords(trips = state.trips) {
 
 export function recordMatchesStatsFilters(record) {
   return (
-    (activeStatsFilters.species === "All species" || (record.species || record.possibleSpecies) === activeStatsFilters.species)
+    (activeStatsFilters.species === "All species" || (record.possibleSpecies || record.species) === activeStatsFilters.species)
     && (activeStatsFilters.person === "All people" || personName(record.trip, record.personId) === activeStatsFilters.person)
     && (!lureFiltersActive() || lureMatchesStatsFilters(record.lureId))
     && (activeStatsFilters.flasher === "All flashers" || flasherName(record.flasherId) === activeStatsFilters.flasher)

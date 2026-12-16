@@ -166,6 +166,7 @@ export async function saveListOption(event) {
 
 export function syncStatsUrl() {
   const params = new URLSearchParams();
+  if (ui.statsExpeditionId) params.set("expedition", ui.statsExpeditionId);
   if (ui.activeStatsDateRange !== "all") params.set("range", ui.activeStatsDateRange);
   if (ui.activeStatsDateRange === "custom") {
     if (ui.statsDateFrom) params.set("from", ui.statsDateFrom);
@@ -693,6 +694,11 @@ export function setup() {
     ui.activeStatsDateRange = els.statsDateFilter.value;
     syncStatsUrl();
     renderAdvancedStats();
+  });
+
+  els.bestsPersonFilter?.addEventListener("change", () => {
+    activePersonalBestsFilters.personId = els.bestsPersonFilter.value;
+    renderPersonalBests();
   });
 
   els.bestsYearFilter?.addEventListener("change", () => {

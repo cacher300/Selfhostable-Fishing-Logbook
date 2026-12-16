@@ -1,4 +1,5 @@
 <section class="stats-page leaderboard-page hidden" id="leaderboardPanel" aria-label="Leaderboard" data-i18n-aria="Leaderboard">
+  <p id="leaderboardExpedition" hidden></p>
   <div class="leaderboard-filters" role="group" aria-label="Leaderboard filters" data-i18n-aria="Leaderboard filters">
     <label class="leaderboard-filter" for="leaderboardDateFilter">
       <span data-i18n="Date range">Date range</span>
@@ -34,6 +35,10 @@
   </div>
   <section class="stats-leaderboard" aria-label="Leaderboard rankings" data-i18n-aria="Leaderboard rankings">
     <div class="stats-leaderboard-grid">
+      <details class="stats-leaderboard-board" open>
+        <summary><h3 data-i18n="Species">Species</h3></summary>
+        <div class="leaderboard-list" id="statsSpeciesLeaderboard"></div>
+      </details>
       <details class="stats-leaderboard-board" open>
         <summary><h3 data-i18n="Rod Leaderboard">Rod Leaderboard</h3></summary>
         <div class="leaderboard-list" id="statsRodLeaderboard"></div>

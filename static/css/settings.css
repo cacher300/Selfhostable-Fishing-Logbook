@@ -1826,6 +1826,7 @@ div.saved-setup-row {
 }
 
 .logbook-rigging-detail {
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   min-width: 0;
   margin: 0;
   padding: .75rem;
@@ -1833,9 +1834,12 @@ div.saved-setup-row {
   border-radius: 8px;
 }
 
-.logbook-rigging-detail:has([data-remove-rigging-detail]) {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+.logbook-rigging-detail :is([data-logbook-choices], [data-remove-rigging-detail]) {
+  grid-column: 1 / -1;
+}
+
+.logbook-rigging-detail [data-remove-rigging-detail] {
+  justify-self: start;
 }
 
 .logbook-field-setting-row {

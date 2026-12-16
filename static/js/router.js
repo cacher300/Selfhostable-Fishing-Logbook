@@ -1,6 +1,8 @@
 const routeViews = {
   "/": "trips",
   "/trips": "trips",
+  "/historical": "historical",
+  "/people": "people",
   "/expeditions": "expeditions",
   "/bests": "bests",
   "/stats": "stats",
@@ -24,8 +26,8 @@ let initialized = false;
 let statsSearch = "";
 
 export function replaceStatsSearch(query) {
-  if (viewFromCurrentRoute() !== "stats") return;
   statsSearch = query ? `?${query}` : "";
+  if (viewFromCurrentRoute() !== "stats") return;
   const url = `/stats${statsSearch}${window.location.hash}`;
   window.history.replaceState(window.history.state, "", url);
 }

@@ -11,6 +11,10 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>
                   <span data-i18n="General">General</span>
                 </button>
+                <button class="settings-tab" type="button" data-settings-tab="navigation" aria-selected="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+                  <span>Navigation</span>
+                </button>
                 <button class="settings-tab" type="button" data-settings-tab="logbook-fields" aria-selected="false">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h9l10 10-9 9L3 12Z"/><circle cx="8" cy="8" r="1.5"/></svg>
                   <span data-i18n="Logbook Fields">Logbook Fields</span>
@@ -219,23 +223,20 @@
                         <span data-i18n="Pairing code">Pairing code</span>
                         <input id="logbookSyncCodeInput" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" />
                       </label>
-                      <fieldset class="settings-radio-group">
-                        <legend data-i18n="This computer's current logbook">This computer's current logbook</legend>
-                        <label><input type="radio" name="logbookSyncJoinStrategy" value="merge" checked /> <span data-i18n="Merge it into the synced logbook">Merge it into the synced logbook</span></label>
-                        <label><input type="radio" name="logbookSyncJoinStrategy" value="use-remote" /> <span data-i18n="Replace it with the synced logbook">Replace it with the synced logbook</span></label>
-                      </fieldset>
+                      <p data-i18n="Sync combines both logbooks. An empty device receives your records. Only Delete trip can remove a trip through sync.">Sync combines both logbooks. An empty device receives your records. Only Delete trip can remove a trip through sync.</p>
                       <div class="settings-row database-backup-actions">
                         <button class="button secondary" id="logbookSyncJoinButton" type="button" data-i18n="Join">Join</button>
                       </div>
                     </div>
                   </div>
                   <div class="logbook-sync-connected" id="logbookSyncConnected" hidden>
-                    <div class="logbook-sync-summary" id="logbookSyncSummary"></div>
+                    <div class="logbook-sync-summary" id="logbookSyncSummary" aria-live="polite"></div>
                     <div class="settings-row database-backup-actions">
-                      <button class="button secondary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span data-i18n="Sync now">Sync now</span></button>
+                      <button class="button primary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span data-i18n="Sync now">Sync now</span></button>
                       <button class="button secondary" id="logbookSyncPairButton" type="button" data-i18n="Add a device">Add a device</button>
                       <button class="button secondary" id="logbookSyncDisconnectButton" type="button" data-i18n="Disconnect">Disconnect</button>
                     </div>
+                    <div id="logbookSyncChanges"></div>
                     <div class="logbook-sync-pairing" id="logbookSyncPairing" hidden></div>
                     <div class="logbook-sync-conflicts" id="logbookSyncConflicts"></div>
                     <details class="logbook-sync-details" id="logbookSyncDevicesDetails">
@@ -244,10 +245,10 @@
                     </details>
                     <details class="logbook-sync-details">
                       <summary data-i18n="Fix a sync problem">Fix a sync problem</summary>
-                      <p data-i18n="Use these only if the logbooks should not be merged. The replaced logbook cannot be recovered unless you exported a .logbook archive first.">Use these only if the logbooks should not be merged. The replaced logbook cannot be recovered unless you exported a .logbook archive first.</p>
+                      <p data-i18n="Recovery adds missing records here without syncing. It is not a full photo backup. Export a .logbook before disconnecting.">Recovery adds missing records here without syncing. It is not a full photo backup. Export a .logbook before disconnecting.</p>
                       <div class="settings-row database-backup-actions">
-                        <button class="button secondary" id="logbookSyncUseRemoteButton" type="button" data-i18n="Replace this computer's logbook">Replace this computer's logbook</button>
-                        <button class="button secondary" id="logbookSyncUseLocalButton" type="button" data-i18n="Replace the synced logbook">Replace the synced logbook</button>
+                        <button class="button secondary" id="logbookSyncRecoverBaseButton" type="button" hidden data-i18n="Recover from last sync">Recover from last sync</button>
+                        <button class="button secondary" id="logbookSyncRecoverPreviousButton" type="button" hidden data-i18n="Recover from before removal">Recover from before removal</button>
                       </div>
                     </details>
                   </div>
@@ -312,11 +313,34 @@
                 </div>
               </section>
             </div>
+            <div class="settings-tab-panel" data-settings-panel="navigation" hidden>
+              <section class="settings-section" aria-labelledby="tourHeading">
+                <div class="settings-section-copy">
+                  <h4 id="tourHeading" data-fr="Visite guidée">Guided tour</h4>
+                  <p data-fr="Découvrez les principales fonctions de votre journal.">Explore the main features of your logbook.</p>
+                </div>
+                <button class="button secondary" id="replayTour" type="button" data-fr="Revoir la visite">Replay tour</button>
+              </section>
+              <section class="settings-section" aria-labelledby="navigationHeading">
+                <div class="settings-section-copy">
+                  <h4 id="navigationHeading" data-fr="Barre de navigation">Navigation bar</h4>
+                  <p data-fr="Choisissez les écrans visibles dans ce navigateur. Sorties et Paramètres restent accessibles. Ouvrez les autres écrans ici.">Choose which screens to show in this browser. Trips and Settings stay visible. Open hidden screens here.</p>
+                </div>
+                <div id="navigationChoices"></div>
+                <button class="button secondary" id="resetNavigation" type="button" data-fr="Rétablir la navigation">Reset navigation</button>
+                <span id="navigationStatus" role="status"></span>
+              </section>
+            </div>
             <div class="settings-tab-panel" data-settings-panel="measurements" hidden>
               <section class="settings-section" aria-labelledby="measurementSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="measurementSettingsHeading" data-i18n="Measurements">Measurements</h4>
                   <p data-i18n="Choose how values are displayed throughout the app.">Choose how values are displayed throughout the app.</p>
+                </div>
+                <div class="settings-row" id="unitPresets">
+                  <p data-fr="Un préréglage convertit les mesures enregistrées. Ajustez ensuite les unités au besoin.">Choosing a preset converts stored measurements. You can still adjust each unit below.</p>
+                  <button class="button secondary" data-unit-preset="canadian" type="button" data-fr="Pêche au Canada">Canadian fishing</button>
+                  <button class="button secondary" data-unit-preset="us" type="button" data-fr="États-Unis">United States</button>
                 </div>
                 <div class="unit-settings-grid" id="unitSettingsFields"></div>
               </section>
@@ -342,7 +366,7 @@
                 <div class="settings-section-copy">
                   <h4 id="fowCalibrationSettingsHeading" data-i18n="FOW Calibration">FOW Calibration</h4>
                   <p data-i18n="Match calculated FOW to the lake's water level and your fishfinder.">Match calculated FOW to the lake's water level and your fishfinder.</p>
-                  <p data-i18n="The adjustment blends in from 0 at 30 ft to its full value at 80 ft. Changes save automatically and affect future bathymetry lookups; existing catch and missed-fish FOW values are not recalculated.">The adjustment blends in from 0 at 30 ft to its full value at 80 ft. Changes save automatically and affect future bathymetry lookups; existing catch and missed-fish FOW values are not recalculated.</p>
+                  <p data-i18n="Future depth lookups blend the shallow adjustment at 30 ft with the offshore adjustment at 80 ft. Recorded depths stay unchanged.">Future depth lookups blend the shallow adjustment at 30 ft with the offshore adjustment at 80 ft. Recorded depths stay unchanged.</p>
                 </div>
                 <div class="unit-settings-grid" id="fowCalibrationFields"></div>
               </section>
@@ -419,7 +443,7 @@
                 <div class="settings-section-header">
                   <div class="settings-section-copy">
                     <h4 id="driftSettingsHeading" data-i18n="Drifts">Drifts</h4>
-                    <p data-i18n="Approximate starting areas from the Lower Niagara maps can be adjusted. Add your own drifts anywhere.">Approximate starting areas from the Lower Niagara maps can be adjusted. Add your own drifts anywhere.</p>
+                    <p data-i18n="Add your own drifts anywhere.">Add your own drifts anywhere.</p>
                   </div>
                   <button class="button primary settings-button-with-icon" data-add-fishing-area="drift" type="button" data-i18n="Add Drift">Add Drift</button>
                 </div>

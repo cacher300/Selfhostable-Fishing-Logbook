@@ -7,8 +7,8 @@ from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile
 
 from .backend_config import UPLOAD_CATEGORIES
-from .logbook_store import validate_logbook
-from .media_service import referenced_uploads
+from .logbook_store import canonical_trip_times, validate_logbook
+from .media_service import queued_reference, referenced_uploads
 from .storage import MediaStore
 
 
@@ -26,8 +26,21 @@ class ArchiveImportError(ValueError):
 def write_archive(path: Path, document: dict, media: MediaStore) -> None:
     with ZipFile(path, "w", ZIP_STORED, allowZip64=True) as bundle:
         bundle.writestr("manifest.json", json.dumps(ARCHIVE_MANIFEST, separators=(",", ":")))
-        bundle.writestr("logbook.json", json.dumps(document, separators=(",", ":")))
         media.write_archive_media(bundle)
+        portable = canonical_trip_times(document)
+        # Desktop's queue is file-backed. Keep Mobile IDs and annotations only for files in this ZIP.
+        previous = {item["filename"]: item for item in portable.get("mediaInbox", [])
+                    if isinstance(item, dict) and item.get("category") == "queue" and item.get("filename")}
+        filenames = {Path(name).name for name in bundle.namelist()
+                     if name.startswith("media/queue/") and name.count("/") == 2 and not name.endswith(("/", ".json"))}
+        inventory = {item["filename"]: item for item in media.list_queue()} if filenames else {}
+        queue = []
+        for filename in sorted(filenames):
+            metadata = inventory.get(filename, {})
+            queue.append(queued_reference(filename, {**metadata, **previous.get(filename, {})}))
+        if queue or "mediaInbox" in portable:
+            portable = {**portable, "mediaInbox": queue}
+        bundle.writestr("logbook.json", json.dumps(portable, separators=(",", ":")))
 
 
 def read_import_bundle(bundle: ZipFile) -> tuple[dict, list[str]]:
@@ -65,4 +78,4 @@ def read_import_bundle(bundle: ZipFile) -> tuple[dict, list[str]]:
     )
     if missing_media:
         raise ArchiveImportError(f"Archive is missing referenced media: {missing_media[0]}.")
-    return payload, names
+    return canonical_trip_times(payload), names

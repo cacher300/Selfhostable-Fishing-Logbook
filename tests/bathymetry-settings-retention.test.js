@@ -100,6 +100,17 @@ test("saving measurement units does not rewrite untouched bathymetry calibration
   assert.equal(appState.state.settings.units.depth, "m");
 });
 
+test("saving both endpoints retains the shallow and offshore changes", async () => {
+  installSettingsDom("4");
+  installFetchStub();
+  installState();
+  installSettingsDrafts("4");
+  settingsUi.bathymetryLakeCalibrationDisplayDraft.Ontario.shallowOffsetFeet = "-2";
+  await saveUnitSettings({ rerender: false });
+  assert.deepEqual(structuredClone(appState.state.settings.bathymetryLakeCalibrationsFeet.Ontario),
+    { shallowOffsetFeet: -2, offshoreOffsetFeet: 4, source: "custom" });
+});
+
 test("editing one calibration patches only that value and retains its sibling metadata", async () => {
   installSettingsDom("4");
   installFetchStub();

@@ -53,7 +53,12 @@
         {% endif %}
         {% include 'partials/layout/topbar.html' %}
 
+        <aside class="guide-strip hidden" id="guideTour" aria-live="polite" tabindex="-1"></aside>
+
         {% include 'partials/views/trips.html' %}
+
+        {% include 'partials/views/historical.html' %}
+        {% include 'partials/views/people.html' %}
 
         {% include 'partials/views/expeditions.html' %}
 

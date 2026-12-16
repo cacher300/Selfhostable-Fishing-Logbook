@@ -11,7 +11,35 @@ const valueOf = v => !v || /^All /.test(v) ? "" : v;
 const matches = (filter, value) => !valueOf(filter) || filter === value;
 const choice = v => typeof v === "string" ? v : v?.label || v?.value;
 const gearFilters = ["lure", "lureColor", "lureType", "flasher"];
-export const catchQuantity = r => r.quantity === undefined || r.quantity === "" ? 1 : Math.max(0, numeric(r.quantity) ?? 0);
+export function catchQuantity({ quantity }) {
+  if (quantity === undefined || quantity === "") return 1;
+  if (typeof quantity === "string" && /^\d{1,3}(,\d{3})+$/.test(quantity.trim())) quantity = quantity.replaceAll(",", "");
+  return Math.max(0, numeric(quantity) ?? 0);
+}
+
+export function leaderboardTackle(combos) {
+  const byId = new Map(combos.map(combo => [combo.id, combo]));
+  const byPair = new Map();
+  for (const combo of combos) {
+    if (!combo.rodId || !combo.reelId) continue;
+    const pair = `${combo.rodId}\0${combo.reelId}`;
+    byPair.set(pair, byPair.has(pair) ? null : combo);
+  }
+  return (record, line = {}) => {
+    const comboId = line.comboId || record.comboId;
+    const pair = line.rodId || line.reelId ? line : record;
+    const combo = byId.get(comboId) || byPair.get(`${pair.rodId}\0${pair.reelId}`);
+    return {
+      comboId: combo?.id || comboId || "",
+      rodId: combo?.rodId || line.rodId || record.rodId || "",
+      reelId: combo?.reelId || line.reelId || record.reelId || ""
+    };
+  };
+}
+
+export function setupLureIds(line) {
+  return [...new Set([line.lureId, line.cheaterLureId, line.secondBeadLureId, line.thirdBeadLureId].filter(Boolean))];
+}
 const completed = t => !t.isDraft && t.liveStatus !== "active" && t.liveStatus !== "paused" &&
   (t.liveStatus === "completed" || t.linesPulledTime || !t.liveEvents?.some(e => e.kind === "trip-started") || t.liveEvents.some(e => e.kind === "trip-ended"));
 const labels = (dim, t, r, c) => {
@@ -33,7 +61,7 @@ const interval = (start, end, origin) => {
   return e > s ? [s, e] : null;
 };
 function tripTime(t) {
-  const start = t.linesSetTime || t.launchTime, origin = clock(start) ?? 0;
+  const start = t.launchTime || t.linesSetTime, origin = clock(start) ?? 0;
   const span = interval(start, t.linesPulledTime, origin);
   const idle = Math.max(0, numeric(t.idleHours) ?? 0);
   const hours = span ? Math.max(0, (span[1] - span[0]) / 60 - idle) : Math.max(0, numeric(t.hours) ?? 0);

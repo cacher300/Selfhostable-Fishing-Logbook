@@ -4,9 +4,9 @@ import { optionLabels } from "./app-normalization.js";
 import { state } from "./app-state.js";
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
 import { translate } from "./language.js";
-import { customRiggingFieldKey, isCustomRiggingFieldKey, riggingFields } from "./rigging-detail-fields.js";
-import { editRiggingOption, riggingLabel, riggingNames, riggingVisible, setRiggingHidden } from "./logbook-customization.js";
-import { allFields, fieldGroups, fieldSections, gearLists, isGear, saveField, usesMethods } from "./field-rules.js";
+import { customRiggingFieldKey, isCustomRiggingFieldKey, riggingFields, saveRiggingOption } from "./rigging-detail-fields.js";
+import { riggingLabel, riggingNames, riggingVisible, setRiggingHidden } from "./logbook-customization.js";
+import { allFields, deleteField, fieldGroups, fieldSections, gearLists, isGear, saveField, usesMethods } from "./field-rules.js";
 
 let activeTab = "custom";
 let editor = null;
@@ -50,11 +50,25 @@ function rulesMarkup(scope, field = {}) {
     ${gearLists[scope] ? filter("gearTypes", "Gear types", "Limit to selected types", optionLabels(gearLists[scope]), field.gearTypes) : ""}`;
 }
 
-function riggingDetailMarkup({ key, label }) {
+function inputTypeMarkup(field) {
+  return html`<label><span>${translate("Input type")}</span><select name="kind">
+    <option value="text">${translate("Text")}</option>
+    <option value="number" ${field?.kind === "number" ? "selected" : ""}>${translate("Number")}</option>
+    <option value="choice" ${field?.kind === "choice" ? "selected" : ""}>${translate("Choice list")}</option>
+  </select></label>
+  <label data-logbook-choices ${field?.kind === "choice" ? "" : "hidden"}>
+    <span>${translate("Choices (one per line)")}</span>
+    <textarea name="choices" rows="4">${(field?.choices || []).join("\n")}</textarea>
+  </label>`;
+}
+
+function riggingDetailMarkup(field) {
+  const { key, label } = field;
   return html`<div class="logbook-rigging-detail" data-rigging-detail="${key}">
     <label><span>${translate("Field name")}</span>
       <input type="text" value="${label}" required>
     </label>
+    ${inputTypeMarkup(field)}
     ${isCustomRiggingFieldKey(key) ? html`<button type="button" class="button secondary" data-remove-rigging-detail
       aria-label="${translate("Remove detail field")}">${translate("Remove")}</button>` : ""}
   </div>`;
@@ -79,19 +93,12 @@ function editorMarkup(settings) {
             ${joinHtml(Object.entries(scopes).map(([key, label]) => html`<option value="${key}" ${key === scope ? "selected" : ""}>${translate(label)}</option>`))}
           </optgroup>`))}
         </select></label>
-        <label><span>${translate("Input type")}</span><select name="kind">
-          <option value="text">${translate("Text")}</option>
-          <option value="number" ${field?.kind === "number" ? "selected" : ""}>${translate("Number")}</option>
-          <option value="choice" ${field?.kind === "choice" ? "selected" : ""}>${translate("Choice list")}</option>
-        </select></label>
-        <label data-logbook-choices ${field?.kind === "choice" ? "" : "hidden"}>
-          <span>${translate("Choices (one per line)")}</span>
-          <textarea name="choices" rows="4">${(field?.choices || []).join("\n")}</textarea>
-        </label>
+        ${inputTypeMarkup(field)}
         <div class="field-rules">${rulesMarkup(scope, field)}</div>`}
       <div class="logbook-field-setting-actions">
         <button type="submit" class="button primary">${translate("Save")}</button>
         <button type="button" class="button secondary" data-customization-cancel>${translate("Cancel")}</button>
+        ${field ? html`<button type="button" class="button danger" data-delete-custom-field>${translate("Delete custom field")}</button>` : ""}
       </div>
     </form>`;
 }
@@ -203,6 +210,10 @@ export function bindLogbookFieldSettings() {
       status.textContent = "";
       renderLogbookFieldSettings({ force: true });
       target.querySelector('[name="label"]')?.focus();
+    } else if (button.hasAttribute("data-delete-custom-field") && editor?.kind === "field" && editor.id) {
+      const fieldId = editor.id;
+      if (!window.confirm(translate("Delete custom field?") + "\n\n" + translate("The field will be removed from forms. Saved answers will remain on existing records; unsaved edits will be discarded."))) return;
+      void save(() => updateSettings(settings => deleteField(settings, fieldId)), { closeEditor: true });
     } else if (button.hasAttribute("data-add-rigging-detail")) {
       const details = target.querySelector("[data-rigging-details]");
       insertHtml(details, "beforeend", riggingDetailMarkup({ key: customRiggingFieldKey(createId()), label: "" }));
@@ -227,7 +238,10 @@ export function bindLogbookFieldSettings() {
     filterFields(target);
   });
   target.addEventListener("change", event => {
-    if (event.target.name === "kind") target.querySelector("[data-logbook-choices]").hidden = event.target.value !== "choice";
+    if (event.target.name === "kind") {
+      const group = event.target.closest("[data-rigging-detail], form");
+      group.querySelector("[data-logbook-choices]").hidden = event.target.value !== "choice";
+    }
     if (event.target.dataset.limit) event.target.closest("fieldset").querySelector(".field-options").hidden = !event.target.checked;
     if (event.target.name === "scope") {
       const methods = target.querySelector('[data-limit="methods"]')?.checked ? new FormData(event.target.form).getAll("methods") : undefined;
@@ -245,9 +259,11 @@ export function bindLogbookFieldSettings() {
       const details = [...form.querySelectorAll("[data-rigging-detail]")].map(row => ({
         key: row.dataset.riggingDetail,
         label: row.querySelector("input").value,
+        kind: row.querySelector('[name="kind"]').value,
+        choices: row.querySelector('[name="choices"]').value,
         placeholder: placeholders.get(row.dataset.riggingDetail) || ""
       }));
-      void save(() => updateLogbook(logbook => editRiggingOption(logbook, id, data.get("label"), details)), { closeEditor: true });
+      void save(() => updateLogbook(logbook => saveRiggingOption(logbook, id, data.get("label"), details)), { closeEditor: true });
       return;
     }
     const key = id || "field-" + createId();

@@ -13,6 +13,14 @@ export const clock = value => {
   const m = text(value).match(/(?:^|T)(\d{1,2}):(\d{2})(?:$|:|\s|Z|[+-])/);
   return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
 };
+export function tripEventMinute(trip, time) {
+  const minute = clock(time);
+  if (minute === null) return Infinity;
+  const start = clock(trip.launchTime || trip.linesSetTime);
+  const end = clock(trip.linesPulledTime);
+  const overnight = end === null ? ["active", "paused"].includes(trip.liveStatus) : end < start;
+  return start !== null && overnight && minute < start ? minute + 1440 : minute;
+}
 export const ratio = (a, b) => b > 0 ? a / b : null;
 const defaultUnits = { depth: "ft", fishLength: "in", fishWeight: "lb", waterTemperature: "F", airTemperature: "C", speed: "mph", windSpeed: "kph", pressure: "hPa", waveHeight: "ft", precipitation: "mm" };
 const allowed = { depth: ["ft", "m", "fm"], fishLength: ["in", "mm", "cm", "m", "ft"], fishWeight: ["lb", "kg"], waterTemperature: ["F", "C"], speed: ["mph", "kph", "kn"], waveHeight: ["ft", "m"] };

@@ -200,7 +200,7 @@ test.describe("navigation, stats, and summary characterization", () => {
     const basicHeading = basic.locator(":scope > summary");
     const advancedHeading = advanced.locator(":scope > summary");
     const heatmap = page.locator(".stats-activity-card");
-    await expect(page.locator(".work-scope + #statsMetricGrid + .stats-activity-card + #statsTimeTrends + #basicStatsPanel + #advancedStatsPanel")).toHaveCount(1);
+    await expect(page.locator(".work-scope + #statsMetricGrid + .stats-activity-card + #statsTimeTrends + #basicStatsPanel + #customStatsPanel + #advancedStatsPanel")).toHaveCount(1);
     await expect(basic).not.toHaveAttribute("open", "");
     await expect(advanced).not.toHaveAttribute("open", "");
     await page.locator("#statsMethodFilter").selectOption("Trolling");

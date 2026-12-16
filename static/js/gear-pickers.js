@@ -30,7 +30,8 @@ export function updateRiggingVisibility(row) {
     input.disabled = !definition;
     if (definition) {
       field.querySelector("span").textContent = translate(definition.label);
-      input.placeholder = translate(definition.placeholder);
+      if (input.type === "text") input.placeholder = translate(definition.placeholder);
+      else input.removeAttribute("placeholder");
     }
   }
 }

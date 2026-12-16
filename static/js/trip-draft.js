@@ -2,7 +2,7 @@
 import { catchGender } from "./catch-gender.js";
 import { state } from "./app-state.js";
 import { automaticDriftId } from "./drifts.js";
-import { findLaunchByIdOrName } from "./app-normalization.js";
+import { canonicalTripTime, findLaunchByIdOrName } from "./app-normalization.js";
 import { canonicalMediaRef, isUsableCoordinates } from "./app-media.js";
 import { chopLabelForWaveHeight } from "./settings-core.js";
 import { calculateHours, calculateMinutes } from "./stats.js";
@@ -169,6 +169,7 @@ function normalizeMaybeChangedRecord(record, sourceRecords, normalize) {
 }
 
 export function createTripDraft(trip = null) {
+  trip = canonicalTripTime(trip);
   const draft = trip ? structuredClone(trip) : {
     id: "",
     title: "",
@@ -392,6 +393,7 @@ function fishIsNotEmpty(item) {
 export function tripFromDraft(draft = {}, context = {}) {
   if (tripDraftIsPristine(draft)) return structuredClone(sourceTripForDraft(draft));
   const sourceTrip = sourceTripForDraft(draft);
+  draft = canonicalTripTime(draft);
   const appState = context.state || state;
   const flags = tripMethodFlags(draft.method);
   const leavingFloatFishing = !flags.floatFishing && isFloatFishing(sourceTrip?.method);

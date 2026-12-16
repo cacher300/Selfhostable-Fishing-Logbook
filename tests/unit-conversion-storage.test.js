@@ -15,6 +15,10 @@ const nextUnits = {
   waveHeight: "m", fishLength: "cm", fishWeight: "kg",
 };
 
+const localized = { trips: [{ waterTemp: "+50,5", structure: "10,5-20,5 FOW", wind: "NW 10,5 mph" }] };
+convertStoredMeasurements(previousUnits, nextUnits, localized);
+assert.deepEqual(localized.trips[0], { waterTemp: "10.278", structure: "3.2-6.248 FOW", wind: "NW 16.898 kph" });
+
 appState.setState({
   settings: { units: nextUnits },
   reels: [{ maxDrag: "20", lineHistory: [{ weight: "30" }] }],

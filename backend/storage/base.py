@@ -73,6 +73,9 @@ class MediaStore(Protocol):
 
     def list_queue(self) -> list[dict]: ...
 
+    def sync_inventory(self, references: set[tuple[str, str]], previous: dict) -> dict[tuple[str, str], dict]:
+        """Local file versions, without reading originals or generating gallery previews."""
+
     def list_gallery(self, categories: Iterable[str], single_category: str | None) -> list[dict]: ...
 
     def list_orphans(self, references: set[tuple[str, str]]) -> list[dict]: ...

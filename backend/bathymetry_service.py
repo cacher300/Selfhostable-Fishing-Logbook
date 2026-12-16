@@ -21,7 +21,6 @@ from .backend_config import GREAT_LAKES_BATHYMETRY_URL
 DEPTH_SOURCE = "Great Lakes Bathymetry ArcGIS"
 LOCAL_DEPTH_SOURCE = "NOAA Great Lakes bathymetry contours"
 MODEL_DEPTH_SOURCE = "NOAA Great Lakes model bathymetry"
-BASE_DEPTH_OFFSET_FEET = 0
 FEET_PER_METER = 3.28084
 # Bathymetry contours are comparatively sparse in some nearshore areas. A
 # wider server-side search preserves a useful nearest-contour lookup there.
@@ -345,12 +344,14 @@ def signed_depth(value: float, magnitude: float) -> float:
 def lake_depth_offset_feet(lake_name: object, depth_ft: object, depth_m: object, lake_calibrations_feet: object = None) -> float:
     calibration = lake_calibrations_feet.get(str(lake_name or "")) if isinstance(lake_calibrations_feet, dict) else None
     if isinstance(calibration, dict):
+        shallow_offset = finite_float(calibration.get("shallowOffsetFeet")) or 0
         offshore_offset = finite_float(calibration.get("offshoreOffsetFeet")) or 0
     else:
+        shallow_offset = 0
         offshore_offset = finite_float(calibration) or 0
     raw_depth_feet = abs(finite_float(depth_ft) or ((finite_float(depth_m) or 0) * FEET_PER_METER))
     progress = max(0, min(1, (raw_depth_feet - SHALLOW_FOW_FEET) / (OFFSHORE_FOW_FEET - SHALLOW_FOW_FEET)))
-    return BASE_DEPTH_OFFSET_FEET + offshore_offset * progress
+    return shallow_offset + (offshore_offset - shallow_offset) * progress
 
 
 def corrected_bathymetry_depths(depth_ft: object, depth_m: object, offset_feet: object = 0) -> tuple[float | None, float | None]:

@@ -245,7 +245,7 @@
 }
 
 .share-report {
-  min-height: var(--report-min-height, 150cqw);
+  min-height: 0;
   height: auto;
   overflow: visible;
   padding: 5.2cqw 5.2cqw 3.2cqw;
@@ -583,6 +583,38 @@
   font-size: 1.55cqw;
 }
 
+.share-track-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 8 / 3;
+  background: var(--report-bg);
+  border-radius: .6cqw;
+}
+
+.share-track-frame img { position: absolute; }
+.share-track-frame .share-basemap-tile { z-index: 0; width: calc(25% + 1px); height: auto; }
+.share-track-frame .share-bathymetry { z-index: 1; opacity: .72; }
+.share-track-frame svg { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; }
+.share-track-frame small {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: 0;
+  padding: .2cqw .4cqw;
+  background: var(--report-bg);
+  font-size: 1.1cqw;
+}
+.share-track-legend { display: flex; gap: 2cqw; margin-top: .7cqw; }
+.share-track-legend span { display: flex; align-items: center; gap: .5cqw; }
+.share-track-legend span::before {
+  content: "";
+  width: 1.2cqw;
+  height: 1.2cqw;
+  border-radius: 50%;
+  background: var(--report-accent);
+}
+.share-track-legend .track-key::before { width: 2.2cqw; height: .4cqw; border-radius: .2cqw; }
+
 .share-report .report-notes p {
   max-width: none;
   color: var(--report-text);
@@ -694,21 +726,11 @@
 .share-report { --report-bg: #131b24; --report-surface: #18232d; --report-surface-2: #141f29; --report-text: #edf3f8; --report-muted: #aab7c5; --report-line: #2b3b4a; }
 .share-report.theme-clean-light { --report-bg: #f8fafb; --report-surface: #eef2f5; --report-surface-2: #ffffff; --report-text: #17212b; --report-muted: #5d6b78; --report-line: #cad4dc; }
 
-.share-report .report-masthead {
-  margin-bottom: 2.4cqw;
-  padding-top: 1cqw;
-  border-top: .35cqw solid var(--report-accent);
-  color: var(--report-accent);
-  font-size: 1.45cqw;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
 .share-report .report-header:not(:has(.report-hero)) { grid-template-columns: 1fr; }
 .share-report .report-header h3 { overflow-wrap: anywhere; }
 .share-report.layout-postcard .report-header { display: flex; flex-direction: column; align-items: stretch; gap: 2.5cqw; }
 .layout-postcard .report-header .report-title { align-self: stretch; text-align: center; }
-.share-report.layout-postcard .report-header h3 { max-width: none; font: bold 6.2cqw/1.08 Georgia, serif; }
+.share-report.layout-postcard .report-header h3 { max-width: none; font-size: 6.2cqw; line-height: 1.08; }
 .share-report.layout-postcard .report-header .report-subtitle { margin-inline: auto; }
 .share-report.layout-postcard .report-hero {
   order: -1; display: flex; align-items: center; justify-content: center;
@@ -726,3 +748,60 @@
 .share-report.layout-scorecard .report-metrics strong { font-size: 4.3cqw; text-align: start; }
 .share-report.layout-scorecard .report-metrics span { order: 0; }
 .share-report.layout-scorecard .report-hero { aspect-ratio: 1.2; max-width: 16cqw; justify-self: end; }
+
+/* Each layout remains content-sized so a long catch history is never clipped. */
+.share-report .report-metrics { grid-template-columns: repeat(auto-fit, minmax(12cqw, 1fr)); gap: .8cqw; }
+.share-report.layout-journal .report-header,
+.share-report.layout-catchlog .report-header {
+  padding-bottom: 2.6cqw;
+  border-bottom: .28cqw solid var(--report-accent);
+}
+.share-report.layout-postcard .report-header { gap: 3cqw; }
+.share-report.layout-postcard .report-hero { height: 48cqw; border-radius: 1.2cqw; }
+.share-report.layout-postcard .report-hero img { width: max(100%, calc(48cqw * var(--hero-aspect, 1))); }
+.share-report.layout-postcard .report-header h3 { font-size: 6.8cqw; }
+.share-report.layout-postcard .report-metrics > div { background: transparent; border: 0; }
+.share-report.layout-postcard .report-notes { text-align: center; }
+.share-report.layout-scorecard .report-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.share-report.layout-scorecard .report-metrics > div { min-height: 12cqw; border-top-width: .7cqw; }
+.share-report.layout-scorecard .report-metrics strong { color: var(--report-accent); }
+.share-report.layout-brief .report-header {
+  padding: 3cqw;
+  border-left: .65cqw solid var(--report-accent);
+  background: var(--report-surface-2);
+}
+.share-report.layout-brief .report-metrics > div { min-height: 10cqw; }
+.share-report.layout-brief .report-metrics strong { color: var(--report-accent); }
+.share-report.layout-catchlog .report-timeline-grid { border-radius: .25cqw; }
+.share-report.layout-catchlog .report-timeline-grid .report-section-heading {
+  background: var(--report-surface);
+  border-left: .55cqw solid var(--report-accent);
+}
+
+.share-report .report-metrics strong { line-height: 1.1; }
+.share-report .report-best-gear-row:has(> :only-child) {
+  grid-template-columns: minmax(0, 54cqw);
+  justify-content: center;
+}
+.share-report .report-best-gear-section { padding: 2cqw; gap: 1.2cqw; }
+.share-report .report-best-gear-copy { flex-wrap: wrap; }
+.share-report .report-best-lure-photo { width: min(100%, 38cqw); }
+.share-report .report-trip-highlights dl > div {
+  grid-template-columns: 1fr;
+  gap: .3cqw;
+  padding: 1.1cqw 1.25cqw;
+  border-left: .3cqw solid var(--report-accent);
+  border-radius: .4cqw;
+  background: var(--report-surface);
+}
+.share-report .report-trip-highlights dl { gap: .8cqw; }
+.share-report .report-trip-highlights dt { color: var(--report-muted); font-weight: 700; }
+.share-report .report-trip-highlights dd { font-size: 1.6cqw; }
+.share-report .report-species-table { margin-top: 1.5cqw; }
+.share-report .report-species-table th { padding: .5cqw 1cqw; font-size: 1.05cqw; }
+.share-report .report-species-table td {
+  padding: .75cqw 1cqw;
+  border-top: .1cqw solid var(--report-line);
+  font-size: 1.35cqw;
+}
+.share-report .report-species-table td:last-child { color: var(--report-accent); font-weight: 900; }

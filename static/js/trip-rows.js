@@ -85,6 +85,7 @@ export function applyDriftingBeadRiggingDefault(row) {
   const collection = row.getAttribute("data-draft-collection")
     || (row.classList.contains("gear-used-row") ? "gearUsed" : row.classList.contains("lost-fish-row") ? "lostFish" : "catches");
   updateTripRow(collection, record.id || row.dataset.gearId || row.dataset.catchId || row.dataset.rowId, { rigging: DRIFTING_BEAD_RIGGING });
+  populateRiggingFields(row, { ...record, rigging: DRIFTING_BEAD_RIGGING });
   return true;
 }
 
@@ -327,7 +328,7 @@ export function updateCatchDetailsUnknown(row, { clear = false } = {}) {
 
 export function defaultSetupStartTime(gearItem = {}) {
   if (String(gearItem.durationHours ?? "").trim() && !gearItem.startTime && !gearItem.endTime) return "";
-  return gearItem.startTime ?? (ui.tripDraft?.linesSetTime || ui.tripDraft?.launchTime || "");
+  return gearItem.startTime ?? ui.tripDraft?.launchTime ?? "";
 }
 
 export function defaultSetupEndTime(gearItem = {}) {
@@ -735,7 +736,7 @@ export function hasPopulatedTripSetup(trip = ui.tripDraft) {
   const populated = (value) => String(value ?? "").trim() !== "";
   return (trip?.gearUsed || []).some(line =>
     linked.has(line.id) ||
-    (line.startTime && line.startTime !== (trip.linesSetTime || trip.launchTime)) ||
+    (line.startTime && line.startTime !== trip.launchTime) ||
     (line.endTime && line.endTime !== trip.linesPulledTime) ||
     line.hasLeadcore || line.hasCheater || line.experimentAssignments?.length ||
     Object.values(line.floatRig || {}).some(populated) || Object.keys(line.customFieldValues || {}).length ||

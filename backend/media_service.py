@@ -119,6 +119,15 @@ def media_key_from_reference(value: object) -> tuple[str, str] | None:
     return category, stored_name
 
 
+def queued_reference(filename: str, metadata: dict) -> dict:
+    item = upload_payload("queue", filename, metadata)
+    item.pop("modified", None)
+    item.pop("downloadUrl", None)
+    item["id"] = item.get("id") or f"queue-{filename}"
+    item["mediaType"] = upload_media_type(item.get("mimeType") or "", Path(filename).suffix.lower()) or item["mediaType"]
+    return item
+
+
 def referenced_uploads(value: object) -> set[tuple[str, str]]:
     references: set[tuple[str, str]] = set()
     if isinstance(value, list):

@@ -1,0 +1,24 @@
+<section class="directory-page hidden" id="historicalPanel" aria-labelledby="historicalHeading">
+  <div class="directory-tools">
+    <h3 id="historicalHeading" data-fr="Trouver des sorties">Match trips</h3>
+    <p data-fr="Indiquez une date, une température de l’eau ou les deux. La période choisie s’applique à toutes les années.">Enter a date, a water temperature, or both. The date window applies across all years.</p>
+    <div class="directory-fields" id="historicalFilters">
+      <label><span data-fr="Date de référence">Reference date</span><input id="historicalDate" type="date" /></label>
+      <label><span data-fr="Période">Date window</span>
+        <select id="historicalDays">
+          <option value="7" data-fr="±7 jours">±7 days</option>
+          <option value="14" selected data-fr="±14 jours">±14 days</option>
+          <option value="30" data-fr="±30 jours">±30 days</option>
+        </select>
+      </label>
+      <label><span><span data-i18n="Water temperature">Water temperature</span> <span id="historicalUnit"></span></span>
+        <input id="historicalTemperature" type="text" inputmode="decimal" aria-describedby="historicalStatus" />
+      </label>
+      <label><span data-fr="Écart de température">Temperature window</span><select id="historicalRange"></select></label>
+      <label><span data-fr="Espèce ciblée ou capturée">Species (targeted or landed)</span><select id="historicalSpecies"></select></label>
+      <button class="button secondary" id="historicalClear" type="button" data-fr="Effacer les filtres">Clear filters</button>
+    </div>
+  </div>
+  <p id="historicalStatus" role="status"></p>
+  <div id="historicalResults"></div>
+</section>

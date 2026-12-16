@@ -5,8 +5,8 @@ import { tripConditionsTime } from "./trip-condition-time.js";
 
 function locationForTrip(trip = {}, locations = []) {
   const locationName = String(trip.location || "").trim().toLowerCase();
-  return locations.find((item) => item.id === trip.locationId
-    || String(item.name || "").trim().toLowerCase() === locationName);
+  return locations.find((item) => trip.locationId && item.id === trip.locationId)
+    || locations.find((item) => locationName && String(item.name || "").trim().toLowerCase() === locationName);
 }
 
 export function isGreatLakesFishingTrip(trip = {}, locations = []) {
@@ -15,7 +15,10 @@ export function isGreatLakesFishingTrip(trip = {}, locations = []) {
   const location = locationForTrip(trip, locations);
   if (!location) return false;
   if (typeof location.greatLakesOverride === "boolean") return location.greatLakesOverride;
-  return isPointInsideGreatLake(location.coordinates);
+  const name = String(trip.launch || "").trim().toLowerCase();
+  const area = location.launches?.find(item => trip.launchId && item.id === trip.launchId)
+    || location.launches?.find(item => name && item.name.trim().toLowerCase() === name);
+  return isPointInsideGreatLake(location.coordinates) || isPointInsideGreatLake(area?.coordinates);
 }
 
 function catchDepthMeters(catchItem = {}) {

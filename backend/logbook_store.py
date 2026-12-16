@@ -393,6 +393,24 @@ def _validate_expedition_dates(payload: dict) -> tuple[bool, str | None]:
     return True, None
 
 
+def canonical_trip_times(document: dict) -> dict:
+    """Read the old v2 trip clock without mutating the stored or synced document."""
+    trips = document.get("trips")
+    if not isinstance(trips, list):
+        return document
+    updated = None
+    for index, trip in enumerate(trips):
+        if not isinstance(trip, dict) or "linesSetTime" not in trip:
+            continue
+        if updated is None:
+            updated = trips.copy()
+        item = trip.copy()
+        legacy = item.pop("linesSetTime")
+        item["launchTime"] = item.get("launchTime") or legacy or ""
+        updated[index] = item
+    return {**document, "trips": updated} if updated is not None else document
+
+
 def validate_logbook(payload: object) -> tuple[bool, str | None]:
     if not isinstance(payload, dict):
         return _error("$", "logbook must be a JSON object")

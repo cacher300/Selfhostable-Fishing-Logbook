@@ -82,23 +82,26 @@ test.describe("pushState router", () => {
     await expect(report.locator(".report-metrics div").filter({ hasText: "Lost" })).toHaveText("2Lost");
     await dialog.getByText("Postcard", { exact: true }).click();
     await expect(report.locator(".report-timeline")).toHaveCount(0);
-    const sample = await report.evaluate(el => {
-      const box = el.getBoundingClientRect(), hero = el.querySelector(".report-hero").getBoundingClientRect();
-      return { x: (hero.x - box.x + hero.width / 2) / box.width, y: (hero.y - box.y + hero.height * 0.1) / box.height };
-    });
-    const jpgEvent = page.waitForEvent("download");
-    await dialog.getByRole("button", { name: "Download JPG" }).click();
-    const jpg = await readFile(await (await jpgEvent).path());
-    const pixel = await page.evaluate(async ({ base64, x, y }) => {
-      const img = new Image();
-      img.src = `data:image/jpeg;base64,${base64}`;
-      await img.decode();
-      const ctx = document.createElement("canvas").getContext("2d");
-      ctx.drawImage(img, Math.round(x * img.width), Math.round(y * img.height), 1, 1, 0, 0, 1, 1);
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
-    }, { base64: jpg.toString("base64"), ...sample });
-    expect(pixel[1]).toBeGreaterThan(240);
-    expect(pixel[0]).toBeLessThan(10);
+    const checkPhotoExport = async () => {
+      const sample = await report.evaluate(el => {
+        const box = el.getBoundingClientRect(), hero = el.querySelector("figure").getBoundingClientRect();
+        return { x: (hero.x - box.x + hero.width / 2) / box.width, y: (hero.y - box.y + hero.height * 0.1) / box.height };
+      });
+      const jpgEvent = page.waitForEvent("download");
+      await dialog.getByRole("button", { name: "Download JPG" }).click();
+      const jpg = await readFile(await (await jpgEvent).path());
+      const pixel = await page.evaluate(async ({ base64, x, y }) => {
+        const img = new Image();
+        img.src = `data:image/jpeg;base64,${base64}`;
+        await img.decode();
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.drawImage(img, Math.round(x * img.width), Math.round(y * img.height), 1, 1, 0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      }, { base64: jpg.toString("base64"), ...sample });
+      expect(pixel[1]).toBeGreaterThan(240);
+      expect(pixel[0]).toBeLessThan(10);
+    };
+    await checkPhotoExport();
     await dialog.getByText("Included in image").click();
     await dialog.getByRole("checkbox", { name: "Catch timeline", exact: true }).check();
     await dialog.getByText("Scorecard", { exact: true }).click();
@@ -114,11 +117,21 @@ test.describe("pushState router", () => {
     await dialog.getByText("Postcard", { exact: true }).click();
     await expect(report.locator(".report-timeline")).toBeVisible();
 
+    await dialog.locator("#shareTripTheme").selectOption("clean-light");
+    await dialog.locator("#shareTripHeadline").fill("A morning on the water");
+    for (const name of ["Daybreak", "Dock ticket", "Sonar"]) {
+      await dialog.getByText(name, { exact: true }).click();
+      await expect(report.locator("h3")).toHaveText("A morning on the water");
+      await expect(report.locator(".print-photo")).toHaveClass(/is-portrait/);
+      await checkPhotoExport();
+    }
+    await expect(report.locator(".sonar-readings")).toContainText("4Landed");
+    await dialog.getByText("Postcard", { exact: true }).click();
     await page.setViewportSize({ width: 375, height: 812 });
     await dialog.getByRole("tab", { name: "Text Report" }).click();
     const editor = dialog.getByRole("textbox", { name: "Editable text report" });
     await expect(editor).toBeInViewport();
-    await expect(editor).toHaveValue(/Finished 4 for 6/);
+    await expect(editor).toHaveValue(/Finished 4 out of 6/);
     await editor.fill("A personal trip recap.");
     await dialog.getByRole("tab", { name: "Image Report" }).click();
     await expect(dialog.getByRole("radio", { name: "Postcard" })).toBeChecked();
