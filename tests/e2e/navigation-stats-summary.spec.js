@@ -397,6 +397,126 @@ test.describe("navigation, stats, and summary characterization", () => {
     }
   });
 
+  test("gallery viewer prefers saved captions and describes catches without file details", async ({ page }) => {
+    const fish = { category: "catch-photos", filename: "stored-id.jpeg", name: "IMG_3475.jpeg", mimeType: "image/jpeg", size: 3240000 };
+    const sky = { category: "trip-photos", filename: "sky.jpeg" };
+    const caption = "Last light & calm water <after the rain>. ".repeat(10).trim();
+    await statsSeed(page, {
+      catches: [{ id: "fish", species: "Chinook Salmon", personId: "person-avery", weight: "12 lb", photos: [{ ...fish, id: "photo" }] }],
+      notePhotos: [{ ...sky, id: "sunset", caption }]
+    });
+    await page.route("**/api/gallery?*", route => route.fulfill({ json: { media: [
+      { ...fish, captureDate: "2026-08-05", captureTime: "07:15", caption: "  " },
+      { ...sky, captureDate: "2026-08-04", captureTime: "18:30" },
+      { category: "trip-photos", filename: "unlinked.jpeg", captureDate: "2026-08-03", captureTime: "06:30" }
+    ] } }));
+    await page.route("**/uploads/**/*.jpeg", route => route.fulfill({
+      contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600"/>'
+    }));
+    await page.goto("/gallery");
+    await page.locator(".gallery-thumb-button").first().click();
+    const viewer = page.getByRole("dialog", { name: "Media viewer" });
+    await expect(viewer.getByRole("heading")).toHaveText("Chinook Salmon · 12 lb · Avery · Lake Erie · Aug 5, 2026");
+    await expect(viewer).not.toContainText(/IMG_3475|stored-id|jpeg|file size|MIME|filename|source|captured|MB/i);
+    await expect(viewer.getByRole("button", { name: "Delete" })).toBeVisible();
+    await viewer.getByRole("button", { name: "Next media" }).click();
+    await expect(viewer.getByRole("heading")).toHaveText(caption);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await viewer.locator("img").evaluate(img => img.decode());
+    const image = await viewer.locator("img").boundingBox();
+    const footer = await viewer.locator(".gallery-lightbox-details").boundingBox();
+    expect(image.y + image.height).toBeLessThanOrEqual(footer.y);
+    expect(footer.x + footer.width).toBeLessThanOrEqual(360);
+    await page.keyboard.press("ArrowRight");
+    await expect(viewer.getByRole("heading")).toHaveText(/^Trip · Aug 3, 2026 /);
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+  });
+
+  test("trip photos share a row without cropping and enlarge with their full caption", async ({ page }) => {
+    const caption = "Rain coming across the lake just before we headed back to the launch.";
+    await statsSeed(page, { notePhotos: [
+      { id: "sky", category: "trip-photos", filename: "sky.png", caption },
+      { id: "lake", category: "trip-photos", filename: "lake.png", caption: "Lake" }
+    ] });
+    await page.route("**/uploads/trip-photos/*.png", route => {
+      const portrait = route.request().url().endsWith("sky.png");
+      return route.fulfill({ contentType: "image/svg+xml", body:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${portrait ? 900 : 1200}" height="${portrait ? 1200 : 900}"/>` });
+    });
+    await page.setViewportSize({ width: 924, height: 735 });
+    await page.goto("/trips");
+    await page.locator('.table-row[data-view-trip="trip-summary"]').click();
+    const gallery = page.locator(".report-photos");
+    const images = gallery.locator("img");
+    await expect(images).toHaveCount(2);
+    await images.evaluateAll(items => Promise.all(items.map(item => item.decode())));
+    const [portrait, landscape] = await images.evaluateAll(items => items.map(item => item.getBoundingClientRect()));
+    expect(portrait.y).toBeCloseTo(landscape.y, 0);
+    expect(portrait.height).toBeCloseTo(landscape.height, 0);
+    expect(portrait.width / portrait.height).toBeCloseTo(3 / 4);
+    expect(landscape.width / landscape.height).toBeCloseTo(4 / 3);
+
+    await page.setViewportSize({ width: 390, height: 740 });
+    expect(await gallery.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    const open = gallery.getByRole("button", { name: `Enlarge ${caption}` });
+    await open.click();
+    const viewer = page.locator(".report-photo-lightbox");
+    await expect(viewer.locator("figcaption")).toHaveText(caption);
+    await expect(viewer.locator("img")).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(open).toBeFocused();
+  });
+
+  test("timeline column choices stay above the fish map", async ({ page }) => {
+    await statsSeed(page, {
+      catches: [{ id: "mapped", species: "Walleye", time: "07:15", personId: "person-avery",
+        setupLineId: "gear-summary", weight: "7 lb", waterDepth: "83", depthDown: "55",
+        notes: "First pass", coordinates: { latitude: 43, longitude: -79 } }],
+      lostFish: []
+    });
+    await page.route("**/*.basemaps.cartocdn.com/**", route => route.fulfill({
+      contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="magenta"/></svg>'
+    }));
+    await page.goto("/trips");
+    await page.locator('.table-row[data-view-trip="trip-summary"]').click();
+    const map = page.locator("#tripSummaryMap");
+    await expect(map.locator(".leaflet-tile-loaded").first()).toHaveCSS("opacity", "1");
+    const picker = page.locator(".report-column-picker");
+    await picker.locator("summary").click();
+    const notes = picker.getByRole("checkbox", { name: "Notes" });
+    await notes.scrollIntoViewIfNeeded();
+    expect((await notes.boundingBox()).y).toBeGreaterThan((await map.boundingBox()).y);
+    const label = picker.locator("label").filter({ hasText: "Notes" });
+    const overMap = await label.screenshot();
+    const withoutMap = await label.screenshot({ style: "#tripSummaryMap { visibility: hidden; }" });
+    expect(overMap.equals(withoutMap)).toBe(true);
+    await expect(notes).toBeChecked();
+    await notes.click();
+    await expect(page.locator('[data-report-sort="notes"]')).toHaveCount(0);
+  });
+
+  test("trip summary keeps stats in full rows as the report narrows", async ({ page }) => {
+    await statsSeed(page);
+    await page.goto("/trips");
+    await page.locator('.table-row[data-view-trip="trip-summary"]').click();
+    const strip = page.locator("#tripSummaryBody .report-stat-strip");
+    await expect(strip).toBeVisible();
+    for (const [width, columns] of [[1440, 6], [1140, 6], [900, 3], [768, 3], [390, 2], [320, 2]]) {
+      await page.setViewportSize({ width, height: 800 });
+      const layout = await strip.evaluate(element => {
+        const cards = [...element.children];
+        const shell = element.closest(".trip-summary-shell");
+        return {
+          rows: [...new Set(cards.map(card => card.offsetTop))].map(top => cards.filter(card => card.offsetTop === top).length),
+          overflow: shell.scrollWidth > shell.clientWidth || cards.some(card => card.scrollWidth > card.clientWidth)
+        };
+      });
+      expect.soft(layout, `${width}px viewport`).toEqual({ rows: Array(6 / columns).fill(columns), overflow: false });
+    }
+  });
+
   test("trip summary report renders title, catch counts, and species rows", async ({ page }) => {
     await statsSeed(page);
     await page.goto("/trips", { waitUntil: "domcontentloaded" });
@@ -442,6 +562,8 @@ test.describe("navigation, stats, and summary characterization", () => {
     await page.locator('.table-row[data-view-trip="trip-summary"]').click();
     await page.getByRole("button", { name: "Open details for Walleye", exact: true }).click();
     const gallery = page.locator("#catchDetailPopout .catch-media-gallery");
+    const featured = await gallery.locator(".featured-image-wrap").boundingBox();
+    expect((await gallery.locator(".thumbnail-column").boundingBox()).y).toBeGreaterThanOrEqual(featured.y + featured.height);
     for (const [width, theme, index] of [[1307, "dark", 0], [900, "light", 6], [390, "dark", 0], [320, "light", 6]]) {
       await page.setViewportSize({ width, height: 912 });
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
@@ -469,12 +591,15 @@ test.describe("navigation, stats, and summary characterization", () => {
 
   test("catch timeline and catch detail show larger fish photos in a compact responsive layout", async ({ page }, testInfo) => {
     const photo = { id: "photo-preview", category: "catch-photos", filename: "test-fish.png" };
-    await statsSeed(page, { catches: [
-      { id: "with-photo", species: "Walleye", length: "27 in", weight: "7 lb", photos: [photo] },
+    await statsSeed(page, { weather: "Overcast", wind: "NE 28 kph, gust 31 kph", waterTemp: "70 °F", waterClarity: "Clear", waveHeight: "0.1 ft", catches: [
+      { id: "with-photo", species: "Walleye", length: "27 in", weight: "7 lb", photos: [photo],
+        time: "15:25", personId: "person-avery", lureId: "lure-gold", waterDepth: "83", depthDown: "55",
+        weatherData: { hourly: { temperatureC: 14, apparentTemperatureC: 9.1, cloudCoverPercent: 1 } },
+        notes: "Caught on the first pass." },
       { id: "no-photo", species: "Perch", photos: [] }
-    ] });
+    ] }, { lureName: "White 3/4 Ounce Paddle Tail" });
     await page.route("**/uploads/catch-photos/test-fish.png", route => route.fulfill({
-      contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"/>'
+      contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480"><rect width="360" height="480" fill="#518580"/></svg>'
     }));
     await page.goto("/trips");
     await page.locator('.table-row[data-view-trip="trip-summary"]').click();
@@ -494,6 +619,8 @@ test.describe("navigation, stats, and summary characterization", () => {
     const panel = detail.locator(".catch-detail-panel");
     await expect(detail.getByRole("heading", { name: "Walleye", exact: true })).toBeVisible();
     await expect(detail.locator(".catch-detail-header .report-result")).toHaveText("Kept");
+    await expect(detail.locator(".catch-detail-header").getByRole("button", { name: "View stats for Avery" })).toBeVisible();
+    await expect(detail.locator(".thumbnail-button")).toHaveCount(0);
     await expect(detail.locator(".catch-detail-group-overview")).toContainText("Length");
     await expect(detail.locator(".catch-detail-group-overview")).toContainText("27 in");
     const overviewGroup = detail.locator(".catch-detail-group-overview");
@@ -508,11 +635,29 @@ test.describe("navigation, stats, and summary characterization", () => {
     expect(desktopFacts.x).toBeGreaterThan(desktopPhoto.x + desktopPhoto.width / 2);
     await testInfo.attach("catch-detail-desktop", { body: await panel.screenshot(), contentType: "image/png" });
 
+    await page.setViewportSize({ width: 920, height: 735 });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await testInfo.attach("catch-detail-compact", { body: await panel.screenshot(), contentType: "image/png" });
+    for (const width of [920, 740, 390, 320]) {
+      await page.setViewportSize({ width, height: 735 });
+      expect(await detail.locator(".catch-detail-body").evaluate(body => body.scrollWidth <= body.clientWidth)).toBe(true);
+      await detail.getByText("Caught on the first pass.").scrollIntoViewIfNeeded();
+      await expect(detail.locator(".catch-detail-close")).toBeInViewport();
+    }
+    await detail.getByRole("button", { name: "Show Walleye location on map" }).click();
+    await expect(page.locator("#catchDetailLocationPopout")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#catchDetailLocationPopout")).toHaveCount(0);
+    await expect(detail.getByRole("button", { name: "Show Walleye location on map" })).toBeFocused();
+    await expect(detail).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     const mobilePhoto = await detail.locator(".featured-image-wrap").boundingBox();
     const mobileFacts = await detail.locator(".catch-detail-fields-wrap").boundingBox();
     expect(mobileFacts.y).toBeGreaterThan(mobilePhoto.y);
     expect((await panel.boundingBox()).x).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
+    await expect(timeline).toBeVisible();
   });
 
   test("probe profile distinguishes fishing depth from water depth and opens the original catch", async ({ page }) => {
@@ -529,6 +674,9 @@ test.describe("navigation, stats, and summary characterization", () => {
     await page.goto("/trips");
     await page.locator('.table-row[data-view-trip="trip-summary"]').click();
     const chart = page.locator(".report-probe-section");
+    const legend = chart.locator(".probe-temperature-chart-legend");
+    await expect(legend.getByText("Walleye", { exact: true })).toBeVisible();
+    await expect(legend.getByText("Walleye · water depth only (FOW)", { exact: true })).toBeVisible();
     const markers = chart.locator(".probe-catch-depth-marker");
     await expect(markers).toHaveCount(3);
     const bottom = chart.locator('.probe-catch-depth-marker[data-summary-catch-index="0"]');

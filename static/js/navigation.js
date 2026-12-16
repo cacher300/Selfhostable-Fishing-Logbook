@@ -4,7 +4,6 @@ import { translate } from "./language.js";
 import { navigate } from "./router.js";
 
 const navigationKey = "fishing-logbook-navigation";
-const tourKey = "fishing-logbook-tour";
 const fixedViews = new Set(["trips", "settings"]);
 const buttons = new Map();
 
@@ -68,7 +67,6 @@ export function setupNavigation() {
     remember(navigationKey, defaults);
   });
   render();
-  setupTour();
 }
 
 export function updateNavigation(view) {
@@ -86,70 +84,5 @@ export function updateNavigation(view) {
       behavior: "smooth"
     });
   }
-  updateTour(view);
   return selected?.textContent || translate("Trips");
-}
-
-// Walk the real panels without opening editors or changing the logbook.
-const steps = [
-  ["trips", "Choose New Trip to log an outing. Open a saved trip to review its report or share a copy.", "Créez une sortie, puis ouvrez une sortie enregistrée pour consulter son rapport ou partager une copie."],
-  ["people", "Add anglers and portraits. Check a name to include that person on new trips.", "Ajoutez des personnes et des portraits. Cochez un nom pour l’inclure dans les nouvelles sorties."],
-  ["gear", "Keep rods, reels and lures here, then link them to setups and catches.", "Rangez ici vos cannes, moulinets et leurres, puis associez-les aux montages et aux prises."],
-  ["historical", "Find trips from the same season across all years. Try a date, a water temperature, or both.", "Trouvez des sorties de la même saison, toutes années confondues, par date ou température de l’eau."],
-  ["stats", "Filter your results by species or waterbody. Explore personal bests and leaderboards.", "Filtrez vos résultats par espèce ou plan d’eau. Consultez vos records et classements."],
-  ["map", "Explore saved catches and places. Turn on layers to inspect Great Lakes conditions.", "Explorez vos prises et lieux enregistrés. Activez des couches pour consulter les conditions des Grands Lacs."],
-  ["settings", "Choose units in Measurements and back up your logbook in Database Archive. Open Navigation to customize the bar or replay this tour.", "Choisissez vos unités dans Mesures et sauvegardez votre journal dans Archives. Ouvrez Navigation pour personnaliser la barre ou revoir cette visite."]
-];
-let step = -1;
-let dismissed = false;
-
-function updateTour(view) {
-  const strip = document.querySelector("#guideTour");
-  if (step !== -1 && steps[step][0] !== view) step = -1;
-  const invite = step === -1 && !dismissed && view === "trips";
-  strip.classList.toggle("hidden", step === -1 && !invite);
-  if (step === -1 && !invite) return;
-  const last = step === steps.length - 1;
-  setHtml(strip, invite ? html`
-    <strong>${copy("New to Fishing Logbook?", "Vous découvrez le journal de pêche?")}</strong>
-    <button type="button" class="button secondary" data-tour="start">${copy("Take a guided tour", "Faire une visite guidée")}</button>
-    <button type="button" class="button secondary" data-tour="skip">${copy("Not now", "Pas maintenant")}</button>` : html`
-    <div><strong>${step + 1} / ${steps.length} · ${buttons.get(view).textContent}</strong>
-      <p>${copy(steps[step][1], steps[step][2])}</p></div>
-    <button class="button secondary" type="button" data-tour="skip">${copy("Skip tour", "Quitter la visite")}</button>
-    <button class="button secondary" type="button" data-tour="back" ${step === 0 ? "disabled" : ""}>${copy("Back", "Retour")}</button>
-    <button class="button primary" type="button" data-tour="next">${last ? copy("Finish", "Terminer") : translate("Next")}</button>`);
-}
-
-function setupTour() {
-  dismissed = Boolean(stored(tourKey));
-  const strip = document.querySelector("#guideTour");
-  let tourHasHistoryEntry = false;
-  function show(index) {
-    if (step === -1) tourHasHistoryEntry = false;
-    dismissed = true;
-    step = index;
-    if (step < 0 || step >= steps.length) {
-      remember(tourKey, step < 0 ? "skipped" : "completed");
-      step = -1;
-      strip.classList.add("hidden");
-      const button = buttons.get(document.body.dataset.activeView);
-      (button?.classList.contains("hidden") ? buttons.get("settings") : button)?.focus();
-      return;
-    }
-    const view = steps[step][0];
-    const changed = document.body.dataset.activeView !== view;
-    navigate(view, { replace: tourHasHistoryEntry });
-    if (changed) tourHasHistoryEntry = true;
-    strip.focus();
-    window.scrollTo(0, 0);
-  }
-  strip.addEventListener("click", event => {
-    const action = event.target.dataset.tour;
-    if (action === "skip") show(-1);
-    if (action === "start") show(0);
-    if (action === "next") show(step + 1);
-    if (action === "back" && step > 0) show(step - 1);
-  });
-  document.querySelector("#replayTour").addEventListener("click", () => show(0));
 }

@@ -16,8 +16,8 @@ import { tripEventMinute } from "./stats-dimensions.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { translate } from "./language.js";
 import { loadShareBathymetry, shareTrackMap } from "./share-track-map.js";
-import { printLayouts, printPalette } from "./share-print-art.js";
-import { printMark, sharePrint } from "./share-prints.js";
+import { buildShareSheet, sheetLayouts } from "./share-sheets.js";
+import { sharePrint } from "./share-prints.js";
 
 export let activeShareTrip = null;
 export let activeShareMode = "image";
@@ -26,18 +26,15 @@ export let shareBestLurePhotoFlipped = false;
 
 export const SHARE_REPORT_WIDTH = 1200;
 const compactHidden = ["shareShowTimeline", "shareShowConditions", "shareShowBestLure", "shareShowBestFlasher"];
-const printHidden = {
-  daybreak: [...compactHidden, "shareStatMissed", "shareStatRate", "shareStatFow", "shareShowHighlights"],
-  ticket: ["shareShowConditions", "shareShowBestLure", "shareShowBestFlasher", "shareShowNotes", "shareStatRate", "shareStatFow", "shareStatSpecies", "shareShowHighlights"],
-  sonar: [...compactHidden, "shareStatSpecies", "shareShowNotes"]
-};
 const layouts = {
   journal: { name: "Field journal", description: "The complete record, from conditions to catch timeline.", hidden: [] },
-  postcard: { name: "Postcard", description: "A photo-led keepsake with a short note and catch totals.", hidden: [...compactHidden, "shareShowHighlights", "shareStatRate", "shareStatHours", "shareStatFow"] },
+  postcard: { name: "Postcard", description: "", hidden: [...compactHidden, "shareShowHighlights", "shareStatRate", "shareStatHours", "shareStatFow"] },
   scorecard: { name: "Scorecard", description: "Big numbers and highlights from the day on the water.", hidden: [...compactHidden, "shareShowNotes"] },
   brief: { name: "Trip brief", description: "A clean recap of the day's numbers and conditions.", hidden: ["shareShowTimeline", "shareShowBestLure", "shareShowBestFlasher", "shareShowNotes"] },
   catchlog: { name: "Catch log", description: "A catch-by-catch record with room for the whole trip.", hidden: ["shareShowNotes", "shareShowConditions", "shareShowBestLure", "shareShowBestFlasher"] },
-  ...Object.fromEntries(printLayouts.map(layout => [layout.id, { ...layout, hidden: printHidden[layout.id] }]))
+  ...Object.fromEntries(sheetLayouts.map(layout => [layout.id, { ...layout, sheet: true,
+    hidden: layout.id === "anglers" ? ["shareShowConditions", "shareShowBestLure", "shareShowBestFlasher", "shareStatFow", "shareShowNotes"] : []
+  }]))
 };
 let activeLayout = "journal";
 let layoutOptions = {};
@@ -51,7 +48,9 @@ function selectLayout(id) {
   document.querySelectorAll(".share-image-settings input[type=checkbox]").forEach(box => {
     box.checked = layoutOptions[id]?.[box.id] ?? (box.id !== "shareShowTrackMap" && !layouts[id].hidden.includes(box.id));
   });
-  shareControl("shareLayoutDescription").textContent = translate(layouts[id].description);
+  const hint = shareControl("shareLayoutDescription");
+  hint.hidden = !layouts[id].description;
+  hint.textContent = hint.hidden ? "" : translate(layouts[id].description);
 }
 
 function sharePlaceNames(trip) {
@@ -61,7 +60,7 @@ function sharePlaceNames(trip) {
 
 function defaultShareHeadline(trip, layout) {
   const [place] = sharePlaceNames(trip);
-  if (place && layout in printHidden) return place;
+  if (place && layouts[layout]?.sheet) return place;
   return place ? translate("Fishing report from {location}").replace("{location}", place) : translate("Fishing report");
 }
 
@@ -122,12 +121,11 @@ export function shareRenderAppearanceOptions(selected = "deep-water") {
 export function shareApplyAppearance(value = shareControl("shareTripTheme")?.value || "deep-water") {
   const preset = value.startsWith("preset:") ? shareAppearancePresets().find((item) => item.id === value.slice(7)) : null;
   const lightTheme = (preset?.theme || value) === "clean-light";
-  const print = printPalette(activeLayout, lightTheme);
   customColors = Boolean(preset);
-  shareControl("shareTripAccent").value = preset?.accent || print?.accent || "#42c98a";
-  shareControl("shareTripBackground").value = preset?.background || print?.background || (lightTheme ? "#f8fafb" : "#131b24");
-  shareControl("shareTripTextColor").value = preset?.textColor || print?.text || (lightTheme ? "#17212b" : "#edf3f8");
-  shareControl("shareTripCardBackground").value = preset?.cardBackground || print?.card || (lightTheme ? "#ffffff" : "#141f29");
+  shareControl("shareTripAccent").value = preset?.accent || (layouts[activeLayout].sheet && lightTheme ? "#19724e" : "#42c98a");
+  shareControl("shareTripBackground").value = preset?.background || (lightTheme ? "#f8fafb" : "#131b24");
+  shareControl("shareTripTextColor").value = preset?.textColor || (lightTheme ? "#17212b" : "#edf3f8");
+  shareControl("shareTripCardBackground").value = preset?.cardBackground || (lightTheme ? "#ffffff" : "#141f29");
 }
 
 export function shareChecked(id) {
@@ -411,15 +409,14 @@ export function shareTimelineHtml(trip) {
 
 function printEvent(trip, fish) {
   const { lureId, flasherId, presentation } = shareLineRecord(trip, fish);
-  const count = catchQuantity(fish);
   const depth = fish.fowCaught || fish.waterDepth;
+  const down = fish.depthDown || fish.estimatedDepth;
   return {
-    time: fish.time ? formatTimelineDisplayTime(fish.time) : "",
-    name: `${count !== 1 ? `${count} × ` : ""}${fish.species || fish.possibleSpecies || translate("Fish")}`,
-    result: translate(fish.eventType),
-    details: [shareFormatSize(fish), presentation && translate(presentation), lureName(lureId), flasherName(flasherId),
-      depth && `${translate("Water depth")} ${shareFow(depth)}`, shareDepthText(fish),
-      fish.gpsSpeed && displayStoredMeasurement(fish.gpsSpeed, "speed")].filter(Boolean).join(" · ")
+    time: fish.time && !fish.timeUnknown ? formatTimelineDisplayTime(fish.time) : "",
+    presentation: presentation && translate(presentation), lure: lureName(lureId), flasher: flasherName(flasherId),
+    fow: depth && displayStoredMeasurement(shareFow(depth), "depth"),
+    depth: down ? displayStoredMeasurement(down, "depth") : shareTextDepth(fish),
+    speed: fish.gpsSpeed && displayStoredMeasurement(fish.gpsSpeed, "speed"), direction: fish.direction
   };
 }
 
@@ -476,27 +473,37 @@ export function shareReportHtml(trip) {
   const notes = notesText ? html`<section class="report-notes"><h4>${translate("Trip Notes")}</h4><p>${notesText}</p></section>` : "";
   const accent = shareColor(shareControl("shareTripAccent")?.value, "#42c98a");
   const background = shareColor(shareControl("shareTripBackground")?.value, "#131b24");
-  const print = activeLayout in printHidden;
+  const print = layouts[activeLayout].sheet;
   const map = shareChecked("shareShowTrackMap")
     ? shareTrackMap(trip, shareEventRecords(trip), accent, background, shareControl("shareMapBasemap")?.value || "standard", print) : "";
   if (print) {
     const [place, ...rest] = sharePlaceNames(trip);
-    const usePlace = headline === place;
+    const sheet = buildShareSheet({
+      layout: activeLayout, trip, people: state.people || [], events: shareEventRecords(trip, true),
+      format: fish => printEvent(trip, fish), biggest: catches => shareBiggestFish({ catches }), size: shareFormatSize, t: translate,
+      options: {
+        landed: shareChecked("shareStatLanded"), missed: shareChecked("shareStatMissed"), released: shareChecked("shareStatReleased"),
+        species: shareChecked("shareStatSpecies"), biggest: shareChecked("shareStatBiggest"), highlights: showHighlights,
+        bestLure: shareChecked("shareShowBestLure"), timeline: shareChecked("shareShowTimeline"), includeMisses: shareChecked("shareIncludeMisses")
+      }
+    });
     const facts = topMetrics.filter(([id, , value]) => id !== "shareStatBiggest" && value !== translate("Not logged"))
-      .map(([id, label, value]) => ({ label, value, landed: id === "shareStatLanded" }));
+      .map(([id, label, value]) => ({ label, value: id === "shareStatFow" ? `${value} ${unitPreference("depth")}` : value }));
+    if (sheet.landingRate) facts.push({ label: translate("Landing rate"), value: sheet.landingRate });
     const details = [];
-    if (biggest && (shareChecked("shareStatBiggest") || showHighlights)) details.push([translate("Biggest fish"), biggestWeight]);
-    if (showHighlights && bestMethods.length) details.push([translate("Best presentation"), bestMethods.map(translate).join(" / ")]);
+    if (biggest && shareChecked("shareStatBiggest") && activeLayout === "datasheet") details.push([translate("Biggest fish"), biggestWeight]);
+    if (showHighlights && bestMethods.length && activeLayout === "datasheet") details.push([translate("Best presentation"), bestMethods.map(translate).join(" / ")]);
     if (showBestLure) details.push([translate("Best lure"), bestLures.join(" / "), sharePhotoUrl(bestLurePhoto), shareBestLurePhotoFlipped ? -90 : 90]);
     if (showBestFlasher) details.push([translate("Best flasher"), bestFlashers.join(" / "), sharePhotoUrl(bestFlasherPhoto)]);
-    details.push(...conditionItems.map(([label, value]) => [translate(label), value]));
+    const conditions = conditionItems.map(([label, value]) => [translate(label), value]);
+    const times = [startTime, shareEndTime(trip)].filter(Boolean).map(value => formatTimelineDisplayTime(value)).join(" – ");
     return sharePrint(activeLayout, {
-      accent, background, text: shareColor(shareControl("shareTripTextColor").value, "#edf3f8"),
+      sheet, theme, accent, background, text: shareColor(shareControl("shareTripTextColor").value, "#edf3f8"),
       card: shareColor(shareControl("shareTripCardBackground").value, "#141f29"),
-      title: headline, subtitle, place: usePlace ? rest.join(" · ") : shareLocationText(trip),
-      date: formatDate(trip.date), time: startHeaderTime, stamp: trip.date || "",
-      facts, details, species: showHighlights ? species : [], notes: notesText, heroUrl, heroFallback, map,
-      events: shareChecked("shareShowTimeline") ? shareEventRecords(trip).map(fish => printEvent(trip, fish)) : []
+      title: headline, subtitle, date: formatDate(trip.date), times,
+      context: [headline === place ? rest.join(" · ") : shareLocationText(trip), trip.method && translate(trip.method),
+        trip.targetSpecies && `${translate("Target")}: ${trip.targetSpecies}`].filter(Boolean).join("   /   "),
+      facts, details, conditions, notes: notesText, heroUrl, heroFallback, map
     });
   }
   const branding = html`<footer>${translate("Fishing Logbook")}</footer>`;
@@ -697,7 +704,7 @@ export function setShareMode(mode) {
   shareControl("shareTripCopyImage").hidden = mode !== "image" || !(window.ClipboardItem && navigator.clipboard?.write);
   shareControl("shareTripCopyText").hidden = mode !== "text" || !navigator.clipboard?.writeText;
   shareControl("sharePreviewTitle").textContent = translate(mode === "text" ? "Your draft" : "Image preview");
-  shareControl("sharePreviewMeta").textContent = translate("1200 px wide");
+  shareControl("sharePreviewMeta").hidden = mode !== "text";
   shareControl("shareSettingsLabel").textContent = translate(mode === "text" ? "Text report settings" : "Customize image");
   shareControl("shareSettings").open = window.matchMedia("(min-width: 861px)").matches;
   els.shareTripDialog.querySelector(".share-trip-layout").scrollTop = 0;
@@ -721,7 +728,7 @@ export function openTripShareStudio(trip) {
   layoutOptions = {};
   setHtml(shareControl("shareLayoutChoices"), joinHtml(Object.entries(layouts).map(([id, layout]) => html`<label class="share-layout-card">
     <input type="radio" name="shareLayout" value="${id}" ${id === "journal" ? html`checked` : ""} />
-    ${id in printHidden ? printMark(id) : html`<i class="layout-mark mark-${id}" aria-hidden="true"><i></i><i></i>${id === "scorecard" ? html`<i></i>` : ""}</i>`}
+    <i class="layout-mark mark-${id}" aria-hidden="true"><i></i><i></i>${id === "scorecard" || layout.sheet ? html`<i></i>` : ""}${layout.sheet ? html`<i></i>` : ""}</i>
     <strong>${translate(layout.name)}</strong></label>`), ""));
   selectLayout("journal");
   shareControl("shareSettings").querySelectorAll("details").forEach(details => { details.open = false; });

@@ -205,6 +205,7 @@ test.describe("stats comparisons", () => {
       trips:[
         trollingTrip("last-year","2025-07-01","Clear",[],[{quantity:1,weight:"1 lb"}]),
         trollingTrip("one","2026-07-01","Clear",[],[{quantity:2,weight:"2 lb"}]),
+        {...trollingTrip("untimed","2026-07-04","Clear",[],[{quantity:7}]),launchTime:"",linesPulledTime:"",hours:null},
         trollingTrip("two","2026-07-08","Clear",[],[{quantity:4,weight:"4 lb"}])
       ]
     });
@@ -222,7 +223,10 @@ test.describe("stats comparisons", () => {
     await expect(trends.locator("figcaption")).toHaveCount(0);
     await expect(trends.locator(".work-line-y-title")).toHaveText(["Fish / hr","Weight (lb)","Hours","Fish"]);
     await expect(trends.locator(".work-line-x-title")).toHaveText(["Date","Date","Date","Date"]);
-    await expect(trends.locator("svg").first().locator("circle")).toHaveCount(3);
+    await expect(trends.locator("svg").first().locator("circle")).toHaveCount(4);
+    for (const id of ["fishPerHour","hours"]) {
+      await expect(trends.locator(`[aria-labelledby="trend-${id}"] polyline`)).toHaveCount(1);
+    }
     const medianWeightCard = page.locator("#basicStatsHighlights .metric-card").filter({has:page.getByText("Median weight",{exact:true})});
     await expect(medianWeightCard).toHaveCount(1);
     await expect(medianWeightCard.locator("small")).toHaveCount(0);
@@ -237,7 +241,7 @@ test.describe("stats comparisons", () => {
     }
     await page.locator("#statsDateFilter").selectOption("2026");
     await expect(trends.locator("svg")).toHaveCount(4);
-    await expect(trends.locator("svg").first().locator("circle")).toHaveCount(2);
+    await expect(trends.locator("svg").first().locator("circle")).toHaveCount(3);
   });
 
   test("lure type comparison optionally shows subtypes for one selected type", async ({ page }) => {

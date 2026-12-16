@@ -21,7 +21,7 @@ test("manages lists and scoped fields in one place and uses custom rig fields in
   });
   await stubExternalApis(page);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Logbook Fields", exact: true }).click();
+  await page.getByRole("tab", { name: "Logbook Fields", exact: true }).click();
   const fields = page.locator("#logbookFieldSettings");
   await expect(fields.getByRole("heading", { name: "Trip Info", exact: true })).toBeVisible();
   await expect(fields.getByRole("heading", { name: "Fishing lines" })).toBeVisible();

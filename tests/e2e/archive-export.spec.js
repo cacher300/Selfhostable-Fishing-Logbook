@@ -3,6 +3,7 @@ const { readFile } = require("node:fs/promises");
 
 test("settings exports a valid .logbook archive", async ({ page }) => {
   await page.goto("/settings");
+  await page.getByRole("tab", { name: "Database Archive" }).click();
 
   const exportButton = page.getByRole("button", { name: "Export .logbook" });
   await expect(exportButton).toBeVisible();

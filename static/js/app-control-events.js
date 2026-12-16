@@ -7,7 +7,7 @@ import { autofillWaterbodyTypeFromName, clearActiveCatchLocation, deleteActiveLo
 import { markTripWaterClarityManual, markTripWaterTemperatureManual, resyncTripWeather } from "./location-weather.js";
 import { exportArchive, importArchive, importArchiveFromUrl, scheduleSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
 import { bindLogbookFieldSettings } from "./logbook-field-settings.js";
-import { addTrollingSpread, addTrollingSpreadRowToCard, cancelTrollingSpreadDraft, changeTrollingDisplay, deleteTrollingSpread, editTrollingSpread, filterSettingsMenu, finishTrollingSpreadEdit, refreshTrollingSpreadCardPreview, saveDefaultHomeLake, saveDefaultPeople, saveDefaultTrollingSpreadId, saveFishHawkPreference, saveSpeciesMapColors, saveThemePreference, saveTimeFormatPreference, saveUnitSettings, scheduleTrollingSpreadAutosave, setSettingsTab, setTrollingSpreadSettingsMessage, syncSpeciesMapColorPreview, syncTrollingSpreadRowFields } from "./settings.js";
+import { addTrollingSpread, addTrollingSpreadRowToCard, bindSettingsTabs, cancelTrollingSpreadDraft, changeTrollingDisplay, deleteTrollingSpread, editTrollingSpread, finishTrollingSpreadEdit, refreshTrollingSpreadCardPreview, saveDefaultHomeLake, saveDefaultPeople, saveDefaultTrollingSpreadId, saveFishHawkPreference, saveSpeciesMapColors, saveThemePreference, saveTimeFormatPreference, saveUnitSettings, scheduleTrollingSpreadAutosave, setTrollingSpreadSettingsMessage, syncSpeciesMapColorPreview, syncTrollingSpreadRowFields } from "./settings.js";
 import { openSavedSetupPicker, saveDefaultSavedSetupId, scheduleSavedSetupAutosave } from "./saved-setups.js";
 import { cancelChopRangeEditing, filterPredefinedFieldSettings, savePredefinedFieldSettings, syncPredefinedDeleteControls, syncPredefinedFieldSummary, toggleChopRangeEditing } from "./settings-fields.js";
 import { collectFishingSpotSettings, fishingSpotDefaultCoordinates, fishingSpotRadiusMeters, fishingSpotRadiusText, nextFishingSpotName, saveFishingSpots, updateFishingSpotRadiusControl, updateFishingSpotSummary } from "./settings-locations.js";
@@ -574,25 +574,7 @@ export function setup() {
   });
 
   bindLogbookFieldSettings();
-  document.querySelectorAll("[data-settings-tab], [data-settings-target]").forEach((tab) => {
-    tab.addEventListener("click", () => setSettingsTab(tab.dataset.settingsTab, tab.dataset.settingsTarget));
-  });
-  const settingsSearch = document.querySelector("#settingsSearch");
-  const settingsReturn = document.querySelector(".settings-return");
-  settingsSearch.addEventListener("input", () => {
-    settingsReturn.hidden = true;
-    filterSettingsMenu(settingsSearch.value);
-  });
-  settingsReturn.addEventListener("click", () => {
-    settingsReturn.hidden = true;
-    settingsSearch.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
-  });
-  matchMedia("(min-width: 761px)").addEventListener("change", () => {
-    settingsSearch.value = "";
-    settingsReturn.hidden = true;
-    filterSettingsMenu("");
-  });
+  bindSettingsTabs();
 
   document.querySelector("#categorySearch")?.addEventListener("input", (event) => {
     filterPredefinedFieldSettings(event.target.value);
@@ -894,6 +876,16 @@ export function setup() {
     saveMapBathymetryPreference(Boolean(els.mapBathymetryV2Toggle.checked));
     syncMapPageBathymetryOverlay(ui.fishMap);
   });
+
+  // Proportional widths give mixed orientations a common row height without cropping.
+  const sizeTripPhoto = ({ target }) => {
+    if (!target.matches(".summary-photo-asset")) return;
+    const width = target.naturalWidth || target.videoWidth;
+    const height = target.naturalHeight || target.videoHeight;
+    if (width && height) target.closest(".summary-photo-card").style.setProperty("--photo-ratio", width / height);
+  };
+  els.tripSummaryBody.addEventListener("load", sizeTripPhoto, true);
+  els.tripSummaryBody.addEventListener("loadedmetadata", sizeTripPhoto, true);
 
   els.tripSummaryBody.addEventListener("change", (event) => {
     if (!event.target.matches("#tripSummaryMapFilter")) return;

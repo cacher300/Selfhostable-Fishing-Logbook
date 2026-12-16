@@ -263,7 +263,7 @@ test.describe("gear and settings characterization", () => {
     });
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
 
-    await page.getByRole("button", { name: "Measurements", exact: true }).click();
+    await page.getByRole("tab", { name: "Measurements", exact: true }).click();
     await page.locator('[data-unit-setting="depth"]').selectOption("m");
     await expect(page.locator("#settingsSaveStatus")).toHaveText("Saved");
 
@@ -273,7 +273,7 @@ test.describe("gear and settings characterization", () => {
     expect(saved.trips[0].catches[0].waterDepth).toBe("18.288 m");
     expect(saved.trips[0].catches[0].depthDown).toBe("9.144 m");
 
-    await page.getByRole("button", { name: "General", exact: true }).click();
+    await page.getByRole("tab", { name: "General", exact: true }).click();
     await page.locator('input[name="themeChoice"][value="dark"]').check();
     await expect(page.locator("#settingsSaveStatus")).toHaveText("Saved");
     saved = await readLogbook(page);

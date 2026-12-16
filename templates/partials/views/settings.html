@@ -1,86 +1,37 @@
 <section class="settings-page hidden" id="settingsPanel" aria-label="Settings" data-i18n-aria="Settings">
-          <nav class="settings-tabs" aria-label="Settings sections" data-i18n-aria="Settings sections">
-            <label class="settings-search">
+          <div class="settings-toolbar">
+            <button class="icon-button" id="settingsPrevious" type="button" aria-label="Previous tabs" data-i18n-aria="Previous tabs" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+            </button>
+            <div class="settings-tabs" role="tablist" aria-label="Settings sections" data-i18n-aria="Settings sections">
+              <button class="settings-tab is-active" type="button" role="tab" id="settings-tab-general" aria-controls="settings-panel-general" data-settings-tab="general" data-group="App settings" data-i18n="General">General</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-navigation" aria-controls="settings-panel-navigation" data-settings-tab="navigation" data-group="App settings">Navigation</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-logbook-fields" aria-controls="settings-panel-logbook-fields" data-settings-tab="logbook-fields" data-group="App settings" data-i18n="Logbook Fields">Logbook Fields</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-measurements" aria-controls="settings-panel-measurements" data-settings-tab="measurements" data-group="App settings" data-i18n="Measurements">Measurements</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-fow-calibration" aria-controls="settings-panel-fow-calibration" data-settings-tab="fow-calibration" data-group="App settings" data-i18n="FOW Calibration">FOW Calibration</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-trolling-spread" aria-controls="settings-panel-trolling-spread" data-settings-tab="trolling-spread" data-group="Trip planning &amp; setup" data-i18n="Trolling Spread">Trolling Spread</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-saved-setups" aria-controls="settings-panel-saved-setups" data-settings-tab="saved-setups" data-group="Trip planning &amp; setup" data-i18n="Saved Setups">Saved Setups</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-waterbodies" aria-controls="settings-panel-waterbodies" data-settings-tab="waterbodies" data-group="Places &amp; maps" data-i18n="Waterbodies">Waterbodies</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-map-pins" aria-controls="settings-panel-map-pins" data-settings-tab="map-pins" data-group="Places &amp; maps" data-i18n="Map Pins">Map Pins</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-archive" aria-controls="settings-panel-archive" data-settings-tab="archive" data-group="Data &amp; help" data-i18n="Database Archive">Database Archive</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-sync" aria-controls="settings-panel-sync" data-settings-tab="sync" data-group="Data &amp; help" data-i18n="Logbook Sync">Logbook Sync</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-shared-trips" aria-controls="settings-panel-shared-trips" data-settings-tab="shared-trips" data-group="Data &amp; help" data-i18n="Shared Trips">Shared Trips</button>
+            </div>
+            <button class="icon-button" id="settingsNext" type="button" aria-label="Next tabs" data-i18n-aria="Next tabs">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+            <button class="icon-button" id="settingsSearchButton" type="button" aria-controls="settingsSearch" aria-expanded="false" aria-label="Search settings" data-i18n-aria="Search settings">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-              <input id="settingsSearch" type="search" aria-label="Search settings" placeholder="Search settings" data-i18n-aria="Search settings" data-i18n-placeholder="Search settings" />
-            </label>
-            <section class="settings-group">
-              <h3 data-i18n="App settings">App settings</h3>
-              <div class="settings-links">
-                <button class="settings-tab is-active" type="button" data-settings-tab="general" aria-selected="true">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>
-                  <span data-i18n="General">General</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-tab="navigation" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-                  <span>Navigation</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-tab="logbook-fields" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h9l10 10-9 9L3 12Z"/><circle cx="8" cy="8" r="1.5"/></svg>
-                  <span data-i18n="Logbook Fields">Logbook Fields</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-tab="measurements" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 13-13 5 5-13 13ZM7 12l2 2m1-5 2 2m1-5 2 2"/></svg>
-                  <span data-i18n="Measurements">Measurements</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-tab="fow-calibration" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q3-3 6 0t6 0 6 0M12 10v11m-4-4 4 4 4-4"/></svg>
-                  <span data-i18n="FOW Calibration">FOW Calibration</span>
-                </button>
-              </div>
-            </section>
-            <section class="settings-group settings-group-setup">
-              <h3 data-i18n="Trip planning &amp; setup">Trip planning &amp; setup</h3>
-              <div class="settings-links">
-                <button class="settings-tab" type="button" data-settings-tab="trolling-spread" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q3-3 6 0t6 0 6 0M3 12q3-3 6 0t6 0 6 0M3 18q3-3 6 0t6 0 6 0"/></svg>
-                  <span data-i18n="Trolling Spread">Trolling Spread</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-tab="saved-setups" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
-                  <span data-i18n="Saved Setups">Saved Setups</span>
-                </button>
-              </div>
-            </section>
-            <section class="settings-group settings-group-places">
-              <h3 data-i18n="Places &amp; maps">Places &amp; maps</h3>
-              <div class="settings-links">
-                <button class="settings-tab" type="button" data-settings-tab="waterbodies" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13Z"/></svg>
-                  <span data-i18n="Waterbodies">Waterbodies</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-tab="map-pins" aria-selected="false">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                  <span data-i18n="Map Pins">Map Pins</span>
-                </button>
-              </div>
-            </section>
-            <section class="settings-group">
-              <h3 data-i18n="Data &amp; help">Data &amp; help</h3>
-              <div class="settings-links">
-                <button class="settings-tab" type="button" data-settings-target="databaseSettingsHeading">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v5H2ZM4 9v11h16V9m-11 5h6"/></svg>
-                  <span data-i18n="Database Archive">Database Archive</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-target="logbookSyncSettingsHeading">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6m6 4a9 9 0 0 1-16 5l-2-3m0 6v-6h6"/></svg>
-                  <span data-i18n="Logbook Sync">Logbook Sync</span>
-                </button>
-                <button class="settings-tab" type="button" data-settings-target="sharedTripSettingsHeading">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4M9 14l6 4"/></svg>
-                  <span data-i18n="Shared Trips">Shared Trips</span>
-                </button>
-                <button class="settings-tab" id="settingsWikiButton" type="button">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
-                  <span data-i18n="Wiki">Wiki</span>
-                </button>
-              </div>
-            </section>
-            <p id="settingsSearchEmpty" role="status" hidden data-i18n="No matching settings">No matching settings</p>
-          </nav>
-          <button class="settings-return" type="button" hidden data-i18n="Back to settings menu">Back to settings menu</button>
+            </button>
+            <button class="settings-tab" id="settingsWikiButton" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+              <span data-i18n="Wiki">Wiki</span>
+            </button>
+          </div>
+          <input id="settingsSearch" hidden type="search" aria-label="Search settings" placeholder="Search settings" data-i18n-aria="Search settings" data-i18n-placeholder="Search settings" />
+          <p id="settingsSearchEmpty" role="status" hidden data-i18n="No matching settings">No matching settings</p>
           <div class="settings-grid">
-            <div class="settings-tab-panel is-active" data-settings-panel="general">
+            <div class="settings-tab-panel is-active" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general" data-settings-panel="general">
               <section class="settings-section" aria-labelledby="languageSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="languageSettingsHeading" data-i18n="Language">Language</h4>
@@ -167,6 +118,8 @@
                   </fieldset>
                 </div>
               </section>
+            </div>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-archive" aria-labelledby="settings-tab-archive" data-settings-panel="archive" hidden>
               <section class="settings-section" aria-labelledby="databaseSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="databaseSettingsHeading" data-i18n="Database Archive">Database Archive</h4>
@@ -180,6 +133,8 @@
                   <span class="database-backup-status" id="databaseBackupStatus" role="status" aria-live="polite"></span>
                 </div>
               </section>
+            </div>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-sync" aria-labelledby="settings-tab-sync" data-settings-panel="sync" hidden>
               <section class="settings-section" aria-labelledby="accountSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="accountSettingsHeading" data-i18n="Account">Account</h4>
@@ -255,6 +210,8 @@
                   <span class="database-backup-status" id="logbookSyncStatus" role="status" aria-live="polite"></span>
                 </div>
               </section>
+            </div>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-shared-trips" aria-labelledby="settings-tab-shared-trips" data-settings-panel="shared-trips" hidden>
               <section class="settings-section" aria-labelledby="sharedTripSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="sharedTripSettingsHeading" data-i18n="Shared Trips">Shared Trips</h4>
@@ -265,7 +222,7 @@
                 </div>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="map-pins" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-map-pins" aria-labelledby="settings-tab-map-pins" data-settings-panel="map-pins" hidden>
               <section class="settings-section settings-section--map-pins" aria-labelledby="mapPinSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="mapPinSettingsHeading" data-i18n="Map pin colors">Map pin colors</h4>
@@ -276,7 +233,7 @@
                 </div>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="trolling-spread" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-trolling-spread" aria-labelledby="settings-tab-trolling-spread" data-settings-panel="trolling-spread" hidden>
               <section class="settings-section trolling-spread-settings-section" aria-labelledby="trollingSpreadSettingsHeading">
                 <div class="settings-section-copy">
                   <div>
@@ -301,7 +258,7 @@
                 <div class="trolling-spread-settings-list" id="defaultTrollingSpreadRows"></div>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="saved-setups" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-saved-setups" aria-labelledby="settings-tab-saved-setups" data-settings-panel="saved-setups" hidden>
               <section class="settings-section saved-setups-settings-section" aria-labelledby="savedSetupsSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="savedSetupsSettingsHeading" data-i18n="Saved Setups">Saved Setups</h4>
@@ -313,25 +270,18 @@
                 </div>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="navigation" hidden>
-              <section class="settings-section" aria-labelledby="tourHeading">
-                <div class="settings-section-copy">
-                  <h4 id="tourHeading" data-fr="Visite guidée">Guided tour</h4>
-                  <p data-fr="Découvrez les principales fonctions de votre journal.">Explore the main features of your logbook.</p>
-                </div>
-                <button class="button secondary" id="replayTour" type="button" data-fr="Revoir la visite">Replay tour</button>
-              </section>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-navigation" aria-labelledby="settings-tab-navigation" data-settings-panel="navigation" hidden>
               <section class="settings-section" aria-labelledby="navigationHeading">
                 <div class="settings-section-copy">
                   <h4 id="navigationHeading" data-fr="Barre de navigation">Navigation bar</h4>
-                  <p data-fr="Choisissez les écrans visibles dans ce navigateur. Sorties et Paramètres restent accessibles. Ouvrez les autres écrans ici.">Choose which screens to show in this browser. Trips and Settings stay visible. Open hidden screens here.</p>
+                  <p data-fr="Choisissez les écrans à afficher dans la barre de navigation. Sorties et Paramètres restent visibles. Vous pouvez ouvrir les écrans masqués ici.">Choose which screens appear in the navigation bar. Trips and Settings stay visible. You can open hidden screens here.</p>
                 </div>
                 <div id="navigationChoices"></div>
                 <button class="button secondary" id="resetNavigation" type="button" data-fr="Rétablir la navigation">Reset navigation</button>
                 <span id="navigationStatus" role="status"></span>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="measurements" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-measurements" aria-labelledby="settings-tab-measurements" data-settings-panel="measurements" hidden>
               <section class="settings-section" aria-labelledby="measurementSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="measurementSettingsHeading" data-i18n="Measurements">Measurements</h4>
@@ -361,7 +311,7 @@
                 <div class="settings-table" id="chopRangeRows"></div>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="fow-calibration" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-fow-calibration" aria-labelledby="settings-tab-fow-calibration" data-settings-panel="fow-calibration" hidden>
               <section class="settings-section" aria-labelledby="fowCalibrationSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="fowCalibrationSettingsHeading" data-i18n="FOW Calibration">FOW Calibration</h4>
@@ -371,7 +321,7 @@
                 <div class="unit-settings-grid" id="fowCalibrationFields"></div>
               </section>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="logbook-fields" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-logbook-fields" aria-labelledby="settings-tab-logbook-fields" data-settings-panel="logbook-fields" hidden>
               <nav class="settings-tabs logbook-field-tabs" aria-label="Logbook Fields" data-i18n-aria="Logbook Fields">
                 <button class="settings-tab is-active" type="button" data-logbook-fields-tab="custom" aria-pressed="true" data-i18n="Custom fields">Custom fields</button>
                 <button class="settings-tab" type="button" data-logbook-fields-tab="lists" aria-pressed="false" data-i18n="Lists">Lists</button>
@@ -396,7 +346,7 @@
               <p class="settings-status" id="logbookFieldSettingsStatus" role="status"></p>
               <div id="logbookFieldSettings"></div>
             </div>
-            <div class="settings-tab-panel" data-settings-panel="waterbodies" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-waterbodies" aria-labelledby="settings-tab-waterbodies" data-settings-panel="waterbodies" hidden>
               <section class="settings-section settings-section--waterbodies" aria-labelledby="waterbodySettingsHeading">
                 <div class="settings-section-header">
                   <div class="settings-section-copy">

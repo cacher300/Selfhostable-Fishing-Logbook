@@ -77,6 +77,7 @@ test.describe("pushState router", () => {
     await page.getByRole("button", { name: "Share Trip", exact: true }).click();
     const dialog = page.locator("#shareTripDialog");
     const report = dialog.locator(".share-report");
+    await expect(dialog.locator("#sharePreviewMeta")).toBeHidden();
     await expect(report.locator(".report-timeline")).toBeVisible();
     await expect(report.locator(".report-metrics div").filter({ hasText: "Landed" })).toHaveText("4Landed");
     await expect(report.locator(".report-metrics div").filter({ hasText: "Lost" })).toHaveText("2Lost");
@@ -119,21 +120,23 @@ test.describe("pushState router", () => {
 
     await dialog.locator("#shareTripTheme").selectOption("clean-light");
     await dialog.locator("#shareTripHeadline").fill("A morning on the water");
-    for (const name of ["Daybreak", "Dock ticket", "Sonar"]) {
+    for (const name of ["Data sheet", "By angler"]) {
       await dialog.getByText(name, { exact: true }).click();
       await expect(report.locator("h3")).toHaveText("A morning on the water");
       await expect(report.locator(".print-photo")).toHaveClass(/is-portrait/);
       await checkPhotoExport();
     }
-    await expect(report.locator(".sonar-readings")).toContainText("4Landed");
+    await expect(report.locator(".print-totals")).toContainText("4Landed");
     await dialog.getByText("Postcard", { exact: true }).click();
     await page.setViewportSize({ width: 375, height: 812 });
     await dialog.getByRole("tab", { name: "Text Report" }).click();
     const editor = dialog.getByRole("textbox", { name: "Editable text report" });
+    await expect(dialog.locator("#sharePreviewMeta")).toContainText("words");
     await expect(editor).toBeInViewport();
     await expect(editor).toHaveValue(/Finished 4 out of 6/);
     await editor.fill("A personal trip recap.");
     await dialog.getByRole("tab", { name: "Image Report" }).click();
+    await expect(dialog.locator("#sharePreviewMeta")).toBeHidden();
     await expect(dialog.getByRole("radio", { name: "Postcard" })).toBeChecked();
     await dialog.getByText("Customize image", { exact: true }).click();
     await dialog.getByLabel("Headline", { exact: true }).fill("Sunrise at the launch");

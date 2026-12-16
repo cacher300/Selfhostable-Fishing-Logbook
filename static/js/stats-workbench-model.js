@@ -675,11 +675,11 @@ export function buildBasicStats(book, scope = {}, today = new Date()) {
     topMonth:busiest(monthName, day => day.getMonth()), topWeekday:busiest(weekdayName, day => (day.getDay() + 6) % 7), peakHour };
 }
 export const basicTrendCharts = model => {
-  let fish = 0, hours = 0, timedFish = 0, totalWeight = 0, weighed = 0;
+  let fish = 0, hours = null, timedFish = 0, totalWeight = 0, weighed = 0;
   const cumulativeRows = model.timeline.map(row => {
     fish += row.values.fish;
     if (row.values.hours != null) {
-      hours += row.values.hours;
+      hours = (hours ?? 0) + row.values.hours;
       if (row.values.fishPerHour != null) timedFish += row.values.fishPerHour * row.values.hours;
     }
     if (row.values.weighed > 0) {
@@ -689,8 +689,8 @@ export const basicTrendCharts = model => {
     return {...row,values:{
       ...row.values,
       fish,
-      hours:row.values.hours == null ? null : hours,
-      fishPerHour:row.values.hours == null ? null : ratio(timedFish,hours),
+      hours,
+      fishPerHour:ratio(timedFish,hours),
       meanWeight:weighed ? ratio(totalWeight,weighed) : null
     }};
   });

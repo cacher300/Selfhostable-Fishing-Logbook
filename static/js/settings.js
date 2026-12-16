@@ -674,47 +674,98 @@ export async function saveDefaultHomeLake(options = {}) {
   );
 }
 
-export function filterSettingsMenu(value) {
-  const query = value.trim().toLocaleLowerCase();
-  let matches = 0;
-  for (const group of document.querySelectorAll(".settings-group")) {
-    const title = group.querySelector("h3").textContent;
-    let visible = false;
-    for (const button of group.querySelectorAll(".settings-tab")) {
-      const tab = button.getAttribute("data-settings-tab");
-      const panel = tab && document.querySelector(`[data-settings-panel="${tab}"]`);
-      const headings = panel ? [...panel.querySelectorAll("h4[data-i18n], h4[data-fr], legend[data-i18n]")].filter(node =>
-        !node.id || !document.querySelector(`[data-settings-target="${node.id}"]`)
-      ).map(node => node.textContent) : [];
-      const target = button.dataset.settingsTarget && document.getElementById(button.dataset.settingsTarget);
-      const targetText = target?.closest(".settings-section")?.textContent || target?.textContent || "";
-      button.hidden = ![title, button.textContent, ...headings, targetText].some(text => text.toLocaleLowerCase().includes(query));
-      if (!button.hidden) {
-        visible = true;
-        matches++;
-      }
-    }
-    group.hidden = !visible;
-  }
-  document.querySelector("#settingsSearchEmpty").hidden = matches > 0;
-}
+export function bindSettingsTabs() {
+  const list = document.querySelector(".settings-toolbar .settings-tabs");
+  const tabs = [...list.querySelectorAll("[data-settings-tab]")];
+  const previous = document.querySelector("#settingsPrevious");
+  const next = document.querySelector("#settingsNext");
+  const toggle = document.querySelector("#settingsSearchButton");
+  const search = document.querySelector("#settingsSearch");
+  const empty = document.querySelector("#settingsSearchEmpty");
 
-export function setSettingsTab(tab = "general", target) {
-  settingsUi.activeSettingsTab = tab;
-  syncSettingsTabs();
-  if (matchMedia("(min-width: 761px)").matches) {
-    const back = document.querySelector(".settings-return");
-    back.hidden = false;
-    const heading = target ? document.getElementById(target) : back;
-    if (target) heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: "start" });
-  } else {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  function updateArrows() {
+    previous.disabled = list.scrollLeft <= 1;
+    next.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
   }
-  if (tab === "waterbodies") {
-    setTimeout(() => renderFishingAreas({ fitMap: true }), 80);
+  previous.addEventListener("click", () => list.scrollBy({ left: -list.clientWidth * .8 }));
+  next.addEventListener("click", () => list.scrollBy({ left: list.clientWidth * .8 }));
+  list.addEventListener("scroll", updateArrows);
+  new ResizeObserver(() => {
+    const tab = list.querySelector(".is-active");
+    if (tab && list.clientWidth) {
+      const left = tab.offsetLeft - list.scrollLeft;
+      if (left < 0 || left + tab.offsetWidth > list.clientWidth) list.scrollLeft = tab.offsetLeft;
+    }
+    updateArrows();
+  }).observe(list);
+
+  function select(tab) {
+    settingsUi.activeSettingsTab = tab.dataset.settingsTab;
+    syncSettingsTabs();
+    tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (settingsUi.activeSettingsTab === "waterbodies") {
+      setTimeout(() => renderFishingAreas({ fitMap: true }), 80);
+    }
   }
+
+  function filterTabs() {
+    const query = search.value.trim().toLocaleLowerCase();
+    for (const tab of tabs) {
+      const panel = document.getElementById(tab.getAttribute("aria-controls"));
+      const headings = [...panel.querySelectorAll("h4[data-i18n], h4[data-fr], legend[data-i18n]")].map(node => node.textContent);
+      if (tab.dataset.group === "Data & help") headings.push(panel.textContent);
+      tab.hidden = ![translate(tab.dataset.group), tab.textContent, ...headings].some(text => text.toLocaleLowerCase().includes(query));
+    }
+    const matches = tabs.filter(tab => !tab.hidden);
+    empty.hidden = matches.length > 0;
+    const active = matches.find(tab => tab.classList.contains("is-active"));
+    if (active) active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    else if (matches.length) select(matches[0]);
+    updateArrows();
+  }
+
+  function closeSearch() {
+    search.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+    search.value = "";
+    filterTabs();
+  }
+
+  toggle.addEventListener("click", () => {
+    if (!search.hidden) return closeSearch();
+    search.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    search.focus();
+  });
+  search.addEventListener("input", filterTabs);
+  search.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeSearch();
+      toggle.focus();
+    } else if (event.key === "Enter" && empty.hidden) {
+      closeSearch();
+      list.querySelector(".is-active").focus();
+    }
+  });
+  tabs.forEach(tab => tab.addEventListener("click", () => {
+    if (!search.hidden) closeSearch();
+    select(tab);
+  }));
+  list.addEventListener("keydown", event => {
+    const visible = tabs.filter(tab => !tab.hidden);
+    const index = visible.indexOf(event.target);
+    if (index < 0) return;
+    const target = {
+      ArrowLeft: visible.at(index - 1),
+      ArrowRight: visible[(index + 1) % visible.length],
+      Home: visible[0],
+      End: visible.at(-1)
+    }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    select(target);
+    target.focus();
+  });
 }
 
 export function syncSettingsTabs() {
@@ -724,6 +775,7 @@ export function syncSettingsTabs() {
   tabs.forEach((tab) => {
     const active = tab.dataset.settingsTab === settingsUi.activeSettingsTab;
     tab.classList.toggle("is-active", active);
+    tab.tabIndex = active ? 0 : -1;
     tab.setAttribute("aria-selected", active ? "true" : "false");
   });
   panels.forEach((panel) => {

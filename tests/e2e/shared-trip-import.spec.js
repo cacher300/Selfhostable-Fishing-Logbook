@@ -24,6 +24,7 @@ async function openImport(page, localTrips) {
   await resetLogbook(page, { ...book, trips: localTrips });
 
   await page.goto("/settings");
+  await page.getByRole("tab", { name: "Shared Trips" }).click();
   await page.getByRole("button", { name: "Import .trip" }).click();
   return { name: "shared.trip", mimeType: "application/zip", buffer };
 }

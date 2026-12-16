@@ -383,44 +383,43 @@
   position: fixed;
   inset: 0;
   z-index: 100;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 16px;
+  padding: 58px 0 20px;
   overflow: hidden;
   background: rgba(3, 8, 15, 0.94);
   color: #fff;
 }
 
 .gallery-lightbox-stage {
-  position: absolute;
-  inset: 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
-  padding: 58px 84px 138px;
+  padding: 0 84px;
 }
 
 .gallery-lightbox-stage img,
 .gallery-lightbox-stage video {
   width: auto;
   height: auto;
-  max-width: calc(100vw - 168px);
-  max-height: calc(100dvh - 196px);
+  max-width: 100%;
+  max-height: 100%;
   border-radius: 8px;
   object-fit: contain;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
 }
 
 .gallery-lightbox-details {
-  position: absolute;
-  right: auto;
-  bottom: 28px;
-  left: 50%;
+  justify-self: center;
   display: grid;
-  grid-template-columns: minmax(230px, 0.95fr) minmax(0, 1.6fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  width: min(1240px, calc(100vw - 120px));
+  width: min(860px, calc(100% - 32px));
   gap: 18px;
-  padding: 16px 18px;
-  transform: translateX(-50%);
+  padding: 12px 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   background: rgba(9, 15, 24, 0.72);
@@ -428,57 +427,27 @@
   backdrop-filter: blur(16px);
 }
 
-.gallery-lightbox-details p,
-.gallery-lightbox-details h4,
-.gallery-lightbox-details dl {
-  margin: 0;
+.gallery-lightbox-details > div {
+  max-height: 24dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .gallery-lightbox-details p {
+  margin: 0;
   color: rgba(255, 255, 255, 0.62);
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 600;
 }
 
 .gallery-lightbox-details h4 {
-  margin-top: 4px;
+  margin: 4px 0 0;
   overflow-wrap: anywhere;
   font-size: 16px;
-  line-height: 1.25;
+  line-height: 1.4;
 }
 
-.gallery-lightbox-details dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px 18px;
-}
-
-.gallery-lightbox-details div {
-  min-width: 0;
-}
-
-.gallery-lightbox-details dt {
-  color: rgba(255, 255, 255, 0.58);
-  font-size: 10px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.gallery-lightbox-details dd {
-  margin: 1px 0 0;
-  overflow-wrap: anywhere;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.gallery-lightbox-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gallery-lightbox-actions .button {
+.gallery-lightbox-details .button {
   min-height: 40px;
   padding: 0 16px;
   white-space: nowrap;
@@ -607,16 +576,18 @@
 }
 
 @media (max-width: 920px) {
+  .gallery-lightbox {
+    padding-bottom: 12px;
+    gap: 12px;
+  }
+
   .gallery-lightbox-stage {
-    padding: 56px 54px 150px;
+    padding: 0 54px;
   }
 
   .gallery-lightbox-details {
-    bottom: 12px;
-    grid-template-columns: minmax(0, 1fr);
-    width: calc(100vw - 24px);
-    max-height: 28dvh;
-    overflow: auto;
+    gap: 12px;
+    width: calc(100% - 24px);
     padding: 12px 14px;
   }
 }
@@ -654,11 +625,6 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .gallery-lightbox-stage img,
-  .gallery-lightbox-stage video {
-    max-width: calc(100vw - 108px);
-    max-height: calc(100dvh - 210px);
-  }
 }
 
 .gear-header {

@@ -383,17 +383,32 @@ export function renderTripReport(trip) {
     ${renderReportLiveLog(trip)}
     ${renderReportTrack(trip)}
     ${mapRecords.length ? html`<section class="report-map-section"><div class="report-section-title"><h3>${translate("Fish map")}</h3></div><div class="summary-map-tools"><label><span>${translate("Species")}</span><select id="tripSummaryMapFilter"></select></label></div><div id="tripSummaryMap" class="fish-map trip-summary-map"></div></section>` : ""}
-    <section class="report-photos"><h3>${translate("Photos")}</h3>${summaryPhotoGrid(trip.notePhotos || [], translate("No trip photos"), { compact: true, openable: true })}</section>
+    <section class="report-photos">
+      <h3>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 4-4 3 3 5-6 5 5"/></svg>
+        ${translate("Photos")}${tripPhotos.length ? html`<span>${tripPhotos.length}</span>` : ""}
+      </h3>
+      ${summaryPhotoGrid(tripPhotos)}
+    </section>
     <div id="catchDetailHost"></div>
   </article>`;
 }
 
-export function openTripReportPhotoLightbox(photo) {
+let reportPhotoTrigger;
+
+export function openTripReportPhotoLightbox(photo, trigger) {
   const source = displayImageUrl(photo);
   if (!source) return;
+  reportPhotoTrigger = trigger;
   document.querySelector(".report-photo-lightbox")?.remove();
   const lightboxHost = els.tripSummaryDialog?.open ? els.tripSummaryDialog : document.body;
-  insertHtml(lightboxHost, "beforeend", html`<div class="report-photo-lightbox" role="dialog" aria-modal="true" aria-label="${translate("Trip photo")}"><button type="button" class="report-photo-lightbox-close" data-close-report-photo aria-label="${translate("Close photo")}">×</button><img src="${source}" alt="${displayPhotoTitle(photo)}"></div>`);
+  insertHtml(lightboxHost, "beforeend", html`<div class="report-photo-lightbox" role="dialog" aria-modal="true" aria-label="${translate("Trip photo")}">
+    <button type="button" class="report-photo-lightbox-close" data-close-report-photo aria-label="${translate("Close photo")}">×</button>
+    <figure>
+      <img src="${source}" alt="${displayPhotoTitle(photo)}">
+      ${photo.caption ? html`<figcaption>${displayPhotoTitle(photo)}</figcaption>` : ""}
+    </figure>
+  </div>`);
   document.body.classList.add("report-photo-lightbox-open");
   document.querySelector("[data-close-report-photo]")?.focus();
 }
@@ -401,6 +416,8 @@ export function openTripReportPhotoLightbox(photo) {
 export function closeTripReportPhotoLightbox() {
   document.querySelector(".report-photo-lightbox")?.remove();
   document.body.classList.remove("report-photo-lightbox-open");
+  reportPhotoTrigger?.focus({ preventScroll: true });
+  reportPhotoTrigger = null;
 }
 
 export function setup() {

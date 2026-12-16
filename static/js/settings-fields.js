@@ -311,13 +311,15 @@ export function renderChopRangeSettings() {
   els.cancelChopRangesButton?.classList.toggle("hidden", !settingsUi.chopRangesEditing);
   if (!settingsUi.chopRangesEditing) {
     const lastBoundedRange = [...ranges].reverse().find((range) => range.maxFeet !== null);
-    const overflowText = lastBoundedRange ? `> ${trimNumber(lastBoundedRange.maxFeet)} ft` : translate("Above previous range");
+    const overflowText = lastBoundedRange
+      ? translate("Over {height} ft").replace("{height}", trimNumber(lastBoundedRange.maxFeet))
+      : translate("Above previous range");
     setHtml(els.chopRangeRows, html`
       <div class="chop-range-list">
         ${joinHtml(ranges.map((range) => html`
           <div class="chop-range-display-row">
             <strong>${range.label}</strong>
-            <span>${range.maxFeet === null ? overflowText : `&le; ${trimNumber(range.maxFeet)} ft`}</span>
+            <span>${range.maxFeet === null ? overflowText : translate("Up to {height} ft").replace("{height}", trimNumber(range.maxFeet))}</span>
           </div>
         `), "")}
       </div>

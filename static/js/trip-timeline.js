@@ -102,7 +102,10 @@ export function setSummaryCatchLocationScope(scope) {
 export function closeSummaryCatchLocationMap() {
   destroyCatchDetailLocationMap();
   const host = document.querySelector("#catchDetailLocationHost");
-  if (host) setHtml(host, html``);
+  if (host?.firstElementChild) {
+    setHtml(host, html``);
+    document.querySelector("#catchDetailPopout [data-show-catch-map]")?.focus();
+  }
 }
 
 export function toggleSummaryCatchLocationMap(catchIndex) {

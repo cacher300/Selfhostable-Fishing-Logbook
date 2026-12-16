@@ -240,7 +240,7 @@ if (!desktopOnly) {
     emit(file, `/* Generated from desktop/static/js/${name}. Do not edit by hand. */\n` + source.replaceAll("\r\n", "\n"));
   }
   emit(path.join(mobileGenerated, "weather-front-rules.js"), frontRules);
-  for (const name of ["logbook-customization.js", "logbook-customization.d.ts", "stats-query.js", "stats-query.d.ts", "measurement-conversion.d.ts", "share-print-art.js", "share-print-art.d.ts"]) {
+  for (const name of ["logbook-customization.js", "logbook-customization.d.ts", "stats-query.js", "stats-query.d.ts", "measurement-conversion.d.ts", "share-sheets.js", "share-sheets.d.ts"]) {
     const source = await fs.readFile(path.join(root, "static", "js", name), "utf8");
     const file = path.join(mobileGenerated, name);
     sharedFiles.add(file);

@@ -158,8 +158,8 @@ test("daily trends aggregate timed effort and recorded landed weights within the
   assert.equal(scoped.timeline.length,2);
   assert.equal(basicTrendCharts(model).find(chart => chart.id === "meanWeight").unit,"kg");
   assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "fish").rows.map(row => row.values.fish),[112,113,113]);
-  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "hours").rows.map(row => row.values.hours),[4,null,6]);
-  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "fishPerHour").rows.map(row => row.values.fishPerHour),[3,null,2]);
+  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "hours").rows.map(row => row.values.hours),[4,4,6]);
+  assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "fishPerHour").rows.map(row => row.values.fishPerHour),[3,3,2]);
   assert.deepEqual(basicTrendCharts(model).find(chart => chart.id === "meanWeight").rows.map(row => row.values.meanWeight),[3,3,3]);
   const laterScope = buildBasicStats(b,{date:"custom",from:"2026-01-01",to:"2026-01-03"},today);
   assert.deepEqual(basicTrendCharts(laterScope).find(chart => chart.id === "hours").rows.map(row => row.values.hours),[null,2]);

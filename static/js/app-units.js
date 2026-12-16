@@ -115,8 +115,14 @@ export function formatDisplayTime(value, format = timeFormatPreference()) {
   return `${displayHour}:${String(minute).padStart(2, "0")} ${suffix}`;
 }
 
+const defaultChopLabels = new Map(defaultChopRanges.map(({ label }) => [label.toLowerCase(), label]));
+
 export function currentChopRanges(ranges = state.settings?.chopRanges) {
-  return Array.isArray(ranges) ? ranges : defaultChopRanges;
+  if (!Array.isArray(ranges)) return defaultChopRanges;
+  return ranges.map(range => {
+    const label = defaultChopLabels.get(range.label.toLowerCase());
+    return label && label !== range.label ? { ...range, label } : range;
+  });
 }
 
 export function validateChopRanges(ranges) {

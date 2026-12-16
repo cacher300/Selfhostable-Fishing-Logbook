@@ -58,15 +58,18 @@ export function displayPhotoTitle(photo) {
   return displaySentenceText(photo.caption || translate("Trip photo"));
 }
 
-export function summaryPhotoGrid(photos = [], emptyText = "No photos", options = {}) {
-  if (!photos.length) return html`<div class="empty-state compact-empty"><p>${translate(emptyText)}</p></div>`;
-  const className = ["summary-photo-grid", options.compact ? "compact-photo-grid" : "", options.hero ? "hero-photo-grid" : ""].filter(Boolean).join(" ");
+export function summaryPhotoGrid(photos = []) {
+  if (!photos.length) return html`<div class="empty-state compact-empty"><p>${translate("No trip photos")}</p></div>`;
   return html`
-    <div class="${className}">
+    <div class="summary-photo-grid">
       ${joinHtml(photos.map((photo, index) => html`
         <figure class="summary-photo-card">
-          ${options.openable && !isVideoMedia(photo) ? html`<button class="summary-photo-open" type="button" data-report-photo-index="${index}" aria-label="${translate("Enlarge {name}").replace("{name}", displayPhotoTitle(photo))}">${mediaMarkup(photo, "summary-photo-asset")}</button>` : mediaMarkup(photo, "summary-photo-asset")}
-          ${!options.hideCaptions && photo.caption ? html`<figcaption>${displayPhotoTitle(photo)}</figcaption>` : ""}
+          ${isVideoMedia(photo) ? mediaMarkup(photo, "summary-photo-asset") : html`
+            <button class="summary-photo-open" type="button" data-report-photo-index="${index}" aria-label="${translate("Enlarge {name}").replace("{name}", displayPhotoTitle(photo))}">
+              ${mediaMarkup(photo, "summary-photo-asset")}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
+            </button>`}
+          ${photo.caption ? html`<figcaption>${displayPhotoTitle(photo)}</figcaption>` : ""}
         </figure>
       `), "")}
     </div>
@@ -107,7 +110,7 @@ export function renderCatchMediaGallery(photos = [], speciesOrTitle = "", option
     : heroIndex;
   const selectedIndex = Math.max(0, Math.min(heroIndex >= 0 && options.selectedIndex === undefined ? heroIndex : requestedIndex || 0, photoCount - 1));
   const selectedPhoto = photos[selectedIndex] || photos[0];
-  const thumbnailPhotos = photos.map((photo, index) => ({ photo, index }));
+  const thumbnailPhotos = photoCount > 1 ? photos.map((photo, index) => ({ photo, index })) : [];
   const showAllThumbnails = Boolean(options.showAllThumbnails);
   const visibleThumbnailPhotos = showAllThumbnails ? thumbnailPhotos : thumbnailPhotos.slice(0, 4);
   const hiddenThumbnailCount = showAllThumbnails ? 0 : Math.max(0, thumbnailPhotos.length - visibleThumbnailPhotos.length);
@@ -222,12 +225,12 @@ export function tripWeatherSummaryData(trip) {
 
 export const CATCH_DETAIL_GROUPS = Object.freeze([
   { id: "overview", label: "Catch overview" },
-  { id: "tackle", label: "Tackle" },
-  { id: "location", label: "Location & depth" },
-  { id: "conditions", label: "Conditions" },
-  { id: "presentation", label: "Presentation", wide: true },
-  { id: "trolling", label: "Trolling details", wide: true },
-  { id: "notes", label: "Notes", wide: true }
+  { id: "tackle", label: "Tackle", icon: "M15 7v9a5 5 0 0 1-10 0v-5l3 3M15 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" },
+  { id: "location", label: "Location & depth", icon: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z" },
+  { id: "presentation", label: "Presentation", icon: "M4 12 21 3l-9 17-2-7Z" },
+  { id: "trolling", label: "Trolling details", icon: "M3 8h18M3 16h18M7 5v6m10 2v6" },
+  { id: "conditions", label: "Conditions", icon: "M6 19a4 4 0 0 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1 0 8Z" },
+  { id: "notes", label: "Notes", icon: "M5 3h14v13l-5 5H5ZM14 21v-5h5M9 8h6M9 12h5" }
 ]);
 
 export function catchDetailValueMarkup(row) {
@@ -243,8 +246,7 @@ export function catchDetailValueMarkup(row) {
   return html`${row.value}`;
 }
 
-export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch") {
-  const record = resolveTripLineRecord({ ...catchItem, trip });
+export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch", record = resolveTripLineRecord({ ...catchItem, trip })) {
   const trollingTrip = isTrollingTripRecord(trip);
   const isLost = catchType === "lost";
   const hourlyWeather = catchItem.weatherData?.hourly || {};
@@ -266,13 +268,12 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
     { key: "waveHeight", group: "conditions", label: "Wave height", value: displayStoredMeasurement(trip.waveHeight, "waveHeight") },
     { key: "waterLevel", group: "conditions", label: "Water level", value: translate(trip.waterLevel || "") }
   ].filter(({ value }) => value !== null && value !== undefined && value !== "");
-  if (!conditionRows.length) conditionRows.push({ key: "conditionsEmpty", group: "conditions", label: "Recorded conditions", value: "No conditions recorded." });
+  if (!conditionRows.length) conditionRows.push({ key: "conditionsEmpty", group: "conditions", label: "Recorded conditions", value: translate("No conditions recorded."), hideLabel: true });
   const formatWeightDetail = (value) => {
     return displayStoredMeasurement(value, "fishWeight");
   };
   const rig = resolveRigging(record, record.setupLine, state.settings);
   const rows = [
-    { key: "angler", group: "overview", label: "Angler", value: reportPersonLink(trip, catchItem.personId || record.setupLine?.personId, reportPersonName(trip, catchItem.personId || record.setupLine?.personId)) },
     { key: "length", group: "overview", label: "Length", value: displayStoredMeasurement(record.length, "fishLength") },
     { key: "weight", group: "overview", label: "Weight", value: formatWeightDetail(record.weight) },
     { key: "spot", group: "location", label: "Spot", value: String(trip.method || "").trim().toLowerCase() === "drifting" ? "" : spotName(catchItem.spotId) },
@@ -307,27 +308,29 @@ export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch"
     { key: "deepestRigger", group: "presentation", label: "Deepest rigger", value: trollingTrip ? translate(record.deepestRigger ? "Yes" : "No") : "" },
     ...conditionRows,
     ...customFieldRows(state.settings, catchItem).map(([label, value]) => ({ group: "overview", label, value })),
-    { key: "notes", group: "notes", label: "Notes", value: displaySentenceText(catchItem.notes), kind: "notes", wide: true }
+    { key: "notes", group: "notes", label: "Notes", value: displaySentenceText(catchItem.notes), hideLabel: true }
   ].filter(({ value }) => value !== null && value !== undefined && value !== "");
   const visibleGroups = CATCH_DETAIL_GROUPS.map((group) => ({
     ...group,
     rows: rows.filter((row) => row.group === group.id)
   })).filter(({ rows: groupRows }) => groupRows.length);
-  return html`<section class="catch-detail-fields-wrap" aria-label="${translate("Catch details")}"><div class="catch-detail-groups">${joinHtml(visibleGroups.map((group) => html`
-    <section class="catch-detail-group catch-detail-group-${group.id}${group.wide ? " catch-detail-group-wide" : ""}" aria-labelledby="catch-detail-group-${group.id}">
-      <h3 id="catch-detail-group-${group.id}">${translate(group.label)}</h3>
-      <dl class="catch-detail-fields${group.rows.length === 1 ? " catch-detail-fields-single" : ""}">${joinHtml(group.rows.map((row) => html`
-        <div class="catch-detail-field${row.wide ? " catch-detail-field-wide" : ""}${row.kind === "notes" ? " catch-detail-field-notes" : ""}">
+  return html`<section class="catch-detail-fields-wrap" aria-label="${translate("Catch details")}">${joinHtml(visibleGroups.map((group) => html`
+    <section class="catch-detail-group catch-detail-group-${group.id}" aria-labelledby="catch-detail-group-${group.id}">
+      <div class="catch-detail-group-heading${group.id === "overview" ? " visually-hidden" : ""}">
+        <h3 id="catch-detail-group-${group.id}">
+          ${group.icon ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${group.icon}"/></svg>` : ""}
+          ${translate(group.label)}
+        </h3>
+        ${group.id === "location" && !isLost ? html`<button class="button secondary compact-action" type="button" data-show-catch-map data-catch-index="${catchIndex}" aria-controls="catchDetailLocationPopout" aria-label="${translate("Show {name} location on map").replace("{name}", displayTitleText(catchItem.species || catchItem.possibleSpecies || translate("catch")))}">${translate("Show on map")}</button>` : ""}
+      </div>
+      <dl class="catch-detail-fields">${joinHtml(group.rows.map((row) => html`
+        <div class="catch-detail-field">
           <dt class="${row.hideLabel ? "visually-hidden" : ""}">${translate(row.label)}</dt>
           <dd>${catchDetailValueMarkup(row)}</dd>
         </div>
-      `), "")}</dl>${group.id === "location" ? html`
-      <div class="catch-detail-location-action">
-        ${!isLost ? html`<button class="button secondary compact-action" type="button" data-show-catch-map data-catch-index="${catchIndex}" aria-controls="catchDetailLocationPopout" aria-label="${translate("Show {name} location on map").replace("{name}", displayTitleText(catchItem.species || catchItem.possibleSpecies || translate("catch")))}">${translate("Show on map")}</button>` : ""}
-        <div id="catchDetailLocationHost"></div>
-      </div>` : ""}
+      `), "")}</dl>
     </section>
-  `), "")}</div></section>`;
+  `), "")}</section>`;
 }
 
 export function reportAdditionalConditionRows(trip) {
@@ -357,6 +360,9 @@ export function reportAdditionalConditionRows(trip) {
 }
 
 export function renderCatchDetailPopout(trip, catchItem, index, selectedIndex, catchType = "catch") {
+  const record = resolveTripLineRecord({ ...catchItem, trip });
+  const personId = catchItem.personId || record.setupLine?.personId;
+  const angler = reportPersonLink(trip, personId, reportPersonName(trip, personId));
   const species = displayTitleText(catchItem.species || catchItem.possibleSpecies)
     || translate(catchType === "lost" ? "Lost fish {number}" : "Catch {number}").replace("{number}", String(index + 1));
   const status = catchType === "lost" ? "Lost" : catchItem.released ? "Released" : "Kept";
@@ -366,28 +372,31 @@ export function renderCatchDetailPopout(trip, catchItem, index, selectedIndex, c
   return html`
     <div class="catch-detail-popout" id="catchDetailPopout" role="dialog" aria-modal="true" aria-labelledby="catchDetailTitle">
       <div class="catch-detail-panel${(catchItem.photos || []).length ? " has-catch-media" : ""}">
-        <div class="catch-detail-controls catch-detail-header">
+        <header class="catch-detail-header">
           <div class="catch-detail-heading">
-            <p class="eyebrow">${translate("Catch details")}</p>
             <h2 id="catchDetailTitle">${species}</h2>
-            <div class="catch-detail-meta">
-              <span class="report-result result-${status.toLowerCase()}">${translate(status)}</span>
-              ${gender ? html`<span class="catch-detail-meta-line">${translate("Gender: {value}").replace("{value}", translate(gender))}</span>` : ""}
-              <time class="catch-detail-meta-line">${catchTime}</time>
-            </div>
+            <span class="report-result result-${status.toLowerCase()}">${translate(status)}</span>
+          </div>
+          <div class="catch-detail-meta">
+            ${angler ? html`<span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span class="visually-hidden">${translate("Angler")}</span>${angler}</span>` : ""}
+            <time><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${catchTime}</time>
+            ${gender ? html`<span>${translate("Gender: {value}").replace("{value}", translate(gender))}</span>` : ""}
           </div>
           <button class="icon-button catch-detail-close" type="button" data-close-catch-detail aria-label="${translate("Close catch details")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+        </header>
+        <div class="catch-detail-body">
+          ${renderCatchMediaGallery(catchItem.photos || [], species, {
+            catchIndex: index,
+            catchType,
+            selectedIndex,
+            heroPhotoId: catchItem.heroPhotoId,
+            context: "detail",
+            showAllThumbnails: true
+          })}
+          ${catchDetailRows(trip, catchItem, index, catchType, record)}
         </div>
-        ${renderCatchMediaGallery(catchItem.photos || [], species, {
-          catchIndex: index,
-          catchType,
-          selectedIndex,
-          heroPhotoId: catchItem.heroPhotoId,
-          context: "detail",
-          showAllThumbnails: true
-        })}
-        ${catchDetailRows(trip, catchItem, index, catchType)}
       </div>
+      <div id="catchDetailLocationHost"></div>
     </div>
   `;
 }

@@ -12,7 +12,7 @@ test("home launch designation is shared with the saved waterbody and protected f
   await resetLogbook(page, document);
 
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Waterbodies", exact: true }).click();
+  await page.getByRole("tab", { name: "Waterbodies", exact: true }).click();
   page.once("dialog", async dialog => { expect(dialog.message()).toContain("at least 1 km offshore"); await dialog.accept(); });
   await page.locator('[data-home-launch="inland"]').click();
   await page.locator('[data-home-launch="home"]').click();

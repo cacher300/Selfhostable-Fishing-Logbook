@@ -8,7 +8,6 @@ function template(path) {
     .replace(/{% include '([^']+)' %}/g, (_, file) => template(file));
 }
 installBrowserEnv(template("index.html"));
-window.scrollTo = () => {};
 const { defaults } = await import("../static/js/app-defaults.js");
 const app = await import("../static/js/app-state.js");
 const { exclusive, replaceState } = await import("../static/js/store.js");
@@ -129,7 +128,7 @@ test("Leaderboard filter edits affect the next Stats navigation without changing
   assert.equal(location.search, "");
 });
 
-test("hidden views remain routable, Trips and Settings stay available and the tour can replay", () => {
+test("hidden views remain routable and Trips and Settings stay available", () => {
   setupNavigation();
   initRouter(view => {
     document.body.dataset.activeView = view;
@@ -149,14 +148,6 @@ test("hidden views remain routable, Trips and Settings stay available and the to
   get("#historicalViewButton").click();
   assert.equal(location.pathname, "/historical");
   navigate("trips");
-  get('[data-tour="start"]').click();
-  get('[data-tour="next"]').click();
-  assert.equal(location.pathname, "/people");
-  get('[data-tour="skip"]').click();
-  navigate("trips");
-  assert.ok(get("#guideTour").classList.contains("hidden"));
-  navigate("settings");
-  get("#replayTour").click();
   assert.equal(location.pathname, "/trips");
-  assert.ok(!get("#guideTour").classList.contains("hidden"));
+  assert.equal(get(".topbar h2").textContent, "Trips");
 });

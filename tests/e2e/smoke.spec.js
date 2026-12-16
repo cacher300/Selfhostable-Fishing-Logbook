@@ -72,7 +72,7 @@ test.describe("application smoke", () => {
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
     await page.goto("/settings");
-    await page.getByRole("button", { name: "Map Pins", exact: true }).click();
+    await page.getByRole("tab", { name: "Map Pins", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Map pin colors", exact: true })).toBeVisible();
 
     const colorInput = page.locator('[data-species-map-color="Largemouth Bass"]');

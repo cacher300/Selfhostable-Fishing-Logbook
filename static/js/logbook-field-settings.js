@@ -12,18 +12,61 @@ let activeTab = "custom";
 let editor = null;
 let saving = false;
 let query = "";
+let riggingQuery = "";
 
 const editableRiggingFields = (id, settings) => id ? riggingFields(id, settings) : riggingFields("other");
 
-function row(label, kind, id, visible, subtitle = "") {
+function fieldRow(label, id, visible, subtitle) {
   return html`
     <div class="logbook-field-setting-row">
       <span>${label}${subtitle ? html`<small>${subtitle}</small>` : ""}</span>
-      <button type="button" class="button secondary" data-customization-edit="${kind}" data-id="${id}"
+      <button type="button" class="button secondary" data-customization-edit="field" data-id="${id}"
         aria-label="${translate("Edit")} ${label}">${translate("Edit")}</button>
-      <button type="button" class="button secondary" data-customization-toggle="${kind}" data-id="${id}"
+      <button type="button" class="button secondary" data-customization-toggle="field" data-id="${id}"
         aria-label="${translate(visible ? "Hide" : "Show")} ${label}">${translate(visible ? "Hide" : "Show")}</button>
     </div>`;
+}
+
+function riggingCatalog(settings) {
+  const rigs = riggingNames(state).map(id => ({ id, label: riggingLabel(settings, id) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return html`
+    <div class="field-toolbar">
+      <input type="search" data-rigging-search value="${riggingQuery}" placeholder="${translate("Search by name or field")}" aria-label="${translate("Search rigging")}">
+      <button type="button" class="button primary" data-customization-edit="rigging" data-id="">
+        <span aria-hidden="true">+</span>${translate("Add rigging")}
+      </button>
+    </div>
+    <div class="rigging-catalog">
+      <div class="rigging-head" aria-hidden="true">
+        <span>${translate("Rigging")}</span><span>${translate("Rigging details")}</span>
+        <span>${translate("Show")}</span><span>${translate("Edit")}</span>
+      </div>
+      <ul aria-label="${translate("Rigging")}">
+        ${joinHtml(rigs.map(({ id, label }) => {
+          const visible = riggingVisible(settings, id);
+          const details = riggingFields(id, settings).map(field => translate(field.label)).join(" · ");
+          const edit = `${translate("Edit")} ${label}`;
+          return html`<li>
+            <strong>${label}</strong>
+            <span class="rigging-summary">${details}</span>
+            <button type="button" class="rigging-switch" role="switch" aria-checked="${String(visible)}"
+              aria-label="${translate("Show {name}").replace("{name}", label)}" data-customization-toggle="rigging" data-id="${id}"></button>
+            <button type="button" class="rigging-edit" data-customization-edit="rigging" data-id="${id}" aria-label="${edit}" title="${edit}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 16l-1 5 5-1L21 7a2.8 2.8 0 0 0-4-4Z"/></svg>
+            </button>
+          </li>`;
+        }))}
+      </ul>
+      <p data-rigging-empty role="status" hidden>${translate("No matching rigging")}</p>
+    </div>`;
+}
+
+function filterRigging(target) {
+  const needle = riggingQuery.trim().toLocaleLowerCase();
+  const rows = [...target.querySelectorAll(".rigging-catalog li")];
+  for (const item of rows) item.hidden = !item.textContent.toLocaleLowerCase().includes(needle);
+  target.querySelector("[data-rigging-empty]").hidden = rows.some(item => !item.hidden);
 }
 
 function rulesMarkup(scope, field = {}) {
@@ -139,7 +182,7 @@ export function renderLogbookFieldSettings({ force = false } = {}) {
               const subtitle = [field.archived && "Hidden", { text: "Text", number: "Number", choice: "Choice list" }[field.kind],
                 field.outcome && (field.outcome === "catch" ? "Catches" : "Missed fish"),
                 ...(field.methods || (usesMethods(scope) ? ["All methods"] : [])), ...(field.gearTypes || [])].filter(Boolean).map(translate).join(" · ");
-              return row(field.label, "field", id, !field.archived, subtitle);
+              return fieldRow(field.label, id, !field.archived, subtitle);
             }))}
           </section>`;
         }))}
@@ -152,15 +195,11 @@ export function renderLogbookFieldSettings({ force = false } = {}) {
       <p data-fields-empty hidden>${translate("No matching fields")}</p>
     </div>
     <div data-logbook-fields-panel="rigging">
-      <section class="settings-section">
-        <button type="button" class="button secondary" data-customization-edit="rigging" data-id="">${translate("Add rigging")}</button>
-        ${editor?.kind === "rigging" ? editorMarkup(settings) : ""}
-        ${joinHtml(riggingNames(state).sort((a, b) => riggingLabel(settings, a).localeCompare(riggingLabel(settings, b)))
-          .map(name => row(riggingLabel(settings, name), "rigging", name, riggingVisible(settings, name))))}
-      </section>
+      ${editor?.kind === "rigging" ? editorMarkup(settings) : riggingCatalog(settings)}
     </div>`);
   syncTabs();
   filterFields(target);
+  if (riggingQuery && editor?.kind !== "rigging") filterRigging(target);
 }
 
 function filterFields(target) {
@@ -183,33 +222,44 @@ export function bindLogbookFieldSettings() {
     activeTab = button.dataset.logbookFieldsTab;
     syncTabs();
   }));
-  const save = async (persist, { closeEditor = false } = {}) => {
+  const save = async (persist, { closeEditor = false, riggingSwitch, focus } = {}) => {
     if (saving) return;
     saving = true;
     target.inert = true;
-    status.textContent = translate("Saving…");
+    status.textContent = riggingSwitch ? "" : translate("Saving…");
     try {
       await persist();
+      if (closeEditor && editor?.kind === "rigging") riggingQuery = "";
       if (closeEditor) editor = null;
       saving = false;
-      renderLogbookFieldSettings({ force: !editor });
-      status.textContent = translate("Saved");
+      if (riggingSwitch) {
+        riggingSwitch.setAttribute("aria-checked", String(riggingVisible(state.settings, riggingSwitch.dataset.id)));
+      } else {
+        renderLogbookFieldSettings({ force: !editor });
+        status.textContent = translate("Saved");
+      }
     } catch (error) {
       status.textContent = translate(error.message || "Could not save logbook settings.");
     } finally {
       saving = false;
       target.inert = false;
     }
+    if (riggingSwitch) riggingSwitch.focus();
+    else if (focus) target.querySelector(focus)?.focus();
   };
   target.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button || saving) return;
     const { customizationEdit, customizationToggle, id, scope } = button.dataset;
     if (customizationEdit || button.hasAttribute("data-customization-cancel")) {
+      const previous = editor;
       editor = customizationEdit ? { kind: customizationEdit, id, scope: scope || allFields(state.settings)[id]?.scope } : null;
       status.textContent = "";
       renderLogbookFieldSettings({ force: true });
       target.querySelector('[name="label"]')?.focus();
+      if (!editor && previous?.kind === "rigging") {
+        target.querySelector(`[data-customization-edit="rigging"][data-id="${CSS.escape(previous.id)}"]`)?.focus();
+      }
     } else if (button.hasAttribute("data-delete-custom-field") && editor?.kind === "field" && editor.id) {
       const fieldId = editor.id;
       if (!window.confirm(translate("Delete custom field?") + "\n\n" + translate("The field will be removed from forms. Saved answers will remain on existing records; unsaved edits will be discarded."))) return;
@@ -221,18 +271,22 @@ export function bindLogbookFieldSettings() {
     } else if (button.hasAttribute("data-remove-rigging-detail")) {
       button.closest("[data-rigging-detail]").remove();
       target.querySelector("[data-add-rigging-detail]")?.focus();
+    } else if (customizationToggle === "rigging") {
+      void save(() => updateSettings(settings => setRiggingHidden(settings, id, riggingVisible(settings, id))),
+        { riggingSwitch: button });
     } else if (customizationToggle) {
       void save(() => updateSettings(settings => {
-        if (customizationToggle === "rigging") {
-          setRiggingHidden(settings, id, riggingVisible(settings, id));
-        } else {
-          const field = allFields(settings)[id];
-          saveField(settings, id, { ...field, archived: !field.archived, choices: (field.choices || []).join("\n") });
-        }
+        const field = allFields(settings)[id];
+        saveField(settings, id, { ...field, archived: !field.archived, choices: (field.choices || []).join("\n") });
       }));
     }
   });
   target.addEventListener("input", event => {
+    if (event.target.matches("[data-rigging-search]")) {
+      riggingQuery = event.target.value;
+      filterRigging(target);
+      return;
+    }
     if (!event.target.matches("[data-field-search]")) return;
     query = event.target.value;
     filterFields(target);
@@ -263,7 +317,10 @@ export function bindLogbookFieldSettings() {
         choices: row.querySelector('[name="choices"]').value,
         placeholder: placeholders.get(row.dataset.riggingDetail) || ""
       }));
-      void save(() => updateLogbook(logbook => saveRiggingOption(logbook, id, data.get("label"), details)), { closeEditor: true });
+      const name = data.get("label");
+      void save(() => updateLogbook(logbook => saveRiggingOption(logbook, id, name, details)), {
+        closeEditor: true, focus: `[data-customization-edit="rigging"][data-id="${CSS.escape(id || name.trim())}"]`
+      });
       return;
     }
     const key = id || "field-" + createId();

@@ -256,14 +256,14 @@ export function setup() {
     if (reportPhotoButton) {
       const trip = state.trips.find((item) => item.id === ui.activeSummaryTripId);
       const photo = trip?.notePhotos?.[Number(reportPhotoButton.dataset.reportPhotoIndex)];
-      if (photo) openTripReportPhotoLightbox(photo);
+      if (photo) openTripReportPhotoLightbox(photo, reportPhotoButton);
     }
   
     const catchPhotoButton = event.target.closest("[data-catch-photo-open]");
     if (catchPhotoButton) {
       const row = catchPhotoButton.closest(".catch-row");
       const photo = (row?.catchPhotos || []).find((item) => item.id === catchPhotoButton.dataset.catchPhotoOpen);
-      if (photo) openTripReportPhotoLightbox(photo);
+      if (photo) openTripReportPhotoLightbox(photo, catchPhotoButton);
       return;
     }
   
@@ -762,6 +762,7 @@ export function setup() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && document.querySelector(".report-photo-lightbox")) {
+      event.preventDefault();
       closeTripReportPhotoLightbox();
       return;
     }
@@ -979,12 +980,10 @@ export function setup() {
 
   document.addEventListener("keydown", (event) => {
     if (event.target.closest?.("#reportPersonDialog")) return;
-    if (event.key === "Escape" && document.querySelector("#catchDetailLocationPopout")) {
-      closeSummaryCatchLocationMap();
-      return;
-    }
-    if (event.key === "Escape" && document.querySelector("#catchDetailPopout")) {
-      closeSummaryCatchDetail();
+    if (event.key === "Escape" && event.target.closest?.("#tripSummaryDialog") && document.querySelector("#catchDetailPopout")) {
+      event.preventDefault();
+      if (document.querySelector("#catchDetailLocationPopout")) closeSummaryCatchLocationMap();
+      else closeSummaryCatchDetail();
       return;
     }
     const queuedPhotoCard = event.target.closest?.(".photo-queue-card[data-select-queued-photo]");

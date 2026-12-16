@@ -962,7 +962,7 @@ export function probeTemperatureChartLegendItemsMarkup(catchDepths = [], missing
   const species = [...new Set(catchDepths.map(probeCatchSpecies))];
   const keys = ["catch", "water"].flatMap(kind =>
     [...new Set(catchDepths.filter(entry => entry.kind === kind).map(probeCatchSpecies))].map(name =>
-      html`<span><i class="probe-temperature-legend-dot" data-depth-kind="${kind}" style="--probe-catch-color: ${probeCatchColor(name, species)}" aria-hidden="true"></i>${name} · ${translate(kind === "water" ? "water depth only (FOW)" : "fish depth")}</span>`));
+      html`<span><i class="probe-temperature-legend-dot" data-depth-kind="${kind}" style="--probe-catch-color: ${probeCatchColor(name, species)}" aria-hidden="true"></i>${name}${kind === "water" ? ` · ${translate("water depth only (FOW)")}` : ""}</span>`));
   return html`<span><i class="probe-temperature-legend-line" aria-hidden="true"></i>${translate("Temperature profile")}</span>${joinHtml(keys)}${missing ? html`<span>${missingProbeDepthNote(missing)}</span>` : ""}`;
 }
 

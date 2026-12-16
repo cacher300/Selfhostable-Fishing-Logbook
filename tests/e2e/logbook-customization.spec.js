@@ -1,6 +1,58 @@
 const { expect, test } = require("@playwright/test");
 const { finishTripSave, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
+test("rigging search matches details and keeps visibility controls aligned and focused", async ({ page }) => {
+  const original = await readLogbook(page);
+  const book = await freshLogbook(page, { riggings: ["Texas", "Weightless"] });
+  book.settings.riggingOptions = { Texas: { detailFields: { riggingWeight: { label: "Sliding weight", kind: "text" } } } };
+  await resetLogbook(page, book);
+  try {
+    await page.goto("/settings");
+    await page.getByRole("tab", { name: "Logbook Fields" }).click();
+    await page.getByRole("button", { name: "Rigging", exact: true }).click();
+    const panel = page.locator('[data-logbook-fields-panel="rigging"]');
+    const search = panel.getByRole("searchbox");
+    const visible = panel.getByRole("switch", { name: "Show Texas" });
+    const edit = panel.getByRole("button", { name: "Edit Texas" });
+    for (const width of [1086, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const role of ["button", "switch"]) {
+        const positions = await panel.getByRole("list").getByRole(role).evaluateAll(controls =>
+          controls.map(control => control.getBoundingClientRect().left));
+        expect(positions.length).toBeGreaterThan(1);
+        expect(new Set(positions).size).toBe(1);
+      }
+      expect(await panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+    }
+    await search.fill("no matching rig");
+    await expect(panel.getByRole("status")).toBeVisible();
+    await search.fill("sliding");
+    await expect(panel.getByRole("listitem")).toHaveCount(1);
+    await visible.click();
+    await expect(visible).not.toBeChecked();
+    await expect(visible).toBeFocused();
+    expect((await readLogbook(page)).settings.riggingOptions.Texas.hidden).toBe(true);
+    await visible.press("Space");
+    await expect(visible).toBeChecked();
+    await edit.click();
+    await expect(panel.getByRole("list")).toBeHidden();
+    await expect(panel.getByLabel("Rigging name")).toBeFocused();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await expect(edit).toBeFocused();
+    await expect(search).toHaveValue("sliding");
+    await panel.getByRole("button", { name: "Add rigging" }).click();
+    await panel.getByLabel("Rigging name").fill("Custom harness");
+    await panel.getByRole("button", { name: "Add detail field" }).click();
+    await panel.getByLabel("Field name", { exact: true }).last().fill("Blade finish");
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Edit Custom harness" })).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(panel.getByRole("listitem").filter({ hasText: "Custom harness" })).toContainText("Blade finish");
+  } finally {
+    await resetLogbook(page, original);
+  }
+});
+
 test("method and catch rules, hidden answers, and rigging labels survive a trip edit", async ({ page }) => {
   test.setTimeout(60_000);
   page.setDefaultTimeout(12_000);
@@ -21,7 +73,7 @@ test("method and catch rules, hidden answers, and rigging labels survive a trip 
   await stubExternalApis(page);
   try {
     await page.goto("/settings");
-    await page.getByRole("button", { name: "Logbook Fields", exact: true }).click();
+    await page.getByRole("tab", { name: "Logbook Fields", exact: true }).click();
     const settings = page.locator("#logbookFieldSettings");
     const saved = page.locator("#logbookFieldSettingsStatus");
     async function saveField(label, scope, choices, outcome) {
@@ -97,7 +149,7 @@ test("method and catch rules, hidden answers, and rigging labels survive a trip 
     expect(actual.lostFish[0].customFieldValues[field("Miss reason")].value).toBe("Short strike");
 
     await page.goto("/settings");
-    await page.getByRole("button", { name: "Logbook Fields", exact: true }).click();
+    await page.getByRole("tab", { name: "Logbook Fields", exact: true }).click();
     await settings.getByRole("button", { name: "Hide Wind drift notes", exact: true }).click();
     await expect(settings.getByRole("button", { name: "Show Wind drift notes", exact: true })).toBeVisible();
     await settings.getByRole("button", { name: "Edit Permit", exact: true }).click();

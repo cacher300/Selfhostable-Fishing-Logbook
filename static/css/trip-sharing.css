@@ -46,7 +46,8 @@
 .mark-postcard { flex-direction: column; }
 .mark-postcard i:first-child { flex: 3; }
 .mark-brief i:first-child { flex: 3; }
-.mark-catchlog { flex-direction: column; }
+.mark-catchlog, .mark-datasheet, .mark-anglers { flex-direction: column; }
+.mark-anglers i:nth-child(3) { background: var(--green); }
 .share-settings, .share-option-group { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .share-trip-controls summary { padding: 13px; cursor: pointer; }
 .share-settings-body, .share-settings-body > .share-image-settings:not(details), .share-colors {

@@ -50,44 +50,6 @@
   line-height: 1.5;
 }
 
-.experiment-guide {
-  min-width: 0;
-  padding-bottom: .5rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.experiment-guide summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .6rem;
-  min-height: 36px;
-  width: fit-content;
-  font-size: .8125rem;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-
-.experiment-guide summary::-webkit-details-marker { display: none; }
-.experiment-guide summary::before { content: "+"; color: var(--blue); font-size: 1.125rem; }
-.experiment-guide[open] summary::before { content: "-"; }
-.experiment-guide summary > span { color: var(--muted); font-weight: 400; }
-
-.experiment-guide ol {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
-  margin: .75rem 0;
-  padding-left: 1.25rem;
-  font-size: .8125rem;
-  line-height: 1.5;
-}
-
-.experiment-guide li { padding-left: .25rem; }
-.experiment-guide li::marker { color: var(--green-dark); font-weight: 700; }
-.experiment-guide li p { margin: .35rem 0 0; color: var(--muted); }
-
 .experiment-card, .experiments-editor {
   min-width: 0;
   padding: 1.125rem;
@@ -266,12 +228,11 @@
 .experiment-empty p { max-width: 52ch; margin: .5rem 0 1.25rem; color: var(--muted); font-size: .875rem; line-height: 1.6; }
 
 @media (max-width: 760px) {
-  .experiment-editor-grid, .experiment-guide ol { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .experiment-editor-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 }
 
 @media (max-width: 520px) {
   .experiments-toolbar > .button { width: 100%; }
-  .experiment-guide summary > span { display: none; }
   .experiment-card, .experiments-editor { padding: .875rem; }
   .experiment-variant { padding: .75rem; }
   .experiment-variant h4 { margin-bottom: .6rem; }
@@ -281,7 +242,7 @@
   .experiment-rate-track { margin-top: 0; }
   .experiment-empty { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: 1.25rem; }
   .experiment-empty-mark { width: 52px; height: 52px; }
-  .experiments-panel .button, .experiment-variant summary, .experiment-guide summary { min-height: 44px; }
+  .experiments-panel .button, .experiment-variant summary { min-height: 44px; }
 }
 
 #tripDialog .form-grid .trip-expedition-field, #tripDialog .form-grid .trip-experiment-field {

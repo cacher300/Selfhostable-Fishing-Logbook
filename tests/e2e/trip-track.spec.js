@@ -141,7 +141,7 @@ test("share layouts retain a long catch log and let each layout keep its own cho
       }, { data, format });
       expect(greenPixels).toBeGreaterThan(100);
     }
-    await dialog.getByText("Sonar", { exact: true }).click();
+    await dialog.getByText("Data sheet", { exact: true }).click();
     await expect(report.locator(".share-track-frame")).toHaveCount(0);
     await dialog.locator("#shareShowTrackMap").check();
     await dialog.locator("#shareShowBestLure").check();
@@ -171,9 +171,12 @@ test("share layouts retain a long catch log and let each layout keep its own cho
   }
   await expect(report.locator(".report-timeline tbody tr")).toHaveCount(50);
   await expect(report.locator(".report-timeline tbody tr").last()).toContainText("50");
-  await dialog.getByText("Dock ticket", { exact: true }).click();
-  await expect(report.locator(".print-run > div")).toHaveCount(50);
-  await expect(report.locator(".print-run > div").last()).toContainText("50");
+  for (const name of ["Data sheet", "By angler"]) {
+    await dialog.getByText(name, { exact: true }).click();
+    await expect(report.locator(".print-log tbody tr")).toHaveCount(50);
+    await expect(report.locator(".print-log tbody tr").last()).toContainText("Walleye");
+  }
+  await expect(report.locator(".print-person")).toContainText("Unassigned");
   await dialog.getByText("Catch log", { exact: true }).click();
   await expect(report.locator(".report-metrics")).toContainText("Released");
   await expect(report.locator(".report-metrics")).toContainText("Species");
@@ -202,17 +205,33 @@ test("share layouts retain a long catch log and let each layout keep its own cho
   await checkMapExports();
 });
 
-test("illustrated prints export independently and keep their own options", async ({ page }, testInfo) => {
-  const book = await freshLogbook(page, { trips: [{
-    id: "print", title: "Early bite", date: "2026-08-26", location: "Cedar Lake", method: "Casting",
-    launchTime: "06:15", linesPulledTime: "10:45", notes: "The morning bite was along the edge of the reeds.",
-    people: [], gearUsed: [], catches: [
-      { id: "a", time: "06:42", species: "Walleye", weight: "6.2", quantity: 3, fowCaught: "30", released: true },
-      { id: "b", time: "07:53", species: "Yellow perch", quantity: 5, fowCaught: "30" },
-      { id: "c", time: "10:04", species: "Smallmouth bass", quantity: 2, released: true }
-    ], lostFish: [{ id: "lost", time: "08:30", possibleSpecies: "Pike", notes: "Lost" }]
+test("data sheet and angler reports export the same catches with separate options", async ({ page }, testInfo) => {
+  const people = [{ id: "a", name: "Alex" }, { id: "b", name: "Jordan" }, { id: "c", name: "Morgan" }];
+  const book = await freshLogbook(page, { people,
+    lures: [{ id: "silver", name: "Silver spoon" }, { id: "copper", name: "Copper minnow" }, { id: "green", name: "Fire tiger" }],
+    trips: [{
+    id: "print", title: "Early bite", date: "2026-08-26", location: "Cedar Lake", method: "Trolling",
+    launchTime: "06:15", linesPulledTime: "10:45", notes: "The bite moved from the east point to deeper water after 9 AM.",
+    weather: "Overcast", wind: "NW 8 mph", waterTemp: "68", waterClarity: "Clear", targetSpecies: "Walleye",
+    people, gearUsed: [
+      { id: "port", personId: "a", presentation: "Downrigger", lureId: "silver" },
+      { id: "starboard", personId: "b", presentation: "Diver", lureId: "green" },
+      { id: "center", personId: "c", presentation: "Flatline", lureId: "copper" }
+    ], catches: [
+      { id: "1", time: "06:42", species: "Walleye", weight: "6.2", fowCaught: "30", depthDown: "21", gpsSpeed: "2.1", setupLineId: "port", released: true },
+      { id: "2", time: "06:55", species: "Yellow perch", quantity: 3, fowCaught: "30", depthDown: "16", gpsSpeed: "2.2", setupLineId: "starboard" },
+      { id: "3", time: "07:18", species: "Walleye", weight: "3.7", fowCaught: "32", depthDown: "17", gpsSpeed: "2.2", setupLineId: "center" },
+      { id: "4", time: "07:53", species: "Pike", weight: "5.4", fowCaught: "34", depthDown: "18", gpsSpeed: "2.4", setupLineId: "starboard", released: true },
+      { id: "5", time: "08:02", species: "Walleye", weight: "4.9", fowCaught: "35", depthDown: "23", gpsSpeed: "2.2", setupLineId: "port" },
+      { id: "6", time: "09:13", species: "Yellow perch", quantity: 2, fowCaught: "41", depthDown: "21", gpsSpeed: "2.1", setupLineId: "center", released: true },
+      { id: "7", time: "09:44", species: "Smallmouth bass", weight: "3.1", fowCaught: "42", depthDown: "24", gpsSpeed: "2.1", setupLineId: "starboard", personId: "a", released: true },
+      { id: "8", time: "10:04", species: "Walleye", weight: "5.8", fowCaught: "45", depthDown: "28", gpsSpeed: "2.3", setupLineId: "port" }
+    ], lostFish: [
+      { id: "lost", time: "08:30", possibleSpecies: "Pike", notes: "Lost", setupLineId: "port", fowCaught: "36" },
+      { id: "miss", time: "09:11", possibleSpecies: "Walleye", personId: "c", setupLineId: "center", fowCaught: "41" }
+    ]
   }] });
-  book.settings.units.fishWeight = "lb";
+  Object.assign(book.settings.units, { fishWeight: "lb", depth: "ft", speed: "mph", waterTemperature: "F" });
   await resetLogbook(page, book);
   await stubExternalApis(page);
   await page.goto("/trips");
@@ -220,32 +239,44 @@ test("illustrated prints export independently and keep their own options", async
   await page.locator("#summaryShareTripButton").click();
   const dialog = page.locator("#shareTripDialog");
   const print = dialog.locator(".share-print");
-  for (const name of ["Daybreak", "Dock ticket", "Sonar"]) {
+  for (const name of ["Data sheet", "By angler"]) {
     await dialog.getByText(name, { exact: true }).click();
     await expect(print.locator("h3")).toHaveText("Cedar Lake");
     await expect(dialog.locator("#shareTripHeadline")).toHaveValue("Cedar Lake");
-    await expect(print.locator(".report-header, .report-metrics, .report-highlight-group, .report-timeline, footer, .share-track-frame")).toHaveCount(0);
-    await expect(print.locator(".print-detail", { hasText: "Biggest fish" })).toHaveCount(1);
-    await expect(print).toContainText("Walleye");
-    if (name === "Dock ticket") await expect(print.locator(".print-run > div")).toHaveCount(4);
-    if (name === "Sonar") await expect(print.locator(".sonar-key > div").first()).toHaveText("Yellow Perch5");
+    await expect(print.locator(".print-totals")).toContainText("11Landed");
+    await expect(print.locator(".print-log tbody tr")).toHaveCount(10);
+    await expect(print.locator(".share-track-frame")).toHaveCount(0);
+    if (name === "Data sheet") {
+      await expect(print.locator(".print-summaries table")).toHaveCount(2);
+      await expect(print.locator(".print-log tbody tr").first()).toContainText("Alex");
+      await expect(print.locator(".print-log th", { hasText: "Flasher" })).toHaveCount(0);
+      await expect(print.locator(".print-detail", { hasText: "Weather" })).toContainText("Overcast");
+    } else {
+      await expect(print.locator(".print-summaries tbody tr").first().locator("td")).toHaveText(["Alex", "4", "1", "2", "80%", "2", "36%", "6.2 lb · Walleye"]);
+      const alex = print.locator(".print-log").filter({ hasText: "Alex" });
+      await expect(alex.locator("tbody tr")).toHaveCount(5);
+      await expect(alex).toContainText("Smallmouth bass");
+      await expect(alex).not.toContainText("Yellow perch");
+    }
+    expect(await print.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("#shareTripDownloadPng").click()]);
     const file = testInfo.outputPath(`${name}.png`);
     await download.saveAs(file);
     const bytes = await require("node:fs/promises").readFile(file);
     expect(bytes.readUInt32BE(16)).toBe(1200);
-    expect(bytes.readUInt32BE(20)).toBeGreaterThan(600);
+    expect(bytes.readUInt32BE(20)).toBeGreaterThan(500);
+    if (name === "Data sheet") expect(bytes.readUInt32BE(20)).toBeLessThan(1000);
   }
   await dialog.getByText("Included in image").click();
-  await dialog.locator("#shareStatLanded").uncheck();
-  await dialog.locator("#shareShowHighlights").uncheck();
-  await expect(print.locator(".sonar-scope b, .sonar-key > div")).toHaveCount(0);
-  await dialog.getByText("Dock ticket", { exact: true }).click();
   await dialog.locator("#shareIncludeMisses").uncheck();
-  await expect(print.locator(".print-run > div")).toHaveCount(3);
-  await expect(print.locator(".ticket-stub b")).toHaveText("10");
-  await dialog.getByText("Sonar", { exact: true }).click();
-  await expect(dialog.locator("#shareStatLanded")).not.toBeChecked();
+  await expect(print.locator(".print-log tbody tr")).toHaveCount(8);
+  await dialog.locator("#shareShowTimeline").uncheck();
+  await expect(print.locator(".print-log")).toHaveCount(0);
+  await expect(print.locator(".print-summaries tbody tr")).toHaveCount(3);
+  await dialog.getByText("Data sheet", { exact: true }).click();
+  await expect(print.locator(".print-log tbody tr")).toHaveCount(10);
+  await dialog.getByText("By angler", { exact: true }).click();
+  await expect(dialog.locator("#shareShowTimeline")).not.toBeChecked();
   await dialog.getByText("Field journal", { exact: true }).click();
   await expect(dialog.locator(".report-header h3")).toHaveText("Fishing report from Cedar Lake");
 });
