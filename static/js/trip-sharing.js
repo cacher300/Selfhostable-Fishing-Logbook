@@ -506,7 +506,7 @@ export function shareReportHtml(trip) {
       facts, details, conditions, notes: notesText, heroUrl, heroFallback, map
     });
   }
-  const branding = html`<footer>${translate("Fishing Logbook")}</footer>`;
+  const branding = html`<footer>${translate("Statistical Angler")}</footer>`;
   return html`<article class="share-report layout-${activeLayout} theme-${theme}" data-dynamic="true" style="--report-accent:${accent};--report-bg:${background};--report-text:${shareControl("shareTripTextColor")?.value || "#edf3f8"};--report-surface-2:${shareControl("shareTripCardBackground")?.value || "#141f29"}">
     <header class="report-header">
       <div class="report-title"><p class="report-meta">${headerMeta}</p><h3>${headline}</h3>${subtitle ? html`<p class="report-subtitle">${subtitle}</p>` : ""}</div>

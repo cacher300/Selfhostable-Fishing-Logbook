@@ -58,7 +58,7 @@ async function launch() {
   const context = browser.contexts()[0];
   const page = context.pages()[0] || await context.waitForEvent("page");
   page.on("pageerror", error => pageErrors.push(error.message));
-  await expect(page).toHaveTitle("Fishing Logbook", { timeout: 30_000 });
+  await expect(page).toHaveTitle("Statistical Angler", { timeout: 30_000 });
   await expect(page.locator("body")).toHaveAttribute("data-active-view", "trips");
   await expect(page.locator(".topbar h2")).toHaveText("Trips");
   return page;

@@ -54,12 +54,12 @@ def _read_logbook(database_file: Path) -> Record:
     try:
         document, _ = logbook_repository.read_with_revision(database_file, COLLECTION_KEYS, read_only=True)
     except (OSError, sqlite3.Error, ValueError) as error:
-        raise ToolError("Could not read the Desktop logbook database. Check that it opens in Fishing Logbook.") from error
+        raise ToolError("Could not read the Desktop logbook database. Check that it opens in Statistical Angler.") from error
     if document is None:
-        raise ToolError("No saved Desktop logbook found. Open Fishing Logbook first or check the configured data folder.")
+        raise ToolError("No saved Desktop logbook found. Open Statistical Angler first or check the configured data folder.")
     valid, _ = validate_logbook(document)
     if not valid:
-        raise ToolError("The database is not a valid version 2 Desktop logbook. Check it in Fishing Logbook.")
+        raise ToolError("The database is not a valid version 2 Desktop logbook. Check it in Statistical Angler.")
     return canonical_trip_times(document)
 
 

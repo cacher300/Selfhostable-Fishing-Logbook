@@ -305,16 +305,6 @@
   min-width: 0;
 }
 
-.location-great-lakes-control {
-  display: flex;
-  align-items: flex-end;
-}
-
-.location-great-lakes-control .checkbox-label {
-  align-self: auto;
-  font-weight: 400;
-}
-
 @media (max-width: 560px) {
   .location-name-row {
     grid-template-columns: minmax(0, 1fr);

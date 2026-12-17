@@ -1,33 +1,29 @@
 import { customInputs, renderLogbookFieldInputs } from "./logbook-field-inputs.js";
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
 import { renderWeatherFrontChoice } from "./weather-front.js";
-import { L } from "./vendor.js";
 import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { findLaunchByIdOrName, findLocationByIdOrName, isRunningTrip, optionLabels, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
 import { convertUnitValue, explicitMeasurementUnit, unitPreference, unitSymbol } from "./app-units.js";
 import { deleteTrip } from "./actions.js";
 import { els } from "./app-elements.js";
-import { beginMediaEditSession, cleanupDeletedMedia, isUsableCoordinates, mediaReferenceKeys, previewImage } from "./app-media.js";
-import { LOCATION_FOCUS_ZOOM, coordinateText, populateLaunchSelect, populateLocationSelect, selectedTripLocationCoordinates } from "./locations.js";
-import { refreshTripWaterConditions, renderWeatherSummary, resetTripWaterConditionsAutofill, scheduleTripWeatherPreview, setWeatherStatus, updateMarineWaveHeightPlaceholder, weatherCardConditionsLabel } from "./location-weather.js";
+import { beginMediaEditSession, cleanupDeletedMedia, mediaReferenceKeys, previewImage } from "./app-media.js";
+import { populateLaunchSelect, populateLocationSelect } from "./locations.js";
+import { renderWeatherSummary, scheduleTripWeatherPreview, setWeatherStatus, updateMarineWaveHeightPlaceholder, weatherCardConditionsLabel } from "./location-weather.js";
 import { syncUnitLabels } from "./settings.js";
 import { populateDatalist, populateOptionSelect, renderAll, targetSpeciesOptions } from "./dashboard.js";
 import { ExpeditionAnalytics } from "./expedition-analytics.js";
 import { displayDateForCalendar, expeditionDateRange, populateTripExpeditionSelect, syncCalendarDate } from "./expeditions.js";
 import { renderNotePhotos } from "./photos.js";
-import { addCatchRow, addLostFishRow, addTripGearRow, populateSetupLineSelects, refreshAllCatchFishingConditions, setupLineLabel } from "./trip-rows.js";
+import { addCatchRow, addLostFishRow, addTripGearRow, populateSetupLineSelects, setupLineLabel } from "./trip-rows.js";
 import { renderTripExperimentPicker } from "./experiment-trip.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
-import { tripConditionsTime } from "./trip-condition-time.js";
-import { addSeamlessTileLayer, catchMapRecordForTrip, seamlessMapOptions } from "./maps.js";
 import { clock } from "./stats-dimensions.js";
 import { isTrollingTrip, syncFishHawkVisibility, trimNumber } from "./form-utils.js";
 import { updateMethodVisibility } from "./app.js";
 import { locale, translate } from "./language.js";
 import { createTripDraft } from "./trip-draft.js";
 import { applyTripDraftBindings, findDraftRecord, updateTripRow } from "./draft-binding.js";
-import { isGreatLakesFishingTrip } from "./trip-fishing-conditions.js";
 import { floatRigError, isFloatFishing } from "./float-rig.js";
 import { missingProbeDepthNote, probeCatchMarkers, probeMarkerX } from "./probe-catch-depths.js";
 
@@ -183,15 +179,7 @@ export function syncTripContinuationGate() {
 }
 
 export function refreshTripEnvironmentalConditions() {
-  const trip = ui.tripDraft || {};
-  const eligible = isGreatLakesFishingTrip(trip, state.locations);
-  els.tripDialog?.classList.toggle("is-great-lakes-fishing", eligible);
   syncFishHawkVisibility();
-  document.querySelectorAll("#tripDialog .great-lakes-current-field").forEach((element) => {
-    element.classList.toggle("hidden", !eligible);
-  });
-
-  refreshAllCatchFishingConditions(trip);
 }
 
 export function markTripFormChanged() {
@@ -454,7 +442,6 @@ export function ensureProbeTemperatureProfileDisclosure() {
 }
 
 export function openTripDialog(trip = null) {
-  resetTripWaterConditionsAutofill();
   beginMediaEditSession("trip");
   ui.activeTripId = trip?.id || null;
   ui.tripDraft = createTripDraft(trip);
@@ -512,10 +499,6 @@ export function openTripDialog(trip = null) {
   setValue("waveHeight", tripDraft.waveHeight || "");
   updateMarineWaveHeightPlaceholder(tripDraft.weatherData || ui.activeTripWeatherData);
   setValue("structure", tripDraft.structure || "");
-  ui.probeProfileImportCoordinates = null;
-  ui.pendingProbeProfileImportCoordinates = null;
-  syncProbeProfileImportSourceNote();
-  setProbeProfileImportStatus("");
   ensureProbeTemperatureProfileDisclosure();
   const savedProbeProfile = Array.isArray(tripDraft.probeTemperatureProfile) ? tripDraft.probeTemperatureProfile : [];
   // Once a trip has saved readings, show only its populated depths when it is
@@ -571,7 +554,6 @@ export function openTripDialog(trip = null) {
       ].find(({ value }) => !String(value || "").trim())?.selector;
     (typeof initialFocus === "string" ? document.querySelector(initialFocus) : initialFocus)?.focus({ preventScroll: true });
     ui.tripDraftHydrating = false;
-    refreshTripWaterConditions();
     resetTripFormSnapshot();
     updateTripDialogHeader();
   });
@@ -637,245 +619,11 @@ export function displayProbeTemperatureMeasurement(value) {
   return `${rounded} ${match[2] || unitSymbol("waterTemperature")}`;
 }
 
-export function noaaProbeTemperatureProfileEntries(profile = {}) {
-  const temperaturesByDepth = new Map();
-  const temperatureUnit = unitPreference("waterTemperature");
-  (Array.isArray(profile?.values) ? profile.values : []).forEach((value) => {
-    const depthFeet = convertUnitValue(value?.depthMeters, "m", "ft");
-    const temperature = convertUnitValue(value?.temperatureC, "C", temperatureUnit);
-    if (!Number.isFinite(depthFeet) || !Number.isFinite(temperature)) return;
-    // Keep the model's vertical layers distinct in the app's canonical feet
-    // storage without exposing floating-point conversion noise in the editor.
-    const normalizedDepth = Math.round(depthFeet * 1000) / 1000;
-    const normalizedTemperature = Math.round(temperature * 1000) / 1000;
-    temperaturesByDepth.set(normalizedDepth, {
-      depthFeet: normalizedDepth,
-      temperature: String(normalizedTemperature)
-    });
-  });
-  return [...temperaturesByDepth.values()].sort((first, second) => first.depthFeet - second.depthFeet);
-}
-
-export function setProbeProfileImportStatus(message = "", isError = false) {
-  const status = document.querySelector("#probeProfileImportStatus");
-  if (!status) return;
-  status.textContent = translate(message);
-  status.classList.toggle("is-error", Boolean(message) && isError);
-}
-
-export function probeProfileImportSource() {
-  if (isUsableCoordinates(ui.probeProfileImportCoordinates)) {
-    return { coordinates: ui.probeProfileImportCoordinates, type: "map-point" };
-  }
-  const coordinates = selectedTripLocationCoordinates();
-  return isUsableCoordinates(coordinates) ? { coordinates, type: "launch" } : null;
-}
-
-export function syncProbeProfileImportSourceNote() {
-  const note = document.querySelector("#probeProfileSourceNote");
-  const resetButton = document.querySelector("[data-clear-probe-profile-location]");
-  const hasMapPoint = isUsableCoordinates(ui.probeProfileImportCoordinates);
-  if (note) {
-    note.textContent = hasMapPoint
-      ? `NOAA will use your selected map point (${coordinateText(ui.probeProfileImportCoordinates)}) instead of the area pin.`
-      : "NOAA uses the selected area pin by default. If it has no pin, it uses the waterbody pin.";
-  }
-  resetButton?.classList.toggle("hidden", !hasMapPoint);
-}
-
-function probeProfileCatchCoordinates(catchItem) {
-  if (isUsableCoordinates(catchItem.manualCoordinates)) return catchItem.manualCoordinates;
-  const latitudeText = String(catchItem.manualLatitude ?? "").trim();
-  const longitudeText = String(catchItem.manualLongitude ?? "").trim();
-  if (latitudeText && longitudeText) {
-    const manualCoordinates = {
-      latitude: Number(latitudeText),
-      longitude: Number(longitudeText),
-      manual: true
-    };
-    if (isUsableCoordinates(manualCoordinates)) return manualCoordinates;
-  }
-  return catchItem.coordinates;
-}
-
-function probeProfileCatchMapRecords() {
-  const past = state.trips
-    .filter((trip) => String(trip.id) !== String(ui.activeTripId))
-    .flatMap((trip) => (trip.catches || []).map((catchItem, index) => catchMapRecordForTrip(trip, catchItem, index)))
-    .filter(Boolean);
-  const currentTrip = ui.tripDraft;
-  const current = currentTrip
-    ? (currentTrip.catches || []).map((catchItem, index) => {
-      const trip = { ...currentTrip, id: ui.activeTripId || currentTrip.id || "draft-trip" };
-      return catchMapRecordForTrip(trip, { ...catchItem, coordinates: probeProfileCatchCoordinates(catchItem) }, index);
-    }).filter(Boolean)
-    : [];
-  return { past, current };
-}
-
-function renderProbeProfileCatchMarkers() {
-  if (!ui.probeProfileLocationCatchMarkers) return [];
-  const { past, current } = probeProfileCatchMapRecords();
-  ui.probeProfileLocationCatchMarkers.clearLayers();
-  const addCatchMarker = (record, currentTripCatch) => {
-    const species = record.catchItem?.species || "Unknown species";
-    const tripDate = record.trip?.date || "Unknown date";
-    const marker = L.circleMarker([record.coordinates.latitude, record.coordinates.longitude], {
-      radius: 7,
-      color: currentTripCatch ? "#17633e" : "#245785",
-      fillColor: currentTripCatch ? "#52d69a" : "#76b9f5",
-      fillOpacity: 0.92,
-      weight: 2,
-      bubblingMouseEvents: false
-    }).addTo(ui.probeProfileLocationCatchMarkers);
-    marker.bindTooltip(String(html`${currentTripCatch ? "This trip" : "Past catch"}: ${species} · ${tripDate}`), { direction: "top" });
-    marker.on("click", () => setPendingProbeProfileImportCoordinates(record.coordinates));
-  };
-  past.forEach((record) => addCatchMarker(record, false));
-  current.forEach((record) => addCatchMarker(record, true));
-  const pastCount = document.querySelector("#probeProfilePastCatchCount");
-  const currentCount = document.querySelector("#probeProfileCurrentCatchCount");
-  if (pastCount) pastCount.textContent = String(past.length);
-  if (currentCount) currentCount.textContent = String(current.length);
-  return [...past, ...current];
-}
-
-export function setPendingProbeProfileImportCoordinates(coordinates, options = {}) {
-  ui.pendingProbeProfileImportCoordinates = isUsableCoordinates(coordinates) ? coordinates : null;
-  if (els.probeProfileLocationCoordinates) {
-    els.probeProfileLocationCoordinates.textContent = ui.pendingProbeProfileImportCoordinates
-      ? `Selected point: ${coordinateText(ui.pendingProbeProfileImportCoordinates)}`
-      : "Choose a point on the map.";
-  }
-  if (els.saveProbeProfileLocationButton) {
-    els.saveProbeProfileLocationButton.disabled = !ui.pendingProbeProfileImportCoordinates;
-  }
-  if (!window.L || !ui.probeProfileLocationMap || !ui.pendingProbeProfileImportCoordinates) return;
-  const point = [ui.pendingProbeProfileImportCoordinates.latitude, ui.pendingProbeProfileImportCoordinates.longitude];
-  if (!ui.probeProfileLocationMarker) {
-    ui.probeProfileLocationMarker = L.marker(point, { draggable: true }).addTo(ui.probeProfileLocationMap);
-    ui.probeProfileLocationMarker.on("dragend", () => {
-      const latLng = ui.probeProfileLocationMarker.getLatLng();
-      setPendingProbeProfileImportCoordinates({ latitude: latLng.lat, longitude: latLng.lng }, { preserveMapView: true });
-    });
-  } else {
-    ui.probeProfileLocationMarker.setLatLng(point);
-  }
-  if (!options.preserveMapView) ui.probeProfileLocationMap.setView(point, Math.max(ui.probeProfileLocationMap.getZoom(), LOCATION_FOCUS_ZOOM));
-}
-
-export function ensureProbeProfileLocationMap(coordinates) {
-  if (!window.L || !els.probeProfileLocationMap) return;
-  if (!ui.probeProfileLocationMap) {
-    ui.probeProfileLocationMap = L.map(els.probeProfileLocationMap, seamlessMapOptions());
-    addSeamlessTileLayer(ui.probeProfileLocationMap);
-    ui.probeProfileLocationCatchMarkers = L.layerGroup().addTo(ui.probeProfileLocationMap);
-    ui.probeProfileLocationMap.on("click", (event) => {
-      setPendingProbeProfileImportCoordinates({ latitude: event.latlng.lat, longitude: event.latlng.lng });
-    });
-  }
-  const catchRecords = renderProbeProfileCatchMarkers();
-  const hasCoordinates = isUsableCoordinates(coordinates);
-  if (hasCoordinates) {
-    ui.probeProfileLocationMap.setView([coordinates.latitude, coordinates.longitude], LOCATION_FOCUS_ZOOM);
-  } else if (catchRecords.length === 1) {
-    const point = catchRecords[0].coordinates;
-    ui.probeProfileLocationMap.setView([point.latitude, point.longitude], LOCATION_FOCUS_ZOOM);
-  } else if (catchRecords.length > 1) {
-    const points = catchRecords.map((record) => [record.coordinates.latitude, record.coordinates.longitude]);
-    ui.probeProfileLocationMap.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: LOCATION_FOCUS_ZOOM });
-  } else {
-    ui.probeProfileLocationMap.setView([43.7, -79.4], 7);
-  }
-  setTimeout(() => ui.probeProfileLocationMap.invalidateSize(), 50);
-  if (hasCoordinates) setPendingProbeProfileImportCoordinates(coordinates);
-  else {
-    setPendingProbeProfileImportCoordinates(null);
-    ui.probeProfileLocationMarker?.remove();
-    ui.probeProfileLocationMarker = null;
-  }
-}
-
-export function openProbeProfileLocationDialog() {
-  if (!els.probeProfileLocationDialog) return;
-  const source = probeProfileImportSource();
-  els.probeProfileLocationDialog.showModal();
-  ensureProbeProfileLocationMap(source?.coordinates || null);
-}
-
-export function saveProbeProfileLocation() {
-  if (!isUsableCoordinates(ui.pendingProbeProfileImportCoordinates)) return;
-  ui.probeProfileImportCoordinates = { ...ui.pendingProbeProfileImportCoordinates };
-  syncProbeProfileImportSourceNote();
-  els.probeProfileLocationDialog?.close();
-}
-
-export function clearProbeProfileLocation() {
-  ui.probeProfileImportCoordinates = null;
-  ui.pendingProbeProfileImportCoordinates = null;
-  syncProbeProfileImportSourceNote();
-}
-
-export function probeProfileCoordinatesMatch(first, second) {
-  return Number(first?.latitude) === Number(second?.latitude)
-    && Number(first?.longitude) === Number(second?.longitude);
-}
-
 export function probeProfileDisplayDepths(profile = []) {
   return [...new Set([
     ...probeProfileDepthsFeet,
     ...probeTemperatureProfileEntries(profile).map((entry) => Number(entry.depthFeet))
   ])].sort((first, second) => first - second);
-}
-
-export async function importNoaaProbeTemperatureProfile(button) {
-  const source = probeProfileImportSource();
-  if (!source) {
-    setProbeProfileImportStatus("Choose a map point, or select an area or waterbody with a saved map pin before importing NOAA data.", true);
-    return;
-  }
-  const { coordinates } = source;
-
-  if (collectProbeTemperatureProfile().length && !confirm(translate("Replace the current probe temperature readings with the NOAA profile?"))) {
-    setProbeProfileImportStatus("NOAA import cancelled.");
-    return;
-  }
-
-  const originalLabel = button.textContent;
-  button.disabled = true;
-  button.setAttribute?.("aria-busy", "true");
-  button.textContent = translate("Loading NOAA…");
-  setProbeProfileImportStatus("Loading NOAA water-column profile…");
-  try {
-    const time = tripConditionsTime(ui.tripDraft || {});
-    const conditions = await window.noaaGreatLakesApi?.fishingConditions({
-      time,
-      latitude: coordinates.latitude,
-      longitude: coordinates.longitude
-    });
-    const profile = conditions?.temperatureProfile;
-    if (!profile?.available) throw new Error("No saved NOAA profile for the trip date");
-    const importedProfile = noaaProbeTemperatureProfileEntries(profile);
-    if (!importedProfile.length) throw new Error("NOAA profile contains no usable readings");
-    if (!probeProfileCoordinatesMatch(coordinates, probeProfileImportSource()?.coordinates)) {
-      setProbeProfileImportStatus("The NOAA source location changed while data loaded. Import again for the new location.", true);
-      return;
-    }
-    // NOAA provides readings at its own model depths. Replace the editable
-    // depth list as well, so old blank manual rows do not remain in the grid.
-    probeProfileDepthsFeet = importedProfile.map((entry) => Number(entry.depthFeet));
-    if (ui.tripDraft) ui.tripDraft.probeTemperatureProfile = structuredClone(importedProfile);
-    renderProbeTemperatureProfile(importedProfile, { exactDepths: true });
-    markTripFormChanged();
-    clearTripFormMessage();
-    setProbeProfileImportStatus(translate("Imported {count} NOAA temperature readings at the model's exact depths.").replace("{count}", String(importedProfile.length)));
-  } catch {
-    setProbeProfileImportStatus("NOAA water-column data is unavailable for this location. Your current readings were not changed.", true);
-  } finally {
-    button.disabled = false;
-    button.removeAttribute?.("aria-busy");
-    button.textContent = originalLabel;
-  }
 }
 
 export function renderProbeTemperatureProfile(profile = [], options = {}) {

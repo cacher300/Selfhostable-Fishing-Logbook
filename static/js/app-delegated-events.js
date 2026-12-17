@@ -1,16 +1,16 @@
 import { activeStatsChartMetric, activeStatsTableSort, state, ui } from "./app-state.js";
 import { isRunningTrip } from "./app-normalization.js";
 import { els } from "./app-elements.js";
-import { deleteManagedLaunch, deleteManagedLocation, locationFormCoordinates, openCatchLocationDialog, openLocationDialog, populateLaunchSelect, setLocationFormCoordinates, toggleHomeLaunch, updateCatchFowFromLocation, updateCatchLocationSummary, updateLocationControls } from "./locations.js";
-import { refreshTripWaterConditions, scheduleTripWeatherPreview } from "./location-weather.js";
+import { deleteManagedLaunch, deleteManagedLocation, locationFormCoordinates, openCatchLocationDialog, openLocationDialog, populateLaunchSelect, setLocationFormCoordinates, updateCatchFowFromLocation, updateCatchLocationSummary, updateLocationControls } from "./locations.js";
+import { scheduleTripWeatherPreview } from "./location-weather.js";
 import { scheduleSettingsAutosave } from "./settings-core.js";
 import { addPredefinedOption as addPredefinedOptionDraft, cancelPredefinedEntryDeletion, handlePredefinedEntryDeleteClick, restorePredefinedDefaults, savePredefinedFieldSettings } from "./settings-fields.js";
 import { collectFishingSpotSettings, renderFishingSpotMap, renderFishingSpotSettings, saveFishingSpots } from "./settings-locations.js";
 import { renderTrips } from "./dashboard.js";
 import { addCatchPhotos, applyPhotoCaptureTimeToCatch, applyPhotoLocationToCatch, catchPhotoById, claimQueuedPhoto, deleteQueuedPhoto, isCatchMetadataLocked, openPhotoQueue, renderCatchPhotos, renderNotePhotos, setCatchMetadataLock } from "./photos.js";
-import { addProbeProfileDepth, clearProbeProfileLocation, clearTripFormMessage, closeTripDialog, collectProbeTemperatureProfile, importNoaaProbeTemperatureProfile, isTripFormDirty, markTripFormChanged, openProbeProfileLocationDialog, openTripDialog, populatePersonSelects, refreshTripEnvironmentalConditions, renderProbeTemperatureProfileChart, saveProbeProfileLocation, setProbeProfileImportStatus, setValue, syncTripFormChrome } from "./trip-editor.js";
+import { addProbeProfileDepth, clearTripFormMessage, closeTripDialog, collectProbeTemperatureProfile, isTripFormDirty, markTripFormChanged, openTripDialog, populatePersonSelects, refreshTripEnvironmentalConditions, renderProbeTemperatureProfileChart, setValue, syncTripFormChrome } from "./trip-editor.js";
 import { refreshBeadRigEditor } from "./bead-rig-editor.js";
-import { applyDriftingBeadRiggingDefault, duplicateCatchRow, expandAndRevealTripRow, populateCatchRodSelects, populateSetupLineSelects, refreshCatchFishingConditions, sortTrollingSetupRows, syncCatchMethodToSetupLine, syncCatchRiggingFromSetupLine, syncDirectCatchRodToLure, syncLastTripSetupImportButton, syncTripTimesToBlankRows, updateAllRowSummaries, updateCatchDetailsUnknown, updateRowSummary, updateUnknownTimeField } from "./trip-rows.js";
+import { applyDriftingBeadRiggingDefault, duplicateCatchRow, expandAndRevealTripRow, populateCatchRodSelects, populateSetupLineSelects, sortTrollingSetupRows, syncCatchMethodToSetupLine, syncCatchRiggingFromSetupLine, syncDirectCatchRodToLure, syncLastTripSetupImportButton, syncTripTimesToBlankRows, updateAllRowSummaries, updateCatchDetailsUnknown, updateRowSummary, updateUnknownTimeField } from "./trip-rows.js";
 import { openQueuedGearImagePreview, previewSelectedGearUploads, removeExistingGearPhoto, renderQueuedGearImage } from "./gear-core.js";
 import { renderFlasherPreview, renderLurePreview, syncComboToRow, updateRiggingVisibility } from "./gear-pickers.js";
 import { deleteFlasher, deleteLure, openComboDialog, openFlasherDialog, openFlasherInfoDialog, openLureDialog, openLureInfoDialog, openReelDialog, openRodDialog } from "./gear-dialogs.js";
@@ -40,10 +40,6 @@ function selectFishingSpot(spotId) {
 }
 
 export function setup() {
-  document.addEventListener("fishingconditionschange", (event) => {
-    refreshCatchFishingConditions(event.target.closest?.(".catch-row"));
-  });
-
   document.addEventListener("click", (event) => {
     const galleryQuickFilterButton = event.target.closest("[data-gallery-quick-filter]");
     if (galleryQuickFilterButton) {
@@ -487,13 +483,6 @@ export function setup() {
         .catch((error) => alert(error.message ? translate(error.message) : translate("The waterbody could not be deleted.")));
     }
   
-    const homeLaunch = event.target.closest("[data-home-launch]");
-    if (homeLaunch) {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleHomeLaunch(homeLaunch.dataset.locationId, homeLaunch.dataset.homeLaunch).catch(error => alert(error.message ? translate(error.message) : translate("Could not update Home Port.")));
-    }
-
     const editManagedLaunch = event.target.closest("[data-edit-managed-launch]");
     if (editManagedLaunch) {
       event.preventDefault();
@@ -811,7 +800,7 @@ export function setup() {
       return;
     }
     if (event.target.matches(".catch-photo-input")) {
-      addCatchPhotos(event).finally(() => refreshCatchFishingConditions(event.target.closest(".catch-row")));
+      addCatchPhotos(event);
       return;
     }
     if (event.target.matches("#lureImage")) {
@@ -843,7 +832,6 @@ export function setup() {
       if (event.target.matches("#tripLocation")) populateLaunchSelect("");
       updateLocationControls();
       refreshTripEnvironmentalConditions();
-      refreshTripWaterConditions();
       scheduleTripWeatherPreview(true);
     }
     if (event.target.matches("#method")) refreshTripEnvironmentalConditions();
@@ -890,11 +878,9 @@ export function setup() {
     }
     if (event.target.matches(".catch-time, .catch-time-unknown")) {
       populateSetupLineSelects();
-      refreshCatchFishingConditions(event.target.closest(".catch-row"));
     }
     if (event.target.matches(".catch-details-unknown")) {
       updateCatchDetailsUnknown(event.target.closest(".catch-row"), { clear: event.target.checked });
-      refreshCatchFishingConditions(event.target.closest(".catch-row"));
     }
     if (event.target.matches(".catch-presentation, .trip-gear-cheater, .trip-gear-leadcore")) {
       updatePresentationFields(event.target.closest(".catch-row, .gear-used-row"));
@@ -950,7 +936,6 @@ export function setup() {
     }
     if (event.target.matches("#tripDate, #tripLocation, #tripLaunch")) {
       updateLocationControls();
-      refreshTripWaterConditions();
       scheduleTripWeatherPreview(true);
     }
     if (event.target.matches("#locationLatitude, #locationLongitude")) {
@@ -1012,25 +997,6 @@ export function setup() {
   });
 
   document.addEventListener("click", (event) => {
-    const chooseProbeProfileLocationButton = event.target.closest("[data-choose-probe-profile-location]");
-    if (chooseProbeProfileLocationButton) {
-      openProbeProfileLocationDialog();
-      return;
-    }
-    const clearProbeProfileLocationButton = event.target.closest("[data-clear-probe-profile-location]");
-    if (clearProbeProfileLocationButton) {
-      clearProbeProfileLocation();
-      return;
-    }
-    if (event.target.closest("#saveProbeProfileLocationButton")) {
-      saveProbeProfileLocation();
-      return;
-    }
-    const importNoaaProbeProfileButton = event.target.closest("[data-import-noaa-probe-profile]");
-    if (importNoaaProbeProfileButton) {
-      importNoaaProbeTemperatureProfile(importNoaaProbeProfileButton);
-      return;
-    }
     const addProbeDepthButton = event.target.closest("[data-add-probe-depth]");
     if (addProbeDepthButton) {
       addProbeProfileDepth();
@@ -1045,7 +1011,6 @@ export function setup() {
         renderProbeTemperatureProfileChart([]);
         markTripFormChanged();
         clearTripFormMessage();
-        setProbeProfileImportStatus("");
       }
       return;
     }

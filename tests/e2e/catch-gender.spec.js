@@ -53,7 +53,7 @@ test("desktop saves catch gender and compares known landed fish in Basic and Adv
     await expect(page.locator("#catchDetailPopout")).toContainText("Gender: Female");
 
     await page.goto("/stats");
-    await expect(page).toHaveTitle("Fishing Logbook");
+    await expect(page).toHaveTitle("Statistical Angler");
     const basic = page.locator("#basicStatsPanel");
     if (!await basic.evaluate(panel => panel.open)) await basic.locator("summary").first().click();
     const comparison = basic.getByRole("region", { name: "Gender comparison" });

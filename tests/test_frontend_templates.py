@@ -21,7 +21,7 @@ def test_frontend_template_renders_all_partials_once(fish) -> None:
     assert response.status_code == 200
     markup = response.get_data(as_text=True)
     assert re.search(r'<html\b(?=[^>]*\blang="en")(?=[^>]*\bdata-theme="dark")[^>]*>', markup)
-    assert "Fishing Logbook" in markup
+    assert "Statistical Angler" in markup
     assert 'id="tripListPanel"' in markup
     assert 'id="leaderboardPanel"' in markup
     assert 'id="tripDialog"' in markup
@@ -35,11 +35,12 @@ def test_frontend_template_renders_all_partials_once(fish) -> None:
     assert 'id="savedSetupMethodSections"' in markup
     assert "Trolling default" in markup
     assert 'id="defaultTrollingSpreadTargetSpecies"' not in markup
-    assert 'data-import-noaa-probe-profile' in markup
-    assert 'id="probeProfileImportStatus"' in markup
-    assert 'id="probeProfileSourceNote"' in markup
-    assert 'data-choose-probe-profile-location' in markup
-    assert 'id="probeProfileLocationDialog"' in markup
+    assert 'id="probeTemperatureGrid"' in markup
+    assert 'data-import-noaa-probe-profile' not in markup
+    assert 'id="probeProfileLocationDialog"' not in markup
+    assert 'id="locationGreatLakes"' not in markup
+    assert 'id="greatLakesConditions"' not in markup
+    assert 'data-great-lakes-api' not in markup
     assert 'id="checklistsPanel"' in markup
     assert 'id="wikiPanel"' in markup
     assert 'id="wikiSearch"' in markup
@@ -52,7 +53,7 @@ def test_frontend_template_renders_all_partials_once(fish) -> None:
     assert 'href="#wiki-mobile"' in markup
     assert "Mobile-only features" in markup
     assert "Trip Basics field guide" in markup
-    assert "Choose map point" in markup
+    assert "Choose map point" not in markup
     assert "Autofill from Queue" in markup
     assert 'id="loadSpreadTemplateButton"' not in markup
     assert 'id="saveSpreadTemplateButton"' not in markup

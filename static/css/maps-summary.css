@@ -174,7 +174,6 @@
 }
 
 .map-layer-option { min-width: 0; }
-.map-layer-option-satellite:has(#mapSatellitePhotoOptions:not([hidden])) { grid-column: 1 / -1; }
 
 .map-layers-menu-panel .map-layer-options-grid .map-chart-toggle {
   width: 100%;
@@ -201,8 +200,6 @@
 
 .map-layers-menu-panel .map-layer-options-grid .map-chart-toggle span { min-width: 0; }
 .map-layer-options-grid .map-bathymetry-status { margin: 3px 5px 4px; font-size: 11px; }
-.map-layer-options-grid .map-depth-v2-legend { margin-left: 5px; }
-.map-layer-options-grid .map-satellite-photo-options { margin-left: 5px; }
 
 .map-display-row {
   display: grid;
@@ -234,48 +231,9 @@
   font: 700 15px/1.35 Roboto, sans-serif;
 }
 
-.map-layers-menu-panel .great-lakes-control {
-  margin: 0;
-  padding-top: 2px;
-  border-top: 0;
-}
-
-.map-layers-menu-panel .great-lakes-control select {
-  min-height: 42px;
-  padding: 9px 38px 9px 12px;
-  font-size: 14px;
-}
-
 .map-bathymetry-status { display: block; min-height: 0; margin: -1px 0 4px 27px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .map-bathymetry-status:empty { display: none; }
 .map-bathymetry-status.is-error { color: var(--error); }
-.map-satellite-photo-options { display: grid; gap: 8px; margin: 2px 0 8px 27px; }
-.map-satellite-photo-options[hidden] { display: none; }
-.map-satellite-opacity { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 800; }
-.map-satellite-opacity span { display: flex; justify-content: space-between; gap: 8px; }
-.map-satellite-opacity input { width: 100%; margin: 0; accent-color: var(--green); }
-.great-lakes-webcam-icon { display: grid; place-items: center; width: 24px !important; height: 24px !important; margin: 0 !important; border: 2px solid white; border-radius: 50%; background: #1b5f94; box-shadow: 0 1px 5px #0009; }
-.great-lakes-webcam-icon::before { content: ""; display: block; width: 8px; height: 8px; border: 1px solid white; border-radius: 50%; background: #9bd5ff; }
-.great-lakes-webcam-popup { min-width: 190px; }
-.great-lakes-webcam-popup .leaflet-popup-content { display: grid; gap: 4px; margin: 10px 14px; font-size: 12px; }
-.great-lakes-webcam-popup a { color: #126bb0; font-weight: 800; }
-
-.map-depth-v2-legend {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 6px 27px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.map-depth-v2-gradient {
-  width: 104px;
-  height: 8px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: linear-gradient(90deg, #f7e4b0 0%, #e8c87a .43%, #b0ba88 1.54%, #6caca0 3.12%, #3a8ca3 5.43%, #246491 11.15%, #183f6f 25.7%, #102246 48.39%, #060d21 100%);
-}
 
 .map-basemap-select { display: block; margin-bottom: 10px; color: var(--muted); font-size: 14px; font-weight: 800; }
 .map-basemap-select span { display: block; margin-bottom: 3px; }
@@ -338,104 +296,6 @@
   border-radius: 8px;
   background: #e7eef3;
   box-shadow: var(--shadow);
-}
-
-.great-lakes-map-loading {
-  position: absolute;
-  inset: 0;
-  /* Above the map layers and popups, below the map controls and the panel. */
-  z-index: 750;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 10px;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 160ms ease, visibility 160ms ease;
-}
-
-.is-great-lakes-loading > .great-lakes-map-loading {
-  opacity: 1;
-  visibility: visible;
-  background: rgb(10 22 35 / 28%);
-}
-
-.great-lakes-map-loading-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  min-width: 200px;
-  max-width: min(320px, calc(100% - 48px));
-  padding: 18px 24px;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 14px;
-  background: rgb(15 22 33 / 94%);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
-  color: #f8fafc;
-  font: 700 14px/1.35 Roboto, sans-serif;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-/* Center the loading card over the map; the Layers menu has its own progress cue. */
-#mapPanel .great-lakes-map-loading {
-  place-content: center;
-  justify-items: center;
-  box-sizing: border-box;
-  padding: 14px;
-}
-
-#mapPanel .great-lakes-map-loading-card {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  min-width: min(200px, calc(100% - 28px));
-  max-width: min(240px, calc(100% - 28px));
-  box-sizing: border-box;
-  padding: 12px 14px;
-  text-align: left;
-}
-
-#mapPanel .great-lakes-map-spinner {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-}
-
-#mapPanel:has(.map-layers-menu[open]) #fishMap.is-great-lakes-loading > .great-lakes-map-loading .great-lakes-map-loading-card {
-  opacity: 0;
-}
-
-#mapPanel:has(.map-layers-menu[open]):has(#fishMap.is-great-lakes-loading) .map-layers-menu summary::before {
-  order: 1;
-  flex: 0 0 14px;
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentColor;
-  border-top-color: var(--green);
-  border-radius: 50%;
-  animation: great-lakes-map-spin 800ms linear infinite;
-  content: "";
-  opacity: 0.7;
-}
-
-#mapPanel:has(.map-layers-menu[open]):has(#fishMap.is-great-lakes-loading) .map-layers-menu summary::after {
-  order: 2;
-}
-
-.great-lakes-map-spinner {
-  width: 34px;
-  height: 34px;
-  border: 4px solid rgb(248 250 252 / 38%);
-  border-top-color: #22c55e;
-  border-radius: 50%;
-  animation: great-lakes-map-spin 800ms linear infinite;
-}
-
-@keyframes great-lakes-map-spin {
-  to { transform: rotate(360deg); }
 }
 
 .fish-map img.leaflet-tile {
@@ -589,23 +449,6 @@
 .map-popup button {
   display: block;
 }
-
-.great-lakes-current-dialog { width: min(800px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
-.great-lakes-current-dialog::backdrop { background: rgba(5, 18, 30, .64); }
-.great-lakes-current-dialog form { float: right; }
-.great-lakes-current-dialog h3 { margin: 3px 40px 14px 0; font-size: 24px; line-height: 1.2; }
-.great-lakes-current-meta, .great-lakes-current-empty { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.great-lakes-current-chart { display: grid; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.great-lakes-current-row { display: grid; grid-template-columns: 82px minmax(60px, 1fr) 83px 126px; align-items: center; gap: 12px; min-height: 40px; padding: 5px 9px; border-bottom: 1px solid var(--line); font-size: 12px; }
-.great-lakes-current-row:last-child { border-bottom: 0; }
-.great-lakes-current-row.is-closest { background: var(--panel-soft); }
-.great-lakes-current-depth, .great-lakes-current-row strong { font-variant-numeric: tabular-nums; }
-.great-lakes-current-row strong { text-align: right; white-space: nowrap; }
-.great-lakes-current-track { display: block; height: 9px; overflow: hidden; border-radius: 3px; background: var(--field); }
-.great-lakes-current-track i { display: block; height: 100%; border-radius: inherit; }
-.great-lakes-current-direction { display: flex; align-items: center; gap: 5px; font-weight: 700; }
-.great-lakes-current-direction svg { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--text); stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
-@media (max-width: 600px) { .great-lakes-current-dialog { padding: 16px; } .great-lakes-current-dialog h3 { font-size: 20px; } .great-lakes-current-row { grid-template-columns: 62px minmax(40px, 1fr) 66px 88px; gap: 5px; padding: 6px 2px; font-size: 10px; } .great-lakes-current-direction { gap: 2px; } .great-lakes-current-direction svg { width: 14px; height: 14px; } }
 
 .map-legend {
   display: flex;
@@ -776,189 +619,3 @@ body:has(#tripSummaryDialog[open]) { overflow: hidden; }
   border-top: 1px solid var(--line);
   background: var(--panel);
 }
-
-.great-lakes-control {
-  width: auto;
-  padding-top: 11px;
-  border-top: 1px solid var(--line);
-  color: var(--text);
-  font: 14px/1.35 Roboto, sans-serif;
-}
-
-.great-lakes-control strong, .great-lakes-control label, .great-lakes-control small { display: block; }
-.great-lakes-control strong { margin-bottom: 8px; font-size: 14px; }
-.great-lakes-control label { margin-top: 8px; font-weight: 700; }
-.great-lakes-control select {
-  width: 100%;
-  min-height: 52px;
-  margin-top: 4px;
-  padding: 13px 40px 13px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--field);
-  color: var(--text);
-  font: 700 15px/1.35 Roboto, sans-serif;
-}
-.great-lakes-control output { float: right; color: var(--muted); font-weight: 500; }.great-lakes-control input[type="range"] { display: block; width: 100%; box-sizing: border-box; margin: 5px 0 0; padding: 0; accent-color: var(--green); }
-.great-lakes-control .gl-forecast-slider { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin-top: 7px; }
-.great-lakes-control .gl-forecast-slider input[type="range"] { min-width: 0; margin-top: 7px; }
-.great-lakes-control .gl-forecast-time { display: block; float: none; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; text-align: left; white-space: normal; }
-.great-lakes-forecast-control { margin-top: 9px; }
-.great-lakes-control .gl-forecast-title { display: block; color: var(--text); font-size: 14px; font-weight: 500; }
-.great-lakes-control .gl-forecast-slider { margin-top: 0; }
-.great-lakes-control .gl-forecast-slider input[type="range"] { margin-top: 8px; }
-.great-lakes-control .gl-forecast-time { font-size: 13px; font-weight: 700; }
-.gl-forecast-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.great-lakes-control .gl-forecast-choice { position: relative; display: block; min-width: 0; margin: 0; cursor: pointer; }
-.gl-forecast-choice input[type="radio"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.gl-forecast-choice span { display: flex; align-items: center; justify-content: center; min-height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--muted); font: 700 12px/1.2 Roboto, sans-serif; white-space: nowrap; }
-.gl-forecast-choice:hover span { border-color: var(--chip-line); color: var(--text); }
-.gl-forecast-choice input:checked + span { border-color: var(--chip-line); background: var(--active-bg); color: var(--active-text); }
-.gl-forecast-choice input:disabled + span { opacity: .42; cursor: not-allowed; }
-.gl-forecast-choice input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
-/* Forecast animation: play/pause, a slider over the frames, and the frame time. */
-.great-lakes-timeline { display: flex; align-items: center; gap: 9px; margin-top: 13px; }
-.great-lakes-play { display: grid; flex: none; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--chip-line); border-radius: 50%; background: var(--active-bg); color: var(--active-text); cursor: pointer; }
-.great-lakes-play svg { width: 16px; height: 16px; fill: currentColor; }
-.great-lakes-play:hover { filter: brightness(1.1); }
-.great-lakes-timeline-track { flex: 1; min-width: 0; }
-.great-lakes-control .great-lakes-timeline input[type="range"] { margin: 0; }
-.great-lakes-control .great-lakes-timeline input[type="range"]:disabled { opacity: 0.4; }
-.great-lakes-timeline-label { display: block; overflow: hidden; margin-top: 6px; color: var(--muted); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
-.great-lakes-timeline.is-active .great-lakes-timeline-label { color: var(--text); }
-.great-lakes-timeline-stop { flex: none; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--field); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
-.great-lakes-timeline-stop:hover { color: var(--text); }
-.great-lakes-timeline-speed { display: grid; flex: none; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--field); color: var(--text); font: 700 11px/1 Roboto, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
-.great-lakes-timeline-speed:hover { background: var(--hover); }
-:is(.great-lakes-play, .great-lakes-timeline-speed, .great-lakes-timeline-stop):focus-visible { outline: 3px solid var(--chip-line); outline-offset: 2px; }
-.leaflet-marker-icon:is(.great-lakes-wave-arrow, .great-lakes-current-arrow) { transition: opacity var(--gl-frame-fade, 1000ms) linear; }
-.great-lakes-timeline-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; margin-top: 2px; }
-.great-lakes-timeline-meta .great-lakes-timeline-label { flex: 1 0 auto; margin-top: 0; }
-/* "Past 90 days": step between saved sample times or days. Saved maps are surface only, without animation. */
-.great-lakes-history { display: none; margin-top: 7px; }
-#greatLakesConditions.has-history .great-lakes-history { display: block; }
-#greatLakesConditions.has-history :is(.great-lakes-depth-control, .great-lakes-timeline) { display: none; }
-.great-lakes-history-picker { display: flex; align-items: center; gap: 4px; }
-.great-lakes-history-picker button { flex: none; width: 28px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font-size: 15px; line-height: 1; cursor: pointer; }
-.great-lakes-history-picker button:hover:not(:disabled) { border-color: var(--chip-line); }
-.great-lakes-history-picker button:disabled { opacity: 0.35; cursor: default; }
-.great-lakes-history-picker .great-lakes-history-when { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
-.great-lakes-history-when span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.great-lakes-history-when svg { flex: none; width: 15px; height: 15px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
-.great-lakes-history-picker .great-lakes-history-when[aria-expanded="true"] { border-color: var(--chip-line); }
-.great-lakes-history-when:disabled { opacity: 0.5; cursor: default; }
-/* The calendar of saved days: only highlighted days can be picked, then one of their hours. */
-.great-lakes-history-calendar { margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-soft); }
-.great-lakes-history-calendar[hidden] { display: none; }
-.gl-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.gl-cal-head strong { margin: 0; font-size: 13px; }
-.gl-cal-head button, .gl-cal-day, .gl-cal-hour { padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--text); font: inherit; cursor: pointer; }
-.gl-cal-head button { width: 28px; height: 26px; font-size: 16px; }
-.gl-cal-head button:disabled { opacity: 0.3; cursor: default; }
-.gl-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.gl-cal-dow { padding: 2px 0; color: var(--muted); font-size: 10.5px; font-weight: 700; text-align: center; }
-.gl-cal-day { height: 28px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.gl-cal-day:disabled { color: var(--muted); opacity: 0.35; cursor: default; }
-.gl-cal-day.has-data { background: var(--field); font-weight: 700; }
-.gl-cal-day.has-data:hover { border-color: var(--chip-line); }
-.gl-cal-day.is-today { text-decoration: underline; text-underline-offset: 3px; }
-.gl-cal-day.is-selected { border-color: var(--chip-line); }
-.gl-cal-day.is-open { background: var(--active-bg); border-color: var(--chip-line); color: var(--active-text); }
-.gl-cal-hours { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
-.gl-cal-hours-title { display: block; margin-bottom: 5px; color: var(--muted); font-size: 11px; font-weight: 700; }
-.gl-cal-hour-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
-.gl-cal-hour { height: 26px; background: var(--field); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gl-cal-hour:hover { border-color: var(--chip-line); }
-.gl-cal-hour.is-selected { background: var(--active-bg); border-color: var(--chip-line); color: var(--active-text); font-weight: 700; }
-.great-lakes-control p.gl-cal-hint, .great-lakes-control p.gl-cal-empty { min-height: 0; margin: 8px 0 2px; font-size: 11.5px; text-align: center; }
-.great-lakes-history-calendar :is(button):focus-visible { outline: 2px solid var(--chip-line); outline-offset: 1px; }
-.great-lakes-history-picker button { flex: none; width: 28px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font-size: 15px; line-height: 1; cursor: pointer; }
-.great-lakes-history-picker button:hover:not(:disabled) { border-color: var(--chip-line); }
-.great-lakes-history-picker button:disabled { opacity: 0.35; cursor: default; }
-.great-lakes-history-picker button:focus-visible { outline: 3px solid var(--chip-line); outline-offset: 1px; }
-.great-lakes-current-options { display: none; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
-#greatLakesConditions.has-current-layer .great-lakes-current-options { display: block; }
-.great-lakes-control p { min-height: 30px; margin: 10px 0 7px; color: var(--muted); font-size: 13px; line-height: 1.4; }
-.great-lakes-control p.is-error { color: #a92c2c; }
-.great-lakes-legend { display: none; align-items: center; gap: 5px; margin: 5px 0 7px; }
-#greatLakesConditions.has-temperature-layer .great-lakes-legend { display: flex; }
-#greatLakesConditions:is(.has-bottom-temperature-layer, .has-air-temperature-layer) .great-lakes-depth-control { display: none; }
-.great-lakes-control [data-gl-air-coverage-control][hidden] { display: none; }
-.great-lakes-color-mode { display: none; }
-#greatLakesConditions.has-gl-layer .great-lakes-color-mode { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; font-size: 14px; line-height: 1.35; cursor: pointer; }
-.great-lakes-color-mode input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; accent-color: var(--green); }
-.great-lakes-legend i { height: 9px; flex: 1; border-radius: 5px; background: linear-gradient(90deg, #3a28a8, #245ce2 13%, #0e98f2 27%, #0cccde 40%, #22d088 53%, #96de30 66%, #fcda24 78%, #fc8c1c 89%, #e42834); }
-.great-lakes-legend small { width: 100%; margin-top: 2px; font-size: 10px; }
-.great-lakes-thermocline-legend { display: none; align-items: center; gap: 5px; margin: 5px 0 7px; }
-#greatLakesConditions.has-thermocline-layer .great-lakes-thermocline-legend { display: flex; }
-.great-lakes-thermocline-legend i { height: 9px; flex: 1; border-radius: 5px; background: linear-gradient(90deg, #3a28a8, #245ce2 13%, #0e98f2 27%, #0cccde 40%, #22d088 53%, #96de30 66%, #fcda24 78%, #fc8c1c 89%, #e42834); }
-.great-lakes-thermocline-mixed { display: none; align-items: center; gap: 6px; margin: -2px 0 7px; color: var(--muted); font-size: 11px; }
-#greatLakesConditions.has-thermocline-layer .great-lakes-thermocline-mixed { display: flex; }
-/* Water without a thermocline is left clear on the map: an empty swatch. */
-.great-lakes-thermocline-mixed b { width: 18px; height: 9px; flex: none; box-sizing: border-box; border: 1px dashed var(--muted); border-radius: 3px; }
-.great-lakes-current-legend { display: none; flex-wrap: wrap; align-items: center; gap: 5px; margin: 7px 0; font-size: 11px; }
-#greatLakesConditions.has-current-layer .great-lakes-current-legend { display: flex; }
-#greatLakesConditions.has-temperature-background .great-lakes-legend { display: flex; }
-#greatLakesConditions.has-temperature-background .great-lakes-current-legend { display: none; }
-#greatLakesConditions.has-no-background .great-lakes-current-legend { display: none; }
-#greatLakesConditions.has-current-layer.has-speed-flow .great-lakes-current-legend { display: flex; }
-/* Mirrors CURRENT_FLOW_SPEED_COLOR_STOPS in great-lakes-conditions.js. */
-#greatLakesConditions.has-speed-flow .great-lakes-current-legend i { background: linear-gradient(90deg, #7de1ff, #46e8a0 25%, #fae83c 50%, #ff9228 75%, #ff3860); }
-.great-lakes-current-legend i { height: 8px; flex: 1; min-width: 65px; border-radius: 5px; background: linear-gradient(90deg, #163a80, #285cb2 22%, #6246ba 45%, #ac3caa 68%, #e85676 86%, #fc9e48); }
-.great-lakes-wave-options { display: none; margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--line); }
-#greatLakesConditions.has-wave-layer .great-lakes-wave-options { display: block; }
-#greatLakesConditions.has-wave-layer .great-lakes-depth-control { display: none; }
-.great-lakes-wave-legend { display: none; align-items: center; gap: 6px; margin: 6px 0 9px; font-size: 14px; font-weight: 500; }
-#greatLakesConditions.has-wave-layer .great-lakes-wave-legend { display: flex; }
-.great-lakes-wave-legend i { height: 9px; flex: 1; border-radius: 5px; background: linear-gradient(90deg, #1e4096, #1a78d2 12.5%, #14bed6 25%, #76de7a 47.5%, #fae03c 66.3%, #fa8a28 83.5%, #de285c); }
-/* Wind speed: calm blues under 5 kn, red at 25 kn (rescaled in JS for stronger wind). */
-.great-lakes-wind-legend { display: none; align-items: center; gap: 6px; margin: 6px 0 9px; font-size: 14px; font-weight: 500; }
-#greatLakesConditions.has-wind-layer .great-lakes-wind-legend { display: flex; }
-.great-lakes-wind-legend i { height: 9px; flex: 1; border-radius: 5px; background: linear-gradient(90deg, #1e4096, #1a78d2 10%, #14bed6 20%, #76de7a 44%, #fae03c 64%, #fa8a28 82.4%, #de285c); }
-.great-lakes-radar-legend { display: none; align-items: center; gap: 6px; margin: 6px 0 9px; font-size: 14px; font-weight: 500; }
-#greatLakesConditions.has-radar-layer .great-lakes-radar-legend { display: flex; }
-.great-lakes-radar-legend i { height: 9px; flex: 1; border-radius: 5px; background: linear-gradient(90deg, #183080, #2484e0 18%, #22be7c 36%, #eee234 54%, #f48420 70%, #e0302a 84%, #be30be); }
-#greatLakesConditions.has-radar-layer .great-lakes-timeline { display: flex; }
-/* Upwelling (blue) and downwelling (red): fixed colours, darker is stronger. */
-.great-lakes-upwelling-legend { display: none; align-items: center; gap: 5px; margin: 5px 0 4px; font-size: 11px; font-weight: 700; }
-#greatLakesConditions.has-upwelling-layer .great-lakes-upwelling-legend { display: flex; }
-.great-lakes-upwelling-legend span:first-child { color: #7cb6f5; }
-.great-lakes-upwelling-legend span:last-child { color: #f2876a; }
-.great-lakes-upwelling-legend i { height: 9px; flex: 1; border-radius: 5px; background: linear-gradient(90deg, #1436a0, #2670de 22%, #7ec4fa 38%, transparent 44%, transparent 56%, #fcb27a 62%, #e85c36 78%, #a81824); }
-.great-lakes-control p.great-lakes-upwelling-note { display: none; min-height: 0; margin: 0 0 7px; font-size: 11px; }
-#greatLakesConditions.has-upwelling-layer .great-lakes-upwelling-note { display: block; }
-#greatLakesConditions.has-upwelling-layer .great-lakes-depth-control { display: none; }
-.great-lakes-wave-arrow { background: transparent; }
-.great-lakes-wave-arrow svg { display: block; overflow: visible; fill: rgba(255, 255, 255, .94); stroke: rgba(6, 16, 34, .7); stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 1px 1.5px rgba(6, 16, 34, .45)); }
-.great-lakes-current-arrow { background: transparent; }
-.great-lakes-current-arrow svg { display: block; overflow: visible; fill: var(--gl-flow-color, #fff); stroke: var(--gl-flow-halo, rgba(6, 16, 34, .72)); stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 1px 1.5px rgba(6, 16, 34, .45)); }
-
-body.great-lakes-layer-none :is(.great-lakes-temperature-raster, .great-lakes-thermocline-raster, .great-lakes-upwelling-raster, .great-lakes-current-raster, .great-lakes-wave-raster, .great-lakes-wind-raster, .great-lakes-radar-raster) { display: none !important; }
-.great-lakes-current-flow { position: absolute; inset: 0; pointer-events: none; z-index: 410; }
-.great-lakes-points-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; margin: 8px 0 0; padding: 0; border: 0; }
-.map-layers-menu-panel .great-lakes-points-options .map-chart-toggle { min-height: 32px; margin: 0; padding: 3px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: 12px; line-height: 1.25; }
-.great-lakes-points-options label span { min-width: 0; }
-.great-lakes-points-options input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; padding: 0; accent-color: var(--green); }
-.great-lakes-points-options p { grid-column: 1 / -1; min-height: 0; margin: 2px 0 0; white-space: pre-line; font-size: 11px; }
-.great-lakes-station-marker { background: transparent; border: 0; }
-.great-lakes-station { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 3px; border: 1px solid rgba(6, 16, 34, .28); border-radius: 999px; background: rgba(255, 255, 255, .96); color: #0b1730; font: 800 11px/1 Roboto, sans-serif; white-space: nowrap; box-shadow: 0 1px 4px rgba(6, 16, 34, .35); transform: translate(-10px, -50%); cursor: pointer; }
-.great-lakes-station-dot { width: 12px; height: 12px; flex: none; border: 2px solid #fff; border-radius: 50%; background: var(--station-color); box-shadow: 0 0 0 1px rgba(6, 16, 34, .45); }
-.great-lakes-station-arrow { width: 13px; height: 13px; flex: none; fill: #0b1730; }
-.great-lakes-station-marker:focus-visible .great-lakes-station { outline: 3px solid var(--green); outline-offset: 1px; }
-.great-lakes-station.is-compact { padding: 2px; transform: translate(-9px, -50%); }
-.great-lakes-station.is-compact :is(b, .great-lakes-station-arrow) { display: none; }
-.great-lakes-river-marker { background: transparent; border: 0; }
-.great-lakes-river { --river-color: #737b86; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%; background: var(--river-color); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); cursor: pointer; }
-.great-lakes-river.is-rising { --river-color: #d97706; }
-.great-lakes-river.is-steady { --river-color: #0284c7; }
-.great-lakes-river.is-falling { --river-color: #059669; }
-.great-lakes-river.is-unknown { --river-color: #475569; }
-.great-lakes-river.is-none { opacity: .75; }
-.great-lakes-river svg { width: 16px; height: 16px; overflow: visible; }
-.great-lakes-river-arrow { fill: #fff; transform-origin: 12px 12px; }
-.great-lakes-river-wave { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
-.great-lakes-river.is-level-only { border-color: var(--river-color); background: rgba(15, 22, 33, .92); }
-.great-lakes-river.is-level-only .great-lakes-river-arrow { fill: var(--river-color); }
-.great-lakes-river.is-level-only .great-lakes-river-wave { stroke: var(--river-color); }
-.great-lakes-river.is-proxy { border-style: dashed; }
-.great-lakes-river-marker:focus-visible .great-lakes-river { outline: 3px solid var(--green); outline-offset: 2px; }

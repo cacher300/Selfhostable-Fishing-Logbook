@@ -11,15 +11,11 @@ import { isUsableCoordinates, isVideoMedia, mediaMarkup, previewImage } from "./
 import { coordinateText } from "./locations.js";
 import { fishingSpotRadiusText } from "./settings-locations.js";
 import { isPolygonSpot } from "./spot-geometry.js";
-import { ensureGreatLakesConditions, greatLakesLayerLabel } from "./great-lakes-conditions.js";
-import { pauseGreatLakesAnimation } from "./great-lakes-animation.js";
 import { translate } from "./language.js";
-import { positionLabel, profileActionHtml } from "./cards.js";
+import { positionLabel } from "./cards.js";
 import { addMeasureControl, isMeasuring } from "./measure.js";
 import { formatDate } from "./dashboard.js";
 import { displayFowValue } from "./trip-summary.js";
-import { getBathymetryV2Tiles } from "./noaa-api.js";
-import { attachGreatLakesMapLayers } from "./great-lakes-map-layers.js";
 
 
 export function catchMapRecordForTrip(trip, catchItem, catchIndex) {
@@ -78,26 +74,7 @@ export let MAP_BASEMAPS;
 
 export let fishMapBasemapLayer = null;
 
-// Stores whether "Show depth contours" (the v2 tiles) is on. Older saves used
-// "true" for the original shading, which is now always shown.
-const MAP_BATHYMETRY_STORAGE_KEY = "logbook.mapBathymetry";
 let mapBathymetryManifestPromise;
-let mapBathymetryV2ManifestPromise;
-let fallbackMapBathymetryV2 = false;
-
-function savedMapBathymetryV2() {
-  try {
-    return localStorage.getItem(MAP_BATHYMETRY_STORAGE_KEY) === "v2";
-  } catch {
-    return fallbackMapBathymetryV2;
-  }
-}
-
-export function saveMapBathymetryPreference(show) {
-  fallbackMapBathymetryV2 = Boolean(show);
-  try { localStorage.setItem(MAP_BATHYMETRY_STORAGE_KEY, show ? "v2" : "false"); }
-  catch { /* The local overlay still works without browser storage. */ }
-}
 
 function mapBathymetryManifest() {
   if (!mapBathymetryManifestPromise) {
@@ -114,76 +91,6 @@ function mapBathymetryManifest() {
   return mapBathymetryManifestPromise;
 }
 
-function setupMapPageBathymetryV2(map) {
-  const legend = els.mapBathymetryV2Legend;
-  const updateLegend = () => {
-    if (!legend) return;
-    const min = formatMapUnitValue(0, "depth", "m");
-    const max = formatMapUnitValue(400, "depth", "m");
-    legend.querySelector("[data-depth-min]").textContent = min;
-    legend.querySelector("[data-depth-max]").textContent = max;
-    legend.setAttribute("aria-label", translate("Depth scale from {min} to {max}").replace("{min}", min).replace("{max}", max));
-  };
-  document.addEventListener("map-units-changed", updateLegend);
-  const setStatus = (message, isError = false) => {
-    const status = els.mapBathymetryV2Status;
-    if (!status) return;
-    status.textContent = translate(message);
-    status.classList.toggle("is-error", isError);
-  };
-  const showFailure = () => setStatus("Depth contours could not load. Toggle depth contours to retry.", true);
-  let enabled = false;
-  let sequence = 0;
-  let layer = null;
-
-  return async (visible) => {
-    if (enabled === visible) return;
-    enabled = visible;
-    const request = ++sequence;
-    legend?.classList.toggle("hidden", !visible);
-    if (!visible) {
-      layer?.remove();
-      layer = null;
-      setStatus("");
-      return;
-    }
-
-    updateLegend();
-    setStatus("Loading depth contours…");
-    try {
-      mapBathymetryV2ManifestPromise ||= getBathymetryV2Tiles().catch((error) => {
-        mapBathymetryV2ManifestPromise = null;
-        throw error;
-      });
-      const { url, bounds } = await mapBathymetryV2ManifestPromise;
-      if (request !== sequence) return;
-      const current = L.tileLayer(url, {
-        pane: "bathymetryPane", bounds, noWrap: true, maxNativeZoom: 19, maxZoom: 20,
-        keepBuffer: 3, updateWhenIdle: true, attribution: translate("Depth: NOAA NCEI")
-      });
-      layer = current;
-      let tileFailed = false;
-      current.on("loading", () => {
-        if (layer !== current) return;
-        tileFailed = false;
-        setStatus("Loading depth contours…");
-      });
-      current.on("tileerror", () => {
-        if (layer !== current) return;
-        tileFailed = true;
-        showFailure();
-      });
-      current.on("load", () => {
-        if (layer === current && !tileFailed) setStatus("");
-      });
-      setStatus("");
-      current.addTo(map);
-    } catch {
-      if (request === sequence) showFailure();
-    }
-  };
-}
-
 export function syncMapPageBathymetryOverlay(map) {
   if (!map) return;
   const setStatus = (message, isError = false) => {
@@ -191,15 +98,6 @@ export function syncMapPageBathymetryOverlay(map) {
     els.mapBathymetryStatus.textContent = translate(message);
     els.mapBathymetryStatus.classList.toggle("is-error", isError);
   };
-  const showV2 = savedMapBathymetryV2();
-  if (els.mapBathymetryV2Toggle) els.mapBathymetryV2Toggle.checked = showV2;
-  if (!map.getPane("bathymetryPane")) {
-    const pane = map.createPane("bathymetryPane");
-    // Keep the depth contours above NOAA chart and Great Lakes model overlays
-    // (Leaflet's default overlay pane is 400), as on the standalone map.
-    pane.style.zIndex = "420";
-    pane.style.pointerEvents = "none";
-  }
   if (!map.getPane("bathymetryShadingPane")) {
     const pane = map.createPane("bathymetryShadingPane");
     // Depth shading is always on, just above the basemap (Leaflet's tile pane
@@ -207,8 +105,6 @@ export function syncMapPageBathymetryOverlay(map) {
     pane.style.zIndex = "210";
     pane.style.pointerEvents = "none";
   }
-  map._logbookBathymetryV2Sync ||= setupMapPageBathymetryV2(map);
-  void map._logbookBathymetryV2Sync(showV2);
   const group = map._logbookBathymetryGroup || (map._logbookBathymetryGroup = L.layerGroup());
   if (!map._logbookBathymetryMoveBound) {
     map.on("moveend", () => syncMapPageBathymetryOverlay(map));
@@ -341,7 +237,7 @@ export function shouldShowMapDirectionArrow(record, options = {}) {
 export function addMapMarker(layerGroup, record, options = {}) {
   const fillColor = mapRecordColor(record);
   const color = options.colorByYear ? mapYearColor(mapRecordYear(record)) : fillColor;
-  const popupHtml = () => String(mapPopupHtml(record, { showLayer: options.showLayer }));
+  const popupHtml = () => String(mapPopupHtml(record));
   const popupOptions = options.autoPanPopup === false ? { autoPan: false } : undefined;
   if (shouldShowMapDirectionArrow(record, options)) {
     const marker = mapDirectionMarker(record, color, fillColor, popupHtml, popupOptions);
@@ -454,17 +350,12 @@ export function catchSizePopupValue(catchItem = {}) {
   return [weight, length].filter(Boolean).join(" · ");
 }
 
-export function mapDepthPopupHtml(coordinates, payload = null, status = "loading", overlayHtml = "") {
+export function mapDepthPopupHtml(coordinates, payload = null, status = "loading") {
   const depth = mapDepthText(payload);
-  const air = document.querySelector("[data-gl-layer]")?.value === "air-temperature";
   const offWater = status === "ready" && !depth;
-  const heading = status === "loading" ? "Looking up…" : air ? "Air temperature" : depth || (status === "error" ? "Depth unavailable" : offWater ? "Not on the water" : "No depth found");
-  const reading = offWater && !air ? "" : overlayHtml;
-  const hasWaterColumnAction = String(reading).includes("data-gl-profile-lat");
+  const heading = status === "loading" ? "Looking up…" : depth || (status === "error" ? "Depth unavailable" : offWater ? "Not on the water" : "No depth found");
   return html`<article class="gl-card${status === "loading" ? " is-loading" : ""}">
     <header class="gl-card-head"><strong class="gl-card-title">${translate(heading)}</strong><span class="gl-card-sub">${positionLabel(coordinates.latitude, coordinates.longitude)}</span></header>
-    ${reading}
-    ${!offWater && !hasWaterColumnAction ? profileActionHtml(coordinates.latitude, coordinates.longitude) : ""}
   </article>`;
 }
 
@@ -475,8 +366,6 @@ export async function showDepthPopupForMapClick(map, event) {
     longitude: Number(event.latlng?.lng)
   };
   if (!Number.isFinite(coordinates.latitude) || !Number.isFinite(coordinates.longitude)) return;
-  // A reading belongs to the frame on screen, so a playing animation stops there.
-  pauseGreatLakesAnimation();
   const popup = L.popup({ className: "gl-popup", minWidth: 240, maxWidth: 280 })
     .setLatLng(event.latlng)
     .setContent(String(mapDepthPopupHtml(coordinates)))
@@ -485,27 +374,21 @@ export async function showDepthPopupForMapClick(map, event) {
     latitude: coordinates.latitude.toFixed(6),
     longitude: coordinates.longitude.toFixed(6)
   });
-  let depth = null, status = "loading", reading = "";
+  let depth = null, status = "loading";
   const render = () => {
-    if (map.hasLayer(popup)) popup.setContent(String(mapDepthPopupHtml(coordinates, depth, status, reading)));
+    if (map.hasLayer(popup)) popup.setContent(String(mapDepthPopupHtml(coordinates, depth, status)));
   };
-  await Promise.allSettled([
-    fetch(`/api/bathymetry/depth?${params}`).then((response) => {
-      if (!response.ok) throw new Error("Depth lookup unavailable");
-      return response.json();
-    }).then((value) => {
-      depth = value;
-      status = "ready";
-      render();
-    }, () => {
-      status = "error";
-      render();
-    }),
-    Promise.resolve().then(() => window.getGreatLakesMapInspection?.(coordinates) || "").then((value) => {
-      reading = value;
-      render();
-    })
-  ]);
+  await fetch(`/api/bathymetry/depth?${params}`).then((response) => {
+    if (!response.ok) throw new Error("Depth lookup unavailable");
+    return response.json();
+  }).then((value) => {
+    depth = value;
+    status = "ready";
+    render();
+  }, () => {
+    status = "error";
+    render();
+  });
 }
 
 export function bindDepthLookupPopup(map) {
@@ -770,7 +653,7 @@ export function renderMapLegend(records, options = {}) {
   `;
 }
 
-export function mapPopupHtml(record, options = {}) {
+export function mapPopupHtml(record) {
   const { trip, media } = record;
   const recordTitle = mapRecordTitle(record);
   const title = trip.location ? translate("{record} at {location}").replace("{record}", recordTitle).replace("{location}", trip.location) : recordTitle;
@@ -781,14 +664,12 @@ export function mapPopupHtml(record, options = {}) {
   const assignedDrift = record.type === "catch" && drifting ? driftName(assignedDriftId(record.catchItem)) : "";
   const direction = mapRecordTrollingDirection(record)?.label || "";
   const method = record.type === "catch" ? mapRecordMethod(record) : "";
-  const layer = record.type === "catch" && options.showLayer ? greatLakesLayerLabel() : "";
   const detailRows = [
     weatherFrontValue(trip) ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Weather front")}</span><span class="map-popup-value">${weatherFrontLabel(weatherFrontValue(trip))}</span></div>` : "",
     sizeValue ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Size")}</span><span class="map-popup-value">${sizeValue}</span></div>` : "",
     fowValue ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("FOW")}</span><span class="map-popup-value">${fowValue}</span></div>` : "",
     method ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Method")}</span><span class="map-popup-value">${translate(method)}</span></div>` : "",
     direction ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Direction")}</span><span class="map-popup-value">${translate(direction)}</span></div>` : "",
-    layer ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Layer")}</span><span class="map-popup-value">${layer}</span></div>` : "",
     assignedSpot ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Spot")}</span><span class="map-popup-value">${assignedSpot}</span></div>` : "",
     assignedDrift ? html`<div class="map-popup-detail"><span class="map-popup-label">${translate("Drift")}</span><span class="map-popup-value">${assignedDrift}</span></div>` : ""
   ].filter(Boolean);
@@ -980,8 +861,6 @@ export function renderFishMap() {
     ensureFishMapBasemapControl();
     bindDepthLookupPopup(ui.fishMap);
     addMeasureControl(ui.fishMap, { position: "topleft" });
-    ensureGreatLakesConditions(ui.fishMap);
-    attachGreatLakesMapLayers(ui.fishMap);
     setupMapPageDepthContours(ui.fishMap);
     syncMapPageChartOverlay(ui.fishMap);
     syncMapPageBathymetryOverlay(ui.fishMap);
@@ -991,8 +870,6 @@ export function renderFishMap() {
     ui.fishMapDriftAreas = L.layerGroup().addTo(ui.fishMap);
     ui.fishMap.on("moveend resize", refreshFishMapLegend);
   }
-  ensureGreatLakesConditions(ui.fishMap);
-  attachGreatLakesMapLayers(ui.fishMap);
   setupMapPageDepthContours(ui.fishMap);
   syncMapPageChartOverlay(ui.fishMap);
   syncMapPageBathymetryOverlay(ui.fishMap);
@@ -1002,8 +879,7 @@ export function renderFishMap() {
   ui.fishMapSpotMarkers.clearLayers();
   ui.fishMapDriftAreas.clearLayers();
   if (!records.length && !spots.length && !drifts.length) {
-    const homeLake = window.getGreatLakesHomeView?.();
-    ui.fishMap.setView(homeLake?.center || [43.8, -79.5], homeLake?.zoom || 6);
+    ui.fishMap.setView([43.8, -79.5], 6);
     settleMapLayout(ui.fishMap);
     renderFishMapLegend(records, spots);
     return;
@@ -1015,8 +891,7 @@ export function renderFishMap() {
     bounds.push(point);
     addMapMarker(ui.fishMapMarkers, record, {
       colorByYear: !ui.activeMapYearFilteringHidden,
-      showDirectionArrows: ui.activeMapShowDirectionArrows,
-      showLayer: true
+      showDirectionArrows: ui.activeMapShowDirectionArrows
     });
   });
   spots.forEach((spot) => {

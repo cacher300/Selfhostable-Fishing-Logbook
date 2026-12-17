@@ -1,4 +1,9 @@
-# Fishing Logbook Desktop
+# Statistical Angler Desktop
+
+Statistical Angler is the Fishing Logbook desktop/web app without the Great
+Lakes Trolling conditions integration (no conditions map layers, forecasts,
+buoys, rivers, webcams, catch current readouts, or water-temperature autofill).
+Logbook sync still uses the Great Lakes Trolling relay (`GREAT_LAKES_API_URL`).
 
 Maintainers: Lucas Pijl and Zion Koudijs.
 Current release: `1.0.0`.

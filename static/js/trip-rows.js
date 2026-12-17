@@ -8,7 +8,7 @@ import { automaticDriftId, driftName } from "./drifts.js";
 import { formatDisplayTime } from "./app-units.js";
 import { els } from "./app-elements.js";
 import { isUsableCoordinates } from "./app-media.js";
-import { flashAutoFilledField, tripLocationCoordinates, updateCatchLocationSummary } from "./locations.js";
+import { flashAutoFilledField, updateCatchLocationSummary } from "./locations.js";
 import { syncUnitLabels } from "./settings.js";
 import { catchSpeciesOptions, formatDate, populateChoiceSelect, populateOptionSelect } from "./dashboard.js";
 import { fishCoordinatesFromRow, manualCoordinatesFromRow, renderCatchPhotos, updateMetadataLockButtons } from "./photos.js";
@@ -18,7 +18,6 @@ import { populateComboSelect, populateFlasherSelect, populateLureSelect, renderF
 import { defaultSetupLineSide, renderLiveTrollingSpread, setupLineAutoLabel, setupLineSideLabel } from "./trolling-spread.js";
 import { isTrollingTrip, populateStructureSelect, updateCheaterDepth, updateLeadcoreEstimatedDepth, updatePresentationFields, updateTrollingVisibility } from "./form-utils.js";
 import { applyTripDraftBindings, draftRecordForRow, findDraftRecord, insertTripRow, populateRiggingFields, replaceDraftRecord, replaceTripRows, updateTripRow } from "./draft-binding.js";
-import { catchCurrentDisplayValues, isGreatLakesFishingTrip, loadSavedFishingConditions } from "./trip-fishing-conditions.js";
 
 import { mountBeadRigEditor, refreshBeadRigEditor } from "./bead-rig-editor.js";
 import { BEAD_RIG_FIELDS, beadRigPatch } from "./bead-rig.js";
@@ -32,7 +31,6 @@ import { sortRiggingOptions } from "./option-ordering.js";
 import { riggingLabel, riggingNames, riggingVisible } from "./logbook-customization.js";
 import { renderLogbookFieldInputs } from "./logbook-field-inputs.js";
 
-const catchFishingRequestIds = new WeakMap();
 const DRIFTING_BEAD_RIGGING = "3 way";
 
 export function populateRiggingSelect(select, selectedValue = select?.value || "") {
@@ -91,67 +89,6 @@ export function applyDriftingBeadRiggingDefault(row) {
 
 export function applyDriftingBeadRiggingDefaults(rows = document.querySelectorAll(".catch-row, .gear-used-row")) {
   return [...rows].reduce((count, row) => count + Number(applyDriftingBeadRiggingDefault(row)), 0);
-}
-
-export function refreshCatchFishingConditions(row, tripOverride = null) {
-  const speedInput = row?.querySelector(".catch-current-speed");
-  const directionInput = row?.querySelector(".catch-current-direction");
-  if (!speedInput || !directionInput) return;
-  const requestId = (catchFishingRequestIds.get(row) || 0) + 1;
-  catchFishingRequestIds.set(row, requestId);
-  const trip = tripOverride || ui.tripDraft || {};
-  if (!isGreatLakesFishingTrip(trip, state.locations)) {
-    speedInput.value = "";
-    directionInput.value = "";
-    speedInput.title = "";
-    directionInput.title = "";
-    return;
-  }
-  if (!els.tripDialog?.open || !row.isConnected) return;
-
-  const catchItem = findDraftRecord(row.classList.contains("lost-fish-row") ? "lostFish" : "catches", row.dataset.catchId) || {};
-  const coordinates = fishCoordinatesFromRow(row) || tripLocationCoordinates(trip);
-  if (!isUsableCoordinates(coordinates)) {
-    speedInput.value = translate("No map pin");
-    directionInput.value = translate("No map pin");
-    speedInput.title = translate("Add a map pin to the catch or trip location to load current conditions.");
-    directionInput.title = speedInput.title;
-    return;
-  }
-
-  speedInput.value = translate("Loading…");
-  directionInput.value = translate("Loading…");
-  loadSavedFishingConditions(trip, coordinates, catchItem).then((conditions) => {
-    if (!row.isConnected || catchFishingRequestIds.get(row) !== requestId) return;
-    const values = catchCurrentDisplayValues(conditions || {}, catchItem);
-    speedInput.value = values.speed;
-    directionInput.value = values.direction;
-    const current = conditions?.currentProfile || {};
-    const sampleTime = current.historyTime || conditions?.time || translate("Saved NOAA sample");
-    const location = current.modelLocation;
-    const hasModelLocation = typeof location?.latitude === "number" && Number.isFinite(location.latitude)
-      && typeof location?.longitude === "number" && Number.isFinite(location.longitude);
-    const hasSampleDistance = typeof current.sampleDistanceKm === "number" && Number.isFinite(current.sampleDistanceKm);
-    const modelPoint = hasModelLocation
-      ? translate("Model cell {latitude}, {longitude}{distance}")
-        .replace("{latitude}", location.latitude.toFixed(3))
-        .replace("{longitude}", location.longitude.toFixed(3))
-        .replace("{distance}", hasSampleDistance ? ` (${current.sampleDistanceKm.toFixed(1)} ${translate("km away")})` : "")
-      : "";
-    const title = [translate(values.note), modelPoint, sampleTime].filter(Boolean).join(" · ");
-    speedInput.title = title;
-    directionInput.title = title;
-  }).catch(() => {
-    if (!row.isConnected || catchFishingRequestIds.get(row) !== requestId) return;
-    speedInput.value = translate("Unavailable");
-    directionInput.value = translate("Unavailable");
-    speedInput.title = translate("No saved current reading was available for this catch time and location.");
-    directionInput.title = speedInput.title;
-  });
-}
-
-export function refreshAllCatchFishingConditions(tripOverride = null) {
-  document.querySelectorAll("#tripDialog .catch-row").forEach((row) => refreshCatchFishingConditions(row, tripOverride));
 }
 
 export function populateCatchSpotSelect(row, catchItem = {}) {
@@ -555,7 +492,6 @@ export function addFishRow(catchItem = {}, { container, lost, defaultRod = false
   updateCatchDetailsUnknown(node);
   updateAllRowSummaries();
   renderLiveTrollingSpread();
-  if (els.tripDialog?.open) refreshCatchFishingConditions(node);
   return node;
 }
 

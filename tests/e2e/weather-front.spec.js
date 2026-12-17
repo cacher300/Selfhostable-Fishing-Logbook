@@ -22,7 +22,7 @@ for (const [value, label, method] of [
     await resetLogbook(page, await freshLogbook(page, { locations: [seededLocation()], trips: [trip] }));
     await stubExternalApis(page);
     await page.goto("/trips");
-    await expect(page).toHaveTitle(/Fishing Logbook/);
+    await expect(page).toHaveTitle(/Statistical Angler/);
     await page.locator("#weatherFrontFilter").selectOption(value);
     await expect(page.locator(".table-row[data-view-trip]")).toHaveCount(1);
     await page.locator("#weatherFrontFilter").selectOption("unclassified");

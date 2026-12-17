@@ -11,7 +11,7 @@ test.describe("application smoke", () => {
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
     await page.goto("/");
-    await expect(page).toHaveTitle("Fishing Logbook");
+    await expect(page).toHaveTitle("Statistical Angler");
     await expect(page.locator(".topbar h2")).toHaveText("Trips");
     await expect(page.locator("#emptyState")).toBeVisible();
 
@@ -25,7 +25,7 @@ test.describe("application smoke", () => {
   test("renders the routed entry points", async ({ page }) => {
     for (const route of ["/trips", "/stats", "/settings", "/wiki"]) {
       await page.goto(route);
-      await expect(page).toHaveTitle("Fishing Logbook");
+      await expect(page).toHaveTitle("Statistical Angler");
       await expect(page.locator(".topbar h2")).not.toHaveText("");
     }
   });

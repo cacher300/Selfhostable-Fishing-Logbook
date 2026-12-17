@@ -11,23 +11,17 @@ const start = source.indexOf("export function setLocationFormCoordinates");
 const end = source.indexOf("\nexport function ensureLocationPickerMap", start);
 const setLocationFunction = source.slice(start, end).replace("export function", "function");
 
-function runCoordinateUpdate({ coordinates, initialCoordinates, typeTouched = false }) {
+function runCoordinateUpdate({ coordinates, typeTouched = false }) {
   const typeSelect = { value: "river" };
   const context = {
     els: {
       locationLatitude: { value: "" },
       locationLongitude: { value: "" },
       locationName: { value: "Saved River" },
-      locationGreatLakes: { checked: false },
     },
     ui: {
       activeLocationPickerMode: "location",
       activeLocationPickerLocationId: "saved-river",
-      locationGreatLakesOverrideTouched: false,
-      locationGreatLakesSavedOverride: undefined,
-      locationGreatLakesInitialCoordinatesKey: initialCoordinates
-        ? `${initialCoordinates.latitude},${initialCoordinates.longitude}`
-        : "",
       locationWaterbodyTypeTouched: typeTouched,
       locationPickerMap: null,
     },
@@ -35,13 +29,11 @@ function runCoordinateUpdate({ coordinates, initialCoordinates, typeTouched = fa
     window: { L: null },
     greatLakeNameAt: point => point?.latitude === 43.7 && point?.longitude === -77.9 ? "Lake Ontario" : "",
     isGreatLakeNameCandidate: () => true,
-    isPointInsideGreatLake: point => Boolean(point?.latitude === 43.7 && point?.longitude === -77.9),
     isUsableCoordinates: point => Number.isFinite(point?.latitude) && Number.isFinite(point?.longitude) && !(point.latitude === 0 && point.longitude === 0),
-    locationCoordinatesKey: point => point ? `${point.latitude},${point.longitude}` : "",
   };
   vm.runInNewContext(`${setLocationFunction}\nglobalThis.run = setLocationFormCoordinates;`, context);
   context.run(coordinates);
-  return { type: typeSelect.value, greatLakeChecked: context.els.locationGreatLakes.checked };
+  return { type: typeSelect.value };
 }
 
 const inland = { latitude: 43.65, longitude: -79.38 };
@@ -59,9 +51,9 @@ function runNameUpdate({ name, typeTouched = false, mode = "location" }) {
 }
 
 test("a detected Great Lake autofills Lake while inland and manually chosen types remain intact", () => {
-  assert.equal(runCoordinateUpdate({ coordinates: lakeOntario, initialCoordinates: lakeOntario }).type, "lake");
-  assert.equal(runCoordinateUpdate({ coordinates: inland, initialCoordinates: inland }).type, "river");
-  assert.equal(runCoordinateUpdate({ coordinates: lakeOntario, initialCoordinates: inland, typeTouched: true }).type, "river");
+  assert.equal(runCoordinateUpdate({ coordinates: lakeOntario }).type, "lake");
+  assert.equal(runCoordinateUpdate({ coordinates: inland }).type, "river");
+  assert.equal(runCoordinateUpdate({ coordinates: lakeOntario, typeTouched: true }).type, "river");
 });
 
 test("whole-word waterbody names autofill their matching type", () => {

@@ -1,1 +1,1 @@
-"""Backend helpers for the Fishing Logbook Flask app."""
+"""Backend helpers for the Statistical Angler Flask app."""

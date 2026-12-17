@@ -14,7 +14,7 @@ test("edits a three-bead rig, preserves catch snapshots, and reopens it on a nar
     trips: [{ id: "bead-trip", title: "Bead rig test", date: "2026-10-01", locationId: "loc-lake-erie", location: "Lake Erie", launchId: "launch-port-clinton", launch: "Port Clinton Launch", method: "Drifting", targetSpecies: "Rainbow Trout", launchTime: "08:00", linesPulledTime: "10:00", people: [], gearUsed: [{ id: "line", comboId: "combo", rodId: "rod", lureId: "bead-1", startTime: "08:00", endTime: "10:00" }], catches: [{ id: "fish", species: "Rainbow Trout", time: "09:00", lureId: "bead-1", setupLineId: "line", beadCount: 2, secondBeadLureId: "bead-2", quantity: 2 }], lostFish: [{ id: "lost", possibleSpecies: "Rainbow Trout", time: "09:10", lureId: "bead-1", beadCount: 3, secondBeadLureId: "bead-2", thirdBeadLureId: "bead-3" }] }]
   }));
   await page.reload();
-  await expect(page).toHaveTitle(/Fishing/i);
+  await expect(page).toHaveTitle(/Statistical Angler/i);
   await page.locator('[data-view-trip="bead-trip"]').first().click();
   await page.getByRole("button", { name: "Edit Trip", exact: true }).click();
   const row = page.locator("#tripGearRows .gear-used-row").first();

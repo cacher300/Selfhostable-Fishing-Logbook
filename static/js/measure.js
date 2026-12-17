@@ -1,7 +1,6 @@
 // Measure the distance and bearing between two points on the map.
 import { html, setHtml } from "./html.js";
 import { L } from "./vendor.js";
-import { currentDirectionLabel } from "./great-lakes-conditions.js";
 import { unitPreference } from "./app-units.js";
 import { translate } from "./language.js";
 
@@ -45,9 +44,15 @@ export function formatDistance(meters, system = currentUnitSystem()) {
   return `${miles < 0.2 ? `${Math.round(meters / METERS_PER_FOOT)} ft` : `${fixed(miles)} mi`}`;
 }
 
+const COMPASS_POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+
+function compassPoint(degrees) {
+  return COMPASS_POINTS[Math.round(degrees / 22.5) % COMPASS_POINTS.length];
+}
+
 export function formatBearing(degrees) {
   const rounded = Math.round(degrees) % 360;
-  return `${rounded}° ${currentDirectionLabel(rounded)}`;
+  return `${rounded}° ${compassPoint(rounded)}`;
 }
 
 export function measurementText(from, to, system = currentUnitSystem()) {

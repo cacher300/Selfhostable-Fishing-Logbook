@@ -16,7 +16,9 @@ from typing import Mapping
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TRUTHY = {"1", "true", "yes", "on"}
+# APP_NAME names the Windows data folder, so it stays unchanged for existing logbooks.
 APP_NAME = "Fishing Logbook"
+APP_DISPLAY_NAME = "Statistical Angler"
 
 
 def windows_data_dir(environ: Mapping[str, str]) -> Path:

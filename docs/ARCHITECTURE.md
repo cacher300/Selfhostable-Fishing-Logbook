@@ -2,15 +2,14 @@
 
 ## System Context
 
-Selfhostable Fishing Logbook is a small single-process web application for one trusted operator or household. Flask serves a plain-JavaScript single-page interface, proxies environmental APIs, and reads/writes a SQLite logbook. Uploaded media stays on the local filesystem.
+Statistical Angler (the self-hosted Fishing Logbook app without Great Lakes Trolling conditions) is a small single-process web application for one trusted operator or household. Flask serves a plain-JavaScript single-page interface, proxies environmental APIs, and reads/writes a SQLite logbook. Uploaded media stays on the local filesystem.
 
 ```mermaid
 flowchart LR
   Browser["Browser SPA"] -->|"GET/PUT logbook"| Flask["Flask server"]
   Browser -->|"upload/list/claim/delete"| Flask
   Browser -->|"weather/marine/astronomy query"| Flask
-  Browser -->|"Great Lakes `/api/v1` conditions"| SiteAPI["Great Lakes Trolling API"]
-  Flask -->|"logbook sync `/api/v1/sync`"| SiteAPI
+  Flask -->|"logbook sync `/api/v1/sync`"| SiteAPI["Great Lakes Trolling sync relay"]
   Flask --> SQLite["data/logbook.sqlite3"]
   Flask --> Media["data/uploads/*"]
   Flask --> OM["Open-Meteo APIs"]
@@ -46,19 +45,19 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 
 #### Global Map layers
 
-`maps.js` offers Standard (OpenStreetMap), Dark and Minimal (CARTO), and Satellite (Esri World Imagery) basemaps. Dark is the default for new desktop map instances. The main Fish Map and catch detail map restore the style saved in browser storage. Satellite tiles show Esri and data-provider credits in the Leaflet attribution control. The map also always draws original NOAA NCEI Great Lakes depth shading from the bundled rasters described by `static/data/bathymetry/manifest.json`, so open water is never blank. The public manifest is explicitly allowlisted by `pages.static_files`. The shading has its own pane (z-index 210), just above the basemap and below NOAA charts, Great Lakes model overlays, the satellite photo, and every other layer and marker; a failed image is recreated on the next map move. **Show depth contours** uses the stepped v2 viewport tiles from the configured Great Lakes Trolling API. It loads their versioned URL from `/api/v1/bathymetry/tiles/manifest` and shows a depth scale in the selected map units. The API receives the visible tile coordinates while depth contours are enabled. **Show contour lines** separately loads view-relevant GeoJSON through `/api/bathymetry/contours/{lake}`. The depth-contours pane (420) sits above NOAA charts and Great Lakes model overlays, with contour lines (430) above it. Both depict static bottom depth. Animated current, wave, and wind particles use a WebGL2/WebGL canvas renderer with a 2D canvas fallback; its water-mask clipping stays in the GPU pass and the canvas does not intercept map clicks.
+`maps.js` offers Standard (OpenStreetMap), Dark and Minimal (CARTO), and Satellite (Esri World Imagery) basemaps. Dark is the default for new desktop map instances. The main Fish Map and catch detail map restore the style saved in browser storage. Satellite tiles show Esri and data-provider credits in the Leaflet attribution control. The map also always draws original NOAA NCEI Great Lakes depth shading from the bundled rasters described by `static/data/bathymetry/manifest.json`, so open water is never blank. The public manifest is explicitly allowlisted by `pages.static_files`. The shading has its own pane (z-index 210), just above the basemap and below NOAA charts and every other layer and marker; a failed image is recreated on the next map move. **Show contour lines** loads view-relevant GeoJSON through `/api/bathymetry/contours/{lake}` into its own pane (430) above NOAA charts. Both depict static bottom depth. A map click opens a popup with the `/api/bathymetry/depth` lookup. There are no Great Lakes Trolling conditions, overlays, or remote depth-contour tiles.
 
 ### Backend
 
 `server.py` is only the entry point: it builds an `AppConfig` from the environment once (`backend/config.py`) and calls `create_app(config)` in `backend/app_factory.py`. Tests and tools pass their own `AppConfig` instead of patching module globals.
 
-- `backend/routes/`: Flask blueprints for the SPA shell, logbook, logbook sync, media, and weather, astronomy, and bathymetry endpoints. Great Lakes conditions come from the public API directly.
+- `backend/routes/`: Flask blueprints for the SPA shell, logbook, logbook sync, media, and weather, astronomy, and bathymetry endpoints.
 - `backend/storage/`: the `LogbookStore` and `MediaStore` interfaces (`base.py`), chosen once by `create_storage(config)`. `local.py` is SQLite plus the on-disk uploads tree; `cloud.py` holds the unchanged Cloudflare Worker behaviour and is only selected when `FISH_STORAGE_BACKEND=cloud` and `FISH_CLOUD_API_URL` are set. `media_transaction.py` stages, promotes, and rolls back file operations for archive import, Shared Trip import, and photo-queue claim/copy.
 - `logbook_store.py`: v2 validation ? the shared JSON Schema (`schema/logbook.schema.json`) plus semantic rules JSON Schema cannot express.
 - `logbook_repository.py`: SQLite I/O and revisions.
 - `archive_service.py`: whole-logbook archive export and import validation. `shared_trip_archive.py`: one-trip Shared Trip ZIPs.
 - `media_service.py`: `UploadLibrary` (paths, sidecars, previews for one uploads tree) and pure media helpers (references, captions, EXIF, HEIF conversion, private-location scrubbing).
-- `weather_service.py` and `bathymetry_service.py`: server-side weather and depth lookups. Great Lakes forecast layers, history, point readings, stations, and animation data are requested by the browser from the configured Great Lakes API host.
+- `weather_service.py` and `bathymetry_service.py`: server-side weather and depth lookups.
 - `request_security.py`: session-backed CSRF protection for mutating requests.
 - `sync_service.py`, `sync_merge.py`, `sync_patch.py`, `sync_client.py`: logbook sync with the Great Lakes Trolling website (see [Logbook sync](#logbook-sync)).
 - `backend_config.py`: static constants, loaded from `schema/constants.json` and `schema/default-logbook.json` where shared with the browser and mobile app. `frontend_assets.py` resolves the built bundle URLs.
@@ -115,14 +114,6 @@ When opened via `file:`, commits skip the server and only update localStorage. T
 4. The browser reduces raw series to trip-window summaries, trends, marine snapshot, sun/moon, and nearest-hour catch weather.
 5. Trip save remains successful if enrichment fails; an error/missing status is stored.
 
-The trip editor also fills an empty water-temperature field from a Great Lakes surface reading at the selected launch or waterbody pin when one is available. Past trip times use saved readings; near-future times use the forecast. Manual values are preserved, and unavailable readings do not affect saving.
-
-### Great Lakes current inspection
-
-1. The operator selects a lake, a Great Lakes layer, a forecast time, and a map depth. `great-lakes-conditions.js` renders the available raster or particle overlay.
-2. A map click opens the depth popup in `maps.js`. Bathymetry fills in FOW when available; every wet point offers **Water column**, and the Underwater currents layer also offers **Current by depth**.
-3. The Water column button requests the temperature profile from the configured Great Lakes API host. Current by depth requests `/api/v1/point` and reads the `currentProfile` result, which returns available depths, velocity, speed, and flow direction.
-4. The dialog orders the readings from shallow to deep and shades the row nearest the selected map depth. The popup and profile are derived views; they do not change the logbook document.
 
 ### Media
 
@@ -155,59 +146,9 @@ Sync has no overwrite direction. An empty device receives the populated logbook.
 
 The vault is not end-to-end encrypted: while the website holds a copy, the website operator can read it. In cloud storage mode (`FISH_STORAGE_BACKEND=cloud`) the sync state still lives in the local data directory.
 
-### Great Lakes conditions API
+### No Great Lakes conditions
 
-The desktop and mobile apps use the same public Great Lakes Trolling `/api/v1` service. `static/js/noaa-api.js` maps the desktop UI's layer, point, station, river, animation, model-point, and history requests to that API. The manifest supplies update versions; image and frame URLs from responses are resolved against `GREAT_LAKES_API_URL`, which defaults to `https://greatlakestrolling.com`.
-
-Map temperature inspections, including currents with water temperature as the background, use the direct point value when available. At a shoreline point where that value is missing, a valid water-column profile can supply its closest depth; the popup identifies the model point coordinates so the nearby estimate is clear. This fallback stays off during saved-frame animation because the profile endpoint is not pinned to that frame, and missing data is shown explicitly.
-
-For a cleaner raster display, `great-lakes-palette.js` uses the service's grayscale value images and fitted palette. Temperature, air-temperature, wave, wind, and radar maps get a light palette-space blur that restores the original shoreline alpha. Static value rasters for temperature, air temperature, waves, and wind also use alpha-weighted, front-preserving multiscale debanding at half resolution; animations use the palette-space blur without the extra debanding pass. If value-image decoding fails, the original service image remains visible. This is display-only and does not change model readings or trip data.
-
-The Flask app no longer exposes its own Great Lakes forecast/history routes or starts a NOAA refresh worker. Its bathymetry endpoints remain for local contour lookups and per-lake depth calibration. Flow clipping uses the bundled NOAA water masks in `static/data/bathymetry/wave-mask/`.
-
-### Great Lakes upwelling and downwelling
-
-The public API provides the "Upwelling & downwelling" evidence layer and point readings. NOAA does not publish vertical velocity; the layer identifies temperature patterns consistent with coastal water replacement and reports a dimensionless evidence index.
-
-Forecast animation uses up to five days of published model hours at three-hour steps; the wave model stops at 48 hours. The browser requests animation indexes and frames from the public API. The forecast date and time sit below the forecast slider.
-
-### Great Lakes bottom temperatures
-
-The Bottom temperatures layer requests `/api/v1/layers/bottom-temperature` and uses the existing temperature palette, legend, units, and fixed/fitted color preference. The public service chooses the deepest valid reading independently for each wet cell, constrained by model bathymetry when available. It covers all five lakes, including Michigan and Huron through their shared model. Click readings use `/point/bottom-temperature` and report both temperature and selected model depth. Animation clicks forward the displayed saved frame's `frame` and `inputs` identifiers. The depth slider is hidden and ignored; history is disabled because bottom maps are not archived. Bottom temperatures are not surface measurements, so their metadata is not passed to surface buoy coloring or trip-temperature autofill.
-
-### Great Lakes air temperature
-
-The Air temperature layer uses NOAA HRRR 2 m air temperature from the public `/layers/air-temperature` endpoint, not the lake water model. Responses and saved animation frames contain both regional `rasters` and lake-clipped `lakeRasters`; the Coverage selector defaults to Region and selects the corresponding array without another API request. `noaa-api.js` resolves image/value URLs in both arrays. The temperature unit preference controls C/F labels, but the palette kind is independent (`air-temperature`), with a fixed −40–50 °C range or a locally fitted visible range. Neither air metadata nor air palette ranges recolor surface buoys or populate trip surface water temperatures.
-
-Air freshness reads `/api/v1/status` with an independent status cache and `airTemperatureVersion`; GLOFS/wave updates cannot invalidate or conceal HRRR updates. The status summary updates remaining-horizon controls before requesting a layer. When `lakeCoverageAvailable` is false, Lakes only shows an explicit coverage error and no overlay, including animation, instead of treating the empty coverage as success or substituting regional imagery.
-
-Depth and history are disabled. Forecast choices respect `metadata.forecastHours` and the remaining `metadata.maxForecastHour`, never exceeding 48 hours. Animation uses only the available index frames, with no synthetic final-frame padding. Air snapshots step without crossfading/interpolation so `/point/air-temperature` can inspect the exact displayed hour and saved `frame` / `inputs`; failed or unidentifiable pinned readings remain unavailable rather than falling back to the live run. Point cards identify HRRR, 2 m height, and valid time without offering a water-column profile.
-
-### Great Lakes river mouths
-
-The Rivers data-point toggle (`static/js/rivers.js`, wired in `great-lakes-points.js`) requests `/api/v1/rivers` and places one marker at each river's mouth, never at the gauge. The marker colour and arrow follow the 24-hour flow trend, or the water-level trend for rivers without a flow gauge; readings older than 48 hours show a neutral marker. Pop-ups list only the measurements the river's gauges report, with the gauge's distance upstream and reading age, and lazily load `/api/v1/rivers/<id>` for a seven-day chart drawn with the station sparkline. The list refreshes every 10 minutes while the toggle is on, and the toggle state is stored as `logbook.greatLakesRivers`. Units follow the map unit system and re-render on `map-units-changed`. River markers stay visible during forecast animation because they are observations unrelated to the forecast frame.
-
-### Great Lakes past 90 days
-
-Forecast animation matches a water-temperature background to each current frame by forecast hour rather than by list position. Frame events include the corresponding temperature metadata. Buoys are hidden while animation is active, including when paused, and restored on stop without changing the user's stations setting.
-
-Station markers use the temperature palette when a recent surface or depth water-temperature reading is available. Recent wave/current-only readings use fuchsia; stations without recent supported readings remain gray. Depth readings remain labeled as depth temperatures in the marker and station card.
-
-Station history popups plot the standard surface/depth temperature, wave, and current series plus every numeric GLOS measurement returned in `series[]`. The charts suppress isolated extreme outliers and show five value ticks and five dates on the axes.
-
-Great Lakes Trolling warms station readings and archive series in the background. If `seriesStatus.partial` is true, the history response can include cached readings while an archive is warming or unavailable. The optional station-level `activityStatus` describes all measured variables, and `glos.activityStatus` describes water-temperature reporting.
-
-Playing starts the next image's linear fade immediately, lasts for the entire frame interval, and starts the following fade without a hold. Older images are hidden instantly at the handoff so their cleanup cannot fade the map through. Current particles keep their trails and interpolate the eastward/northward velocity between the adjacent forecast grids. Reduced motion keeps discrete frame steps.
-
-The map's "Past 90 days" choice offers only the timestamps the website has saved, currently four samples per day (six hours apart): each layer's surface map, point readings and water-column profiles (with the thermocline), and station readings, plus a 90-day chart in each station popup. The desktop app does not keep this history locally: the browser requests it directly from the Great Lakes Trolling `/api/v1/history` endpoints at `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`). Historical data needs a connection to that API host.
-
-### Great Lakes waves
-
-Wave rasters, readings, and animation frames come from the public API. The desktop renders NOAA direction arrows or animated flow and clips flow to the bundled water-mask imagery. Wave colours are refitted to the view in great-lakes-palette.js: blues are reserved for calm water under 2 ft, and red marks 8 ft or the highest wave on screen when bigger. Flow particle speed follows wave height (particle-speed.js): still at flat water, creeping when calm, and full speed at 8 ft.
-
-### Great Lakes wind
-
-Wind payloads carry GFS particle points plus asters[] that shade each lake by wind speed. The same calm-to-rough palette applies: blues under 5 kn, red at 25 kn or the strongest wind on screen. Particle speed follows wind speed on the same curve as waves, reaching full speed at 25 kn. Forecast animation frames show both the shading and the particles.
+Statistical Angler has no browser client for the public Great Lakes Trolling `/api/v1` conditions API: no model layers, forecasts, animations, history, stations, rivers, waves, wind, air or bottom temperature, upwelling, webcams, satellite photos, water-column or current profiles, and no trip water-temperature, clarity, or current autofill. Water temperature, clarity, thermocline, and probe profiles are entered manually. The Flask bathymetry endpoints remain for local depth lookups, contour lines, and per-lake depth calibration. `GREAT_LAKES_API_URL` is used only by logbook sync.
 
 ## Routing
 

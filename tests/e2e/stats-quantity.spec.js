@@ -17,7 +17,7 @@ test("stats count released and shaker quantities and display metric speed", asyn
   page.on("pageerror", (error) => errors.push(error.message));
   try {
     await page.goto("/stats?tab=advanced");
-    await expect(page).toHaveTitle("Fishing Logbook");
+    await expect(page).toHaveTitle("Statistical Angler");
     const card = name => page.locator("#statsMetricGrid .metric-card").filter({has:page.getByText(name,{exact:true})}).locator("strong");
     await expect(card("Released")).toHaveText("5");
     await expect(card("Kept")).toHaveText("1");

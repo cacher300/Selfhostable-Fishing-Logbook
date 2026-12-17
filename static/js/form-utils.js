@@ -6,7 +6,7 @@ import { updateRiggingVisibility } from "./gear-pickers.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { findDraftRecord, updateTripRow } from "./draft-binding.js";
 import { state, ui } from "./app-state.js";
-import { isGreatLakesFishingTrip } from "./trip-fishing-conditions.js";
+import { isPointInsideGreatLake } from "./great-lakes-boundaries.js";
 import { isFloatFishing } from "./float-rig.js";
 import { translate } from "./language.js";
 
@@ -49,7 +49,6 @@ export function updateTrollingVisibility() {
   const casting = isCastingTrip();
   const flyFishing = isFlyFishingTrip();
   const floatFishing = isFloatFishing(ui.tripDraft?.method);
-  const greatLakesFishing = isGreatLakesFishingTrip(ui.tripDraft, state.locations);
   const tripDialog = document.querySelector("#tripDialog");
   if (!trolling) {
     document.querySelectorAll(".trip-gear-side").forEach((select) => {
@@ -61,10 +60,6 @@ export function updateTrollingVisibility() {
     label.textContent = casting ? "Lure (optional)" : "Lure";
   });
   tripDialog?.classList.toggle("is-trolling", trolling);
-  tripDialog?.classList.toggle("is-great-lakes-fishing", greatLakesFishing);
-  document.querySelectorAll("#tripDialog .great-lakes-current-field").forEach((element) => {
-    element.classList.toggle("hidden", !greatLakesFishing);
-  });
   document.querySelectorAll("#tripDialog .trolling-field").forEach((element) => {
     element.classList.toggle("hidden", !trolling);
   });
@@ -110,6 +105,25 @@ export function updateTrollingVisibility() {
   syncLastTrollingSpreadImportButton();
   syncLastTripSetupImportButton();
   syncFishHawkVisibility();
+}
+
+function locationForTrip(trip = {}, locations = []) {
+  const locationName = String(trip.location || "").trim().toLowerCase();
+  return locations.find((item) => trip.locationId && item.id === trip.locationId)
+    || locations.find((item) => locationName && String(item.name || "").trim().toLowerCase() === locationName);
+}
+
+export function isGreatLakesFishingTrip(trip = {}, locations = []) {
+  const method = String(trip.method || "").trim().toLowerCase();
+  if (!["trolling", "jigging"].includes(method)) return false;
+  const location = locationForTrip(trip, locations);
+  if (!location) return false;
+  // Saved waterbody overrides come from older or synced logbooks.
+  if (typeof location.greatLakesOverride === "boolean") return location.greatLakesOverride;
+  const name = String(trip.launch || "").trim().toLowerCase();
+  const area = location.launches?.find(item => trip.launchId && item.id === trip.launchId)
+    || location.launches?.find(item => name && item.name.trim().toLowerCase() === name);
+  return isPointInsideGreatLake(location.coordinates) || isPointInsideGreatLake(area?.coordinates);
 }
 
 export function syncFishHawkVisibility() {

@@ -1,8 +1,9 @@
-# Fishing Logbook: Codex Working Agreement
+# Statistical Angler: Codex Working Agreement
 
 ## Project shape
 
-This repository is the self-hosted web client for Fishing Logbook:
+This repository is the self-hosted web client for Statistical Angler (the
+Fishing Logbook app without Great Lakes Trolling conditions):
 
 - `server.py` is the entry point; the app factory, config, and HTTP blueprints live in
   `backend/app_factory.py`, `backend/config.py`, and `backend/routes/`.
@@ -202,45 +203,31 @@ need a development-build or physical-device check; a web export is not enough.
 - Do not assume authentication, rate limiting, upload-size limits, or malware
   scanning exists; these are documented gaps.
 
-### Great Lakes Trolling conditions
+### Statistical Angler: no Great Lakes Trolling conditions
 
-Great Lakes Trolling is the separate service in `C:\trol\greatlakestrolling`.
-It publishes the shared, public, read-only `/api/v1` conditions API used by the
-desktop and mobile clients: NOAA model layers and forecasts, point and buoy
-readings, animations, saved history, radar/satellite overlays, bathymetry, and
-Niagara clarity. The desktop browser calls it through `static/js/noaa-api.js`
-using `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`). Flask
-does not proxy its forecasts or run their refresh worker. Keep the desktop's
-local contour/depth-calibration endpoints distinct from this remote service.
+This branch (Statistical Angler) intentionally has no Great Lakes Trolling
+conditions integration: no conditions map layers, forecasts, animations,
+history, buoys/stations, rivers, shipwrecks, webcams, satellite photos, remote
+depth-contour tiles, water-column or current profiles, catch current readouts,
+water-temperature/clarity autofill, NOAA probe-profile import, Home Port UI or
+the waterbody "Great Lake" override checkbox. Do not reintroduce calls to the
+`/api/v1` conditions API or a browser client for it.
 
-In trip workflows, remote readings can fill an empty surface water-temperature
-field while preserving manual values. Thermocline depth is recorded manually.
-Historical catch-depth current readouts are derived, display-only context for eligible trolling/jigging
-trips; eligibility follows the saved waterbody pin or its manual Great Lakes
-override. Treat network/provider failures as unavailable enrichment, never as a
-reason a valid trip cannot be saved. A self-hosted API on another origin must
-allow browser CORS.
+Logbook sync and accounts still use the greatlakestrolling.com relay
+(`/api/v1/sync`) through `backend/sync_client.py`/`sync_service.py`, configured
+by `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`); that is
+now the variable's only use. Keep schema fields such as `settings.homePort`,
+`greatLakesOverride` and conditions-related trip fields so documents stay
+compatible with the mobile and Fishing Logbook apps, even though this app no
+longer shows them. A synced Home Port is cleared only when its waterbody or
+launch is deleted or moved off the Great Lakes, because store validation
+requires a valid reference.
 
-On a map temperature inspection, prefer the direct point reading. If it is
-unavailable but the point profile has valid values, the popup may use the
-nearest profile depth and must identify the returned model point coordinates;
-do not present that nearby-cell value as an exact reading at the clicked
-coordinate. Do not use an unpinned profile fallback while a saved animation
-frame is active. If neither source has a value, keep an explicit unavailable
-state instead of an empty popup section.
-
-For map rendering, the website smooths temperature, air-temperature, waves,
-wind, and radar palette colors. Its static temperature, air, wave, and wind
-value rasters also use alpha-aware, front-preserving debanding; animations use
-the lighter palette blur. Mobile native overlays request fitted images from
-`/api/v1/palette/<layer>` with `deband=1` for static temperature/air/wave/wind
-and `smooth=1` for their animation frames. These options affect rendered
-images only, never source readings or logbook data. Keep the API contract in
-`C:\trol\greatlakestrolling\docs\API.md` aligned with both clients.
-
-Use `docs/API.md`, `docs/ARCHITECTURE.md`, and `docs/DEPLOYMENT.md` for the
-desktop boundary. For API or behavior changes, check the mobile integration and
-the service contract in `C:\trol\greatlakestrolling\docs\API.md` as well.
+The map keeps logbook layers, NOAA charts, Esri/CARTO/OSM basemaps, the bundled
+depth shading, local contour lines, and the `/api/bathymetry/*` depth lookup and
+calibration; these call NOAA directly or use bundled data, never the Great
+Lakes Trolling API. Water temperature, clarity, thermocline and probe profiles
+are manual fields.
 
 ## Frontend changes and verification
 

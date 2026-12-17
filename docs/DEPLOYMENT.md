@@ -90,11 +90,10 @@ It should not be the live `/uploads` filesystem: sync delays, permissions, and
 unstable file URLs can cause broken images. For a longer-term setup, use object
 storage such as S3-compatible storage, Cloudflare R2, or Backblaze B2.
 
-## Great Lakes API
+## Great Lakes Trolling (sync only)
 
-The desktop browser uses the public Great Lakes Trolling API directly, as the mobile app does. `GREAT_LAKES_API_URL` defaults to `https://greatlakestrolling.com`; an alternate host must allow browser cross-origin requests. The desktop server keeps only a local cache for bundled depth-contour indexes. It does not download or refresh Great Lakes forecast layers.
+Statistical Angler has no Great Lakes Trolling conditions integration, so the browser never calls the public `/api/v1` conditions API. `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`) is used only by Logbook Sync and accounts: the Flask server calls `GREAT_LAKES_API_URL` + `/api/v1/sync`, so the container needs outbound HTTPS access to that host for syncing. The desktop server keeps only a local cache for bundled depth-contour indexes.
 
-Logbook Sync is the exception: the Flask server itself calls `GREAT_LAKES_API_URL` + `/api/v1/sync`, so the container needs outbound HTTPS access to that host for syncing.
 ## Cloudflare D1 and R2 foundation
 
 The production cloud API is maintained under `cloud/worker/` and deployed by

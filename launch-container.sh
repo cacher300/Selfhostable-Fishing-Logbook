@@ -23,7 +23,7 @@ else
   git pull --ff-only
 fi
 
-echo "Stopping any running Selfhostable Fishing Logbook container..."
+echo "Stopping any running Statistical Angler container..."
 $COMPOSE down --remove-orphans
 
 for name in "$CONTAINER_NAME" "$LEGACY_CONTAINER_NAME"; do
@@ -35,7 +35,7 @@ done
 
 mkdir -p data
 
-echo "Building and starting Selfhostable Fishing Logbook..."
+echo "Building and starting Statistical Angler..."
 $COMPOSE up --build -d
 
-echo "Selfhostable Fishing Logbook is running at $APP_URL"
+echo "Statistical Angler is running at $APP_URL"

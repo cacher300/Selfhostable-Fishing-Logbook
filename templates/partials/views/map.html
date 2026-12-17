@@ -55,7 +55,6 @@
               <details class="map-layers-menu" name="map-toolbar-menu">
                 <summary data-i18n="Layers">Layers</summary>
                 <div class="map-layers-menu-panel">
-                  <div id="greatLakesConditions"></div>
                   <div class="map-display-row">
                     <label class="map-display-select">
                       <span data-i18n="Map styles">Map styles</span>
@@ -78,43 +77,10 @@
                   <div class="map-layer-options-grid">
                     <div class="map-layer-option">
                       <label class="inline-toggle map-chart-toggle">
-                        <input id="mapBathymetryV2Toggle" type="checkbox" />
-                        <span data-i18n="Show depth contours">Show depth contours</span>
-                      </label>
-                      <div id="mapBathymetryV2Legend" class="map-depth-v2-legend hidden" role="img" aria-label="Depth scale" data-i18n-aria="Depth scale">
-                        <span data-depth-min></span><span class="map-depth-v2-gradient"></span><span data-depth-max></span>
-                      </div>
-                      <small id="mapBathymetryV2Status" class="map-bathymetry-status" role="status" aria-live="polite"></small>
-                    </div>
-                    <div class="map-layer-option">
-                      <label class="inline-toggle map-chart-toggle">
                         <input id="mapDepthContoursToggle" type="checkbox" />
                         <span data-i18n="Show contour lines">Show contour lines</span>
                       </label>
                       <small id="mapDepthContoursStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
-                    </div>
-                    <div class="map-layer-option map-layer-option-satellite">
-                      <label class="inline-toggle map-chart-toggle">
-                        <input id="mapSatellitePhotoToggle" type="checkbox" />
-                        <span data-i18n="NOAA satellite photo">NOAA satellite photo</span>
-                      </label>
-                      <div id="mapSatellitePhotoOptions" class="map-satellite-photo-options" hidden>
-                        <label class="map-display-select">
-                          <span data-i18n="Satellite pass">Satellite pass</span>
-                          <select id="mapSatellitePhotoPass" aria-label="Satellite pass" data-i18n-aria="Satellite pass" disabled></select>
-                        </label>
-                        <label class="map-satellite-opacity">
-                          <span><span data-i18n="Photo opacity">Photo opacity</span> <output id="mapSatellitePhotoOpacityLabel">70%</output></span>
-                          <input id="mapSatellitePhotoOpacity" type="range" min="20" max="100" step="5" value="70" aria-label="Photo opacity" data-i18n-aria="Photo opacity" />
-                        </label>
-                        <small id="mapSatellitePhotoStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
-                      </div>
-                    </div>
-                    <div class="map-layer-option">
-                      <label class="inline-toggle map-chart-toggle">
-                        <input id="mapWebcamsToggle" type="checkbox" />
-                        <span>Webcams</span>
-                      </label>
                     </div>
                     <div class="map-layer-option">
                       <label class="inline-toggle map-chart-toggle">
@@ -124,14 +90,6 @@
                     </div>
                   </div>
                   <small id="mapBathymetryStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
-                  <fieldset class="great-lakes-points-options" aria-label="Data point layers" data-i18n-aria="Data point layers">
-                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-stations /> <span data-i18n="Buoys">Buoys</span></label>
-                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-rivers /> <span data-i18n="Rivers">Rivers</span></label>
-                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-shipwrecks /> <span data-i18n="Shipwrecks">Shipwrecks</span></label>
-                    <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-model-points /> <span data-i18n="NOAA Model calculation points">NOAA Model calculation points</span></label>
-                    <p class="gl-shipwreck-status" data-gl-shipwrecks-status role="status" aria-live="polite" hidden></p>
-                    <p data-gl-points-status role="status" aria-live="polite"></p>
-                  </fieldset>
                 </div>
               </details>
             </div>

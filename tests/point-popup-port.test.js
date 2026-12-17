@@ -16,39 +16,29 @@ const flush = () => new Promise((done) => setImmediate(done));
 const event = { latlng: { lat: 43.6, lng: -77.9 } };
 
 function setup() {
-  const depth = deferred(), reading = deferred(), contents = [];
+  const depth = deferred(), contents = [];
   let open = true;
   const popup = { setLatLng() { return this; }, setContent(value) { contents.push(value); return this; }, openOn() { return this; } };
   L.popup = () => popup;
   globalThis.fetch = () => depth.promise.then(value => ({ ok: true, json: async () => value }));
-  window.getGreatLakesMapInspection = () => reading.promise;
   const task = showDepthPopupForMapClick({ hasLayer: () => open }, event);
-  return { depth, reading, contents, task, close: () => { open = false; } };
+  return { depth, contents, task, close: () => { open = false; } };
 }
 
 const first = setup();
+assert.match(first.contents.at(-1), /Looking up/);
 first.depth.resolve({ depth_ft: 328 });
-await flush();
+await first.task;
 assert.match(first.contents.at(-1), /FOW/);
 assert.doesNotMatch(first.contents.at(-1), /Looking up/);
-first.reading.resolve("Ready temperature");
-await first.task;
-assert.match(first.contents.at(-1), /Ready temperature/);
-assert.match(first.contents.at(-1), /FOW/);
 
 const second = setup();
-second.reading.resolve("Ready currents");
-await flush();
-assert.match(second.contents.at(-1), /Looking up/);
-assert.match(second.contents.at(-1), /Ready currents/);
 second.depth.reject(new Error("unavailable"));
 await second.task;
 assert.match(second.contents.at(-1), /Depth unavailable/);
-assert.match(second.contents.at(-1), /Ready currents/);
 
 const closed = setup();
 closed.close();
 closed.depth.resolve({ depth_ft: 328 });
-closed.reading.resolve("Late reading");
 await closed.task;
 assert.equal(closed.contents.length, 1, "late results must not reopen or update a closed popup");

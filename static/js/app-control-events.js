@@ -4,7 +4,7 @@ import { addListValue, updateLogbook } from "./actions.js";
 import { els } from "./app-elements.js";
 import { canonicalMediaRef, finishMediaEditSession } from "./app-media.js";
 import { autofillWaterbodyTypeFromName, clearActiveCatchLocation, deleteActiveLocationFromDialog, handleLocationManagerDragEnd, handleLocationManagerDragOver, handleLocationManagerDragStart, handleLocationManagerDrop, openLocationDialog, renderLocationManager, saveCatchLocationFromPicker, saveLocationPin } from "./locations.js";
-import { markTripWaterClarityManual, markTripWaterTemperatureManual, resyncTripWeather } from "./location-weather.js";
+import { resyncTripWeather } from "./location-weather.js";
 import { exportArchive, importArchive, importArchiveFromUrl, scheduleSettingsAutosave, setSettingsSaveStatus, settingsUi } from "./settings-core.js";
 import { bindLogbookFieldSettings } from "./logbook-field-settings.js";
 import { addTrollingSpread, addTrollingSpreadRowToCard, bindSettingsTabs, cancelTrollingSpreadDraft, changeTrollingDisplay, deleteTrollingSpread, editTrollingSpread, finishTrollingSpreadEdit, refreshTrollingSpreadCardPreview, saveDefaultHomeLake, saveDefaultPeople, saveDefaultTrollingSpreadId, saveFishHawkPreference, saveSpeciesMapColors, saveThemePreference, saveTimeFormatPreference, saveUnitSettings, scheduleTrollingSpreadAutosave, setTrollingSpreadSettingsMessage, syncSpeciesMapColorPreview, syncTrollingSpreadRowFields } from "./settings.js";
@@ -23,7 +23,7 @@ import { autofillCatchesFromPhotoQueue } from "./photo-queue-autofill.js";
 import { renderLurePreview, restoreTripDialogAfterInlineGear } from "./gear-pickers.js";
 import { deleteCombo, deleteFlasher, deleteLure, deleteReel, deleteRod, openComboDialog, openFlasherDialog, openLureDialog, openReelDialog, openRodDialog, saveCombo, saveFlasher, saveLure, saveReel, saveRod, updateFlyGearVisibility, updateLureFields, updateMonoBackingVisibility } from "./gear-dialogs.js";
 import { clearGearFilter, closeGearFilterSuggestions, openGearFilterSuggestions, updateGearFilter, updateGearLureTypeFilter, updateGearLureSubtypeFilter } from "./gear-inventory.js";
-import { renderFishMap, renderTripSummaryMap, saveMapBathymetryPreference, syncMapPageBathymetryOverlay, syncMapPageChartOverlay } from "./maps.js";
+import { renderFishMap, renderTripSummaryMap, syncMapPageChartOverlay } from "./maps.js";
 import { openTripShareStudio } from "./trip-sharing.js";
 import { renderAdvancedStats } from "./stats.js";
 import { reportForMethod } from "./stats-workbench-model.js";
@@ -225,15 +225,11 @@ export function setup() {
   els.tripForm.addEventListener("submit", saveTrip);
   els.tripDialog.addEventListener("input", (event) => {
     handleTripDraftControlEvent(event);
-    if (event.target.matches("#waterTemp")) markTripWaterTemperatureManual();
-    if (event.target.matches("#waterClarity")) markTripWaterClarityManual();
     syncTripContinuationGate();
   });
   els.tripDialog.addEventListener("change", (event) => {
     handleTripDraftControlEvent(event);
     if (event.target.matches("[data-trip-experiment], [data-setup-experiment]")) markTripFormChanged();
-    if (event.target.matches("#waterTemp")) markTripWaterTemperatureManual();
-    if (event.target.matches("#waterClarity")) markTripWaterClarityManual();
     syncTripContinuationGate();
   });
   [els.lureDialog, els.flasherDialog, els.reelDialog, els.rodDialog, els.comboDialog].forEach((dialog) => {
@@ -262,9 +258,6 @@ export function setup() {
   els.locationName?.addEventListener("input", () => autofillWaterbodyTypeFromName(els.locationName.value));
   document.querySelector("#locationWaterbodyType")?.addEventListener("change", () => {
     ui.locationWaterbodyTypeTouched = true;
-  });
-  els.locationGreatLakes?.addEventListener("change", () => {
-    if (ui.activeLocationPickerMode !== "launch") ui.locationGreatLakesOverrideTouched = true;
   });
 
   els.structureForm.addEventListener("submit", saveListOption);
@@ -870,11 +863,6 @@ export function setup() {
     ui.activeMapShowNOAACharts = Boolean(els.mapNoaaChartsToggle.checked);
     saveMapNoaaChartsPreference(ui.activeMapShowNOAACharts);
     syncMapPageChartOverlay(ui.fishMap);
-  });
-
-  els.mapBathymetryV2Toggle?.addEventListener("change", () => {
-    saveMapBathymetryPreference(Boolean(els.mapBathymetryV2Toggle.checked));
-    syncMapPageBathymetryOverlay(ui.fishMap);
   });
 
   // Proportional widths give mixed orientations a common row height without cropping.

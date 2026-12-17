@@ -14,7 +14,7 @@ from typing import Mapping
 
 from werkzeug.wrappers import Request, Response
 
-from .config import APP_NAME, AppConfig, windows_data_dir
+from .config import APP_DISPLAY_NAME, AppConfig, windows_data_dir
 
 
 DEFAULT_PORT = 17861
@@ -56,7 +56,7 @@ class DesktopSession:
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "no-referrer"
         elif not secrets.compare_digest(request.cookies.get(self.cookie_name, "").encode(), self.token.encode()):
-            response = Response("Open Fishing Logbook from its desktop application.", status=403)
+            response = Response(f"Open {APP_DISPLAY_NAME} from its desktop application.", status=403)
         elif request.headers.get("Origin", self.origin) != self.origin:
             response = Response("Invalid desktop origin.", status=403)
         else:
@@ -107,7 +107,7 @@ class DesktopInstance:
             msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError as error:
             self.file.close()
-            raise RuntimeError("Fishing Logbook is already open for this data folder. Switch to its existing window.") from error
+            raise RuntimeError(f"{APP_DISPLAY_NAME} is already open for this data folder. Switch to its existing window.") from error
         return self
 
     def __exit__(self, *_):
@@ -133,7 +133,7 @@ def run_desktop(config: AppConfig) -> None:
     webview.settings["ALLOW_FILE_URLS"] = False
     with DesktopServer(app, config.port) as server:
         webview.create_window(
-            APP_NAME,
+            APP_DISPLAY_NAME,
             server.url,
             width=1360,
             height=900,
@@ -161,7 +161,7 @@ def main() -> int:
             handler = RotatingFileHandler(log_path, maxBytes=2 * 1024 * 1024, backupCount=2, encoding="utf-8")
             handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
             logging.getLogger().addHandler(handler)
-            logger.warning("Starting %s. Data folder: %s", APP_NAME, config.data_dir)
+            logger.warning("Starting %s. Data folder: %s", APP_DISPLAY_NAME, config.data_dir)
             run_desktop(config)
         return 0
     except Exception as error:
@@ -169,7 +169,7 @@ def main() -> int:
         detail = f"{error}\n\nInstall Microsoft Edge WebView2 Runtime if it is missing."
         if log_path:
             detail += f"\n\nDiagnostics: {log_path}"
-        ctypes.windll.user32.MessageBoxW(None, detail, f"{APP_NAME} could not start", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, detail, f"{APP_DISPLAY_NAME} could not start", 0x10)
         return 1
     finally:
         if handler:

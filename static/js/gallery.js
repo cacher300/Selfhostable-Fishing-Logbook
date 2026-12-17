@@ -246,7 +246,7 @@ function galleryViewerCaption(item) {
     if (gear) return gearDisplayName(gear, translate("Gear"));
   }
   const subject = { "catch-photos": "Catch", "trip-photos": "Trip", people: "Angler", lures: "Lure", flashers: "Flasher", rods: "Rod", reels: "Reel" };
-  return describe(translate(subject[item.category] || "Fishing Logbook"), galleryCaptureText(item, ""));
+  return describe(translate(subject[item.category] || "Statistical Angler"), galleryCaptureText(item, ""));
 }
 
 export function renderGalleryFilters() {

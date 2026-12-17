@@ -157,7 +157,7 @@ def test_unreadable_database_keeps_app_and_api_available_without_overwriting_it(
         page = fish.client.get("/")
         assert page.status_code == 200
         assert b"Database unavailable" in page.data
-        assert b"Fishing Logbook" in page.data
+        assert b"Statistical Angler" in page.data
 
         response = fish.client.get("/api/logbook")
         assert response.status_code == 503

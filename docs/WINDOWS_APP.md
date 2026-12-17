@@ -95,7 +95,7 @@ Do not expose or proxy this private server as a hosted website.
 Advanced/disposable runs may set `FISH_DATA_DIR` to a separate data directory and
 `FISH_DESKTOP_PORT` to another port (`0` selects an available ephemeral port).
 `HOST`, `PORT`, and cloud-storage environment variables do not change the
-executable's bind/storage mode. `GREAT_LAKES_API_URL` retains its existing role.
+executable's bind/storage mode. `GREAT_LAKES_API_URL` still selects the Logbook Sync host.
 
 ## Verification
 

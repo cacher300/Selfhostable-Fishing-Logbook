@@ -2,43 +2,7 @@
 
 Base URL defaults to `http://127.0.0.1:8080`. Routes are grouped into Flask blueprints under `backend/routes/` (`pages`, `logbook`, `media`, `environment`) and reach storage only through the `LogbookStore`/`MediaStore` interfaces in `backend/storage/`. Application, API, and upload routes are unauthenticated. Mutating requests require the CSRF token returned by `GET /api/csrf-token` in the `X-CSRF-Token` header. Every Flask response includes `Cache-Control: no-store`, except `/static/` assets (Flask's default file caching) and successful upload original/preview GET and HEAD responses (`private, max-age=3600`). Upload media can be reused from the browser cache for one hour; shared proxies must not cache it. Local media supports ETag revalidation and range requests. Errors remain `no-store`. Replacing or deleting media at the same URL can leave the previous browser copy available until that hour expires or the user forces a reload. This is a desktop HTTP policy; the canonical archive format and mobile storage are unchanged.
 
-The desktop browser uses the same public `/api/v1` API as the mobile app, defaulting to `https://greatlakestrolling.com`. It requests forecast layers, points, stations, river gauges, model points, animations, and history directly from that host. Set `GREAT_LAKES_API_URL` to use another compatible host. When the configured host differs from the desktop app origin, it must allow browser cross-origin requests. Flask does not proxy Great Lakes conditions or history.
-
-For a map click on a water-temperature layer, or a currents layer using water temperature as its background, the desktop uses `/point/temperature` first. If that point has no value but `/point/temperature-profile` returns a valid profile, it displays the closest available profile depth and labels the nearest wet model point coordinates. This keeps shoreline points useful without implying the nearby-cell estimate came from the exact clicked coordinate. During saved-frame animation it does not use an unpinned profile fallback; if neither source is usable, the popup shows an explicit unavailable reading.
-
-Map rasters use the service's grayscale `valueUrl` images so the desktop can fit and recolour values locally. `great-lakes-palette.js` applies a front-preserving, alpha-aware debanding pass to static surface-temperature, air-temperature, wave, and wind images, plus a light palette blur to those layers and radar. Mobile requests matching debanded fitted images from `/api/v1/palette/<layer>?deband=1` for those static layers and `smooth=1` for animation frames; these options change only display images.
-
-### River gauges (public Great Lakes API)
-
-- `GET /api/v1/rivers` returns `{ generatedAt, rivers, stale? }`. Each river is placed at its mouth (`latitude`, `longitude`) with `name`, `lake`, `country`, `region`, `measures` (the subset of `flow`, `level`, `temperature`, `turbidity` its gauges report), `flags` (`proxy`, `outside_basin`), `note`, and `gauges` (`agency` `ECCC` or `USGS`, `id`, `name`, `kmToMouth`, `url`). `readings` holds the latest value per measure in SI units (`m3/s`, `m`, `C`, `FNU`) with `observedAt`, `gaugeId`, and, when available, `change24h` and `trend` (`rising`, `steady`, `falling`). A reading older than 48 hours is marked `stale`.
-- `GET /api/v1/rivers/<id>` returns `{ id, generatedAt, series }`, where each measure's `points` are `[ISO time, value]` pairs for the past seven days; it is requested when a river pop-up opens.
-- The desktop converts flow to cfs (imperial and nautical) or m³/s (metric), level and temperature with the map's wave-height and water-temperature units, and leaves turbidity in FNU.
-
-### Niagara River trip conditions (public Great Lakes API)
-
-`GET /api/v1/clarity/niagara?time=<ISO-8601 timestamp with offset>` supplies clarity in `reading` and water temperature in `waterTemperatureReading.temperatureC` for the trip's date and start hour. Either reading can be available independently. Both trip editors use these readings to fill empty fields, convert temperature to the logbook units, and preserve manual and saved entries. A Niagara River waterbody can use the lookup without a map pin.
-
-### Bottom temperatures (public Great Lakes API)
-
-- `GET /api/v1/layers/bottom-temperature?forecastHour=6` returns temperature rasters for all five lakes, with `metadata.depthSelection: "bottom"` and `minC` / `maxC` on the fixed 0–30 C value range. Each wet cell uses its deepest valid model reading at or above the model lakebed; model metadata reports `bottomDepthSource: "bathymetry"` or `"deepest-valid-level"` when bathymetry is unavailable. The desktop uses its existing temperature palette and color preference.
-- `GET /api/v1/point/bottom-temperature?forecastHour=6&latitude=43.5&longitude=-77.5` returns `available`, `temperatureC`, `depthMeters` (selected model level), `model`, `validTime`, and `bottomDepthSource`. Saved-frame `frame` / `inputs` parameters pin animation readings to the displayed forecast.
-- `/api/v1/animation/bottom-temperature` and the public offline manifest include this layer. It ignores `depth`; the desktop hides the depth slider, disables saved history, and retains forecast choices and animation. Bottom temperatures are not used to recolor surface buoy observations or autofill surface trip temperatures.
-
-### Air temperature (public Great Lakes API)
-
-- `GET /api/v1/layers/air-temperature?forecastHour=n` returns `rasters` for the region and `lakeRasters` clipped to the lakes. Both contain the usual `imageUrl`, `valueUrl`, `valueRange`, and `bounds`; relative URLs in both arrays are resolved against the configured API host. The desktop Coverage selector defaults to **Region**, with **Lakes only** selecting `lakeRasters` (never falling back to regional imagery).
-- Metadata includes `source: "NOAA HRRR · 2 m air temperature"`, `run`, `runTime`, `validTime`, `forecastHour`, `minC: -40`, `maxC: 50`, `heightMeters: 2`, `available`, `maxForecastHour` (remaining horizon), and `forecastHours` (available UI offsets). Forecast controls are capped at 48 hours and narrowed/snapped to the available offsets. Depth and saved history are unavailable.
-- `/api/v1/animation/air-temperature` supplies the authoritative frame list. Frame payloads include both raster arrays. The desktop never pads the list or repeats a terminal frame to fill 48 hours; it loops only the actual frames. Air frames step without interpolating between snapshots, so point inspection identifies the exact displayed frame.
-- `GET /api/v1/point/air-temperature?forecastHour=n&latitude=...&longitude=...` returns `available`, `temperatureC`, `heightMeters: 2`, `model: "HRRR"`, and `validTime`. Saved `frame` / `inputs` query parameters pin animation readings. A missing snapshot identifier or failed pinned lookup shows unavailable, never a live fallback.
-- The desktop fits its own palette from the selected coverage's value images, using the existing C/F preference and fixed/fitted color switch. The air fixed range is **−40 to 50 °C**, distinct from water's 0–30 °C. It does not call `/palette/air-temperature`; other clients using that endpoint must pass `temperatureMode=fixed|dynamic` and `coverage=region|lakes` (default region).
-- Air-temperature metadata and palette events are isolated from surface-buoy coloring and surface trip-temperature autofill. This client depends on compatible upstream endpoints, browser CORS, and readable value images; Flask does not provide an HRRR fallback.
-- HRRR freshness uses `/api/v1/status` and its independent `airTemperatureVersion` / `airTemperature` availability and remaining-horizon summary, rather than GLOFS or wave versions. `metadata.lakeCoverageAvailable: false` is an explicit error for Lakes only (including animation), with a prompt to choose Region; it is not shown as a successful empty map.
-
-### NOAA radar, satellite photos, and map overlays (public Great Lakes API)
-
-- `GET /api/v1/radar/forecast?forecastHour=n` reports NOAA HRRR simulated radar availability, run/valid time, and the available forecast horizon. `GET /api/v1/layers/radar?forecastHour=n` returns raster `valueUrl` images and their `valueRange`/bounds; it does not return a ready-colored radar image. Clients color the grayscale value pixels with the fixed 5–70 dBZ radar palette. `/api/v1/animation/radar` supplies the available hourly animation frames; the forecast control follows the endpoint's current maximum.
-- `GET /api/v1/satellite` lists recent NOAA VIIRS passes with bounds, timestamps, attribution, zoom limits, and tile URL templates. Pass tiles come from `/api/v1/satellite/tiles/1/{pass}/{z}/{x}/{y}.webp`; the desktop and mobile map allow pass selection and opacity adjustment.
-- `GET /api/v1/bathymetry/tiles/manifest` returns the bounds and tile template for updated depth shading; replace `{style}` with `v2` for the current Great Lakes v2 tiles. `GET /api/v1/bathymetry/{lake}-contours?detail=6|9|12|full` returns GeoJSON contours at the requested detail. Both apps load overlays from the configured public API host; they are not part of Flask's API or the local logbook archive.
+Statistical Angler has no Great Lakes Trolling conditions integration: the browser makes no requests to the public `/api/v1` conditions API (layers, points, stations, rivers, clarity, animations, history, or overlays). `GREAT_LAKES_API_URL` is used only by the server-side [Logbook Sync](#logbook-sync) routes.
 
 ## Logbook
 
@@ -226,25 +190,10 @@ Files are served from their category paths. Category validation occurs through t
 
 The Docker image includes bundled NOAA contour assets and prepares their local indexes during the image build. Local installations can prepare the same indexes with `.venv\Scripts\python.exe scripts/prepare-depth-indexes.py`; generated indexes live under `static/data/depth-indexes/` outside the private logbook data directory.
 
-## Niagara River clarity
+### Water clarity choices
 
-The public Great Lakes API now supplies `GET /api/v1/clarity/niagara` and
-`?time=<ISO timestamp with timezone>`. The full response includes current
-conditions, hourly clarity/wind/wave history and forecast, upper/lower water
-temperatures, and source metadata. The time query returns one hourly reading.
-Trip autofill uses the default Lower Niagara forecast. The website API also
-accepts `reach=upper` for the provisional Upper Niagara estimate.
-Starting in website model v2.21, `modeledWaveHeightMeters` contains NOAA GLWU
-wave height at 42.8601° N, 78.9148° W in the timeline and trip readings.
-The site uses archived NOAA model history and forecasts of up to 48 hours.
-The legacy observation field `waveHeightMeters` is null in v2.21 and later.
-Unavailable hours return `available: false`; stale snapshots return 503.
-Desktop automatically fills an empty Niagara River trip clarity field using
-its date/start time. Manual and saved values are preserved; failed requests
-never block saving. Green is included in starter clarity choices. Existing
-logbooks receive the category in the field without replacing their defaults.
-The API base uses the existing Great Lakes API host setting. The website
-endpoint must be deployed on that host before this works in released clients.
+Green is included in starter clarity choices. Existing logbooks receive the
+category in the field without replacing their defaults.
 
 ### Optional bead fields in v2 documents
 

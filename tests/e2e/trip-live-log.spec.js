@@ -18,7 +18,7 @@ test("overnight imported live log stays chronological at desktop and narrow widt
   await resetLogbook(page, book);
   await stubExternalApis(page);
   await page.goto("/trips");
-  await expect(page).toHaveTitle(/Fishing/i);
+  await expect(page).toHaveTitle(/Statistical Angler/i);
   await page.locator('.table-row[data-view-trip="overnight"]').click();
   const log = page.getByRole("list", { name: "Events recorded during the live trip" });
   await expect(log).toBeVisible();

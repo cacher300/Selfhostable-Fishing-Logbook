@@ -716,23 +716,8 @@
     border-top-right-radius: 0;
     border-top-left-radius: 0;
   }
-  .map-layers-menu-panel .great-lakes-control > label:first-child { margin-top: 0; }
-  .map-layers-menu-panel .great-lakes-control .gl-forecast-slider { gap: 0; }
-  .map-layers-menu-panel .great-lakes-control .gl-forecast-slider input[type="range"] { margin-top: 0; }
-  .map-layers-menu-panel .great-lakes-control .great-lakes-timeline { margin-top: 5px; }
-  .map-layers-menu-panel .great-lakes-depth-control { margin-top: 0; }
-  .map-layers-menu-panel .great-lakes-points-options { margin: 5px 0 24px; padding-top: 0; }
   .fish-map {
     min-height: 360px;
-  }
-
-  #mapPanel .great-lakes-map-loading {
-    place-content: center;
-  }
-
-  #mapPanel .great-lakes-map-loading-card {
-    width: min(320px, calc(100% - 24px));
-    max-width: none;
   }
 
   .trip-summary-shell {
@@ -988,10 +973,6 @@
 }
 
 @media (max-width: 760px) {
-  #tripDialog.is-great-lakes-fishing:not(.is-trolling) .catch-depth-current-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   #tripDialog .gear-used-row .collapsible-row-body {
     grid-template-columns: minmax(0, 1fr);
   }

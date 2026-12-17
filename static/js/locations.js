@@ -6,7 +6,7 @@ import { findLaunchByIdOrName, slugId } from "./app-normalization.js";
 import { deleteLaunch, deleteLocation, reorderLocations, saveLocation, updateSettings } from "./actions.js";
 import { els } from "./app-elements.js";
 import { isUsableCoordinates } from "./app-media.js";
-import { refreshTripWaterConditions, scheduleTripWeatherPreview } from "./location-weather.js";
+import { scheduleTripWeatherPreview } from "./location-weather.js";
 import { renderFilters } from "./dashboard.js";
 import { firstCatchCoordinates, fishCoordinatesFromRow, isCatchMetadataLocked } from "./photos.js";
 import { refreshCatchSpotSelect, syncLastTripSetupImportButton, updateRowSummary } from "./trip-rows.js";
@@ -14,13 +14,12 @@ import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
 import { bindDialogFields, draftRecordForRow, updateTripField, updateTripRow } from "./draft-binding.js";
 import { markTripFormChanged, refreshTripEnvironmentalConditions } from "./trip-editor.js";
-import { checkGreatLakesHomePort, greatLakeNameAt, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
+import { checkGreatLakesHomePort, greatLakeNameAt } from "./great-lakes-boundaries.js";
 import { waterbodyTypes } from "./waterbody-types.js";
 import { translate } from "./language.js";
 
 
 export const LOCATION_FOCUS_ZOOM = 15;
-let homePortSavePending = false;
 let locationManagerResizeObserver = null;
 let locationManagerLastWidth = -1;
 let locationManagerSpanFrame = 0;
@@ -186,7 +185,7 @@ export function handleLocationManagerDragEnd() {
   draggedLocationManagerId = "";
 }
 
-export function renderLocationManager(homePort = state.settings?.homePort) {
+export function renderLocationManager() {
   if (!els.locationManagerList) return;
   if (!state.locations.length) {
     setHtml(els.locationManagerList, html`
@@ -229,12 +228,10 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
       ${launches.length ? html`
         <div class="location-manager-launches">
           ${joinHtml(launches.map((launch) => {
-            const isHomePort = homePort?.locationId === location.id && homePort?.launchId === launch.id;
             return html`
               <div class="location-manager-launch-row">
                 <span>${launch.name}</span>
                 <div class="location-manager-row-actions">
-                  <button class="location-manager-action" type="button" data-location-id="${location.id}" data-home-launch="${launch.id}" ${homePortSavePending ? "disabled" : ""}>${translate(isHomePort ? "Clear Home Port" : "Set as Home Port")}</button>
                   <button class="location-manager-action" type="button" data-location-id="${location.id}" data-edit-managed-launch="${launch.id}">${translate("Edit")}</button>
                 </div>
               </div>
@@ -250,45 +247,12 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
   observeLocationManagerCardSizes();
 }
 
-export async function toggleHomeLaunch(locationId, launchId) {
-  if (homePortSavePending) return;
-  const location = state.locations.find(item => item.id === locationId);
-  const launch = location?.launches?.find(item => item.id === launchId);
-  if (!launch) return;
-  const selected = state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId;
-  if (!selected && !checkGreatLakesHomePort(launch.coordinates)) {
-    alert(translate("The Home Port must be on a Great Lake at least 1 km offshore."));
-    return;
-  }
-  const nextHomePort = selected ? null : { locationId, launchId };
-  homePortSavePending = true;
-  renderLocationManager(nextHomePort);
-  try {
-    await updateSettings(settings => {
-      if (nextHomePort) settings.homePort = nextHomePort;
-      else delete settings.homePort;
-    });
-  } catch (error) {
-    homePortSavePending = false;
-    renderLocationManager();
-    throw error;
-  }
-  homePortSavePending = false;
-  renderLocationManager();
-}
-
 export function locationFormCoordinates() {
   const coordinates = {
     latitude: Number(els.locationLatitude.value),
     longitude: Number(els.locationLongitude.value)
   };
   return isUsableCoordinates(coordinates) ? coordinates : null;
-}
-
-function locationCoordinatesKey(coordinates) {
-  return isUsableCoordinates(coordinates)
-    ? `${Number(coordinates.latitude).toFixed(6)},${Number(coordinates.longitude).toFixed(6)}`
-    : "";
 }
 
 export function setLocationFormCoordinates(coordinates, options = {}) {
@@ -304,14 +268,6 @@ export function setLocationFormCoordinates(coordinates, options = {}) {
         els.locationName.value = detectedLake;
       }
     }
-  }
-  if (ui.activeLocationPickerMode !== "launch" && !ui.locationGreatLakesOverrideTouched) {
-    if (locationCoordinatesKey(coordinates) !== ui.locationGreatLakesInitialCoordinatesKey) {
-      ui.locationGreatLakesSavedOverride = undefined;
-    }
-    els.locationGreatLakes.checked = typeof ui.locationGreatLakesSavedOverride === "boolean"
-      ? ui.locationGreatLakesSavedOverride
-      : isPointInsideGreatLake(coordinates);
   }
   if (!window.L || !ui.locationPickerMap || !isUsableCoordinates(coordinates)) return;
   const point = [coordinates.latitude, coordinates.longitude];
@@ -389,7 +345,6 @@ export function setCatchLocationForRow(row, coordinates) {
   updateCatchLocationSummary(row);
   updateRowSummary(row);
   renderLiveTrollingSpread();
-  row.dispatchEvent?.(new Event("fishingconditionschange", { bubbles: true }));
 }
 
 export function flashAutoFilledField(target) {
@@ -563,17 +518,7 @@ export function openLocationDialog(mode = "location", locationId = "", launchId 
     setHtml(typeSelect, html`${type ? "" : html`<option value="" disabled>${translate("Select type")}</option>`}${joinHtml(Object.entries(waterbodyTypes).map(([value, label]) => html`<option value="${value}">${translate(label)}</option>`))}`);
     typeSelect.value = type;
   }
-  ui.locationGreatLakesOverrideTouched = false;
   ui.locationWaterbodyTypeTouched = false;
-  ui.locationGreatLakesSavedOverride = typeof location?.greatLakesOverride === "boolean"
-    ? location.greatLakesOverride
-    : undefined;
-  ui.locationGreatLakesInitialCoordinatesKey = locationCoordinatesKey(location?.coordinates);
-  els.locationGreatLakesField?.classList.toggle("hidden", editingLaunch);
-  if (els.locationGreatLakes) {
-    els.locationGreatLakes.checked = ui.locationGreatLakesSavedOverride
-      ?? isPointInsideGreatLake(location?.coordinates);
-  }
   els.locationParentName.value = location?.name || "";
   document.querySelector("#locationPickerInstruction").textContent = editingLaunch
     ? "Press the area on the map to place the pin."
@@ -605,7 +550,6 @@ function selectSavedTripLocation(locationId, launchId = "") {
   markTripFormChanged();
   syncLastTripSetupImportButton();
   refreshTripEnvironmentalConditions();
-  refreshTripWaterConditions();
   scheduleTripWeatherPreview(true);
 }
 
@@ -636,11 +580,8 @@ export async function saveLocationPin(event) {
       name,
       coordinates
     };
-    if (state.settings?.homePort?.locationId === location.id && state.settings?.homePort?.launchId === launch.id && !checkGreatLakesHomePort(coordinates)) {
-      alert(translate("The Home Port must be on a Great Lake at least 1 km offshore. Clear its Home Port designation before moving it."));
-      return;
-    }
     try {
+      if (!checkGreatLakesHomePort(coordinates)) await clearHomePortReference(location.id, launch.id);
       await saveLocation(location, { mode: "launch", launch: { existingId: existing?.id || "", record: launch } });
       selectSavedTripLocation(location.id, launch.id);
       renderLocationManager();
@@ -655,9 +596,6 @@ export async function saveLocationPin(event) {
       alert(translate("A waterbody with that name already exists."));
       return;
     }
-    const greatLakesOverride = ui.locationGreatLakesOverrideTouched
-      ? Boolean(els.locationGreatLakes?.checked)
-      : ui.locationGreatLakesSavedOverride;
     const newId = slugId("loc", name);
     const waterbodyType = document.querySelector("#locationWaterbodyType").value;
     const location = {
@@ -669,8 +607,6 @@ export async function saveLocationPin(event) {
       coordinates,
       launches: existing?.launches || []
     };
-    if (typeof greatLakesOverride === "boolean") location.greatLakesOverride = greatLakesOverride;
-    else delete location.greatLakesOverride;
     try {
       await saveLocation(location);
       selectSavedTripLocation(location.id);
@@ -681,6 +617,14 @@ export async function saveLocationPin(event) {
       console.error("Could not save location pin.", error);
     }
   }
+}
+
+// Statistical Angler has no Home Port UI. A Home Port synced from another
+// client is cleared rather than blocking edits to the area it references.
+async function clearHomePortReference(locationId, launchId = "") {
+  const homePort = state.settings?.homePort;
+  if (!homePort || homePort.locationId !== locationId || (launchId && homePort.launchId !== launchId)) return;
+  await updateSettings((settings) => { delete settings.homePort; });
 }
 
 export function tripUsesLocation(trip, location) {
@@ -697,7 +641,6 @@ export function tripUsesLaunch(trip, location, launch) {
 export async function deleteManagedLocation(locationId) {
   const location = state.locations.find((item) => item.id === locationId);
   if (!location) return false;
-  if (state.settings?.homePort?.locationId === locationId) { alert(translate("Clear or change the Home Port before deleting this waterbody.")); return false; }
   const usedTrips = state.trips.filter((trip) => tripUsesLocation(trip, location));
   if (usedTrips.length) {
     const message = usedTrips.length === 1 ? "This waterbody is used by one saved trip. Edit that trip before deleting it." : "This waterbody is used by {count} saved trips. Edit those trips before deleting it.";
@@ -705,6 +648,7 @@ export async function deleteManagedLocation(locationId) {
     return false;
   }
   if (!confirm(`${translate("Delete")} ${location.name}?`)) return false;
+  await clearHomePortReference(location.id);
   await deleteLocation(location.id);
   populateLocationSelect();
   renderLocationManager();
@@ -716,7 +660,6 @@ export async function deleteManagedLaunch(locationId, launchId) {
   const location = state.locations.find((item) => item.id === locationId);
   const launch = findLaunchByIdOrName(location, launchId, "");
   if (!location || !launch) return false;
-  if (state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId) { alert(translate("Clear or change the Home Port before deleting this area.")); return false; }
   const usedTrips = state.trips.filter((trip) => tripUsesLaunch(trip, location, launch));
   if (usedTrips.length) {
     const message = usedTrips.length === 1 ? "This area is used by one saved trip. Edit that trip before deleting it." : "This area is used by {count} saved trips. Edit those trips before deleting it.";
@@ -724,6 +667,7 @@ export async function deleteManagedLaunch(locationId, launchId) {
     return false;
   }
   if (!confirm(`${translate("Delete")} ${launch.name}?`)) return false;
+  await clearHomePortReference(location.id, launch.id);
   await deleteLaunch(location.id, launch.id);
   populateLocationSelect(location.id);
   populateLaunchSelect();

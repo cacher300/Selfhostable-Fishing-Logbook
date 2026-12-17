@@ -35,7 +35,7 @@ def main() -> None:
         app.logger.exception("Could not initialize the stored logbook database; starting in degraded mode.")
         print(f"Warning: the logbook database could not be initialized; starting in degraded mode: {error}", file=sys.stderr)
 
-    print(f"Selfhostable Fishing Logbook running at http://{config.host}:{config.port}")
+    print(f"Statistical Angler running at http://{config.host}:{config.port}")
     print(f"Database: {config.database_file}")
     app.run(host=config.host, port=config.port, threaded=True)
 

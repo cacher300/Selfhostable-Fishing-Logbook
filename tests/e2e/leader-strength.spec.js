@@ -26,7 +26,7 @@ test("leader strength saves per rod and appears in trip details, stats, and rank
   }));
 
   await page.goto("/trips");
-  await expect(page).toHaveTitle("Fishing Logbook");
+  await expect(page).toHaveTitle("Statistical Angler");
   const openEditor = async () => {
     await page.locator('.table-row[data-view-trip="leader-trip"]').click();
     await page.getByRole("button", { name: "Edit Trip", exact: true }).click();
