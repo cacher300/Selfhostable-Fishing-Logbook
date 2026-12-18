@@ -65,6 +65,7 @@ ui.activeMapYearFilteringHidden = true;
 ui.activeMapIncludeTripMedia = false;
 ui.activeMapIncludeSpots = true;
 ui.activeMapIncludeDrifts = false;
+ui.activeMapEffort = false;
 ui.activeMapShowDirectionArrows = true;
 export let mapNoaaChartsPreferenceKey;
 
@@ -75,6 +76,7 @@ ui.fishMap = null;
 ui.fishMapMarkers = null;
 ui.fishMapSpotMarkers = null;
 ui.fishMapDriftAreas = null;
+ui.fishMapEffort = null;
 ui.tripSummaryMap = null;
 ui.tripSummaryMapMarkers = null;
 ui.catchDetailMap = null;

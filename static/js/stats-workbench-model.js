@@ -4,6 +4,9 @@ import { convertUnitValue } from "./measurement-conversion.js";
 import { calendarDate, dateKey, datePresets, hourLabel, inDateRange, monthName, shortDate, statsDateWindow, statsMonthNames, weekdayName } from "./stats-calendar.js";
 import { isBaitLureType, isRoeBag, lureNameWithBaitType } from "./bait-lures.js";
 import { translate } from "./language.js";
+import { bayesianRates, effortCells, effortReports, spreadHistory, startingSpread } from "./stats-effort.js";
+export { heatScale, spreadGoals } from "./stats-effort.js";
+export const defaultSpreadRods = 4;
 
 const options = values => [...new Set(values.map(text).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 export const statsLureSubtypeTypes = book => options((book.lures || []).filter(lure => lureSubtypeValue(lure)).map(lure => lure.type));
@@ -64,8 +67,12 @@ function tripTime(t) {
   const start = t.launchTime || t.linesSetTime, origin = clock(start) ?? 0;
   const span = interval(start, t.linesPulledTime, origin);
   const idle = Math.max(0, numeric(t.idleHours) ?? 0);
-  const hours = span ? Math.max(0, (span[1] - span[0]) / 60 - idle) : Math.max(0, numeric(t.hours) ?? 0);
-  return { origin, span, hours: span || hours > 0 ? hours : null, idle };
+  const timed = clock(start) !== null && clock(t.linesPulledTime) !== null;
+  const hours = span ? Math.max(0, (span[1] - span[0]) / 60 - idle) : timed ? 0 : Math.max(0, numeric(t.hours) ?? 0);
+  return { origin, span, hours: timed || hours > 0 ? hours : null, idle };
+}
+export function tripHours(trip) {
+  return tripTime(trip).hours ?? 0;
 }
 export const usedStatsMethods = trips => options(trips.filter(completed).map(t => t.method));
 export function statsDateOptions(trips) {
@@ -232,6 +239,7 @@ function legMinutes(l, ids) {
   const duration = l.span ? l.span[1] - l.span[0] : Math.max(0, numeric(l.durationHours) || 0) * 60;
   if (ids.includes("leaderStrength")) return duration;
   const lure = Math.max(0, numeric(l.lureMinutes) || duration), flasher = Math.max(0, numeric(l.flasherMinutes) || duration);
+  if (ids.includes("lureFlasherSpread") && !l.flasherId) return lure;
   if (ids.some(id => id.startsWith("lureFlasher")) || (ids.some(id => id.startsWith("flasher")) && ids.some(id => id.startsWith("lure")))) return Math.min(lure, flasher);
   if (ids.some(id => id.startsWith("flasher"))) return flasher;
   if (ids.some(id => id.startsWith("lure") || id.startsWith("bead") || ["bladeType", "flyCategory"].includes(id))) return lure;
@@ -348,7 +356,7 @@ function reportRows(facts, d, split, c, opts) {
         if (matched && !available.length) continue;
         for (const g of get(e)) {
           const attributed = available.some(l => keys({ ...l, minute: e.minute }).some(([a,b]) => a === g.name && b === g.secondary));
-          if (!matched || attributed) addEvent(g,e,t,c,attributed);
+          if (attributed || (!matched && !opts.timedOnly)) addEvent(g,e,t,c,attributed);
         }
         continue;
       }
@@ -544,6 +552,26 @@ function customFieldStats(book, facts, id) {
   return { rows, count, summary, library, standalone };
 }
 
+function trackFacts(facts,scope) {
+  const restricted = [...gearFilters,"person","personId"].some(key => valueOf(scope[key])) ||
+    scope.where?.some(item => whereDimension(item.report)?.kind === "line");
+  return facts.map(f => {
+    const rods = f.lines.map(l => l.span).filter(Boolean);
+    const windows = !f.span || !f.hours ? [] : rods.length || restricted ? intersections(f.span,rods) : [f.span];
+    return { ...f, windows };
+  });
+}
+
+export function effortHeatmap(book, { tripId, year, direction, ...scope } = {}) {
+  const trips = book.trips.filter(t => t.track?.points?.length && (!tripId || t.id === tripId));
+  const { facts } = scopedStats({ ...book,trips },{ ...scope,date:/^\d{4}$/.test(year) ? year : "all" },new Date());
+  if (valueOf(direction)) {
+    const normalize = v => text(v).toUpperCase().replace(/°$/, "");
+    for (const f of facts) f.events = f.events.filter(e => normalize(e.direction) === normalize(direction));
+  }
+  return effortCells(trackFacts(facts,scope));
+}
+
 export function buildBasicStats(book, scope = {}, today = new Date()) {
   const { c, facts, overview } = scopedStats(book, scope, today);
   const days = new Map();
@@ -661,16 +689,25 @@ export function buildBasicStats(book, scope = {}, today = new Date()) {
     return { name:t.title || waterbody(t,c) || "Fishing trip", date:t.date, location:waterbody(t,c), fish, hours, rate:ratio(fish,hours) };
   }).filter(row => row.fish > 0).sort((a,b) => b.fish - a.fish || text(b.date).localeCompare(text(a.date)));
   const lureReport = catalog.find(report => report.id === "lure");
-  const lureStats = reportRows(facts,lureReport,null,c,{ threshold:0 }).rows.map(({ name, values }) => ({
+  const lureRows = reportRows(facts,lureReport,null,c,{ threshold:0 }).rows;
+  const lureStats = lureRows.map(({ name, values }) => ({
     name, fish:values.fish, timedFish:values.timedFish, hours:values.hours, rate:values.fishPerHour
   }));
+  let cachedEffort;
+  const effort = (rodCount = defaultSpreadRods, goal = "numbers") => {
+    cachedEffort ??= {
+      ...effortReports(trackFacts(facts,scope),c), lures:bayesianRates(lureRows),
+      spread:spreadHistory(facts,c,reportRows), trolling:facts.some(f => f.t.method === "Trolling")
+    };
+    return { ...cachedEffort, spread:startingSpread(cachedEffort.spread,rodCount,goal) };
+  };
   const daysFished = new Set(facts.map(({ t }) => t.date).filter(calendarDate)).size;
   const speciesCount = breakdowns[0].rows.filter(row => row.name !== "Unidentified").length;
   const timeline = [...days.values()].sort((a,b) => a.date.localeCompare(b.date)).map(day => ({
     key:day.date, name:day.date, secondary:"", tripIds:day.tripIds,
     values:{fish:day.fish, hours:day.hours, fishPerHour:ratio(day.timedFish,day.hours), meanWeight:ratio(day.totalWeight,day.weighed), weighed:day.weighed}
   }));
-  return { ...overview, customField:id => customFieldStats(book, facts, id), breakdowns, daysFished, ...sizes, mostProductiveTrips, lureStats, speciesCount, timeline,
+  return { ...overview, effort, customField:id => customFieldStats(book, facts, id), breakdowns, daysFished, ...sizes, mostProductiveTrips, lureStats, speciesCount, timeline,
     speciesWeights:[...speciesWeights.values()].map(row => ({ ...row, averageWeight:row.totalWeight / row.weighed })),
     topMonth:busiest(monthName, day => day.getMonth()), topWeekday:busiest(weekdayName, day => (day.getDay() + 6) % 7), peakHour };
 }
@@ -740,7 +777,7 @@ export function basicPatternStats(model, hideEmpty = false) {
     .map(([label, , value, detail]) => !value || value === "None" ? { label, value:"None", detail:"" } : { label, value, detail });
 }
 
-export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}) {
+export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}, rodCount = defaultSpreadRods, spreadGoal = "numbers") {
   const { landed, lost, bites } = basicPrimary;
   const table = (id, section, label, columns, rows, primary, summary) => {
     const top = rows.reduce((max, row) => {
@@ -757,7 +794,7 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
     const ordered = orderedTableRows(prepared,sort,row => index === 0 ? row.name : row.raw[index - 1]);
     return { id, section, label, columns, sort, total:rows.length, rows:ordered.slice(0,limit).map(row => ({
       name:row.name, detail:row.detail,
-      values:row.raw.map((value,i) => formatStat(value, columns[i + 1] === "Share" || columns[i + 1] === "Landing rate" ? "%" : "")),
+      values:row.raw.map((value,i) => formatStat(value, ["Share","Landing rate","Flagged %"].includes(columns[i + 1]) ? "%" : "")),
       share:row.share
     })) };
   };
@@ -786,6 +823,23 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
   const weightsBy = key => [...model.speciesWeights]
     .sort((a,b) => b[key] - a[key] || b.weighed - a.weighed || a.name.localeCompare(b.name));
   const weightUnit = model.units.fishWeight;
+  const effort = model.effort(rodCount,spreadGoal);
+  const areaTable = (id,label,kind,rows) => ({
+    ...table(id,"Tracked fishing effort",label,[kind,"Fish / hr","Hours","Landed","Lost","Trips",`Average length (${model.units.fishLength})`,"Measured",`Average weight (${weightUnit})`,"Weighed"],
+      rows,row => row.rate,row => [row.rate,row.hours,row.fish,row.lost,row.trips,row.meanLength,row.measured,row.meanWeight,row.weighed]),
+    hint:kind === "Spot" ? "GPS time inside Settings spots on non-drifting trips. Includes fishless passes."
+      : "GPS time inside Settings drifts on drifting trips. Includes fishless passes.",
+    empty:"Define areas in Settings and record a live GPS track with fishing times."
+  });
+  const adjustedColumns = ["Adjusted / hr","Fish / hr","Timed catch","Rod hours","Trips"];
+  const adjustedValues = r => [r.adjusted,r.rate,r.fish,r.hours,r.trips];
+  const spread = effort.spread;
+  const useSize = spreadGoal !== "numbers", mix = spreadGoal === "mix";
+  const sizeColumns = spread.byWeight
+    ? [`Adjusted weight (${weightUnit})`,`Average weight (${weightUnit})`,"Weighed"]
+    : [`Adjusted length (${model.units.fishLength})`,`Average length (${model.units.fishLength})`,"Measured"];
+  const spreadColumns = ["Setup",...(mix ? ["Mix score"] : []),...(useSize ? sizeColumns : []),...adjustedColumns];
+  const spreadValues = r => [...(mix ? [r.mixScore] : []),...(useSize ? [r.adjustedSize,r.average,r.samples] : []),...adjustedValues(r)];
   const waterbodyRows = model.breakdowns.find(item => item.id === "waterbodyType")?.rows || [];
   const tables = [
     ranked("species","Fish & bites",["Species","Landed","Trips","Share"],landed,
@@ -813,10 +867,31 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
     fishingArea("spot","Spot"),
     fishingArea("drift","Drift"),
     tripGroup("method","Trips & places","Method"),
+    areaTable("spotEffort","Spot productivity","Spot",effort.spots),
+    areaTable("driftEffort","Drift productivity","Drift",effort.drifts),
     table("lures","Lures","Top lures by catch",["Lure","Landed","hr","Fish / hr"],byCatch,landed,
       row => [row.fish,row.hours,row.rate]),
     table("lureRates","Lures","Top lures by rate",["Lure","Fish / hr","Timed catch","hr"],byRate,row => row.rate,
       row => [row.rate,row.timedFish,row.hours]),
+    { ...table("bayesianLures","Lures","Bayesian lure rankings",["Lure",...adjustedColumns],
+      effort.lures,r => r.adjusted,adjustedValues),
+      hint:"Raw and adjusted fish per rod-hour. Short trials start with 10 prior hours at half the pooled rate.",
+      empty:"Record timed lure deployments, including those with no catch." },
+    ...(effort.trolling ? [
+      { ...table("turns","Trolling insights","Trolling turns",["Position","Strikes / rod hr","Rod min","Strikes","Landed","Lost","Trips"],
+        effort.turns,r => r.strikeRate,r => [r.strikeRate,r.hours * 60,r.strikes,r.fish,r.lost,r.trips]),
+        hint:"Inside rods tend to slow down; outside rods tend to speed up. GPS turns do not measure lure speed.",
+        empty:"Record GPS turns, timed port and starboard rods, and link strikes to rods." },
+      { ...table("spread","Trolling insights","Spread optimizer",spreadColumns,
+        spread.rows,r => mix ? r.mixScore : useSize ? r.adjustedSize : r.adjusted,spreadValues),
+        hint:"Based on the latest filtered trip. Core: 3+ trips and 5+ rod-hours. With multiple rods, one slot is reserved for testing. Limited history may yield fewer setups.",
+        reference:spread.reference, goalHint:spread.goalHint, error:spread.error,
+        empty:useSize ? "Log a length or weight for a landed fish on a timed trolling setup, or choose Numbers."
+          : "Log timed trolling rods with lures and presentations under similar conditions." }
+    ] : []),
+    { ...table("quality","Data quality","Data-quality dashboard",["Check","Flagged","Total","Flagged %"],
+      effort.quality,r => r.missing / r.total,r => [r.missing,r.total,pct(r.missing,r.total)]),
+      hint:"Each check names the affected reports. Expand to see all checks, including fields with no gaps." },
     ...(model.breakdowns.find(item => item.id === "leaderStrength").rows.length ? [
       ranked("leaderStrength","Gear & rigs",["Leader","Landed","Lost","Trips","Rod hours","Fish / hr","Landing rate"],bites,
         row => [row.fish,row.lost,row.trips,row.hours,row.rate,pct(row.fish,bites(row))])
@@ -839,7 +914,7 @@ export function basicStatsTables(model, hideEmpty = false, limit = 5, sorts = {}
     tripGroup("weatherFront","Conditions","Front"),
     tripGroup("chop","Conditions","Chop")
   ];
-  return hideEmpty ? tables.filter(item => item.rows.length) : tables;
+  return hideEmpty ? tables.filter(item => item.rows.length || item.error || (item.id === "spread" && useSize)) : tables;
 }
 export function buildStats(book, scope = {}, opts = {}, today = new Date()) {
   const { c, facts, seasonFacts, seasonLabels, overview } = scopedStats(book, scope, today, true);

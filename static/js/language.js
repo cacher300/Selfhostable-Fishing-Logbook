@@ -1,10 +1,12 @@
 import { setHtml } from "./html.js";
 import { frenchWiki, frenchWikiHtml } from "./language-wiki-fr.js";
+import { effortFrench } from "./stats-effort-fr.js";
 
 const STORAGE_KEY = "fishing-logbook-language";
 
 const french = {
   ...frenchWiki,
+  ...effortFrench,
   "Logbook summary": "Résumé du carnet",
   "Recent fishing photos": "Photos de pêche récentes",
   "Logbook Stats": "Statistiques du carnet",
@@ -1618,6 +1620,7 @@ const french = {
   "Add a name and drop a valid map pin.": "Saisissez un nom et placez un repère valide sur la carte.",
   "An area with that name already exists for this waterbody.": "Une zone portant ce nom existe déjà pour ce plan d’eau.",
   "A waterbody with that name already exists.": "Un plan d’eau portant ce nom existe déjà.",
+  "This waterbody or area no longer exists.": "Ce plan d’eau ou cette zone n’existe plus.",
   "Clear or change the Home Port before deleting this waterbody.": "Retirez ou modifiez le port d’attache avant de supprimer ce plan d’eau.",
   "Clear or change the Home Port before deleting this area.": "Retirez ou modifiez le port d’attache avant de supprimer cette zone.",
   "This waterbody is used by one saved trip. Edit that trip before deleting it.": "Ce plan d’eau est utilisé dans une sortie enregistrée. Modifiez cette sortie avant de le supprimer.",

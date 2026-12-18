@@ -5,16 +5,18 @@ import { displayStoredMeasurement, formatDisplayTime, formatUnitValue, unitPrefe
 import { els } from "./app-elements.js";
 import { isUsableCoordinates } from "./app-media.js";
 import { chopLabelForWaveHeight } from "./settings-core.js";
-import { getValue, setValue } from "./trip-editor.js";
+import { getValue, localDateInputValue, setValue } from "./trip-editor.js";
 import { updateTripField } from "./draft-binding.js";
 import { tripWaterTemperatureLocationAvailable, tripWaterTemperatureLookup, tripWaterTemperatureText } from "./trip-water-temperature.js";
 import { clarityLookupTime, isNiagaraRiver } from "./trip-water-clarity.js";
 import { translate } from "./language.js";
+import { astronomyReadings, marineReadings, readingNumber, weatherReadings, weatherTimeMs } from "./weather-snapshot.js";
 
 export const weatherRequestCache = new Map();
 export const marineRequestCache = new Map();
 export const astronomyRequestCache = new Map();
 
+let weatherPreviewRequestId = 0;
 let tripWaterTemperatureAutoValue = "";
 let tripWaterTemperatureKey = "";
 let tripWaterTemperatureRequestId = 0;
@@ -74,6 +76,7 @@ export function tripDraftForWeather() {
   const launch = findLaunchByIdOrName(location, launchId, "");
   return {
     id: draft.id || els.tripId.value || "",
+    coordinates: draft.coordinates,
     date: draft.date || getValue("tripDate"),
     launchTime: draft.launchTime || getValue("launchTime"),
     linesPulledTime: draft.linesPulledTime || getValue("linesPulledTime"),
@@ -86,19 +89,18 @@ export function tripDraftForWeather() {
   };
 }
 
+function hasReading(value) {
+  return readingNumber(value) !== null;
+}
+
 export function marineSnapshot(weatherData) {
   const marine = weatherData?.marine;
-  if (!marine || marine.status === "unavailable") return null;
-  if (marine.marineDataAvailable === false) return null;
-  if (marine.marineDataAvailable === true) return marine;
-  if (marine.waveHeightM !== null && marine.waveHeightM !== undefined && Number.isFinite(Number(marine.waveHeightM))) {
-    return { ...marine, marineDataAvailable: true };
-  }
-  return null;
+  const readings = marineReadings(marine);
+  return readings.waveHeightM == null ? null : { ...marine, ...readings, marineDataAvailable: true };
 }
 
 export function formatMarineWaveHeightM(waveHeightM) {
-  if (waveHeightM === null || waveHeightM === undefined) return "";
+  if (!hasReading(waveHeightM)) return "";
   const text = formatUnitValue(waveHeightM, "waveHeight", "m", { decimals: 1 });
   return text === "Not logged" ? "" : text;
 }
@@ -117,7 +119,7 @@ export function updateMarineWaveHeightPlaceholder(weatherData) {
 }
 
 export function tripWaveHeightDisplay(trip, weatherData) {
-  const saved = String(trip?.waveHeight || "").trim();
+  const saved = String(trip?.waveHeight ?? "").trim();
   if (saved) return displayStoredMeasurement(saved, "waveHeight");
   const marine = marineSnapshot(weatherData);
   if (marine?.marineDataAvailable && marine.waveHeightM !== null && marine.waveHeightM !== undefined) {
@@ -139,7 +141,7 @@ export function formatWaveHeightChopLine(trip, weatherData) {
 
 export function resolveTripWaveSnapshot(trip) {
   const marine = marineSnapshot(trip.weatherData);
-  const userWave = String(trip.waveHeight || "").trim();
+  const userWave = String(trip.waveHeight ?? "").trim();
   if (userWave) {
     trip.waveHeight = userWave;
   } else if (marine?.marineDataAvailable && marine.waveHeightM !== null && marine.waveHeightM !== undefined) {
@@ -171,13 +173,13 @@ export function tripEndDate(trip) {
   if ((end[0] * 60 + end[1]) >= (start[0] * 60 + start[1])) return trip.date;
   const date = new Date(`${trip.date}T12:00:00`);
   date.setDate(date.getDate() + 1);
-  return date.toISOString().slice(0, 10);
+  return localDateInputValue(date);
 }
 
 export async function fetchWeatherBundle(coordinates, startDate, endDate) {
   const key = weatherCacheKey(coordinates, startDate, endDate);
   if (weatherRequestCache.has(key)) return weatherRequestCache.get(key);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateInputValue();
   const endpoint = endDate >= today ? "/api/weather/forecast" : "/api/weather/archive";
   const hourlyFields = [
     "temperature_2m",
@@ -234,7 +236,7 @@ export async function fetchWeatherBundle(coordinates, startDate, endDate) {
       return data;
     })
     .catch((error) => {
-      weatherRequestCache.delete(key);
+      if (weatherRequestCache.get(key) === request) weatherRequestCache.delete(key);
       throw new Error(error.message === "Failed to fetch" ? "Weather service unavailable" : error.message);
     });
   weatherRequestCache.set(key, request);
@@ -260,7 +262,7 @@ export async function fetchMarineBundle(coordinates, startDate, endDate) {
       return data;
     }))
     .catch((error) => {
-      marineRequestCache.delete(key);
+      if (marineRequestCache.get(key) === request) marineRequestCache.delete(key);
       throw new Error(error.message === "Failed to fetch" ? "Marine service unavailable" : error.message);
     });
   marineRequestCache.set(key, request);
@@ -288,7 +290,7 @@ export async function fetchAstronomyBundle(coordinates, date, timezone = "") {
       return data;
     }))
     .catch((error) => {
-      astronomyRequestCache.delete(key);
+      if (astronomyRequestCache.get(key) === request) astronomyRequestCache.delete(key);
       throw new Error(error.message === "Failed to fetch" ? "Astronomy service unavailable" : error.message);
     });
   astronomyRequestCache.set(key, request);
@@ -340,10 +342,10 @@ export function tripWindowHours(trip, records) {
   const startTime = trip.launchTime || "";
   const endTime = trip.linesPulledTime || "";
   if (!startTime || !endTime) return records.filter((record) => record.time.startsWith(trip.date));
-  const start = new Date(`${trip.date}T${startTime}`);
-  const end = new Date(`${tripEndDate(trip)}T${endTime}`);
+  const start = weatherTimeMs(`${trip.date}T${startTime}`);
+  const end = weatherTimeMs(`${tripEndDate(trip)}T${endTime}`);
   return records.filter((record) => {
-    const time = new Date(record.time);
+    const time = weatherTimeMs(record.time);
     return time >= start && time <= end;
   });
 }
@@ -351,9 +353,8 @@ export function tripWindowHours(trip, records) {
 export function numericRecordValues(records, key) {
   return records
     .map((record) => record?.[key])
-    .filter((value) => value !== null && value !== undefined && value !== "")
-    .map(Number)
-    .filter(Number.isFinite);
+    .filter(hasReading)
+    .map(Number);
 }
 
 export function averageNumber(records, key) {
@@ -390,6 +391,19 @@ export function mostFrequentValue(records, key) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
+function meanWindDirection(records) {
+  const degrees = numericRecordValues(records, "windDirectionDegrees");
+  let x = 0, y = 0;
+  for (const value of degrees) {
+    const radians = value * Math.PI / 180;
+    x += Math.cos(radians);
+    y += Math.sin(radians);
+  }
+  // Opposing directions cancel out; there is no meaningful compass heading.
+  if (Math.hypot(x, y) < 1e-10) return null;
+  return Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) * 10) % 3600 / 10;
+}
+
 export function tripWindowSummary(records) {
   return {
     weatherCode: mostFrequentValue(records, "weatherCode"),
@@ -404,35 +418,29 @@ export function tripWindowSummary(records) {
     precipitationIn: sumNumber(records, "precipitationIn"),
     windSpeedMph: averageNumber(records, "windSpeedMph"),
     windGustMph: averageNumber(records, "windGustMph"),
-    windDirectionDegrees: averageNumber(records, "windDirectionDegrees")
+    windDirectionDegrees: meanWindDirection(records)
   };
 }
 
 export function recordTimeMs(record) {
-  const value = new Date(record?.time || "").getTime();
+  const value = weatherTimeMs(record?.time);
   return Number.isFinite(value) ? value : null;
 }
 
-export function barometricTrendRate(records) {
-  const pressureRecords = records
-    .filter((record) => Number.isFinite(Number(record.pressureMslHpa ?? record.pressureHpa)) && recordTimeMs(record) !== null)
-    .sort((a, b) => recordTimeMs(a) - recordTimeMs(b));
-  const current = pressureRecords.at(-1);
+export function barometricTrendRate(records, windowRecords = records) {
+  const current = windowRecords
+    .filter((record) => hasReading(record.pressureMslHpa ?? record.pressureHpa) && recordTimeMs(record) !== null)
+    .sort((a, b) => recordTimeMs(a) - recordTimeMs(b)).at(-1);
   if (!current) return null;
-  const currentTime = recordTimeMs(current);
-  const targetTime = currentTime - (3 * 60 * 60 * 1000);
-  const prior = pressureRecords.reduce((best, record) => {
-    const delta = Math.abs(recordTimeMs(record) - targetTime);
-    if (!best || delta < best.delta) return { record, delta };
-    return best;
-  }, null)?.record;
-  if (!prior || prior === current) return null;
+  const targetTime = recordTimeMs(current) - (3 * 60 * 60 * 1000);
+  const prior = records.find(record => recordTimeMs(record) === targetTime && hasReading(record.pressureMslHpa ?? record.pressureHpa));
+  if (!prior) return null;
   return Math.round((Number(current.pressureMslHpa ?? current.pressureHpa) - Number(prior.pressureMslHpa ?? prior.pressureHpa)) * 10) / 10;
 }
 
 export function barometricTrendLabel(delta) {
+  if (!hasReading(delta)) return "";
   const value = Number(delta);
-  if (!Number.isFinite(value)) return "";
   if (value <= -3) return translate("falling fast");
   if (value < -0.8) return translate("falling");
   if (value >= 3) return translate("rising fast");
@@ -455,18 +463,11 @@ export function marineDataAvailable(records) {
 }
 
 export function nearestMarineRecord(records, trip) {
-  const validRecords = records.filter((record) => Number.isFinite(Number(record.waveHeightM)));
+  const validRecords = records.filter((record) => hasReading(record.waveHeightM));
   if (!validRecords.length) return null;
   const tripDate = trip.date || validRecords[0].time?.slice(0, 10) || "";
   const startTime = trip.launchTime || "12:00";
-  const target = new Date(`${tripDate}T${startTime}`).getTime();
-  if (!Number.isFinite(target)) return validRecords[0];
-  return validRecords.reduce((best, record) => {
-    const delta = Math.abs(new Date(record.time).getTime() - target);
-    if (!Number.isFinite(delta)) return best;
-    if (!best || delta < best.delta) return { record, delta };
-    return best;
-  }, null)?.record || validRecords[0];
+  return nearestHourlyRecord(validRecords, { date: tripDate }, startTime) || validRecords[0];
 }
 
 export function marineWindowSummary(records, trip = {}) {
@@ -530,6 +531,7 @@ export function tripWeatherTrend(records) {
 }
 
 export function frontTagFromTrend(trend) {
+  if (!hasReading(trend?.pressureDeltaHpa)) return "";
   const pressure = Number(trend?.pressureDeltaHpa);
   const windShift = Number(trend?.windDirectionShiftDegrees);
   const clouds = Number(trend?.cloudCoverDeltaPercent);
@@ -554,35 +556,19 @@ export function timeText(value) {
 }
 
 export function astronomyData(payload) {
-  const result = payload?.results || {};
-  if (!Object.keys(result).length) return null;
-  return {
-    sunrise: result.sunrise || "",
-    sunset: result.sunset || "",
-    moonrise: result.moonrise || "",
-    moonset: result.moonset || "",
-    phase: result.moon_phase || "",
-    illuminationPercent: result.moon_illumination ?? null
-  };
+  return Object.keys(payload?.results || {}).length ? astronomyReadings(payload) : null;
 }
 
 export function nearestHourlyRecord(records, trip, catchTime) {
   if (!catchTime) return null;
-  let dateKey = trip.date;
-  const startTime = trip.launchTime || "";
-  const endTime = trip.linesPulledTime || "";
-  if (startTime && endTime && tripEndDate(trip) !== trip.date) {
-    const [catchHour, catchMinute] = catchTime.split(":").map(Number);
-    const [startHour, startMinute] = startTime.split(":").map(Number);
-    if (Number.isFinite(catchHour) && Number.isFinite(catchMinute) && Number.isFinite(startHour) && Number.isFinite(startMinute)) {
-      if ((catchHour * 60 + catchMinute) < (startHour * 60 + startMinute)) dateKey = tripEndDate(trip);
-    }
+  let target = weatherTimeMs(`${trip.date}T${catchTime}`);
+  if (trip.launchTime && target < weatherTimeMs(`${trip.date}T${trip.launchTime}`)) {
+    target = weatherTimeMs(`${tripEndDate(trip)}T${catchTime}`);
   }
-  const target = new Date(`${dateKey}T${catchTime}`);
   let best = null;
   let bestDelta = Infinity;
   records.forEach((record) => {
-    const delta = Math.abs(new Date(record.time) - target);
+    const delta = Math.abs(weatherTimeMs(record.time) - target);
     if (delta < bestDelta) {
       best = record;
       bestDelta = delta;
@@ -609,6 +595,7 @@ export async function buildWeatherDataForTrip(trip, source, includeCatches = tru
   }
   const hourly = hourlyRecords(bundle);
   const windowRecords = tripWindowHours(trip, hourly);
+  const pressureTrendRateHpa3h = barometricTrendRate(hourly, windowRecords);
   let marine = null;
   try {
     const marineBundle = await fetchMarineBundle(source.coordinates, trip.date, endDate || trip.date);
@@ -642,8 +629,8 @@ export async function buildWeatherDataForTrip(trip, source, includeCatches = tru
     hourly: windowRecords,
     tripWindow: {
       ...tripWindowSummary(windowRecords),
-      pressureTrendRateHpa3h: barometricTrendRate(hourly),
-      pressureTrendRateLabel: barometricTrendLabel(barometricTrendRate(hourly))
+      pressureTrendRateHpa3h,
+      pressureTrendRateLabel: barometricTrendLabel(pressureTrendRateHpa3h)
     },
     trend: tripWeatherTrend(windowRecords),
     marine,
@@ -659,21 +646,29 @@ export async function buildWeatherDataForTrip(trip, source, includeCatches = tru
       // An optional front lookup must never prevent saving valid weather/trip data.
     }
   }
-  if (!includeCatches) return { tripWeather: weatherData, catches: trip.catches || [] };
+  if (!includeCatches) return { tripWeather: weatherData, catches: trip.catches || [], lostFish: trip.lostFish || [] };
 
-  const catches = await Promise.all((trip.catches || []).map(async (catchItem) => {
-    if (!catchItem.time) return catchItem;
-    const catchSource = isUsableCoordinates(catchItem.coordinates)
-      ? { type: "catch", name: "Catch GPS", coordinates: catchItem.coordinates }
+  const enrichFish = async (catchItem) => {
+    if (!catchItem.time || catchItem.timeUnknown || catchItem.detailsUnknown) return catchItem;
+    const coordinates = isUsableCoordinates(catchItem.manualCoordinates) ? catchItem.manualCoordinates : catchItem.coordinates;
+    const catchSource = isUsableCoordinates(coordinates)
+      ? { type: "catch", name: "Catch GPS", coordinates }
       : source;
-    const catchBundle = catchSource === source
-      ? bundle
-      : await fetchWeatherBundle(catchSource.coordinates, trip.date, endDate || trip.date);
+    let catchBundle = bundle;
+    if (catchSource !== source) {
+      try {
+        catchBundle = await fetchWeatherBundle(catchSource.coordinates, trip.date, endDate || trip.date);
+      } catch (error) {
+        console.warn("Could not fetch catch weather.", error);
+        return catchItem;
+      }
+    }
     const catchHourly = hourlyRecords(catchBundle);
     const nearest = nearestHourlyRecord(catchHourly, trip, catchItem.time);
     return nearest ? {
       ...catchItem,
       weatherData: {
+        ...(catchItem.weatherData?.environmentalContext && { environmentalContext: catchItem.weatherData.environmentalContext }),
         source: catchSource,
         fetchedAt: new Date().toISOString(),
         timezone: catchBundle.timezone || "",
@@ -681,8 +676,12 @@ export async function buildWeatherDataForTrip(trip, source, includeCatches = tru
         hourly: nearest
       }
     } : catchItem;
-  }));
-  return { tripWeather: weatherData, catches };
+  };
+  const [catches, lostFish] = await Promise.all([
+    Promise.all((trip.catches || []).map(enrichFish)),
+    Promise.all((trip.lostFish || []).map(enrichFish))
+  ]);
+  return { tripWeather: weatherData, catches, lostFish };
 }
 
 export async function enrichTripWithWeather(trip) {
@@ -698,7 +697,7 @@ export async function enrichTripWithWeather(trip) {
   }
   try {
     const result = await buildWeatherDataForTrip(trip, source, true);
-    return { ...trip, weatherData: result.tripWeather, catches: result.catches, ...automaticWeatherFrontPatch(trip, result.tripWeather.frontAssessment ?? null) };
+    return { ...trip, weatherData: result.tripWeather, catches: result.catches, lostFish: result.lostFish, ...automaticWeatherFrontPatch(trip, result.tripWeather.frontAssessment ?? null) };
   } catch (error) {
     return {
       ...trip,
@@ -713,24 +712,17 @@ export async function enrichTripWithWeather(trip) {
 }
 
 export function weatherWindText(weatherData) {
-  const wind = weatherData?.tripWindow?.windSpeedMph;
-  const gust = weatherData?.tripWindow?.windGustMph;
-  const direction = weatherData?.tripWindow?.windDirectionDegrees;
-  if (wind === null || wind === undefined) {
-    const daily = weatherData?.daily || {};
-    if (daily.windSpeedMaxMph === null || daily.windSpeedMaxMph === undefined) return "";
-    const dailyDirection = windDirectionLabel(daily.windDirectionDegrees);
-    const dailyGust = daily.windGustMaxMph === null || daily.windGustMaxMph === undefined ? "" : `, gust ${formatUnitValue(daily.windGustMaxMph, "windSpeed", "mph")}`;
-    return `${dailyDirection ? `${dailyDirection} ` : ""}${formatUnitValue(daily.windSpeedMaxMph, "windSpeed", "mph")}${dailyGust}`;
-  }
-  const directionText = direction === null || direction === undefined ? "" : `${windDirectionLabel(direction)} `;
-  const gustText = gust === null || gust === undefined ? "" : `, gust ${formatUnitValue(gust, "windSpeed", "mph")}`;
-  return `${directionText}${formatUnitValue(wind, "windSpeed", "mph")}${gustText}`;
+  const daily = weatherData?.daily;
+  return hourlyWindText(weatherReadings(weatherData)) || hourlyWindText({
+    windSpeedMph: daily?.windSpeedMaxMph,
+    windGustMph: daily?.windGustMaxMph,
+    windDirectionDegrees: daily?.windDirectionDegrees
+  });
 }
 
 export function windDirectionLabel(degrees) {
+  if (!hasReading(degrees)) return "";
   const value = Number(degrees);
-  if (!Number.isFinite(value)) return "";
   const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const index = Math.round((((value % 360) + 360) % 360) / 45) % directions.length;
   return directions[index];
@@ -738,9 +730,9 @@ export function windDirectionLabel(degrees) {
 
 export function hourlyWindText(hourly) {
   const wind = hourly?.windSpeedMph;
-  if (wind === null || wind === undefined) return "";
+  if (!hasReading(wind)) return "";
   const direction = windDirectionLabel(hourly.windDirectionDegrees);
-  const gust = hourly.windGustMph === null || hourly.windGustMph === undefined ? "" : `, gust ${formatUnitValue(hourly.windGustMph, "windSpeed", "mph")}`;
+  const gust = hasReading(hourly.windGustMph) ? `, gust ${formatUnitValue(hourly.windGustMph, "windSpeed", "mph")}` : "";
   return `${direction ? `${direction} ` : ""}${formatUnitValue(wind, "windSpeed", "mph")}${gust}`;
 }
 
@@ -749,24 +741,24 @@ export function celsiusText(value) {
 }
 
 export function catchWeatherSummary(weatherData) {
-  const hourly = weatherData?.hourly;
-  if (!hourly) return "";
+  const hourly = weatherReadings(weatherData);
   return [
-    hourly.temperatureC === null || hourly.temperatureC === undefined ? "" : celsiusText(Math.round(hourly.temperatureC)),
-    hourly.apparentTemperatureC === null || hourly.apparentTemperatureC === undefined ? "" : `feels ${celsiusText(Math.round(hourly.apparentTemperatureC))}`,
+    hasReading(hourly.temperatureC) ? celsiusText(Math.round(hourly.temperatureC)) : "",
+    hasReading(hourly.apparentTemperatureC) ? `feels ${celsiusText(Math.round(hourly.apparentTemperatureC))}` : "",
     hourlyWindText(hourly),
-    hourly.cloudCoverPercent === null || hourly.cloudCoverPercent === undefined ? "" : `${Math.round(hourly.cloudCoverPercent)}% cloud`
+    hasReading(hourly.cloudCoverPercent) ? `${Math.round(hourly.cloudCoverPercent)}% cloud` : ""
   ].filter(Boolean).join(" · ");
 }
 
 export function moonWindowForTime(time, sunMoon) {
-  if (!time || !sunMoon) return "";
+  const moon = astronomyReadings(sunMoon);
+  if (!time || !moon) return "";
   const [hour, minute] = String(time).split(":").map(Number);
   if (![hour, minute].every(Number.isFinite)) return "";
   const value = hour * 60 + minute;
   const checks = [
-    ["Moonrise", timeText(sunMoon.moonrise)],
-    ["Moonset", timeText(sunMoon.moonset)]
+    ["Moonrise", timeText(moon.moonrise)],
+    ["Moonset", timeText(moon.moonset)]
   ];
   const match = checks.find(([, clock]) => {
     const [checkHour, checkMinute] = String(clock || "").split(":").map(Number);
@@ -782,8 +774,8 @@ export function setWeatherStatus(message) {
 }
 
 export function weatherTagForCode(code) {
+  if (!hasReading(code)) return "";
   const value = Number(code);
-  if (!Number.isFinite(value)) return "";
   if (value === 0) return "Sunny";
   if ([1, 2].includes(value)) return "Partly Cloudy";
   if (value === 3) return "Overcast";
@@ -810,7 +802,7 @@ export function weatherCardLocationLabel(weatherData) {
 }
 
 export function weatherCardWindText(summary) {
-  if (!Number.isFinite(Number(summary?.windSpeedMph))) return translate("Not available");
+  if (!hasReading(summary?.windSpeedMph)) return translate("Not available");
   const direction = windDirectionLabel(summary.windDirectionDegrees);
   const speed = formatUnitValue(summary.windSpeedMph, "windSpeed", "mph");
   return [direction, speed].filter(Boolean).join(" ");
@@ -821,9 +813,9 @@ export function setWeatherCardValue(element, value) {
 }
 
 export function renderWeatherSummary(weatherData = ui.activeTripWeatherData) {
-  const summary = weatherData?.tripWindow;
-  const hasSummary = summary && [summary.temperatureC, summary.windSpeedMph, summary.pressureHpa, summary.cloudCoverPercent]
-    .some((value) => Number.isFinite(Number(value)));
+  const summary = weatherReadings(weatherData);
+  const hasSummary = summary && [summary.temperatureC, summary.windSpeedMph, summary.windGustMph, summary.pressureHpa,
+    summary.cloudCoverPercent, summary.precipitationIn, summary.weatherCode].some(hasReading);
   els.weatherSummary?.classList.toggle("has-data", Boolean(hasSummary));
   if (els.weatherSummaryLocation) els.weatherSummaryLocation.textContent = weatherCardLocationLabel(weatherData);
   if (!hasSummary) {
@@ -839,12 +831,12 @@ export function renderWeatherSummary(weatherData = ui.activeTripWeatherData) {
     return;
   }
 
-  setWeatherCardValue(els.weatherSummaryTemperature, Number.isFinite(Number(summary.temperatureC)) ? celsiusText(summary.temperatureC) : "Not available");
+  setWeatherCardValue(els.weatherSummaryTemperature, hasReading(summary.temperatureC) ? celsiusText(summary.temperatureC) : null);
   setWeatherCardValue(els.weatherSummaryWind, weatherCardWindText(summary));
-  setWeatherCardValue(els.weatherSummaryGusts, Number.isFinite(Number(summary.windGustMph)) ? formatUnitValue(summary.windGustMph, "windSpeed", "mph") : "Not available");
-  setWeatherCardValue(els.weatherSummaryCloudCover, Number.isFinite(Number(summary.cloudCoverPercent)) ? `${Math.round(summary.cloudCoverPercent)}%` : "Not available");
-  setWeatherCardValue(els.weatherSummaryPrecipitation, Number.isFinite(Number(summary.precipitationIn)) ? formatUnitValue(summary.precipitationIn, "precipitation", "in", { decimals: 1 }) : "Not available");
-  setWeatherCardValue(els.weatherSummaryPressure, Number.isFinite(Number(summary.pressureHpa)) ? formatUnitValue(summary.pressureHpa, "pressure", "hPa", { decimals: 2 }) : "Not available");
+  setWeatherCardValue(els.weatherSummaryGusts, hasReading(summary.windGustMph) ? formatUnitValue(summary.windGustMph, "windSpeed", "mph") : null);
+  setWeatherCardValue(els.weatherSummaryCloudCover, hasReading(summary.cloudCoverPercent) ? `${Math.round(summary.cloudCoverPercent)}%` : null);
+  setWeatherCardValue(els.weatherSummaryPrecipitation, hasReading(summary.precipitationIn) ? formatUnitValue(summary.precipitationIn, "precipitation", "in", { decimals: 1 }) : null);
+  setWeatherCardValue(els.weatherSummaryPressure, hasReading(summary.pressureHpa) ? formatUnitValue(summary.pressureHpa, "pressure", "hPa", { decimals: 2 }) : null);
   const autoWeatherTag = weatherTagForCode(summary.weatherCode);
   const weatherSelect = document.querySelector("#weather");
   if (autoWeatherTag && weatherSelect && !weatherSelect.value) {
@@ -858,6 +850,8 @@ export async function refreshTripWeatherPreview(force = false) {
   const trip = tripDraftForWeather();
   const source = tripWeatherCoordinates(trip);
   const key = JSON.stringify({
+    id: trip.id,
+    coordinates: source?.coordinates,
     date: trip.date,
     launchTime: trip.launchTime,
     linesPulledTime: trip.linesPulledTime,
@@ -867,6 +861,8 @@ export async function refreshTripWeatherPreview(force = false) {
     chopRanges: state.settings?.chopRanges
   });
   if (!force && key === ui.activeTripWeatherKey) return;
+  const requestId = ++weatherPreviewRequestId;
+  const isCurrent = () => requestId === weatherPreviewRequestId && key === ui.activeTripWeatherKey && els.tripDialog?.open;
   ui.activeTripWeatherKey = key;
   if (!trip.date || !source) {
     ui.activeTripWeatherData = null;
@@ -878,7 +874,7 @@ export async function refreshTripWeatherPreview(force = false) {
   renderWeatherSummary(null);
   try {
     const result = await buildWeatherDataForTrip(trip, source, false);
-    if (key !== ui.activeTripWeatherKey || !els.tripDialog?.open) return;
+    if (!isCurrent()) return;
     ui.activeTripWeatherData = result.tripWeather;
     if (ui.tripDraft) {
       Object.entries(automaticWeatherFrontPatch(ui.tripDraft, result.tripWeather.frontAssessment ?? null)).forEach(([field, value]) => updateTripField(field, value));
@@ -888,6 +884,8 @@ export async function refreshTripWeatherPreview(force = false) {
     renderWeatherSummary();
     setWeatherStatus(weatherCardConditionsLabel());
   } catch (error) {
+    if (!isCurrent()) return;
+    ui.activeTripWeatherKey = "";
     ui.activeTripWeatherData = null;
     renderWeatherSummary();
     setWeatherStatus(error.message || "Weather fetch failed");

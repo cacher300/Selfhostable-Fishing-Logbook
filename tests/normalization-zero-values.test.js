@@ -1,10 +1,26 @@
 import assert from "node:assert/strict";
 import { installBrowserEnv } from "./helpers/browser-env.mjs";
 
-installBrowserEnv();
+installBrowserEnv('<input id="locationLatitude"><input id="locationLongitude">');
 const { defaults } = await import("../static/js/app-defaults.js");
-const { validateState } = await import("../static/js/app-normalization.js");
+const { normalizeCoordinates, validateState } = await import("../static/js/app-normalization.js");
+const { isUsableCoordinates } = await import("../static/js/app-media.js");
+const { locationFormCoordinates, catchLocationFromRow } = await import("../static/js/locations.js");
 const { mergePeople } = await import("../static/js/trip-editor.js");
+
+for (const missing of [null, "", "   ", false]) {
+  assert.equal(isUsableCoordinates({ latitude: 43, longitude: missing }), false);
+  assert.equal(normalizeCoordinates({ latitude: missing, longitude: "-79" }), null);
+}
+document.querySelector("#locationLongitude").value = "-79";
+assert.equal(locationFormCoordinates(), null);
+document.querySelector("#locationLatitude").value = "0";
+assert.deepEqual(locationFormCoordinates(), { latitude: 0, longitude: -79 });
+const row = document.createElement("div");
+row.innerHTML = '<input class="catch-latitude" value="43"><input class="catch-longitude">';
+assert.equal(catchLocationFromRow(row), null);
+row.querySelector(".catch-longitude").value = "0";
+assert.deepEqual(catchLocationFromRow(row), { latitude: 43, longitude: 0, manual: true });
 
 const normalized = validateState({
   ...structuredClone(defaults),

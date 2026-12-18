@@ -176,6 +176,43 @@ assert.deepEqual(
   "opening and saving a trip draft without edits must preserve real-data optional/missing fields exactly"
 );
 
+const retimed = createTripDraft(noOpFixture);
+retimed.launchTime = "23:00";
+retimed.linesPulledTime = "02:00";
+retimed.idleHours = "0.5";
+retimed.gearUsed[0].endTime = "08:00";
+const retimedTrip = tripFromDraft(retimed, { state: appState });
+assert.equal(retimedTrip.hours, 2.5, "an edited overnight trip exports net hours rather than the old duration");
+assert.equal(retimedTrip.gearUsed[0].lureMinutes, 120);
+assert.equal(retimedTrip.gearUsed[0].flasherMinutes, 120);
+retimed.gearUsed[0].endTime = "25:20";
+assert.equal(tripFromDraft(retimed, { state: appState }).gearUsed[0].lureMinutes, 0);
+
+const point = { latitude: 43, longitude: -79 };
+const spotDraft = createTripDraft({ ...noOpFixture, catches: [
+  { id: "auto", species: "Pike", coordinates: point, spotAssignmentMode: "manual", spotId: "" },
+  { id: "manual", species: "Bass", spotAssignmentMode: "manual", spotId: "" },
+  { id: "moved", species: "Trout", coordinates: point, spotId: "near", spotAssignmentMode: "automatic" }
+], lostFish: [] });
+spotDraft.catches[0].spotAssignmentMode = "automatic";
+spotDraft.catches[1].coordinates = point;
+spotDraft.catches[2].manualCoordinates = { latitude: 44, longitude: -79 };
+spotDraft.lostFish.push({ id: "new", possibleSpecies: "Pike", coordinates: point });
+const located = tripFromDraft(spotDraft, { state: { ...appState, spots: [{ id: "near", coordinates: point, radiusMeters: 50 }] } });
+assert.deepEqual(located.catches.map(fish => fish.spotId), ["near", "", ""]);
+assert.equal(located.lostFish[0].spotId, "near");
+
+const drifting = createTripDraft({ ...noOpFixture, method: "Drifting",
+  catches: [{ id: "c", species: "Salmon", driftAssignmentMode: "automatic", driftId: "old" }],
+  lostFish: [{ id: "l", possibleSpecies: "Pike", driftAssignmentMode: "manual", driftId: "" }] });
+drifting.catches[0].manualCoordinates = point;
+drifting.lostFish[0].manualCoordinates = point;
+const moved = tripFromDraft(drifting, { state: { ...appState, drifts: [{ id: "new", polygon: [
+  { latitude: 42, longitude: -80 }, { latitude: 44, longitude: -80 }, { latitude: 43, longitude: -78 }
+] }] } });
+assert.equal(moved.catches[0].driftId, "new");
+assert.equal(moved.lostFish[0].driftId, "");
+
 const releasedFixture = {
   ...noOpFixture,
   title: "Release flags",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, overviewStats, piePlot, reportForMethod, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendLines, trendPlot } from "../static/js/stats-workbench-model.js";
+import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, overviewStats, piePlot, reportForMethod, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendLines, trendPlot, tripHours } from "../static/js/stats-workbench-model.js";
 import { hourLabel, monthName, shortDate, weekdayName } from "../static/js/stats-calendar.js";
 import { catalog } from "../static/js/stats-dimensions.js";
 
@@ -10,6 +10,38 @@ const book = (...trips) => ({trips, lures:[{id:"a",name:"Spoon A",color:"Blue"},
 const line = (id,lureId,startTime,endTime,extra = {}) => ({id,lureId,startTime,endTime,...extra});
 const run = (b, report, opts = {}, scope = {}) => buildStats(b,scope,{report,...opts},today);
 const group = (m,name) => m.rows.find(r => r.name === name).values;
+
+test("valid equal clocks override saved hours, invalid clocks retain historical net hours", () => {
+  const saved = { launchTime: "08:00", linesPulledTime: "08:00", hours: 5, idleHours: 1 };
+  assert.equal(tripHours(saved), 0);
+  assert.equal(tripHours({ ...saved, launchTime: "25:00" }), 5);
+  assert.equal(tripHours({ ...saved, launchTime: "07:00", idleHours: -2 }), 1);
+  assert.equal(tripHours({ hours: -2 }), 0);
+});
+
+test("timed precipitation compares full windows, not the selected Mobile launch reading", () => {
+  const window = { launchTime: "22:30", linesPulledTime: "00:30", catches: [{}] };
+  const time = ["2026-07-01T22:00", "2026-07-01T23:00", "2026-07-02T00:00"];
+  const data = book(
+    trip("desktop", { ...window, weatherData: { tripWindow: { precipitationIn: 1 } } }),
+    trip("mobile", { ...window, weatherData: { current: { precipitation: 0 }, hourly: { time, precipitation: [80, 10, 15.4] } } }),
+    trip("partial", { ...window, weatherData: { current: { precipitation: 0 }, hourly: { time, precipitation: [0, 0, null] } } })
+  );
+  assert.deepEqual(run(data, "precipitation").rows.map(row => row.values.fish), [2]);
+});
+
+test("both snapshot formats group together in trip and bite condition reports", () => {
+  const current = { wind_speed_10m: 16.09344, wind_direction_10m: 90, cloud_cover: 0, surface_pressure: 1012, precipitation: 0 };
+  const window = { windSpeedMph: 10, windDirectionDegrees: 90, cloudCoverPercent: 0, pressureHpa: 1012, precipitationIn: 0 };
+  const data = book(
+    trip("desktop", { weatherData: { tripWindow: window, marine: { waveHeightM: 1 }, sunMoon: { phase: "Full", illuminationPercent: 98 } }, catches: [{ weatherData: { hourly: window } }] }),
+    trip("mobile", { weatherData: { current, marine: { current: { wave_height: 1 } }, sunMoon: { results: { moon_phase: "Full", moon_illumination: 98 } } }, catches: [{ quantity: 2, weatherData: { current } }] }),
+    trip("empty", { weatherData: { current: { wind_speed_10m: null, precipitation: null } }, catches: [{}] })
+  );
+  for (const report of ["windSpeed", "windDirection", "cloudCover", "pressure", "precipitation", "waveHeight", "biteWeather", "moonPhase", "moonIllumination"]) {
+    assert.deepEqual(run(data, report).rows.map(row => row.values.fish), [3], report);
+  }
+});
 
 test("custom stats cover every field placement, count each answer once and preserve filtered fish quantities", () => {
   const record = (id, extra = {}) => ({id, customFieldValues:{[id]:{label:"Same name",value:"Yes"}}, ...extra});
@@ -434,7 +466,7 @@ test("Basic adds catch patterns, bite timing, launches, and sectioned rankings w
   assert.deepEqual([patterns["Target species success"][0],patterns["Release rate"][0],patterns["Strikes / hour"][0]],["50%","40%","1"]);
   assert.equal(basicSizeStats(basic).find(stat => stat.label === "Longest fish").detail,`Perch · ${shortDate("2026-07-04")}`);
   const tables = basicStatsTables(basic);
-  assert.deepEqual([...new Set(tables.map(table => table.section))],["Fish & bites","Trips & places","Lures","Conditions"]);
+  assert.deepEqual([...new Set(tables.map(table => table.section))],["Fish & bites","Trips & places","Tracked fishing effort","Lures","Trolling insights","Data quality","Conditions"]);
   const byId = id => tables.find(table => table.id === id);
   assert.deepEqual(byId("timeOfDay").rows.map(row => [row.name,row.values,row.share]),
     [["Morning",["4","3","66.67%"],1],["Afternoon",["1","1","16.67%"],0.25],["Evening",["1","1","16.67%"],0.25]]);

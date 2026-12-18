@@ -4,7 +4,7 @@ import { installBrowserEnv, okJson, setFetch } from "./helpers/browser-env.mjs";
 installBrowserEnv();
 const { defaults } = await import("../static/js/app-defaults.js");
 const { replaceState } = await import("../static/js/store.js");
-const { deleteCombo, deleteReel } = await import("../static/js/actions.js");
+const { deleteCombo, deleteLure, deleteReel } = await import("../static/js/actions.js");
 const appState = await import("../static/js/app-state.js");
 
 setFetch(async (url) => url === "/api/csrf-token"
@@ -40,3 +40,14 @@ for (const row of [...appState.state.trips[0].gearUsed, ...appState.state.trips[
   assert.equal(row.reelId, "");
 }
 assert.equal(appState.state.rodReelCombos[0].reelId, "");
+
+const bait = structuredClone(defaults);
+bait.lures = [{ id: "old", name: "Old lure" }];
+bait.trips = [{ id: "trip", gearUsed: [{ id: "line", cheaterLureId: "old" }],
+  catches: [{ id: "fish", cheaterLureId: "old", lureId: "other" }],
+  lostFish: [{ id: "lost", cheaterLureId: "old" }] }];
+replaceState(bait, { revision: '"3"' });
+await deleteLure("old");
+const [cleaned] = appState.state.trips;
+assert.equal(cleaned.catches[0].lureId, "other");
+for (const record of [...cleaned.gearUsed, ...cleaned.catches, ...cleaned.lostFish]) assert.equal(record.cheaterLureId, "");

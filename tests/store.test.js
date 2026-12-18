@@ -5,6 +5,7 @@ installBrowserEnv();
 const { defaults } = await import("../static/js/app-defaults.js");
 const appState = await import("../static/js/app-state.js");
 const { commit, exclusive, replaceState } = await import("../static/js/store.js");
+const { deleteLaunch, deleteLocation, saveLocation } = await import("../static/js/actions.js");
 
 function validDocument(overrides = {}) {
   return {
@@ -12,6 +13,63 @@ function validDocument(overrides = {}) {
     trips: [],
     ...overrides,
   };
+}
+
+{
+  const coordinates = { latitude: 43, longitude: -79 };
+  const ramp = { id: "ramp", name: "Ramp", coordinates };
+  const lake = { id: "lake", name: "Lake", coordinates, launches: [ramp, { ...ramp, id: "dock", name: "Dock" }] };
+  const other = { id: "other", name: "Other", coordinates, launches: [ramp] };
+  replaceState(validDocument({
+    locations: [lake, other],
+    spots: [{ id: "spot", name: "Spot", lake: "Lake", coordinates, radiusMeters: 100 }],
+    drifts: [{ id: "drift", name: "Drift", waterbody: "Lake", polygon: [coordinates, { ...coordinates, latitude: 44 }, { ...coordinates, longitude: -80 }] }],
+    trips: [
+      { id: "linked", locationId: "lake", location: "Old", launchId: "ramp", launch: "Ramp" },
+      { id: "legacy", location: " lake ", launch: " RAMP " },
+      { id: "elsewhere", locationId: "other", location: "Lake", launchId: "ramp", launch: "Ramp" },
+      { id: "different-launch", locationId: "lake", launchId: "dock", launch: "Ramp" },
+    ],
+  }), { revision: '"0"' });
+  setFetch(async () => okJson({ csrfToken: "test-token" }));
+  const editLaunch = name => saveLocation(lake, { mode: "launch", launch: { existingId: ramp.id, record: { ...ramp, name } } });
+  await assert.rejects(editLaunch("dock"), /already exists/i);
+  await assert.rejects(saveLocation({ ...lake, name: "OTHER" }), /already exists/i);
+  await Promise.all([editLaunch("New ramp"), saveLocation({ ...lake, name: "New lake" })]);
+  const { locations, spots, drifts, trips } = appState.state;
+  assert.equal(locations[0].launches[0].name, "New ramp", "queued waterbody edits keep the latest launches");
+  assert.deepEqual(trips.map(trip => [trip.location, trip.launch]), [
+    ["New lake", "New ramp"], ["New lake", "New ramp"], ["Lake", "Ramp"], ["New lake", "Ramp"],
+  ]);
+  assert.equal(spots[0].lake, "New lake");
+  assert.equal(drifts[0].waterbody, "New lake");
+}
+
+{
+  const lake = { id: "lake", name: "Lake", launches: [{ id: "ramp", name: "Ramp" }] };
+  replaceState(validDocument({ locations: [lake] }), { revision: '"0"' });
+  setFetch(async () => okJson({ csrfToken: "test-token" }));
+  const saveTrip = commit(draft => { draft.trips.push({ id: "legacy", location: " Lake ", launch: "ramp" }); });
+  const removeLaunch = deleteLaunch("lake", "ramp");
+  const removeLake = deleteLocation("lake");
+  await Promise.all([saveTrip, assert.rejects(removeLaunch, /trip/i), assert.rejects(removeLake, /trip/i)]);
+  assert.deepEqual(appState.state.locations, [lake], "queued deletion rechecks trip references");
+}
+
+{
+  const coordinates = { latitude: 43.7, longitude: -77.6 };
+  const lake = { id: "lake", name: "Lake", launches: [{ id: "home", name: "Home", coordinates }] };
+  replaceState(validDocument({ locations: [lake] }), { revision: '"0"' });
+  setFetch(async () => okJson({ csrfToken: "test-token" }));
+  await Promise.all([
+    commit(draft => { draft.settings.homePort = { locationId: "lake", launchId: "home" }; }),
+    assert.rejects(deleteLaunch("lake", "home"), /Home Port/),
+    assert.rejects(deleteLocation("lake"), /Home Port/),
+  ]);
+  await commit(draft => { delete draft.settings.homePort; });
+  await deleteLocation("lake");
+  await assert.rejects(saveLocation(lake, { existingId: "lake" }), /no longer exists/);
+  assert.deepEqual(appState.state.locations, []);
 }
 
 {

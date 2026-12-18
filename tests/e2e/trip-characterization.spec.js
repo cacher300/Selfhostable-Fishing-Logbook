@@ -82,7 +82,7 @@ test.describe("trip editor characterization", () => {
     await lostRow.locator(".catch-time").fill("11:15");
     await page.locator("#tripDialog [data-trip-save]").first().click();
     await page.locator("#tripValidationDialog").getByRole("button", { name: /Missed fish 1 Time falls outside/ }).click();
-    await expect(lostRow.locator(".catch-time")).toBeFocused();
+    await expect(lostRow.locator(".catch-time").locator("xpath=..").locator("[data-time-picker-trigger]")).toBeFocused();
     await lostRow.locator(".catch-time").fill("09:15");
 
     await saveTrip(page);

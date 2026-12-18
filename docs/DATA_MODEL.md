@@ -95,6 +95,9 @@ Lists edits the existing top-level arrays and three optional arrays in `settings
 
 Settings → Logbook Fields contains custom fields, predefined lists, and rigging. Hiding or deleting a custom field definition preserves its saved answers. Both clients configure and render rigging details as `text`, `number`, or `choice`. Definitions live in `settings.riggingOptions`; setup and fish records store answers under stable `customRiggingField_` keys.
 
+Desktop list autosave skips blank new options without discarding other edits.
+Clearing an existing option still requires an explicit deletion.
+
 Typed fishing measurements such as `waterTemp`, `weight`, and `fowCaught` are strings. When a unit preference changes, the client converts persisted numeric fishing values in the same save transaction, then updates the preference. This keeps existing trips, catches, lost fish, analytics, and edit forms physically consistent in the newly selected display unit. Free-form nonnumeric text is left unchanged.
 
 Desktop landed, released, kept, and shaker totals sum catch quantities rather
@@ -122,7 +125,17 @@ Existing records can omit it. Basic Stats compares classified trips by looking u
 their saved waterbody by ID, then by name for older records. River trips show
 `None` for thermocline and exclude trip-level FOW range from calculations.
 
-Coordinates must be within latitude/longitude bounds and cannot be `(0,0)`. A person is `{ id, name, photo? }`; `photo` is an optional image media reference in the `people` upload category. Trips reference the top-level people library by ID.
+Waterbody names are unique across the logbook; area names are unique within
+their waterbody. Edits compare trimmed names without regard to case. Renames
+update trip labels by ID, falling back to names for older references without
+IDs. Waterbody renames also update matching whole spot `lake` and drift
+`waterbody` labels. Saving a waterbody keeps the latest saved areas. Deletion
+rechecks trip and Home Port references when the change is committed.
+
+Coordinates require both latitude and longitude within bounds. Either can be
+zero, but `(0,0)` is not a usable pin. Blank or missing components are not zero.
+
+A person is `{ id, name, photo? }`; `photo` is an optional image media reference in the `people` upload category. Trips reference the top-level people library by ID.
 
 The optional `greatLakesOverride` field takes precedence over automatic detection for trolling and jigging. When unset, either the waterbody or selected area pin can qualify. Per-lake depth corrections use the shallow offset through 30 ft and the offshore offset from 80 ft, interpolating between them. Corrections affect future lookups only.
 
@@ -157,6 +170,7 @@ An expedition represents one multi-day fishing vacation and contains `id`, requi
 |---|---|
 | Identity/location | `id`, `title`, `date`, `expeditionId`, `experimentIds[]`, `location`, `locationId`, `launch`, `launchId` |
 | Time | `launchTime`, `linesPulledTime`, `idleHours`, `hours`, `pausedAt` |
+| Optional Mobile GPS track | `track.recording`, `segmentId`, `segmentStartedAt`, `utcOffsetMinutes` (east positive), `points[]` (latitude, longitude, Unix millisecond timestamp, segment ID, optional accuracy in metres) |
 | Classification | `targetSpecies`, `method`, `intent`, `tripRating` |
 | Conditions | `waterTemp`, `waterClarity`, `weather`, `waveHeight`, `waveChop`, `wind`, `structure`, `flyHatch`, `waterLevel`, `probeTemperatureProfile[]` |
 | Narrative/media | `notes`, `notePhotos[]`, optional live `coordinates` |
@@ -166,6 +180,8 @@ An expedition represents one multi-day fishing vacation and contains `id`, requi
 The desktop editor preserves v2 trip fields it does not directly edit, including mobile live-event/state fields and live coordinates. `isDraft` is a transient desktop write state; it is not used as a cross-client trip field.
 
 `launchTime` is the trip start time. A lines pulled time earlier than the start time is treated as overnight for hours and weather date selection. Fishing duration, rates, weather windows, and time-based analytics use the trip start through lines pulled.
+
+Equal valid clocks mean zero hours. Edits to the clocks or idle time update `hours` after subtracting nonnegative idle hours, with a minimum of zero. Incomplete historical clocks use stored net hours. Changing a setup's timing updates its lure and flasher minutes.
 
 The trip start time is stored in `launchTime`; the end of fishing is stored in `linesPulledTime`.
 
@@ -193,6 +209,11 @@ Optional `trip.experimentIds[]` lists the experiments selected for the trip. Eac
 Full logbook backups carry the definitions and assignments. Shared Trip ZIPs omit them on export and import.
 
 ## Catch and Lost Fish
+
+Live quick catches and losses may include `strikeTimestamp` (Unix milliseconds).
+It refines GPS attribution only if its trip-local minute agrees with `time`.
+Neither this field nor the track offset is required for v2 imports. See
+[tracked effort and statistical reports](STATISTICAL_ANGLER_FEATURES.md#how-to-read-the-reports).
 
 Common fields include `id`, `personId`, `time`, `waterDepth`, `depthDown`, `presentation`, `direction`, `fowCaught`, `gpsSpeed`, `ballSpeed`, `ballTemp`, `retrieve`, `ballDepth`, `deepestRigger`, `cheaterDepth`, `lineBehindBoard`, `estimatedLureDepth`, `dipseySetting`, `lineOut`, `estimatedDepth`, `notes`, `setupLineId`, `setupLineTarget`, `rodId`, `lureId`, `flasherId`, `rigging`, and `riggingDetails`. `deepestRigger` is a per-fish marker available only for a main downrigger catch, never a cheater catch.
 
@@ -248,7 +269,9 @@ Trip `weatherData` may contain:
 - `marine`: source/timezone/units/hourly and wave snapshot or unavailable status.
 - `sunMoon`: API-backed sunrise/sunset/moon fields.
 
-Catch `weatherData` contains source/fetch/timezone/units and one nearest normalized hourly record. On missing prerequisites or errors, a status/message snapshot may replace the normal structure.
+Landed and lost fish can each store one nearest normalized `hourly` record. Manual fish coordinates take priority. A failed fish lookup preserves that fish's saved data. Trip weather uses a launch pin, a waterbody pin, then standalone trip GPS.
+
+Mobile observations can use `current`, `tripWindow.currentAtRefresh` or `environmentalContext.weather.current`, with metric wind and precipitation, `marine.current`, and `sunMoon.results`. The shared weather reader converts these for display and Stats without rewriting the v2 snapshot. A newer dated fish enrichment takes precedence over an older observation. Hourly arrays are not scalar readings. Timed precipitation reports use the saved window total or complete hourly samples, not a single launch observation.
 
 ## Validation
 

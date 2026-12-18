@@ -13,6 +13,7 @@ import { formatTimelineDisplayTime } from "./trip-timeline.js";
 import { trimNumber } from "./form-utils.js";
 import { catchQuantity } from "./stats-workbench-model.js";
 import { tripEventMinute } from "./stats-dimensions.js";
+import { weatherReadings } from "./weather-snapshot.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { translate } from "./language.js";
 import { loadShareBathymetry, shareTrackMap } from "./share-track-map.js";
@@ -275,7 +276,7 @@ export function shareLocationText(trip) {
 }
 
 export function shareWeatherParts(trip) {
-  const weather = trip.weatherData?.tripWindow || {};
+  const weather = weatherReadings(trip.weatherData);
   return [
     trip.weather,
     weatherFrontValue(trip) ? weatherFrontLabel(weatherFrontValue(trip)) : "",
@@ -370,7 +371,7 @@ export function shareMetricData(trip) {
 }
 
 export function shareConditionItems(trip) {
-  const weather = trip.weatherData?.tripWindow || {};
+  const weather = weatherReadings(trip.weatherData);
   const items = [
     ["Weather", translate(trip.weather || "")],
     ["Weather front", weatherFrontValue(trip) ? weatherFrontLabel(weatherFrontValue(trip)) : ""],

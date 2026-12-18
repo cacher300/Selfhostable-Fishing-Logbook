@@ -860,6 +860,10 @@ export function setup() {
     ui.activeMapIncludeDrifts = Boolean(els.mapDriftsToggle.checked);
     renderFishMap();
   });
+  els.mapEffortToggle?.addEventListener("change", () => {
+    ui.activeMapEffort = Boolean(els.mapEffortToggle.checked);
+    renderFishMap();
+  });
 
   els.mapDirectionArrowsToggle?.addEventListener("change", () => {
     ui.activeMapShowDirectionArrows = Boolean(els.mapDirectionArrowsToggle.checked);

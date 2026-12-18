@@ -1,6 +1,7 @@
 import { choiceLabel } from "./app-normalization.js";
 import { state } from "./app-state.js";
 import { fishCount, number } from "./dashboard.js";
+import { clock } from "./stats-dimensions.js";
 import { trimNumber } from "./form-utils.js";
 export { renderAdvancedStats } from "./stats-workbench.js";
 
@@ -85,17 +86,11 @@ export function minutesToHours(minutes) {
 }
 
 export function calculateHours(startTime, endTime) {
-  if (!startTime || !endTime) return 0;
-  const [startHour, startMinute] = startTime.split(":").map(Number);
-  const [endHour, endMinute] = endTime.split(":").map(Number);
-  if (![startHour, startMinute, endHour, endMinute].every(Number.isFinite)) return 0;
-
-  const start = startHour * 60 + startMinute;
-  let end = endHour * 60 + endMinute;
-  if (end < start) end += 24 * 60;
-  return (end - start) / 60;
+  return calculateMinutes(startTime, endTime) / 60;
 }
 
 export function calculateMinutes(startTime, endTime) {
-  return calculateHours(startTime, endTime) * 60;
+  const start = clock(startTime), end = clock(endTime);
+  if (start === null || end === null) return 0;
+  return (end - start + 1440) % 1440;
 }

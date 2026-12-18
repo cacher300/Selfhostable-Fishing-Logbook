@@ -1,12 +1,12 @@
 const EARTH_RADIUS_METERS = 6371000;
 const EPSILON = 1e-10;
 
-function usableCoordinates(point) {
+export function usableCoordinates(point) {
   return Number.isFinite(point?.latitude) && point.latitude >= -90 && point.latitude <= 90
     && Number.isFinite(point?.longitude) && point.longitude >= -180 && point.longitude <= 180;
 }
 
-function distanceMeters(first, second) {
+export function distanceMeters(first, second) {
   if (!usableCoordinates(first) || !usableCoordinates(second)) return Number.POSITIVE_INFINITY;
   const radians = (value) => value * Math.PI / 180;
   const deltaLatitude = radians(second.latitude - first.latitude);
@@ -117,6 +117,42 @@ export function isPolygonSpot(spot) {
 export function spotContainsCoordinates(spot, coordinates) {
   if (isPolygonSpot(spot)) return pointInPolygon(coordinates, Array.isArray(spot.polygon) ? spot.polygon : []);
   return distanceMeters(coordinates, spot?.coordinates) <= Number(spot?.radiusMeters);
+}
+
+/** Fractions of a short GPS leg inside a circle or a (possibly concave) polygon. */
+export function spotIntervals(spot, a, b) {
+  const dx = b.longitude - a.longitude, dy = b.latitude - a.latitude;
+  if (!dx && !dy) return spotContainsCoordinates(spot, a) ? [[0, 1]] : [];
+  if (!isPolygonSpot(spot)) {
+    const center = spot.coordinates, radius = Number(spot.radiusMeters);
+    if (!usableCoordinates(center) || !(radius > 0)) return [];
+    const scale = EARTH_RADIUS_METERS * Math.PI / 180, east = scale * Math.cos(center.latitude * Math.PI / 180);
+    const x = (a.longitude - center.longitude) * east, y = (a.latitude - center.latitude) * scale;
+    const vx = dx * east, vy = dy * scale, length2 = vx * vx + vy * vy;
+    const closest = -(x * vx + y * vy) / length2;
+    const reach2 = (radius ** 2 - (x + closest * vx) ** 2 - (y + closest * vy) ** 2) / length2;
+    if (!(reach2 > 0)) return [];
+    const start = Math.max(0, closest - Math.sqrt(reach2)), end = Math.min(1, closest + Math.sqrt(reach2));
+    return end > start ? [[start, end]] : [];
+  }
+  const polygon = spot.polygon || [];
+  if (polygon.length < 3 || !polygon.every(usableCoordinates)) return [];
+  const cuts = [0, 1];
+  for (let i = 0; i < polygon.length; i++) {
+    const p = polygon[i], q = polygon[(i + 1) % polygon.length];
+    const ex = q.longitude - p.longitude, ey = q.latitude - p.latitude, det = dx * ey - dy * ex;
+    if (!det) continue;
+    const x = p.longitude - a.longitude, y = p.latitude - a.latitude;
+    const t = (x * ey - y * ex) / det, u = (x * dy - y * dx) / det;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
+  }
+  cuts.sort((x,y) => x - y);
+  const result = [];
+  for (let i = 1; i < cuts.length; i++) {
+    const start = cuts[i - 1], end = cuts[i], mid = (start + end) / 2;
+    if (end > start && pointInPolygon({ latitude:a.latitude + mid * dy, longitude:a.longitude + mid * dx }, polygon)) result.push([start,end]);
+  }
+  return result;
 }
 
 export function spotAreasOverlap(first, second) {

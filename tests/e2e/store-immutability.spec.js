@@ -168,7 +168,7 @@ test.describe("store-backed actions stay immutable", () => {
 
     await page.locator('[data-edit-managed-location="loc-lake-erie"]').click();
     page.once("dialog", async (dialog) => {
-      expect(dialog.message()).toContain("used by 1 saved trip");
+      expect(dialog.message()).toContain("used by one saved trip");
       await dialog.accept();
     });
     await page.locator("#deleteLocationDialogButton").click();

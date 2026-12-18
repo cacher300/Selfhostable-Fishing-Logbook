@@ -7,7 +7,7 @@ import { isBaitLureType } from "./bait-lures.js";
 import { allFields, fieldSections } from "./field-rules.js";
 import { genderComparison } from "./gender-comparison.js";
 import { ExpeditionAnalytics } from "./expedition-analytics.js";
-import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, filterLabels, formatStat, nextTableSort, piePlot, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines, whereReports } from "./stats-workbench-model.js";
+import { basicOverviewStats, basicPatternStats, basicSizeStats, basicStatsTables, basicTrendCharts, buildBasicStats, buildCatchList, buildStats, comparisonCount, comparisonRows, comparisonTable, defaultSpreadRods, filterLabels, formatStat, nextTableSort, piePlot, spreadGoals, statsDateOptions, statsFilterOptions, statsLureSubtypeTypes, trendIndex, trendLines, whereReports } from "./stats-workbench-model.js";
 import { activityModes, dateKey, statsDateWindow } from "./stats-calendar.js";
 import { formatDisplayTime } from "./app-units.js";
 import { syncStatsUrl } from "./app-control-events.js";
@@ -23,6 +23,8 @@ let a = "", b = "", matched = false, view = "", sourceKey = "", limit = 12, last
 let heatMode = "days", heatContext, ask = null, askScope = {};
 let basicContext;
 const basicSorts = {};
+let spreadRods = String(defaultSpreadRods);
+let spreadGoal = "numbers";
 let currentReport, currentPie, currentTable, tableSort = null;
 const menuOptions = (entries, selected, first) => html`${first ? html`<option value="">${translate(first)}</option>` : ""}${entries.map(v => {
   const [value, label] = typeof v === "string" ? [v,v] : [v.id,v.label];
@@ -472,9 +474,36 @@ function bind(root) {
     <div class="dialog-header"><div><h2 id="basicDialogTitle"></h2><p id="basicDialogCount"></p></div>
       <button class="icon-button" type="button" data-work-action="basic-close" aria-label="${translate("Close expanded table")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button>
     </div>
+    <div id="basicDialogControls"></div>
     <div id="basicDialogTable"></div>
   </div>`);
   root.append(basicDialog);
+  // Keep an open rod-count editor usable even when correcting an input leaves no matching setups.
+  const ranking = (id, size) => basicStatsTables(basicContext.model, id !== "spread" && ui.activeStatsHideEmpty, size, basicSorts, spreadRods, spreadGoal)
+    .find(table => table.id === id);
+  function drawExpanded(table) {
+    byId("basicDialogCount").textContent = `${table.total} ${translate(table.total === 1 ? "result" : "results")}`;
+    setHtml(byId("basicDialogTable"), basicRankingContents(table, "basicDialogTitle"));
+  }
+  function refreshRanking(id) {
+    const preview = ranking(id,5);
+    const container = byId("basicStatsBreakdowns").querySelector(`[data-basic-table="${id}"]`);
+    if (preview && container) {
+      setHtml(container, basicRankingContents(preview, `basic-${id}`));
+      const count = container.closest(".basic-ranking").querySelector("[data-basic-count]");
+      count.textContent = previewCount(preview);
+    }
+    if (basicDialog.open && basicDialog.dataset.basicTableId === id) drawExpanded(ranking(id,Infinity));
+    return container;
+  }
+  root.addEventListener("input", e => {
+    if (!e.target.matches("[data-spread-rods]")) return;
+    spreadRods = e.target.value;
+    for (const input of root.querySelectorAll("[data-spread-rods]")) {
+      if (input !== e.target) input.value = spreadRods;
+    }
+    refreshRanking("spread");
+  });
   const advanced = byId("advancedStatsPanel");
   advanced.addEventListener("toggle", () => {
     if (advanced.open === ui.statsAdvancedOpen || document.body.dataset.activeView !== "stats") return;
@@ -507,30 +536,20 @@ function bind(root) {
     const btn = e.target.closest("button");
     if (!btn) return;
     if (btn.dataset.basicExpand !== undefined) {
-      const selected = basicStatsTables(basicContext.model, ui.activeStatsHideEmpty, Infinity, basicSorts)
-        .find(table => table.id === btn.dataset.basicExpand);
+      const selected = ranking(btn.dataset.basicExpand,Infinity);
       if (!selected) return;
       basicDialog.dataset.basicTableId = selected.id;
       byId("basicDialogTitle").textContent = translate(selected.label);
-      byId("basicDialogCount").textContent = `${selected.total} ${translate(selected.total === 1 ? "result" : "results")}`;
-      setHtml(byId("basicDialogTable"), basicRankingContents(selected, "basicDialogTitle"));
+      setHtml(byId("basicDialogControls"), rankingControls(selected));
+      drawExpanded(selected);
       basicDialog.showModal();
       return;
     }
     if (btn.dataset.basicSort !== undefined) {
       const id = btn.dataset.basicSort;
       basicSorts[id] = nextTableSort(basicSorts[id], btn.dataset.basicColumn);
-      const preview = basicStatsTables(basicContext.model, ui.activeStatsHideEmpty, 5, basicSorts).find(table => table.id === id);
-      const expanded = basicDialog.open && basicDialog.dataset.basicTableId === id
-        ? basicStatsTables(basicContext.model, ui.activeStatsHideEmpty, Infinity, basicSorts).find(table => table.id === id) : null;
       const inDialog = basicDialog.contains(btn);
-      const container = byId("basicStatsBreakdowns").querySelector(`[data-basic-table="${id}"]`);
-      if (preview && container) {
-        setHtml(container, basicRankingContents(preview, `basic-${id}`));
-        const count = container.closest(".basic-ranking").querySelector("[data-basic-count]");
-        if (count) count.textContent = `${preview.rows.length} ${translate("of")} ${preview.total}`;
-      }
-      if (expanded) setHtml(byId("basicDialogTable"), basicRankingContents(expanded, "basicDialogTitle"));
+      const container = refreshRanking(id);
       const updated = inDialog ? byId("basicDialogTable") : container;
       updated?.querySelector(`[data-basic-column="${btn.dataset.basicColumn}"]`)?.focus({preventScroll:true});
       return;
@@ -621,6 +640,13 @@ function bind(root) {
   });
   root.addEventListener("change", e => {
     const el = e.target;
+    if (el.matches("[data-spread-goal]")) {
+      spreadGoal = el.value;
+      delete basicSorts.spread;
+      for (const select of root.querySelectorAll("[data-spread-goal]")) select.value = spreadGoal;
+      refreshRanking("spread");
+      return;
+    }
     if (el.dataset.askField && asked()) {
       refineQuestion(el.dataset.askField,el.value);
       return;
@@ -681,6 +707,7 @@ const metricCards = metrics => joinHtml(metrics.map(s => html`<article class="me
 const sourceTrip = t => html`<button class="work-link" type="button" data-view-trip="${t.id}">${t.date} · ${t.title || t.location || translate("View trip")}</button>`;
 
 const basicRankingContents = (table, headingId) => table.rows.length ? html`
+  ${table.goalHint ? html`<p class="basic-ranking-empty">${translate(table.goalHint)}</p>` : ""}
   <div class="basic-table-scroll" tabindex="0" role="region" aria-label="${translate(table.label)} ${translate("table, horizontally scrollable")}">
     <table class="basic-table" aria-labelledby="${headingId}">
       <thead><tr>${table.columns.map((column, index) => {
@@ -690,22 +717,36 @@ const basicRankingContents = (table, headingId) => table.rows.length ? html`
       <tbody>${table.rows.map(row => html`
         <tr><th scope="row"><div class="basic-row">
           <span class="basic-rank" aria-hidden="true"></span>
-          <div><span class="basic-row-name">${row.name}</span>${row.detail ? html`<small>${row.detail}</small>` : ""}
+          <div><span class="basic-row-name">${["quality","turns"].includes(table.id) ? translate(row.name) : row.name}</span>${row.detail ? html`<small>${["quality","spread"].includes(table.id) ? translate(row.detail) : row.detail}</small>` : ""}
             <span class="basic-share" aria-hidden="true"><i style="width:${Math.round(row.share * 100)}%"></i></span></div>
         </div></th>${row.values.map(value => html`<td>${value}</td>`)}</tr>`)}</tbody>
     </table>
   </div>
-` : html`<p class="basic-ranking-empty">${translate("No recorded results.")}</p>`;
+` : table.error ? html`<p class="basic-ranking-empty" role="alert">${translate(table.error)}</p>`
+  : html`<p class="basic-ranking-empty">${translate(table.empty || "No recorded results.")}</p>`;
+
+const rankingControls = table => table.id === "spread" ? html`
+  <div class="spread-controls">
+    <label>${translate("Number of rods")}
+      <input type="number" min="1" step="1" required inputmode="numeric" data-spread-rods value="${spreadRods}">
+    </label>
+    <label>${translate("Optimize for")}
+      <select data-spread-goal>${menuOptions(spreadGoals,spreadGoal)}</select>
+    </label>
+  </div>` : "";
+const previewCount = table => table.total > table.rows.length ? `${table.rows.length} ${translate("of")} ${table.total}` : "";
 
 const basicRanking = table => html`
   <section class="basic-ranking" aria-labelledby="basic-${table.id}">
     <header class="basic-ranking-header">
       <h5 id="basic-${table.id}">${translate(table.label)}</h5>
       <div class="basic-ranking-actions">
-        ${table.total > table.rows.length ? html`<span data-basic-count>${table.rows.length} ${translate("of")} ${table.total}</span>` : ""}
+        <span data-basic-count>${previewCount(table)}</span>
         <button type="button" class="basic-expand" data-basic-expand="${table.id}" aria-label="${translate("Expand")} ${translate(table.label)}">${translate("Expand")}</button>
       </div>
     </header>
+    ${rankingControls(table)}
+    ${table.hint ? html`<p class="basic-ranking-empty">${translate(table.hint)}${table.reference ? html`<br>${table.reference}` : ""}</p>` : ""}
     <div data-basic-table="${table.id}">${basicRankingContents(table, `basic-${table.id}`)}</div>
   </section>`;
 
@@ -728,7 +769,7 @@ function renderBasic(model, scope, hideEmpty, today) {
     return;
   }
   const sections = [];
-  for (const table of basicStatsTables(model, hideEmpty, 5, basicSorts)) {
+  for (const table of basicStatsTables(model, hideEmpty, 5, basicSorts, spreadRods, spreadGoal)) {
     if (sections.at(-1)?.title === table.section) sections.at(-1).tables.push(table);
     else sections.push({ title:table.section, tables:[table] });
   }

@@ -14,6 +14,7 @@ import { isPolygonSpot } from "./spot-geometry.js";
 import { ensureGreatLakesConditions, greatLakesLayerLabel } from "./great-lakes-conditions.js";
 import { pauseGreatLakesAnimation } from "./great-lakes-animation.js";
 import { translate } from "./language.js";
+import { effortHeatmap, heatScale, formatStat } from "./stats-workbench-model.js";
 import { positionLabel, profileActionHtml } from "./cards.js";
 import { addMeasureControl, isMeasuring } from "./measure.js";
 import { formatDate } from "./dashboard.js";
@@ -808,9 +809,12 @@ export function mapPopupHtml(record, options = {}) {
 export function renderMapYearLegend(records, options = {}) {
   const legendItems = mapRecordFilterOptions(records, { allLabel: translate("All species"), includeTripMedia: options.includeTripMedia }).slice(1);
   const years = options.showYearOutlines ? mapYearFilterOptions(records).slice(1) : [];
-  if (!years.length && !legendItems.length) return "";
+  if (!years.length && !legendItems.length && !options.effort) return "";
   return html`
     <div class="map-legend map-dual-legend">
+      ${options.effort ? html`<strong>${translate("Effort heatmap")}</strong>${options.hasEffort
+        ? heatScale.map(([label,color]) => html`<span><i style="--pin-color:${color}"></i>${translate(label)}</span>`)
+        : html`<span>${translate("No tracked fishing time for these filters.")}</span>`}` : ""}
       ${legendItems.length ? html`<strong>${translate("Species")}</strong>${joinHtml(legendItems.map((name) => html`<span><i style="--pin-color:${name === "Trip Photos" ? "#2763a7" : name === "Trip Videos" ? "#9a5b00" : speciesColor(name)}"></i>${translate(name)}</span>`), "")}` : ""}
       ${options.spotCount ? html`<strong>${translate("Layers")}</strong><span><i class="map-spot-key"></i>${translate("{count} saved {spots}").replace("{count}", String(options.spotCount)).replace("{spots}", translate(options.spotCount === 1 ? "spot" : "spots"))}</span>` : ""}
       ${options.driftCount ? html`<strong>${translate("Drifts")}</strong><span>${translate("{count} visible {areas}").replace("{count}", String(options.driftCount)).replace("{areas}", translate(options.driftCount === 1 ? "area" : "areas"))}</span>` : ""}
@@ -824,6 +828,7 @@ export function renderFishMapLegend(records, spots) {
   const visibleRecords = mapRecordsInViewport(ui.fishMap, records);
   const visibleSpots = mapSpotsInViewport(ui.fishMap, spots);
   setHtml(els.mapLegend, renderMapYearLegend(visibleRecords, {
+    effort:ui.activeMapEffort, hasEffort:ui.fishMapEffort?.getLayers().length > 0,
     includeTripMedia: ui.activeMapIncludeTripMedia,
     showYearOutlines: !ui.activeMapYearFilteringHidden,
     spotCount: visibleSpots.length,
@@ -989,6 +994,7 @@ export function renderFishMap() {
     ui.fishMapMarkers = L.layerGroup().addTo(ui.fishMap);
     ui.fishMapSpotMarkers = L.layerGroup().addTo(ui.fishMap);
     ui.fishMapDriftAreas = L.layerGroup().addTo(ui.fishMap);
+    ui.fishMapEffort = L.layerGroup().addTo(ui.fishMap);
     ui.fishMap.on("moveend resize", refreshFishMapLegend);
   }
   ensureGreatLakesConditions(ui.fishMap);
@@ -1001,7 +1007,12 @@ export function renderFishMap() {
   ui.fishMapMarkers.clearLayers();
   ui.fishMapSpotMarkers.clearLayers();
   ui.fishMapDriftAreas.clearLayers();
-  if (!records.length && !spots.length && !drifts.length) {
+  ui.fishMapEffort.clearLayers();
+  const cells = ui.activeMapEffort ? effortHeatmap(state,{
+    location:ui.activeMapLake, method:ui.activeMapMethod, species:ui.activeMapSpecies,
+    person:ui.activeMapAngler, direction:ui.activeMapDirection, year:ui.activeMapYearFilteringHidden ? "" : ui.activeMapYear
+  }) : [];
+  if (!records.length && !spots.length && !drifts.length && !cells.length) {
     const homeLake = window.getGreatLakesHomeView?.();
     ui.fishMap.setView(homeLake?.center || [43.8, -79.5], homeLake?.zoom || 6);
     settleMapLayout(ui.fishMap);
@@ -1010,6 +1021,13 @@ export function renderFishMap() {
   }
 
   const bounds = [];
+  for (const cell of cells) {
+    const vertices = cell.polygon.map(p => [p.latitude,p.longitude]);
+    bounds.push(...vertices);
+    L.polygon(vertices,{ className:"effort-cell",color:cell.color,weight:0,fillOpacity:0.55 })
+      .bindTooltip(String(html`${cell.fish} ${translate("Landed")} · ${formatStat(cell.minutes)} min · ${formatStat(cell.rate)} ${translate("Fish / hr")}`))
+      .addTo(ui.fishMapEffort);
+  }
   records.forEach((record) => {
     const point = [record.coordinates.latitude, record.coordinates.longitude];
     bounds.push(point);

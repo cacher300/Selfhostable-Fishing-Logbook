@@ -1,5 +1,5 @@
 ﻿import { state, ui } from "./app-state.js";
-import { tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
+import { normalizeCoordinates, tripNeedsReview, tripTitleWithSpecies } from "./app-normalization.js";
 import { automaticWeatherFrontPatch, resetAutomaticWeatherFront } from "./weather-front.js";
 import { saveTripRecord, upsertListValueInDraft } from "./actions.js";
 import { cleanupDeletedMedia, markMediaEditSessionSaved, mediaReferenceKeys } from "./app-media.js";
@@ -10,15 +10,33 @@ import { closeTripDialog, confirmTripSaveWarnings, deleteTripById, mergePeople, 
 import { sourceTripForDraft, tripDraftIsPristine, tripFromDraft } from "./trip-draft.js";
 import { leaderStrengthInput, validLeaderStrength } from "./leader-strength.js";
 
-function weatherRefreshInputsChanged(source, trip) {
+function weatherContextChanged(source, trip) {
   if (!source) return true;
-  return ["date", "locationId", "launchId", "launchTime", "linesPulledTime", "waveHeight"]
-    .some((field) => String(source[field] ?? "") !== String(trip[field] ?? ""));
+  return ["date", "locationId", "launchId", "launchTime", "linesPulledTime"]
+    .some(field => String(source[field] ?? "") !== String(trip[field] ?? ""))
+    || !samePoint(normalizeCoordinates(source.coordinates), normalizeCoordinates(trip.coordinates));
 }
 
-async function maybeRefreshTripWeather(trip, source) {
-  if (source && !weatherRefreshInputsChanged(source, trip) && trip.weatherData?.frontAssessment) return trip;
-  const contextChanged = source && ["date", "locationId", "launchId", "launchTime", "linesPulledTime"].some(field => String(source[field] ?? "") !== String(trip[field] ?? ""));
+function samePoint(first, second) {
+  return first?.latitude === second?.latitude && first?.longitude === second?.longitude;
+}
+
+function fishWeatherChanged(source, trip) {
+  const point = fish => normalizeCoordinates(fish.manualCoordinates) || normalizeCoordinates(fish.coordinates);
+  return ["catches", "lostFish"].some(collection => {
+    const previous = new Map((source[collection] || []).map(fish => [fish.id, fish]));
+    return (trip[collection] || []).some(fish => {
+      if (!fish.time || fish.timeUnknown || fish.detailsUnknown) return false;
+      const old = previous.get(fish.id);
+      return !old || old.timeUnknown || old.detailsUnknown || old.time !== fish.time || !samePoint(point(old), point(fish));
+    });
+  });
+}
+
+export async function maybeRefreshTripWeather(trip, source) {
+  const contextChanged = source && weatherContextChanged(source, trip);
+  if (source && !contextChanged && (trip.weatherData?.frontAssessment || trip.weatherData?.current) &&
+    String(source.waveHeight ?? "") === String(trip.waveHeight ?? "") && !fishWeatherChanged(source, trip)) return trip;
   if (contextChanged) trip = resetAutomaticWeatherFront(trip);
   const refreshed = await enrichTripWithWeather(trip);
   const status = refreshed.weatherData?.status || "";
@@ -34,7 +52,7 @@ async function maybeRefreshTripWeather(trip, source) {
   const withWave = resolveTripWaveSnapshot(refreshed);
   return {
     ...withWave,
-    wind: weatherWindText(withWave.weatherData)
+    wind: weatherWindText(withWave.weatherData) || trip.wind
   };
 }
 
@@ -80,7 +98,7 @@ export async function persistTrip(event, { draft = false } = {}) {
     // incomplete, and waiting on enrichment here can leave the user's work
     // unsaved if the external request is slow or unavailable.
     if (!draft && !pristineDraft && (!unchangedEditor || !sourceTrip?.weatherData?.frontAssessment)) trip = await maybeRefreshTripWeather(trip, sourceTrip);
-    if (!sourceTrip || weatherRefreshInputsChanged(sourceTrip, trip) || trip.weatherData?.frontAssessment) {
+    if (weatherContextChanged(sourceTrip, trip) || trip.weatherData?.frontAssessment) {
       trip = { ...trip, ...automaticWeatherFrontPatch(trip) };
     }
     ui.activeTripWeatherData = trip.weatherData || null;

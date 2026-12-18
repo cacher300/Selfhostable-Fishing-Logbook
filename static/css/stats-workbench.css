@@ -151,6 +151,12 @@
 .basic-share { display: block; height: 4px; margin-top: 7px; border-radius: 2px; overflow: hidden; background: var(--line); }
 .basic-share i { display: block; height: 100%; background: var(--green); }
 .basic-ranking-empty { color: var(--muted); font-size: 12px; padding: 10px 14px 12px; }
+.basic-ranking-empty[role="alert"] { color: var(--danger); }
+.basic-ranking-actions [data-basic-count]:empty, #basicDialogControls:empty { display: none; }
+.spread-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin: 10px 14px 0; }
+.spread-controls label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.spread-controls :is(input,select) { width: 100%; min-height: 38px; }
+.spread-controls input { width: 7rem; }
 .workbench .metric-card { min-width: 0; min-height: 0; border: none; padding: 14px 18px; background: var(--panel); color: var(--text); }
 .workbench .metric-card:last-child { grid-column: auto; }
 .workbench .metric-grid > .metric-card:nth-last-child(2):nth-child(4n+1), .workbench .metric-grid > .metric-card:last-child:nth-child(4n+2), .workbench .metric-grid > .metric-card:last-child:nth-child(4n+3) { grid-column: span 2; }

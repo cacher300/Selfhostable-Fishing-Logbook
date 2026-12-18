@@ -73,7 +73,7 @@ export function riverChangeLabel(kind, reading) {
     return signed(`${trimmed(amount, 1)} °${temperatureUnit()}`, Number(amount.toFixed(1)) ? change : 0);
   }
   const label = riverValueLabel(kind, Math.abs(change));
-  return signed(label, Number.parseFloat(label) ? change : 0);
+  return signed(label, label === riverValueLabel(kind, 0) ? 0 : change);
 }
 
 function fresh(reading, now) {

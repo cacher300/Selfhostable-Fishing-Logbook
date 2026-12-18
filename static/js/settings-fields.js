@@ -173,6 +173,10 @@ export async function savePredefinedFieldSettings(options = {}) {
   const groups = predefinedFieldGroups.filter(group => dirty?.has(group.key));
   if (!groups.length) return;
   const rows = { ...settingsUi.predefinedFieldsDraft };
+  // An unfinished Add row is not a saved option. Still validate cleared existing rows.
+  for (const { key } of groups) {
+    rows[key] = rows[key].filter(row => sourceLabels.has(row) || row.label.trim());
+  }
   const fields = predefinedFieldsFromDraft(groups, rows);
   const sources = Object.fromEntries(Object.keys(fields).map(key => [key, rows[key].map(row => sourceLabels.get(row))]));
   const profiles = rows.methods.map(row => Boolean(row.profile));

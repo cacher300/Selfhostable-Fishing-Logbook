@@ -2,8 +2,8 @@ import { html, joinHtml, setHtml } from "./html.js";
 import { L } from "./vendor.js";
 import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
-import { findLaunchByIdOrName, slugId } from "./app-normalization.js";
-import { deleteLaunch, deleteLocation, reorderLocations, saveLocation, updateSettings } from "./actions.js";
+import { findLaunchByIdOrName, normalizeCoordinates, slugId, tripWeatherCoordinates } from "./app-normalization.js";
+import { deleteLaunch, deleteLocation, locationDeletionMessage, reorderLocations, saveLocation, updateSettings } from "./actions.js";
 import { els } from "./app-elements.js";
 import { isUsableCoordinates } from "./app-media.js";
 import { refreshTripWaterConditions, scheduleTripWeatherPreview } from "./location-weather.js";
@@ -278,11 +278,7 @@ export async function toggleHomeLaunch(locationId, launchId) {
 }
 
 export function locationFormCoordinates() {
-  const coordinates = {
-    latitude: Number(els.locationLatitude.value),
-    longitude: Number(els.locationLongitude.value)
-  };
-  return isUsableCoordinates(coordinates) ? coordinates : null;
+  return normalizeCoordinates({ latitude: els.locationLatitude.value, longitude: els.locationLongitude.value });
 }
 
 function locationCoordinatesKey(coordinates) {
@@ -355,20 +351,15 @@ export function selectedTripLocationCoordinates() {
 }
 
 export function tripLocationCoordinates(trip = {}) {
-  const location = state.locations.find((item) => item.id === trip.locationId || item.name === trip.location);
-  const launch = findLaunchByIdOrName(location, trip.launchId, trip.launch);
-  if (isUsableCoordinates(launch?.coordinates)) return launch.coordinates;
-  if (isUsableCoordinates(location?.coordinates)) return location.coordinates;
-  return null;
+  return tripWeatherCoordinates(trip)?.coordinates || null;
 }
 
 export function catchLocationFromRow(row) {
-  const coordinates = {
-    latitude: Number(row.querySelector(".catch-latitude")?.value),
-    longitude: Number(row.querySelector(".catch-longitude")?.value),
-    manual: true
-  };
-  return isUsableCoordinates(coordinates) ? coordinates : null;
+  const coordinates = normalizeCoordinates({
+    latitude: row.querySelector(".catch-latitude")?.value,
+    longitude: row.querySelector(".catch-longitude")?.value
+  });
+  return coordinates ? { ...coordinates, manual: true } : null;
 }
 
 export function setCatchLocationForRow(row, coordinates) {
@@ -620,14 +611,13 @@ export async function saveLocationPin(event) {
 
   if (ui.activeLocationPickerMode === "launch") {
     const location = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId);
-    if (!location) return;
     const launchId = ui.activeLocationPickerLaunchId;
     const existing = launchId ? findLaunchByIdOrName(location, launchId, "") : null;
-    const launches = location.launches || [];
-    if (!existing && findLaunchByIdOrName(location, "", name)) {
-      alert(translate("An area with that name already exists for this waterbody."));
+    if (!location || (launchId && !existing)) {
+      alert(translate("This waterbody or area no longer exists."));
       return;
     }
+    const launches = location.launches || [];
     const newId = slugId(`${location.id}-launch`, name);
     const launch = {
       ...existing,
@@ -648,11 +638,12 @@ export async function saveLocationPin(event) {
       renderFilters();
     } catch (error) {
       console.error("Could not save location pin.", error);
+      alert(translate(error.message || "Could not save this area."));
     }
   } else {
     const existing = state.locations.find((item) => item.id === ui.activeLocationPickerLocationId);
-    if (!existing && state.locations.some(item => item.name.toLowerCase() === name.toLowerCase())) {
-      alert(translate("A waterbody with that name already exists."));
+    if (ui.activeLocationPickerLocationId && !existing) {
+      alert(translate("This waterbody or area no longer exists."));
       return;
     }
     const greatLakesOverride = ui.locationGreatLakesOverrideTouched
@@ -672,38 +663,25 @@ export async function saveLocationPin(event) {
     if (typeof greatLakesOverride === "boolean") location.greatLakesOverride = greatLakesOverride;
     else delete location.greatLakesOverride;
     try {
-      await saveLocation(location);
+      await saveLocation(location, { existingId: ui.activeLocationPickerLocationId });
       selectSavedTripLocation(location.id);
       renderLocationManager();
       els.locationDialog.close();
       renderFilters();
     } catch (error) {
       console.error("Could not save location pin.", error);
+      alert(translate(error.message || "Could not save this area."));
     }
   }
 }
 
-export function tripUsesLocation(trip, location) {
-  return trip.locationId === location.id
-    || String(trip.location || "").trim().toLowerCase() === location.name.toLowerCase();
-}
-
-export function tripUsesLaunch(trip, location, launch) {
-  if (!tripUsesLocation(trip, location)) return false;
-  return trip.launchId === launch.id
-    || String(trip.launch || "").trim().toLowerCase() === launch.name.toLowerCase();
-}
+export { tripUsesLocation, tripUsesLaunch } from "./app-normalization.js";
 
 export async function deleteManagedLocation(locationId) {
   const location = state.locations.find((item) => item.id === locationId);
   if (!location) return false;
-  if (state.settings?.homePort?.locationId === locationId) { alert(translate("Clear or change the Home Port before deleting this waterbody.")); return false; }
-  const usedTrips = state.trips.filter((trip) => tripUsesLocation(trip, location));
-  if (usedTrips.length) {
-    const message = usedTrips.length === 1 ? "This waterbody is used by one saved trip. Edit that trip before deleting it." : "This waterbody is used by {count} saved trips. Edit those trips before deleting it.";
-    alert(translate(message).replace("{count}", String(usedTrips.length)));
-    return false;
-  }
+  const message = locationDeletionMessage(state, location);
+  if (message) { alert(message); return false; }
   if (!confirm(`${translate("Delete")} ${location.name}?`)) return false;
   await deleteLocation(location.id);
   populateLocationSelect();
@@ -716,13 +694,8 @@ export async function deleteManagedLaunch(locationId, launchId) {
   const location = state.locations.find((item) => item.id === locationId);
   const launch = findLaunchByIdOrName(location, launchId, "");
   if (!location || !launch) return false;
-  if (state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId) { alert(translate("Clear or change the Home Port before deleting this area.")); return false; }
-  const usedTrips = state.trips.filter((trip) => tripUsesLaunch(trip, location, launch));
-  if (usedTrips.length) {
-    const message = usedTrips.length === 1 ? "This area is used by one saved trip. Edit that trip before deleting it." : "This area is used by {count} saved trips. Edit those trips before deleting it.";
-    alert(translate(message).replace("{count}", String(usedTrips.length)));
-    return false;
-  }
+  const message = locationDeletionMessage(state, location, launch);
+  if (message) { alert(message); return false; }
   if (!confirm(`${translate("Delete")} ${launch.name}?`)) return false;
   await deleteLaunch(location.id, launch.id);
   populateLocationSelect(location.id);

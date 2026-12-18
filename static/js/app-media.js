@@ -186,6 +186,9 @@ export function mediaMarkup(item, className = "") {
 
 export function isUsableCoordinates(coordinates) {
   if (!coordinates) return false;
+  for (const part of [coordinates.latitude, coordinates.longitude]) {
+    if (typeof part !== "number" && !(typeof part === "string" && part.trim())) return false;
+  }
   const latitude = Number(coordinates.latitude);
   const longitude = Number(coordinates.longitude);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return false;

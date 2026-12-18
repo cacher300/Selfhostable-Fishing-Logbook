@@ -1,5 +1,6 @@
 import { html } from "./html.js";
 import { colorFamilies } from "./stats-dimensions.js";
+import { weatherReading } from "./weather-snapshot.js";
 export { colorFamilies };
 import { state } from "./app-state.js";
 import { unitSymbol } from "./app-units.js";
@@ -42,8 +43,7 @@ function lineValue(record, key) {
 }
 
 function tripWeatherNumber(trip, key) {
-  const value = Number(trip?.weatherData?.tripWindow?.[key]);
-  return Number.isFinite(value) ? value : null;
+  return weatherReading(trip?.weatherData, key);
 }
 
 export function lureSizeLabel(lure) {

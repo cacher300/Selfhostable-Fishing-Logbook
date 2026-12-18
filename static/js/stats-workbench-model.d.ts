@@ -12,8 +12,23 @@ interface StatsOverview<T extends SourceTrip> {
 }
 interface FishMeasurement { value: number; species: string; date: string; }
 interface BasicRateRow { name: string; fish: number; hours: number | null; rate: number | null; }
+interface TrackedRow extends BasicRateRow {
+  hours:number; rate:number; trips:number; lost:number; strikes:number; strikeRate:number;
+  meanLength:number|null; meanWeight:number|null; measured:number; weighed:number;
+}
+interface AdjustedRow extends BasicRateRow { hours:number; rate:number; trips:number; adjusted:number; }
+export type SpreadGoal = "numbers" | "size" | "mix";
+export const spreadGoals: {id:SpreadGoal; label:string; hint:string}[];
+interface SpreadRow extends AdjustedRow {
+  detail:string; average?:number; samples?:number; adjustedSize?:number; mixScore?:number;
+}
 interface BasicPeriod { name: string; fish: number; trips: number; }
 export interface BasicStatsModel<T extends SourceTrip = SourceTrip> extends StatsOverview<T> {
+  effort(rodCount?: number | string, goal?: SpreadGoal): {
+    spots:TrackedRow[]; drifts:TrackedRow[]; turns:TrackedRow[]; trolling:boolean; lures:AdjustedRow[];
+    quality:{name:string; detail:string; missing:number; total:number}[];
+    spread:{rows:SpreadRow[]; reference?:string; error?:string; byWeight:boolean; goalHint:string};
+  };
   customField(id:string): {
     rows: {value:string; answers:number; landed:number; missed:number}[];
     count:number; library:boolean; standalone:boolean;
@@ -31,16 +46,23 @@ export interface BasicStatsModel<T extends SourceTrip = SourceTrip> extends Stat
   breakdowns: { id: string; label: string; byFish: boolean; rows: (BasicRateRow & { lost: number; trips: number })[] }[];
 }
 export interface BasicStatsTable {
+  hint?: string; goalHint?: string; empty?: string; reference?: string; error?: string;
   id: string; section: string; label: string; columns: string[]; total: number;
   sort: TableSort | null;
   rows: { name: string; detail?: string; values: string[]; share: number }[];
 }
+export interface EffortCell {
+  id: string; polygon: { latitude:number; longitude:number }[]; minutes:number; fish:number; rate:number; color:string;
+}
+export const heatScale: [string,string][];
+export function effortHeatmap<T extends SourceTrip>(book: {trips:T[]}, filters?: StatsScope & {tripId?:string; year?:string; direction?:string}): EffortCell[];
 export interface StatsModel<T extends SourceTrip = SourceTrip> extends StatsOverview<T> {
   evidence: T[]; reports: ReportChoice[]; compareOptions: ReportChoice[]; splits: ReportChoice[]; active: ReportChoice; split: string; chart: ReportChoice["chart"];
   rows: StatsRow[]; columns: { id: string; label: string }[]; metric: string; names: string[]; pairEnabled: boolean; overlappingGroups:boolean; note: string;
 }
 export const filterLabels: Record<FilterKey, string>;
 export function catchQuantity(record:{quantity?:unknown}):number;
+export function tripHours(trip: { launchTime?: string; linesSetTime?: string; linesPulledTime?: string; idleHours?: unknown; hours?: unknown }): number;
 export function leaderboardTackle(combos: {id:string; rodId?:string; reelId?:string}[]): (record:object, line?:object) => {comboId:string; rodId:string; reelId:string};
 export function setupLureIds(line: {lureId?:string; cheaterLureId?:string; secondBeadLureId?:string; thirdBeadLureId?:string}): string[];
 export function reportForMethod(method?: string): string;
@@ -53,7 +75,8 @@ export function buildCatchList<T extends SourceTrip>(book: {trips: T[]}, scope?:
 export function leaderStrengthRows(book: {trips: SourceTrip[]}, scope?: StatsScope, personId?: string): StatsRow[];
 export function basicSizeStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail?: string }[];
 export function basicPatternStats(model: BasicStatsModel, hideEmpty?: boolean): { label: string; value: string; detail: string }[];
-export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean, limit?: number, sorts?: Record<string, TableSort>): BasicStatsTable[];
+export const defaultSpreadRods: number;
+export function basicStatsTables(model: BasicStatsModel, hideEmpty?: boolean, limit?: number, sorts?: Record<string, TableSort>, rodCount?: number | string, spreadGoal?: SpreadGoal): BasicStatsTable[];
 export function basicTrendCharts(model: BasicStatsModel): {id:string; label:string; unit:string; rows:StatsRow[]}[];
 export function statsGroupNameLookup(book: {trips: SourceTrip[]}, scope?: StatsScope, today?: Date): (reportId: string) => string[];
 export function statsFilterOptions(book: {trips: SourceTrip[]}): Record<FilterKey,string[]>;

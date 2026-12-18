@@ -7,12 +7,11 @@ import { FLOAT_METHOD } from "./float-rig.js";
 import { lureTypeChoices } from "./bait-lures.js";
 
 export function normalizeCoordinates(coordinates) {
-  if (!coordinates || typeof coordinates !== "object") return null;
-  const normalized = {
+  if (!isUsableCoordinates(coordinates)) return null;
+  return {
     latitude: Number(coordinates.latitude),
     longitude: Number(coordinates.longitude)
   };
-  return isUsableCoordinates(normalized) ? normalized : null;
 }
 
 export function coordinateDistanceMeters(first, second) {
@@ -56,16 +55,31 @@ export function locationNames() {
   return state.locations.map((location) => location.name).filter(Boolean);
 }
 
+export function samePlaceName(first, second) {
+  const name = String(first || "").trim().toLowerCase();
+  return Boolean(name) && name === String(second || "").trim().toLowerCase();
+}
+
+export function tripUsesLocation(trip, location) {
+  return trip.locationId ? trip.locationId === location.id : samePlaceName(trip.location, location.name);
+}
+
+export function tripUsesLaunch(trip, location, launch) {
+  if (!trip.locationId && !String(trip.location || "").trim()) return Boolean(trip.launchId) && trip.launchId === launch.id;
+  return tripUsesLocation(trip, location)
+    && (trip.launchId ? trip.launchId === launch.id : samePlaceName(trip.launch, launch.name));
+}
+
 export function findLocationByIdOrName(id, name) {
   return state.locations.find((location) => location.id === id)
-    || state.locations.find((location) => location.name.toLowerCase() === String(name || "").trim().toLowerCase())
+    || state.locations.find((location) => samePlaceName(location.name, name))
     || null;
 }
 
 export function findLaunchByIdOrName(location, id, name) {
   if (!location) return null;
   return (location.launches || []).find((launch) => launch.id === id)
-    || (location.launches || []).find((launch) => launch.name.toLowerCase() === String(name || "").trim().toLowerCase())
+    || (location.launches || []).find((launch) => samePlaceName(launch.name, name))
     || null;
 }
 
@@ -85,6 +99,9 @@ export function tripWeatherCoordinates(trip) {
   const location = tripLocationRecord(trip);
   if (isUsableCoordinates(location?.coordinates)) {
     return { type: "location", name: location.name, coordinates: location.coordinates };
+  }
+  if (isUsableCoordinates(trip?.coordinates)) {
+    return { type: "trip", name: trip.launch || trip.location || "Trip GPS", coordinates: trip.coordinates };
   }
   return null;
 }

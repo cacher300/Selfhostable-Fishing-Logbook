@@ -28,6 +28,10 @@ assert.equal(riverValueLabel("temperature", 6.24), "6.2 °C");
 assert.equal(riverValueLabel("turbidity", 4.26), "4.3 FNU");
 assert.equal(riverChangeLabel("flow", credit.readings.flow), "+25%");
 assert.equal(riverChangeLabel("level", credit.readings.level), "−0.01 m");
+localStorage.setItem("fishing-logbook-language", "fr");
+assert.equal(riverChangeLabel("level", credit.readings.level), "−0,01 m");
+assert.equal(riverChangeLabel("level", { value: 1, change24h: 0.002 }), "±0 m");
+localStorage.removeItem("fishing-logbook-language");
 assert.equal(riverChangeLabel("temperature", { value: 5, change24h: 0 }), "±0 °C");
 assert.match(String(riverPopupHtml(credit, now)), /~6 km upstream/);
 

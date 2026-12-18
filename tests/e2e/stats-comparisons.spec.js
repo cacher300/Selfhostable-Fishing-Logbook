@@ -288,7 +288,7 @@ test.describe("stats comparisons", () => {
   });
 
   test("older logbooks can save species-only live and dead bait and compare them in Stats", async ({ page }) => {
-    await resetLogbook(page, await freshLogbook(page, { lureTypes: ["Spoon"] }));
+    await resetLogbook(page, await freshLogbook(page, { lureTypes: ["Spoon"], beadLureTypeSeeded: undefined }));
     await stubExternalApis(page);
     await page.goto("/gear");
     const dialog = page.locator("#lureDialog");
@@ -337,7 +337,7 @@ test.describe("stats comparisons", () => {
   });
 
   test("roe bags save only their four details and compare species, style and size", async ({ page }) => {
-    await resetLogbook(page, await freshLogbook(page, { lureTypes: ["Spoon"] }));
+    await resetLogbook(page, await freshLogbook(page, { lureTypes: ["Spoon"], beadLureTypeSeeded: undefined }));
     await stubExternalApis(page);
     await page.goto("/gear");
     const dialog = page.locator("#lureDialog");

@@ -5,6 +5,7 @@ import { catchGender, catchGenderLabels } from "./catch-gender.js";
 import { floatRigDetails, isFloatFishing } from "./float-rig.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
 import { weatherFrontLabel, weatherFrontValue } from "./weather-front.js";
+import { astronomyReadings, weatherReadings } from "./weather-snapshot.js";
 import { html, joinHtml } from "./html.js";
 import { state } from "./app-state.js";
 import { spotName } from "./app-normalization.js";
@@ -198,18 +199,19 @@ export function compactSetupDisplayLabel(record = {}) {
 
 export function tripWeatherSummaryData(trip) {
   const weatherData = trip.weatherData || {};
-  const window = weatherData.tripWindow || {};
+  const window = { ...weatherData.tripWindow, ...weatherReadings(weatherData) };
   const daily = weatherData.daily || {};
   const trend = weatherData.trend || {};
   const noApiWeather = !trip.weatherData || weatherData.status === "missing-coordinates" || weatherData.status === "error";
   const barometricTrend = window.pressureTrendRateHpa3h === null || window.pressureTrendRateHpa3h === undefined
     ? ""
-    : `${window.pressureTrendRateHpa3h > 0 ? "+" : ""}${formatUnitValue(Math.abs(window.pressureTrendRateHpa3h), "pressure", "hPa", { decimals: 1 })} / 3 hr / ${window.pressureTrendRateLabel || barometricTrendLabel(window.pressureTrendRateHpa3h)}`;
-  const primaryWindText = (trip.wind || weatherWindText(weatherData) || formatUnitValue(daily.windSpeedMaxMph, "windSpeed", "mph"))
+    : `${window.pressureTrendRateHpa3h > 0 ? "+" : ""}${formatUnitValue(window.pressureTrendRateHpa3h, "pressure", "hPa", { decimals: 1 })} / 3 hr / ${window.pressureTrendRateLabel || barometricTrendLabel(window.pressureTrendRateHpa3h)}`;
+  const primaryWindText = (trip.wind || weatherWindText(weatherData) || translate("Not logged"))
     .split(",")[0]
     .trim();
-  const moonText = weatherData.sunMoon ? `${translate(weatherData.sunMoon.phase)} (${weatherData.sunMoon.illuminationPercent}%)` : "";
-  const sunriseSunset = [timeText(weatherData.sunMoon?.sunrise) || daily.sunrise?.slice(11, 16), timeText(weatherData.sunMoon?.sunset) || daily.sunset?.slice(11, 16)].filter(Boolean).join(" / ");
+  const sunMoon = astronomyReadings(weatherData.sunMoon);
+  const moonText = [sunMoon?.phase && translate(sunMoon.phase), sunMoon?.illuminationPercent != null ? `(${sunMoon.illuminationPercent}%)` : ""].filter(Boolean).join(" ");
+  const sunriseSunset = [timeText(sunMoon?.sunrise || daily.sunrise), timeText(sunMoon?.sunset || daily.sunset)].filter(Boolean).join(" / ");
   return {
     weatherData,
     window,
@@ -249,7 +251,7 @@ export function catchDetailValueMarkup(row) {
 export function catchDetailRows(trip, catchItem, catchIndex, catchType = "catch", record = resolveTripLineRecord({ ...catchItem, trip })) {
   const trollingTrip = isTrollingTripRecord(trip);
   const isLost = catchType === "lost";
-  const hourlyWeather = catchItem.weatherData?.hourly || {};
+  const hourlyWeather = weatherReadings(catchItem.weatherData);
   const tripWeather = tripWeatherSummaryData(trip);
   const front = weatherFrontValue(trip);
   const airTemperature = hourlyWeather.temperatureC ?? tripWeather.window.temperatureC;
@@ -348,13 +350,13 @@ export function reportAdditionalConditionRows(trip) {
   if (noApiWeather) return [...frontRows, ...(weatherData.message ? [["API weather", weatherData.message]] : [])];
   return [
     ...frontRows,
-    ["Air temperature", formatUnitValue(window.temperatureC, "airTemperature", "C")],
-    ["Pressure", weatherValueWithTrend(formatUnitValue(window.pressureHpa, "pressure", "hPa", { decimals: 1 }), trend.pressureTrend)],
+    ["Air temperature", formatUnitValue(window.temperatureC ?? undefined, "airTemperature", "C")],
+    ["Pressure", weatherValueWithTrend(formatUnitValue(window.pressureHpa ?? undefined, "pressure", "hPa", { decimals: 1 }), trend.pressureTrend)],
     ["Barometric trend", barometricTrend],
     ["Front tag", weatherData.frontTag],
     ["Humidity", weatherValue(window.humidityPercent, "%")],
     ["Cloud cover", weatherValue(window.cloudCoverPercent, "%")],
-    ["Precipitation", formatUnitValue(window.precipitationIn ?? daily.precipitationIn, "precipitation", "in", { decimals: 1 })],
+    ["Precipitation", formatUnitValue(window.precipitationIn ?? daily.precipitationIn ?? undefined, "precipitation", "in", { decimals: 1 })],
     ["Moon", moonText]
   ];
 }

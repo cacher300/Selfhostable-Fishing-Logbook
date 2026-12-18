@@ -8,17 +8,12 @@ import { scopedTripFish } from "./stats-scope.js";
 import { calculateMinutes, formatPercent, parseFirstNumber, timeBucket } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
 import { contextFor, thermoclinePosition } from "./stats-dimensions.js";
+import { readingNumber, weatherReading } from "./weather-snapshot.js";
 
 
 export function weatherNumber(record, key, source = "tripWindow") {
-  const sources = source === "tripWindow"
-    ? [record.weatherData?.hourly, record.weatherData?.tripWindow, record.trip?.weatherData?.tripWindow]
-    : [record.weatherData?.[source], record.trip?.weatherData?.[source]];
-  for (const bucket of sources) {
-    const value = Number(bucket?.[key]);
-    if (Number.isFinite(value)) return value;
-  }
-  return null;
+  const read = data => source === "tripWindow" ? weatherReading(data, key) : readingNumber(data?.[source]?.[key]);
+  return read(record.weatherData) ?? read(record.trip?.weatherData);
 }
 export function weatherText(record, key) {
   return record.weatherData?.[key] || record.trip?.weatherData?.[key] || "";

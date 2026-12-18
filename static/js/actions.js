@@ -1,8 +1,9 @@
 import { commit } from "./store.js";
 import { applyFieldLists } from "./field-rules.js";
 import { ExpeditionAnalytics } from "./expedition-analytics.js";
-import { automaticSpotId } from "./app-normalization.js";
+import { automaticSpotId, samePlaceName, tripUsesLaunch, tripUsesLocation } from "./app-normalization.js";
 import { automaticDriftId } from "./drifts.js";
+import { translate } from "./language.js";
 
 function ensureArray(document, collection) {
   if (!Array.isArray(document[collection])) document[collection] = [];
@@ -81,35 +82,69 @@ export function reorderLocations(orderedIds) {
   });
 }
 
-export function saveLocation(location, { launch, mode = "location" } = {}) {
+export function saveLocation(location, { launch, mode = "location", existingId } = {}) {
   return commit((draft) => {
     const locations = ensureArray(draft, "locations");
+    const existing = locations.find((item) => item.id === location.id);
     if (mode === "launch") {
-      const existingLocation = locations.find((item) => item.id === location.id);
-      if (!existingLocation) return;
-      const launches = Array.isArray(existingLocation.launches) ? existingLocation.launches : [];
-      existingLocation.launches = launch.existingId
-        ? launches.map((item) => item.id === launch.existingId ? launch.record : item)
-        : [...launches, launch.record];
-      draft.trips = ensureArray(draft, "trips").map((trip) => (
-        trip.locationId === existingLocation.id && trip.launchId === launch.record.id
-          ? { ...trip, launch: launch.record.name }
-          : trip
-      ));
+      if (!existing) throw new Error("This waterbody or area no longer exists.");
+      const launches = existing.launches || [];
+      const previous = launches.find(item => item.id === launch.existingId);
+      if (launch.existingId && !previous) throw new Error("This waterbody or area no longer exists.");
+      if (launches.some(item => item !== previous && (item.id === launch.record.id || samePlaceName(item.name, launch.record.name)))) {
+        throw new Error("An area with that name already exists for this waterbody.");
+      }
+      if (previous) {
+        for (const trip of draft.trips) {
+          if (tripUsesLaunch(trip, existing, previous)) trip.launch = launch.record.name;
+        }
+        existing.launches = launches.map(item => item === previous ? launch.record : item);
+      } else {
+        existing.launches = [...launches, launch.record];
+      }
       return;
     }
-    const existing = locations.find((item) => item.id === location.id);
+    if (existingId && !existing) throw new Error("This waterbody or area no longer exists.");
+    if ((existingId === "" && existing) || locations.some(item => item !== existing && samePlaceName(item.name, location.name))) {
+      throw new Error("A waterbody with that name already exists.");
+    }
     draft.locations = existing
-      ? locations.map((item) => item.id === existing.id ? location : item)
+      ? locations.map(item => item === existing ? { ...location, launches: existing.launches } : item)
       : [...locations, location].sort((a, b) => a.name.localeCompare(b.name));
-    draft.trips = ensureArray(draft, "trips").map((trip) => (
-      trip.locationId === location.id ? { ...trip, location: location.name } : trip
-    ));
+    if (!existing || existing.name === location.name) return;
+    for (const trip of draft.trips) {
+      if (tripUsesLocation(trip, existing)) trip.location = location.name;
+    }
+    for (const spot of draft.spots) {
+      if (samePlaceName(spot.lake, existing.name)) spot.lake = location.name;
+    }
+    for (const drift of draft.drifts) {
+      if (samePlaceName(drift.waterbody, existing.name)) drift.waterbody = location.name;
+    }
   });
 }
 
+export function locationDeletionMessage(logbook, location, launch) {
+  const home = logbook.settings?.homePort;
+  if (home?.locationId === location.id && (!launch || home.launchId === launch.id)) {
+    return translate(launch ? "Clear or change the Home Port before deleting this area." : "Clear or change the Home Port before deleting this waterbody.");
+  }
+  const count = logbook.trips.filter(trip => launch ? tripUsesLaunch(trip, location, launch) : tripUsesLocation(trip, location)).length;
+  if (!count) return "";
+  const message = launch
+    ? (count === 1 ? "This area is used by one saved trip. Edit that trip before deleting it." : "This area is used by {count} saved trips. Edit those trips before deleting it.")
+    : (count === 1 ? "This waterbody is used by one saved trip. Edit that trip before deleting it." : "This waterbody is used by {count} saved trips. Edit those trips before deleting it.");
+  return translate(message).replace("{count}", String(count));
+}
+
 export function deleteLocation(locationId) {
-  return deleteRecord("locations", locationId);
+  return commit(draft => {
+    const location = draft.locations.find(item => item.id === locationId);
+    if (!location) throw new Error("This waterbody or area no longer exists.");
+    const message = locationDeletionMessage(draft, location);
+    if (message) throw new Error(message);
+    draft.locations = draft.locations.filter(item => item.id !== locationId);
+  });
 }
 
 export function replaceFishingSpots(spots) {
@@ -152,8 +187,11 @@ export function replaceDrifts(drifts) {
 export function deleteLaunch(locationId, launchId) {
   return commit((draft) => {
     const location = ensureArray(draft, "locations").find((item) => item.id === locationId);
-    if (!location) return;
-    location.launches = (location.launches || []).filter((item) => item.id !== launchId);
+    const launch = location?.launches?.find(item => item.id === launchId);
+    if (!launch) throw new Error("This waterbody or area no longer exists.");
+    const message = locationDeletionMessage(draft, location, launch);
+    if (message) throw new Error(message);
+    location.launches = location.launches.filter((item) => item.id !== launchId);
   });
 }
 
@@ -248,16 +286,10 @@ export function deleteLure(id) {
     draft.lures = ensureArray(draft, "lures").filter((item) => item.id !== id);
     ensureArray(draft, "trips").forEach((trip) => {
       [...(trip.gearUsed || []), ...(trip.catches || []), ...(trip.lostFish || [])].forEach((record) => {
-        for (const key of ["secondBeadLureId", "thirdBeadLureId"]) if (record[key] === id) record[key] = "";
+        for (const key of ["lureId", "cheaterLureId", "secondBeadLureId", "thirdBeadLureId"]) {
+          if (record[key] === id) record[key] = "";
+        }
       });
-    });
-    ensureArray(draft, "trips").forEach((trip) => {
-      (trip.gearUsed || []).forEach((gearItem) => {
-        if (gearItem.lureId === id) gearItem.lureId = "";
-        if (gearItem.cheaterLureId === id) gearItem.cheaterLureId = "";
-      });
-      (trip.catches || []).forEach((catchItem) => { if (catchItem.lureId === id) catchItem.lureId = ""; });
-      (trip.lostFish || []).forEach((fish) => { if (fish.lureId === id) fish.lureId = ""; });
     });
   });
 }

@@ -103,7 +103,9 @@ function isAllowedRead(file, line) {
     || (file === "form-utils.js" && /updateTripRow/.test(line))
     || (file === "checklists.js" && /dataset\.checklist/.test(line))
     || (file === "saved-setups.js" && /dataset\.savedSetup|dataset\.pickSavedSetup/.test(line))
-    || (file === "settings.js" && /dataset\.trollingSpread|dataset\.settingsPanel/.test(line));
+    || (file === "settings.js" && /dataset\.trollingSpread|dataset\.settingsPanel/.test(line))
+    // Settings navigation and filtering are transient, not inputs to a save.
+    || (file === "settings.js" && /tab\.dataset\.(settingsTab|group)\b|const query = search\.value\.trim\(\)/.test(line));
 }
 
 const unexpected = [];

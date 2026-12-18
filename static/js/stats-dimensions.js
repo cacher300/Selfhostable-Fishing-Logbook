@@ -1,4 +1,5 @@
 import { convertUnitValue } from "./measurement-conversion.js";
+import { astronomyReadings, marineReadings, readingNumber, weatherReading, weatherReadings, weatherTimeMs } from "./weather-snapshot.js";
 import { leaderStrengthLabel } from "./leader-strength.js";
 import { catchGender, catchGenderLabels } from "./catch-gender.js";
 import { waterbodyTypes } from "./waterbody-types.js";
@@ -7,7 +8,7 @@ import { riggingFields } from "./rigging-fields.js";
 
 export const text = value => String(value ?? "").trim();
 const waveChop = value => text(value).replace(/(^|\s)(\S)/gu, (_, space, letter) => space + letter.toLocaleUpperCase());
-export const numeric = value => (typeof value === "number" || typeof value === "string") && text(value) !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
+export const numeric = readingNumber;
 export const rounded = value => String(Math.round(value * 100) / 100);
 export const clock = value => {
   const m = text(value).match(/(?:^|T)(\d{1,2}):(\d{2})(?:$|:|\s|Z|[+-])/);
@@ -106,7 +107,28 @@ const lineTest = (line, c) => {
   const pounds = measurement(line.weight, "fishWeight", c.units), fly = numeric(line.flyWeight);
   return pounds > 0 ? `${rounded(pounds)} ${c.units.fishWeight}` : fly > 0 ? `${rounded(fly)} wt` : text(line.weight);
 };
-const wc = (t, k) => numeric(t.weatherData?.tripWindow?.[k]);
+const wc = (t, k) => weatherReading(t.weatherData, k);
+function fishingPrecipitation(trip) {
+  const data = trip.weatherData;
+  const total = nonnegative(data?.tripWindow?.precipitationIn);
+  if (total !== null) return total;
+  const start = clock(trip.launchTime || trip.linesSetTime), end = clock(trip.linesPulledTime);
+  if (start === null || end === null) return nonnegative(wc(trip, "precipitationIn"));
+  // A single dry launch observation does not mean a whole timed trip was dry.
+  const series = data?.hourly ?? data?.tripWindow?.hourly;
+  if (!Array.isArray(series?.time) || !Array.isArray(series.precipitation)) return null;
+  const midnight = weatherTimeMs(`${trip.date}T00:00`);
+  const first = Math.ceil(start / 60), last = Math.floor((end < start ? end + 1440 : end) / 60);
+  if (first > last || !Number.isFinite(midnight)) return null;
+  const readings = new Map(series.time.map((stamp, i) => [weatherTimeMs(stamp), nonnegative(series.precipitation[i])]));
+  let mm = 0;
+  for (let hour = first; hour <= last; hour++) {
+    const amount = readings.get(midnight + hour * 3600000);
+    if (amount == null) return null;
+    mm += amount;
+  }
+  return convertUnitValue(mm, "mm", "in");
+}
 const weatherBand = (t, c, key, pref, from, step) => {
   const v = wc(t, key);
   return v === null ? "" : band(convertUnitValue(v, from, c.units[pref]), step, c.units[pref]);
@@ -165,7 +187,7 @@ const beadDistance = (value, c) => {
 };
 const waveValue = (t, c) => {
   const saved = measurement(t.waveHeight, "waveHeight", c.units);
-  const marine = nonnegative(t.weatherData?.marine?.waveHeightM);
+  const marine = nonnegative(marineReadings(t.weatherData?.marine).waveHeightM);
   return saved ?? (marine === null ? null : convertUnitValue(marine, "m", c.units.waveHeight));
 };
 const waveHeight = (t, c) => band(waveValue(t, c), c.units.waveHeight === "m" ? 0.5 : 1, c.units.waveHeight);
@@ -175,7 +197,7 @@ const weekday = t => { const m = text(t.date).match(/^(\d{4})-(\d{2})-(\d{2})$/)
 const speedBand = (r, c, k) => band(measurement(r[k], "speed", c.units), 0.5, c.units.speed);
 export function sunWindow(t, minutes, lunar = false) {
   if (minutes === null) return "";
-  const sun = t.weatherData?.sunMoon;
+  const sun = astronomyReadings(t.weatherData?.sunMoon);
   const keys = lunar ? ["moonrise", "moonset"] : ["sunrise", "sunset"];
   const [rise, set] = keys.map(key => clock(sun?.[key]));
   if (rise === null && set === null) return "";
@@ -190,8 +212,9 @@ export function windowEdges(id, trip) {
   if (id === "hour") return Array.from({length:24}, (_, i) => (i + 1) * 60);
   if (id === "timeOfDay") return [5*60,10*60,14*60,18*60,21*60,1440];
   const lunar = id === "moonWindow", radius = lunar ? 90 : 60, edges = new Set([1440]);
+  const sun = astronomyReadings(trip.weatherData?.sunMoon);
   for (const key of lunar ? ["moonrise","moonset"] : ["sunrise","sunset"]) {
-    const minute = clock(trip.weatherData?.sunMoon?.[key]);
+    const minute = clock(sun?.[key]);
     if (minute === null) continue;
     for (const edge of [minute-radius,minute,minute+radius+1]) edges.add((edge + 1440) % 1440);
   }
@@ -328,19 +351,19 @@ add("Conditions", "trip", [
   ["airTemp", "Air temperature", (t, r, c) => weatherBand(t, c, "temperatureC", "airTemperature", "C", 5)],
   ["cloudCover", "Cloud cover", t => { const n = wc(t, "cloudCoverPercent"); return n === null ? "" : n < 25 ? "Clear" : n < 60 ? "Broken cloud" : n < 90 ? "Cloudy" : "Overcast"; }],
   ["sunshine", "Sunshine", t => { const s = numeric(t.weatherData?.daily?.sunshineDurationSeconds); return s === null ? "" : s < 7200 ? "Under 2 h" : s < 21600 ? "2–6 h" : "6 h or more"; }],
-  ["moonPhase", "Moon phase", t => t.weatherData?.sunMoon?.phase],
+  ["moonPhase", "Moon phase", t => astronomyReadings(t.weatherData?.sunMoon)?.phase],
   ["waveHeight", "Wave height", (t, r, c) => waveHeight(t, c)],
-  ["wavePeriod", "Wave period", t => band(nonnegative(t.weatherData?.marine?.wavePeriodSeconds), 2, "s")],
-  ["waveDirection", "Wave direction", t => directionLabel(numeric(t.weatherData?.marine?.waveDirectionDegrees))],
+  ["wavePeriod", "Wave period", t => band(nonnegative(marineReadings(t.weatherData?.marine).wavePeriodSeconds), 2, "s")],
+  ["waveDirection", "Wave direction", t => directionLabel(marineReadings(t.weatherData?.marine).waveDirectionDegrees ?? null)],
   ["windGust", "Wind gusts", (t, r, c) => weatherBand(t, c, "windGustMph", "windSpeed", "mph", 5)],
   ["precipitation", "Precipitation during fishing", (t, r, c) => {
-    const inches = nonnegative(t.weatherData?.tripWindow?.precipitationIn);
+    const inches = fishingPrecipitation(t);
     if (inches === null) return "";
     if (inches === 0) return "Dry";
     return band(convertUnitValue(inches, "in", c.units.precipitation), c.units.precipitation === "in" ? 0.1 : 2.5, c.units.precipitation);
   }],
-  ["humidity", "Humidity", t => percentBand(t.weatherData?.tripWindow?.humidityPercent, 20)],
-  ["moonIllumination", "Moon illumination", t => percentBand(t.weatherData?.sunMoon?.illuminationPercent, 25)],
+  ["humidity", "Humidity", t => percentBand(wc(t, "humidityPercent"), 20)],
+  ["moonIllumination", "Moon illumination", t => percentBand(astronomyReadings(t.weatherData?.sunMoon)?.illuminationPercent, 25)],
   ["daylightDuration", "Daylight duration", t => {
     const seconds = nonnegative(t.weatherData?.daily?.daylightDurationSeconds);
     return seconds === null ? "" : band(seconds / 3600, 2, "h");
@@ -349,10 +372,9 @@ add("Conditions", "trip", [
 ]);
 add("Conditions", "fish", [
   ["biteWeather", "Weather at the bite", (t,r,c) => {
-    const w = r.weatherData?.hourly;
-    if (!w || Array.isArray(w)) return "";
-    const wind = numeric(w.windDirectionDegrees), pressure = numeric(w.pressureHpa), clouds = numeric(w.cloudCoverPercent);
-    return [wind === null ? "" : `${["N","NE","E","SE","S","SW","W","NW"][Math.round(((wind % 360 + 360) % 360) / 45) % 8]} wind`,
+    if (!r.weatherData) return "";
+    const { windDirectionDegrees: wind, pressureHpa: pressure, cloudCoverPercent: clouds } = weatherReadings(r.weatherData);
+    return [wind === null ? "" : `${directionLabel(wind)} wind`,
       pressure === null ? "" : `${rounded(convertUnitValue(pressure,"hPa",c.units.pressure))} ${c.units.pressure}`,
       clouds === null ? "" : `${rounded(clouds)}% cloud`].filter(Boolean).join(" · ");
   },"table"]

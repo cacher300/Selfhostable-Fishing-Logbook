@@ -338,6 +338,114 @@ test.describe("navigation, stats, and summary characterization", () => {
     await expect(preview.getByRole("rowheader")).toHaveText(["Fish 1","Fish 2","Fish 3","Fish 4","Fish 5"]);
   });
 
+  test("tracked effort, historical rankings and an optional fish-per-hour map share the same trip", async ({ page }) => {
+    const start = Date.parse("2026-08-05T08:00:00Z");
+    const points = [[43,-79],[43.0002,-79],[43.0002,-79.0003]].map(([latitude,longitude],i) => ({
+      latitude,longitude,timestamp:start + 60000 * i,segmentId:"first"
+    }));
+    await resetLogbook(page, await freshLogbook(page, {
+      spots:[{id:"reef",name:"Quiet reef",coordinates:{latitude:43,longitude:-79},radiusMeters:100}],
+      lures:[{id:"spoon",name:"Gold spoon",type:"Spoon"}],
+      trips:[{id:"gps",date:"2026-08-05",method:"Trolling",launchTime:"08:00",linesPulledTime:"08:02",
+        track:{recording:false,segmentId:"first",segmentStartedAt:start,utcOffsetMinutes:0,points},
+        gearUsed:[{id:"rod",lureId:"spoon",side:"Port",presentation:"Downrigger",startTime:"08:00",endTime:"08:02"}],
+        catches:[{id:"one",species:"Trout",time:"08:01",setupLineId:"rod",length:22,photos:[]}],lostFish:[]}]
+    }));
+    await page.goto("/stats");
+    const basic = page.locator("#basicStatsPanel");
+    await basic.locator(":scope > summary").click();
+    await expect(basic.locator('[data-basic-table="spotEffort"] tbody td').first()).toHaveText("30");
+    for (const id of ["lureRates","bayesianLures","spread"]) await expect(basic.locator(`[data-basic-table="${id}"]`)).toContainText("Gold spoon");
+    await expect(basic.locator('[data-basic-table="turns"]')).toContainText("Inside");
+    await expect(basic.locator('[data-basic-table="quality"]')).toContainText("Fish without weight");
+    await page.goto("/map");
+    await page.locator(".map-layers-menu > summary").click();
+    const toggle = page.getByRole("checkbox",{name:"Effort heatmap"});
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+    await expect(page.locator("#mapLegend")).toContainText("3+ fish/hr");
+    await expect(page.locator(".effort-cell")).toHaveCount(1);
+    await toggle.uncheck();
+    await expect(page.locator(".effort-cell")).toHaveCount(0);
+  });
+
+  test("spread rod count updates the preview and expanded table, including after sorting", async ({ page }) => {
+    const lures = Array.from({length:7},(_,i) => ({id:`lure-${i}`,name:`Spoon ${i}`,type:"Spoon"}));
+    await resetLogbook(page, await freshLogbook(page, {
+      lures, trips:[{id:"spread",date:"2026-08-05",method:"Trolling",launchTime:"08:00",linesPulledTime:"10:00",
+        gearUsed:lures.map(lure => ({id:`rod-${lure.id}`,lureId:lure.id,presentation:"Downrigger",startTime:"08:00",endTime:"10:00"})),
+        catches:[],lostFish:[]}]
+    }));
+    await page.goto("/stats");
+    const basic = page.locator("#basicStatsPanel");
+    await basic.locator(":scope > summary").click();
+    const field = basic.getByRole("spinbutton",{name:"Number of rods"});
+    const preview = basic.getByRole("table",{name:"Spread optimizer"});
+    await expect(field).toHaveValue("4");
+    await expect(preview.getByRole("rowheader")).toHaveCount(4);
+    const goal = basic.getByRole("combobox",{name:"Optimize for"});
+    await goal.selectOption("size");
+    await expect(basic.getByText(/Log a length or weight/)).toBeVisible();
+    await goal.selectOption("numbers");
+    await field.clear();
+    await expect(basic.getByRole("alert")).toContainText("whole number");
+    await expect(field).toBeFocused();
+    await field.fill("6");
+    await expect(preview.getByRole("rowheader")).toHaveCount(5);
+    await expect(basic.getByRole("region",{name:"Spread optimizer",exact:true})).toContainText("5 of 6");
+    await basic.getByRole("button",{name:"Expand Spread optimizer"}).click();
+    const dialog = page.getByRole("dialog",{name:"Spread optimizer"});
+    await expect(dialog.getByRole("spinbutton")).toHaveValue("6");
+    await expect(dialog.getByRole("rowheader")).toHaveCount(6);
+    await dialog.getByRole("spinbutton").fill("0");
+    await expect(dialog.getByRole("alert")).toContainText("whole number");
+    await dialog.getByRole("spinbutton").fill("2");
+    await dialog.getByRole("button",{name:"Setup"}).click();
+    await expect(dialog.getByRole("rowheader")).toHaveCount(2);
+    await dialog.getByRole("button",{name:"Close expanded table"}).click();
+    await expect(field).toHaveValue("2");
+    await expect(preview.getByRole("rowheader")).toHaveCount(2);
+    await basic.getByRole("button",{name:"Expand Spread optimizer"}).click();
+    await expect(dialog.getByRole("spinbutton")).toHaveValue("2");
+    await expect(dialog.getByRole("rowheader")).toHaveCount(2);
+  });
+
+  test("spread goals change the selected setup and stay in sync with the expanded report", async ({page}) => {
+    const lures = ["Blue","Gold","Red"].map(name => ({id:name,name,type:"Spoon"}));
+    await resetLogbook(page, await freshLogbook(page, {
+      lures, trips:[{id:"spread",date:"2026-08-05",method:"Trolling",launchTime:"08:00",linesPulledTime:"10:00",
+        gearUsed:lures.map(l => ({id:`rod-${l.id}`,lureId:l.id,presentation:"Downrigger",startTime:"08:00",endTime:"10:00"})),
+        catches:lures.map((l,i) => ({id:`catch-${i}`,species:"Trout",time:"09:00",setupLineId:`rod-${l.id}`,
+          quantity:[10,1,8][i],length:[10,30,26][i],photos:[]})),lostFish:[]}]
+    }));
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/stats");
+    const basic = page.locator("#basicStatsPanel");
+    await basic.locator(":scope > summary").click();
+    const goal = basic.getByRole("combobox",{name:"Optimize for"});
+    const preview = basic.getByRole("table",{name:"Spread optimizer"});
+    await basic.getByRole("spinbutton",{name:"Number of rods"}).fill("1");
+    await expect(goal).toHaveValue("numbers");
+    await expect(preview.getByRole("rowheader")).toContainText("Blue");
+    await goal.selectOption("size");
+    await expect(preview.getByRole("rowheader")).toContainText("Gold");
+    await basic.getByRole("button",{name:"Expand Spread optimizer"}).click();
+    const dialog = page.getByRole("dialog",{name:"Spread optimizer"});
+    const expandedGoal = dialog.getByRole("combobox",{name:"Optimize for"});
+    await expect(expandedGoal).toHaveValue("size");
+    await dialog.getByRole("button",{name:/Adjusted length/}).click();
+    await expandedGoal.selectOption("mix");
+    await expect(dialog.getByRole("rowheader")).toContainText("Red");
+    await expect(dialog.getByRole("button",{name:"Mix score"})).toBeVisible();
+    await expect(dialog.locator("th[aria-sort]")).toHaveCount(0);
+    await dialog.getByRole("button",{name:"Close expanded table"}).click();
+    await expect(goal).toHaveValue("mix");
+    await expect(preview.getByRole("rowheader")).toContainText("Red");
+    await basic.getByRole("spinbutton",{name:"Number of rods"}).fill("2");
+    await expect(preview.getByRole("rowheader")).toHaveCount(2);
+    await expect(goal).toHaveValue("mix");
+  });
+
   test("Basic trips and places ranks assigned spots and drifts", async ({ page }) => {
     const spots = Array.from({length:6}, (_, index) => ({
       id:`spot-${index}`, name:`Spot ${index + 1}`,

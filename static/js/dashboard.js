@@ -19,8 +19,8 @@ import { lureNameWithBaitType } from "./bait-lures.js";
 import { renderGearLibrary } from "./gear-inventory.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
 import { statsMonthNames } from "./stats-calendar.js";
-import { catchQuantity, statsDateOptions, usedStatsMethods } from "./stats-workbench-model.js";
-import { calculateHours, parseFirstNumber, renderAdvancedStats } from "./stats.js";
+import { catchQuantity, statsDateOptions, tripHours, usedStatsMethods } from "./stats-workbench-model.js";
+import { parseFirstNumber, renderAdvancedStats } from "./stats.js";
 import { renderPersonalBests } from "./personal-bests.js";
 import { locale, translate } from "./language.js";
 
@@ -80,11 +80,7 @@ export function catchRate(trip) {
   return hours > 0 ? totalCaught(trip) / hours : 0;
 }
 
-export function tripHours(trip) {
-  const calculated = calculateHours(trip.launchTime || trip.linesSetTime, trip.linesPulledTime);
-  if (calculated) return Math.max(0, calculated - number(trip.idleHours));
-  return number(trip.hours);
-}
+export { tripHours };
 
 export function tripStartMinutes(trip) {
   const match = String(trip?.launchTime || "").match(/^(\d{1,2}):(\d{2})$/);

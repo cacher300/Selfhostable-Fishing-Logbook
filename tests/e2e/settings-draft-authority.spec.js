@@ -70,7 +70,7 @@ test.describe("settings drafts are save authority", () => {
     expect((await readLogbook(page)).species[0]).toBe("Walleye");
 
     await page.locator('[data-predefined-key="species"] .predefined-option-label').first().fill("Normal species");
-    await expect.poll(async () => (await readLogbook(page)).species[0]).toBe("Normal species");
+    await expect.poll(async () => (await readLogbook(page)).species).toEqual(["Normal species", "Perch"]);
     await expect(page.locator("#settingsSaveStatus")).toHaveText(/Saved|Autosave on/);
 
     await resetWith(page);

@@ -6,7 +6,7 @@ test("manages lists and scoped fields in one place and uses custom rig fields in
   await resetLogbook(page, {
     ...base,
     settings: {
-      ...base.settings, timeFormat: "12", hiddenLogbookFields: { "setup.rigging": true },
+      ...base.settings, timeFormat: "12", hiddenLogbookFields: { "setup.leaderStrengthLb": true },
       riggingOptions: { Texas: { detailFields: {
         riggingWeight: { label: "Bullet weight", kind: "number" },
         riggingHookSize: { label: "Hook size", kind: "choice", choices: ["#3"] }
@@ -54,6 +54,7 @@ test("manages lists and scoped fields in one place and uses custom rig fields in
   await expect(page.locator("#launchTime").locator("xpath=..").locator(".time-picker-value")).toHaveText("1:05 PM");
   const setup = page.locator("#tripGearRows .gear-used-row").first();
   await setup.locator("[data-toggle-row]").click();
+  await expect(setup.locator(".trip-gear-leader-strength")).toBeHidden();
   await expect(setup.getByRole("textbox", { name: "Bullet weight" })).toHaveValue("1/8 oz");
   await expect(setup.getByRole("combobox", { name: "Hook size" })).toHaveValue("#1");
   await setup.locator(".trip-gear-rigging").selectOption("Custom rig E2E");

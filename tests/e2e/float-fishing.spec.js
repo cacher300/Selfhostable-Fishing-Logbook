@@ -4,7 +4,7 @@ const { finishTripSave, fillDate, freshLogbook, readLogbook, resetLogbook, stubE
 test("saves and reopens a Float Fishing rig without editing an imported live trip", async ({ page }) => {
   const liveTrip = {
     id: "running", title: "Current trip", date: "2026-11-14", method: "Casting", locationId: "river",
-    location: "Test River", targetSpecies: "Rainbow Trout", linesSetTime: "08:00", liveStatus: "active",
+    location: "Test River", targetSpecies: "Rainbow Trout", launchTime: "08:00", liveStatus: "active",
     people: [], gearUsed: [], catches: [], lostFish: [], liveEvents: [{ id: "start", kind: "trip-started", time: "08:00", title: "Trip started" }]
   };
   const rods = [{ id: "pin", type: "Centerpin", name: "Centerpin" }, { id: "cast", type: "Baitcasting", name: "Baitcaster" }, { id: "troll", type: "Trolling", name: "Troller" }];
@@ -13,6 +13,7 @@ test("saves and reopens a Float Fishing rig without editing an imported live tri
     rodReelCombos: rods.map(rod => ({ id: `combo-${rod.id}`, shortName: rod.name, rodId: rod.id }))
   });
   book.settings.units.depth = "m";
+  delete book.floatMethodSeeded;
   book.methods = book.methods.filter(method => method !== "Float Fishing");
   await resetLogbook(page, book);
   await stubExternalApis(page);

@@ -110,10 +110,10 @@ When opened via `file:`, commits skip the server and only update localStorage. T
 ### Trip weather
 
 1. A selected launch or waterbody supplies coordinates.
-2. The browser selects forecast for dates on/after today and archive otherwise.
+2. The browser selects forecast if the trip ends today or later on the local calendar, and archive otherwise.
 3. Flask forwards allowlisted query keys to Open-Meteo; marine and astronomy use separate proxies.
-4. The browser reduces raw series to trip-window summaries, trends, marine snapshot, sun/moon, and nearest-hour catch weather.
-5. Trip save remains successful if enrichment fails; an error/missing status is stored.
+4. The browser compares provider-local hourly timestamps with trip and catch clocks, including overnight trips. Missing readings are excluded, not counted as zero. Wind directions use a circular mean. The three-hour pressure change ends at the last valid pressure in the trip window.
+5. A failed catch GPS lookup preserves that catch's saved weather and does not discard successful trip or other catch readings. Trip saves can proceed if providers fail. A superseded preview cannot replace newer weather.
 
 The trip editor also fills an empty water-temperature field from a Great Lakes surface reading at the selected launch or waterbody pin when one is available. Past trip times use saved readings; near-future times use the forecast. Manual values are preserved, and unavailable readings do not affect saving.
 

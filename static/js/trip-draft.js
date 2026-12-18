@@ -2,10 +2,11 @@
 import { catchGender } from "./catch-gender.js";
 import { state } from "./app-state.js";
 import { automaticDriftId } from "./drifts.js";
-import { canonicalTripTime, findLaunchByIdOrName } from "./app-normalization.js";
+import { automaticSpotId, canonicalTripTime, findLaunchByIdOrName } from "./app-normalization.js";
 import { canonicalMediaRef, isUsableCoordinates } from "./app-media.js";
 import { chopLabelForWaveHeight } from "./settings-core.js";
-import { calculateHours, calculateMinutes } from "./stats.js";
+import { calculateMinutes } from "./stats.js";
+import { tripHours } from "./stats-workbench-model.js";
 import { weatherWindText } from "./location-weather.js";
 
 import { beadRigPatch } from "./bead-rig.js";
@@ -158,11 +159,15 @@ function sourceRecordById(records = [], id = "") {
   return ensureArray(records).find((item) => String(item?.id || "") === String(id || "")) || null;
 }
 
-function normalizeMaybeChangedRecord(record, sourceRecords, normalize) {
-  const source = sourceRecordById(sourceRecords, record?.id);
+function normalizeMaybeChangedRecord(record, source, normalize) {
   if (source && sameValue(record, source)) return structuredClone(source);
   const normalized = normalize(record);
   const result = preserveUnchangedFields(normalized, record, source);
+  // Derived values can change even if nobody edited the cached field directly.
+  if (source && ["startTime", "endTime", "durationHours", "lureId", "flasherId"].some(key => record[key] !== source[key])) {
+    if (hasOwn(normalized, "lureMinutes")) result.lureMinutes = normalized.lureMinutes;
+    if (hasOwn(normalized, "flasherMinutes")) result.flasherMinutes = normalized.flasherMinutes;
+  }
   // A rigging change can invalidate a color even when its text was not edited.
   if (normalized.jigheadColor === "") result.jigheadColor = "";
   return result;
@@ -304,8 +309,8 @@ function normalizeFish(fish = {}, context = {}) {
     released: detailsUnknown || lost ? false : (hasOwn(fish, "kept") ? !Boolean(fish.kept) : Boolean(fish.released)),
     length: lost ? "" : trimText(fish.length),
     weight: lost ? "" : trimText(fish.weight),
-    spotAssignmentMode: hasOwn(fish, "spotAssignmentMode") ? (fish.spotAssignmentMode === "manual" ? "manual" : "automatic") : fish.spotAssignmentMode,
-    spotId: hasOwn(fish, "spotAssignmentMode") ? (fish.spotAssignmentMode === "manual" ? trimText(fish.spotId) : "") : trimText(fish.spotId),
+    spotAssignmentMode: fish.spotAssignmentMode === "manual" ? "manual" : "automatic",
+    spotId: trimText(fish.spotId),
     driftAssignmentMode: fish.driftAssignmentMode === "manual" ? "manual" : "automatic",
     driftId: trimText(fish.driftId),
     structureType: detailsUnknown ? "" : trimText(fish.structureType),
@@ -347,9 +352,7 @@ function normalizeFish(fish = {}, context = {}) {
     heroPhotoId: detailsUnknown ? "" : trimText(fish.heroPhotoId),
     photos: detailsUnknown ? [] : mediaRefs(fish.photos)
   };
-  if (!detailsUnknown && fish.weatherData) base.weatherData = fish.weatherData;
-  if (flags.drifting && base.driftAssignmentMode !== "manual") base.driftId = automaticDriftId(base, context.state?.drifts || []);
-  else if (detailsUnknown) delete base.weatherData;
+  if (detailsUnknown) delete base.weatherData;
   if (!detailsUnknown && fishHasDepthData(fish.depthData)) Object.assign(base, fish.depthData);
   delete base.depthData;
   delete base.setupLineValue;
@@ -375,6 +378,19 @@ function normalizeFish(fish = {}, context = {}) {
     lureId: trimText(fish.lureId),
     presentation: ""
   };
+}
+
+function fishFromDraft(fish, sourceRecords, context) {
+  const source = sourceRecordById(sourceRecords, fish.id);
+  const result = normalizeMaybeChangedRecord(fish, source, item => normalizeFish(item, context));
+  const drifting = context.methodFlags.drifting;
+  const mode = drifting ? "driftAssignmentMode" : "spotAssignmentMode";
+  const changed = !source || ["coordinates", "manualCoordinates", mode].some(key => !sameValue(fish[key], source[key]));
+  if (changed && result[mode] !== "manual") {
+    if (drifting) result.driftId = automaticDriftId(result, context.state.drifts || []);
+    else result.spotId = automaticSpotId(result, context.state.spots || []);
+  }
+  return result;
 }
 
 function fishIsNotEmpty(item) {
@@ -418,7 +434,7 @@ export function tripFromDraft(draft = {}, context = {}) {
     launchTime: trimText(draft.launchTime),
     linesPulledTime: trimText(draft.linesPulledTime),
     idleHours: normalizedIdleHours,
-    hours: Math.max(0, calculateHours(draft.launchTime || "", draft.linesPulledTime || "") - normalizedIdleHours),
+    hours: tripHours(draft),
     targetSpecies: trimText(draft.targetSpecies),
     method,
     intent: draft.intent === "experimental" ? "experimental" : "serious",
@@ -444,7 +460,7 @@ export function tripFromDraft(draft = {}, context = {}) {
     gearUsed: ensureArray(draft.gearUsed)
       .map((line) => normalizeMaybeChangedRecord(
         line,
-        sourceTrip?.gearUsed,
+        sourceRecordById(sourceTrip?.gearUsed, line.id),
         (item) => normalizeSetupLine(item, { state: appState, method, methodFlags: flags })
       ))
       .map(line => {
@@ -453,20 +469,17 @@ export function tripFromDraft(draft = {}, context = {}) {
       })
       .filter(setupLineIsNotEmpty),
     catches: ensureArray(draft.catches)
-      .map((fish) => normalizeMaybeChangedRecord(
-        fish,
-        sourceTrip?.catches,
-        (item) => normalizeFish(item, { state: appState, method, methodFlags: flags, lost: false })
-      ))
+      .map(fish => fishFromDraft(fish, sourceTrip?.catches, { state: appState, methodFlags: flags, lost: false }))
       .filter(fishIsNotEmpty),
     lostFish: ensureArray(draft.lostFish)
-      .map((fish) => normalizeMaybeChangedRecord(
-        fish,
-        sourceTrip?.lostFish,
-        (item) => normalizeFish(item, { state: appState, method, methodFlags: flags, lost: true })
-      ))
+      .map(fish => fishFromDraft(fish, sourceTrip?.lostFish, { state: appState, methodFlags: flags, lost: true }))
       .filter(fishIsNotEmpty)
   };
   if (!normalized.thermoclineDepth) delete normalized.thermoclineDepth;
-  return preserveUnchangedFields(normalized, draft, sourceTrip);
+  const result = preserveUnchangedFields(normalized, draft, sourceTrip);
+  if (sourceTrip && ["launchTime", "linesPulledTime", "idleHours"].some(key => draft[key] !== sourceTrip[key])) {
+    result.hours = normalized.hours;
+  }
+  if (sourceTrip && draft.waveHeight !== sourceTrip.waveHeight) result.waveChop = normalized.waveChop;
+  return result;
 }
