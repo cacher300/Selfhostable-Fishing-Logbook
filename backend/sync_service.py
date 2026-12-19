@@ -712,7 +712,8 @@ class LogbookSyncService:
             references = referenced_uploads(restored)
             media = [item for item in media if (item.category, item.filename) in references]
             if media:
-                self.storage.media.import_shared_media(media, lambda: self.storage.logbook.write(restored, snapshot.revision))
+                with self.storage.logbook.serialize_writes():
+                    self.storage.media.import_shared_media(media, lambda: self.storage.logbook.write(restored, snapshot.revision))
             elif not json_equal(restored, snapshot.document):
                 self.storage.logbook.write(restored, snapshot.revision)
             self._update_state(lambda state: state.update(pendingStrategy="merge", lastError=None, waitingFor=[]))
@@ -1027,7 +1028,14 @@ class LogbookSyncService:
                     return snapshot.revision
 
                 try:
-                    local_revision = self.storage.media.import_shared_media(staged, commit) if staged else commit()
+                    if staged:
+                        with self.storage.logbook.serialize_writes():
+                            current_revision = self.storage.logbook.read().revision
+                            if current_revision != snapshot.revision:
+                                raise RevisionConflict(current_revision)
+                            local_revision = self.storage.media.import_shared_media(staged, commit)
+                    else:
+                        local_revision = commit()
                 except RevisionConflict:
                     # Edited on this computer during the sync; merge again from
                     # the old base so neither change is lost.
@@ -1044,8 +1052,11 @@ class LogbookSyncService:
             if revision != base_revision or versions != saved_versions or full_copy:
                 self._write_base(revision, merged, saved_versions)
             # Do not retire an original until both the document and its new base are durable.
-            for _, filename in retiring:
-                self.storage.media.delete_queue_item(filename)
+            if retiring:
+                with self.storage.logbook.serialize_writes():
+                    current_references = referenced_uploads(self.storage.logbook.read().document)
+                    for _, filename in retiring - current_references:
+                        self.storage.media.delete_queue_item(filename)
             received = sorted((held - uploads.sent) & inventory.keys())
             acked = True
             if revision != base_revision or received or missing != pending_media or unchecked:

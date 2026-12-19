@@ -4,6 +4,12 @@ import { applyFieldLists, deleteField, fieldsFor, gearFieldContext, missingDefau
 import { riggingFields, saveRiggingOption } from "../static/js/rigging-detail-fields.js";
 import { editRiggingOption } from "../static/js/logbook-customization.js";
 
+test("a new rigging can be saved without custom details", () => {
+  const book = { riggings: ["Jighead"], settings: {} };
+  saveRiggingOption(book, "", "New rigging", []);
+  assert.deepEqual(book.riggings, ["Jighead", "New rigging"]);
+});
+
 test("editing rigging labels preserves Mobile field type metadata", () => {
   const book = { riggings: ["Jighead"], settings: { riggingOptions: { Jighead: { detailFields: {
     riggingWeight: { label: "Weight", placeholder: "1/8 oz", kind: "choice", choices: ["Light", "Heavy"], extra: true },

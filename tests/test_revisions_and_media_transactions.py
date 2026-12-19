@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -69,18 +71,68 @@ def test_stale_if_match_put_returns_conflict_without_changing_document(fish) -> 
     assert LocalLogbookStore(fish.config.database_file).read().document == original
 
 
-def test_malformed_if_match_is_rejected_without_changing_document(fish) -> None:
+@pytest.mark.parametrize("tag", ['"not-a-revision"', "", '"1', '1"'])
+def test_malformed_if_match_is_rejected_without_changing_document(fish, tag) -> None:
     original = document(trips=[trip("trip-1", "First")])
     fish.logbook.write(original, None)
 
     response = fish.client.put(
         "/api/logbook",
         json=document(trips=[trip("trip-2", "Second")]),
-        headers={"X-CSRF-Token": fish.csrf(), "If-Match": '"not-a-revision"'},
+        headers={"X-CSRF-Token": fish.csrf(), "If-Match": tag},
     )
 
     assert response.status_code == 400
     assert LocalLogbookStore(fish.config.database_file).read().document == original
+
+
+def test_queue_delete_invalidates_saves_and_prevents_new_missing_references(fish) -> None:
+    revision = fish.logbook.write(document(), None)
+    queue = fish.uploads / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    photo = queue / "waiting.jpg"
+    photo.write_bytes(b"queued photo")
+    headers = {"X-CSRF-Token": fish.csrf(), "If-Match": revision}
+    deleted = fish.client.delete("/api/photo-queue/waiting.jpg", headers=headers)
+    assert deleted.status_code == 200
+    assert deleted.headers["ETag"] != revision
+    assert not photo.exists()
+
+    payload = document(mediaInbox=[{"id": "one", "category": "queue", "filename": "waiting.jpg"}])
+    assert fish.client.put("/api/logbook", json=payload, headers=headers).status_code == 412
+    headers["If-Match"] = deleted.headers["ETag"]
+    assert fish.client.put("/api/logbook", json=payload, headers=headers).status_code == 409
+    assert not fish.logbook.read().document.get("mediaInbox")
+
+
+def test_queue_delete_keeps_other_store_writes_out_until_the_file_is_removed(fish, monkeypatch) -> None:
+    fish.logbook.write(document(), None)
+    queue = fish.uploads / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    (queue / "waiting.jpg").write_bytes(b"queued photo")
+    media = fish.app.extensions["fish.storage"].media
+    delete_file = media.delete_queue_item
+    other_store = LocalLogbookStore(fish.config.database_file)
+    writer_started = Event()
+
+    def competing_write():
+        revision = other_store.read().revision
+        writer_started.set()
+        return other_store.write(document(trips=[trip("another", "Another trip")]), revision)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        def paused_delete(filename):
+            write = pool.submit(competing_write)
+            assert writer_started.wait(5)
+            with pytest.raises(TimeoutError):
+                write.result(timeout=0.2)
+            delete_file(filename)
+
+        monkeypatch.setattr(media, "delete_queue_item", paused_delete)
+        response = fish.client.delete("/api/photo-queue/waiting.jpg", headers={"X-CSRF-Token": fish.csrf()})
+        assert response.status_code == 200
+
+    assert other_store.read().document["trips"][0]["id"] == "another"
 
 
 def test_install_after_corrupt_database_keeps_revisions_monotonic(tmp_path) -> None:

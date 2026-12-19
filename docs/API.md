@@ -194,7 +194,7 @@ Same body as claim. Copies a queued file (and preview) to a non-queue category f
 
 ### `DELETE /api/photo-queue/<filename>`
 
-Deletes queued media, sidecar, and preview. It is idempotent and returns `{ "ok": true }` even when files are absent. When removing a Mobile `mediaInbox` entry, it checks `If-Match` if supplied, returns the new logbook `ETag`, and keeps any file still referenced elsewhere.
+Deletes queued media, sidecar, preview, and any matching Mobile `mediaInbox` entry. The endpoint checks `If-Match` if supplied and guards the delete against concurrent logbook writes. It responds with `{ "ok": true }` and the logbook `ETag`. The revision advances when the file or inbox entry exists. Files still referenced elsewhere in the logbook are kept and the request returns `409`.
 
 ### `GET /api/gallery?category=<value>`
 

@@ -7,7 +7,7 @@ chooses the implementation once, from :class:`backend.config.AppConfig`.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Iterable, Protocol
+from typing import Callable, ContextManager, Iterable, Protocol
 from zipfile import ZipFile
 
 from flask import Response
@@ -45,6 +45,9 @@ class LogbookSnapshot:
 
 
 class LogbookStore(Protocol):
+    def serialize_writes(self) -> ContextManager[None]:
+        """Keep document writes out while a related media operation is in progress."""
+
     def exists(self) -> bool:
         """Whether a stored document exists (archive export needs one)."""
 
@@ -85,6 +88,8 @@ class MediaStore(Protocol):
     def claim_queue_item(self, filename: str, target_category: str) -> dict: ...
 
     def copy_queue_item(self, filename: str, target_category: str) -> dict: ...
+
+    def queue_item_exists(self, filename: str) -> bool: ...
 
     def delete_queue_item(self, filename: str) -> None: ...
 

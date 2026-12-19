@@ -47,6 +47,7 @@ export function saveRiggingOption(logbook, original, name, drafts) {
   editRiggingOption(logbook, original, name, details);
   // Keep future detail definitions the editor doesn't know how to display.
   const retained = Object.fromEntries(Object.entries(previous).filter(([key]) => !isCustomRiggingFieldKey(key)));
+  if (!Object.hasOwn(logbook.settings.riggingOptions || {}, id)) return;
   const option = logbook.settings.riggingOptions[id];
   option.detailFields = { ...retained, ...option.detailFields };
   for (const { key, kind, choices } of details) Object.assign(option.detailFields[key], { kind, choices });

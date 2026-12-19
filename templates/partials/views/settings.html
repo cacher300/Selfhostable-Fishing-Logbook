@@ -1,4 +1,11 @@
 <section class="settings-page hidden" id="settingsPanel" aria-label="Settings" data-i18n-aria="Settings">
+          <div class="settings-categories" role="group" aria-label="Settings categories" data-i18n-aria="Settings categories">
+            <button class="settings-category is-active" type="button" data-settings-group-button="App settings" aria-pressed="true" data-i18n="App settings">App settings</button>
+            <button class="settings-category" type="button" data-settings-group-button="Trip planning &amp; setup" aria-pressed="false" data-i18n="Trip planning &amp; setup">Trip planning &amp; setup</button>
+            <button class="settings-category" type="button" data-settings-group-button="Places &amp; maps" aria-pressed="false" data-i18n="Places &amp; maps">Places &amp; maps</button>
+            <button class="settings-category" type="button" data-settings-group-button="Photos &amp; media" aria-pressed="false" data-i18n="Photos &amp; media">Photos &amp; media</button>
+            <button class="settings-category" type="button" data-settings-group-button="Data &amp; backups" aria-pressed="false" data-i18n="Data &amp; backups">Data &amp; backups</button>
+          </div>
           <div class="settings-toolbar">
             <button class="icon-button" id="settingsPrevious" type="button" aria-label="Previous tabs" data-i18n-aria="Previous tabs" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
@@ -6,16 +13,18 @@
             <div class="settings-tabs" role="tablist" aria-label="Settings sections" data-i18n-aria="Settings sections">
               <button class="settings-tab is-active" type="button" role="tab" id="settings-tab-general" aria-controls="settings-panel-general" data-settings-tab="general" data-group="App settings" data-i18n="General">General</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-navigation" aria-controls="settings-panel-navigation" data-settings-tab="navigation" data-group="App settings">Navigation</button>
-              <button class="settings-tab" type="button" role="tab" id="settings-tab-logbook-fields" aria-controls="settings-panel-logbook-fields" data-settings-tab="logbook-fields" data-group="App settings" data-i18n="Logbook Fields">Logbook Fields</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-logbook-fields" aria-controls="settings-panel-logbook-fields" data-settings-tab="logbook-fields" data-group="Trip planning &amp; setup" data-i18n="Logbook Fields">Logbook Fields</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-measurements" aria-controls="settings-panel-measurements" data-settings-tab="measurements" data-group="App settings" data-i18n="Measurements">Measurements</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-fow-calibration" aria-controls="settings-panel-fow-calibration" data-settings-tab="fow-calibration" data-group="App settings" data-i18n="FOW Calibration">FOW Calibration</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-trip-defaults" aria-controls="settings-panel-trip-defaults" data-settings-tab="trip-defaults" data-group="Trip planning &amp; setup" data-i18n="Trip defaults">Trip defaults</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-trolling-spread" aria-controls="settings-panel-trolling-spread" data-settings-tab="trolling-spread" data-group="Trip planning &amp; setup" data-i18n="Trolling Spread">Trolling Spread</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-saved-setups" aria-controls="settings-panel-saved-setups" data-settings-tab="saved-setups" data-group="Trip planning &amp; setup" data-i18n="Saved Setups">Saved Setups</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-waterbodies" aria-controls="settings-panel-waterbodies" data-settings-tab="waterbodies" data-group="Places &amp; maps" data-i18n="Waterbodies">Waterbodies</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-map-pins" aria-controls="settings-panel-map-pins" data-settings-tab="map-pins" data-group="Places &amp; maps" data-i18n="Map Pins">Map Pins</button>
-              <button class="settings-tab" type="button" role="tab" id="settings-tab-archive" aria-controls="settings-panel-archive" data-settings-tab="archive" data-group="Data &amp; help" data-i18n="Database Archive">Database Archive</button>
-              <button class="settings-tab" type="button" role="tab" id="settings-tab-sync" aria-controls="settings-panel-sync" data-settings-tab="sync" data-group="Data &amp; help" data-i18n="Logbook Sync">Logbook Sync</button>
-              <button class="settings-tab" type="button" role="tab" id="settings-tab-shared-trips" aria-controls="settings-panel-shared-trips" data-settings-tab="shared-trips" data-group="Data &amp; help" data-i18n="Shared Trips">Shared Trips</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-photo-queue" aria-controls="settings-panel-photo-queue" data-settings-tab="photo-queue" data-group="Photos &amp; media" data-i18n="Photos &amp; media">Photos &amp; media</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-archive" aria-controls="settings-panel-archive" data-settings-tab="archive" data-group="Data &amp; backups" data-i18n="Database Archive">Database Archive</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-sync" aria-controls="settings-panel-sync" data-settings-tab="sync" data-group="Data &amp; backups" data-i18n="Logbook Sync">Logbook Sync</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-shared-trips" aria-controls="settings-panel-shared-trips" data-settings-tab="shared-trips" data-group="Data &amp; backups" data-i18n="Shared Trips">Shared Trips</button>
             </div>
             <button class="icon-button" id="settingsNext" type="button" aria-label="Next tabs" data-i18n-aria="Next tabs">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
@@ -32,7 +41,7 @@
           <p id="settingsSearchEmpty" role="status" hidden data-i18n="No matching settings">No matching settings</p>
           <div class="settings-grid">
             <div class="settings-tab-panel is-active" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general" data-settings-panel="general">
-              <section class="settings-section" aria-labelledby="languageSettingsHeading">
+              <section class="settings-section settings-section--language" aria-labelledby="languageSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="languageSettingsHeading" data-i18n="Language">Language</h4>
                   <p data-i18n="Language is stored only in this browser. Applying it reloads the page; finish unsaved edits first.">Language is stored only in this browser. Applying it reloads the page; finish unsaved edits first.</p>
@@ -49,36 +58,25 @@
                   <span id="languageStatus" role="status" aria-live="polite"></span>
                 </div>
               </section>
-              <section class="settings-section" aria-labelledby="mediaIntakeSettingsHeading">
-                <div class="settings-section-copy">
-                  <h4 id="mediaIntakeSettingsHeading" data-i18n="General">General</h4>
-                </div>
-                <div class="settings-row">
-                  <div>
-                    <strong data-i18n="Photo Queue">Photo Queue</strong>
-                    <span data-i18n="Upload photos on your phone for use on desktop.">Upload photos on your phone for use on desktop.</span>
-                  </div>
-                  <button class="button secondary settings-button-with-icon" id="photoQueueButton" type="button">
-                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 4.25 6.2 3h3.6l.95 1.25H13A1.5 1.5 0 0 1 14.5 5.75v6A1.5 1.5 0 0 1 13 13.25H3A1.5 1.5 0 0 1 1.5 11.75v-6A1.5 1.5 0 0 1 3 4.25z" /><circle cx="8" cy="8.75" r="2.25" /></svg>
-                    <span data-i18n="Photo Queue">Photo Queue</span>
-                  </button>
-                </div>
-              </section>
-              <section class="settings-section" aria-labelledby="appearanceSettingsHeading">
+              <section class="settings-section settings-section--appearance" aria-labelledby="appearanceSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="appearanceSettingsHeading" data-i18n="Appearance">Appearance</h4>
                 </div>
                 <div class="settings-field-grid">
                   <fieldset class="settings-radio-group">
-                    <label><input id="fishHawkToggle" type="checkbox" /> <span data-i18n="Show probe temperature and depth profiles in trips">Show probe temperature and depth profiles in trips</span></label>
-                  </fieldset>
-                  <fieldset class="settings-radio-group">
                     <legend data-i18n="Theme">Theme</legend>
                     <label><input type="radio" name="themeChoice" value="dark" data-theme-option /> <span data-i18n="Dark mode">Dark mode</span></label>
                     <label><input type="radio" name="themeChoice" value="light" data-theme-option /> <span data-i18n="Light mode">Light mode</span></label>
                   </fieldset>
+                </div>
+              </section>
+              <section class="settings-section settings-section--time-format" aria-labelledby="timeFormatSettingsHeading">
+                <div class="settings-section-copy">
+                  <h4 id="timeFormatSettingsHeading" data-i18n="Time Format">Time Format</h4>
+                </div>
+                <div class="settings-field-grid">
                   <fieldset class="settings-radio-group">
-                    <legend data-i18n="Time Format">Time Format</legend>
+                    <legend class="visually-hidden" data-i18n="Time Format">Time Format</legend>
                     <select class="visually-hidden" id="timeFormatSelect" tabindex="-1" aria-hidden="true">
                       <option value="24">24-hour</option>
                       <option value="12">12-hour</option>
@@ -88,13 +86,9 @@
                   </fieldset>
                 </div>
               </section>
-              <section class="settings-section" aria-labelledby="spreadDisplayHeading">
-                <div class="settings-section-copy">
-                  <h4 id="spreadDisplayHeading" data-i18n="Trolling display">Trolling display</h4>
-                </div>
-                <div class="spread-display" data-spread-display="general"></div>
-              </section>
-              <section class="settings-section" aria-labelledby="tripDefaultsSettingsHeading">
+            </div>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-trip-defaults" aria-labelledby="settings-tab-trip-defaults" data-settings-panel="trip-defaults" hidden>
+              <section class="settings-section settings-section--trip-defaults" aria-labelledby="tripDefaultsSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="tripDefaultsSettingsHeading" data-i18n="Trip defaults">Trip defaults</h4>
                   <p data-i18n="Choose the values that should be pre-filled when you start a new trip.">Choose the values that should be pre-filled when you start a new trip.</p>
@@ -104,11 +98,6 @@
                     <span data-i18n="Default home lake">Default home lake</span>
                     <select id="defaultHomeLakeSelect">
                       <option value="" data-i18n="All lakes">All lakes</option>
-                      <option value="Superior" data-i18n="Lake Superior">Lake Superior</option>
-                      <option value="Michigan" data-i18n="Lake Michigan">Lake Michigan</option>
-                      <option value="Huron" data-i18n="Lake Huron">Lake Huron</option>
-                      <option value="Erie" data-i18n="Lake Erie">Lake Erie</option>
-                      <option value="Ontario" data-i18n="Lake Ontario">Lake Ontario</option>
                     </select>
                   </label>
                   <fieldset class="settings-radio-group default-people-setting">
@@ -117,6 +106,27 @@
                     <div class="default-people-options" id="defaultPeopleOptions"></div>
                   </fieldset>
                 </div>
+              </section>
+              <section class="settings-section settings-section--trip-display" aria-labelledby="tripDisplaySettingsHeading">
+                <div class="settings-section-copy">
+                  <h4 id="tripDisplaySettingsHeading" data-i18n="Trip display">Trip display</h4>
+                  <p data-i18n="Choose which probe data is shown in trip records.">Choose which probe data is shown in trip records.</p>
+                </div>
+                <fieldset class="settings-radio-group">
+                  <label><input id="fishHawkToggle" type="checkbox" /> <span data-i18n="Show probe temperature and depth profiles in trips">Show probe temperature and depth profiles in trips</span></label>
+                </fieldset>
+              </section>
+            </div>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-photo-queue" aria-labelledby="settings-tab-photo-queue" data-settings-panel="photo-queue" hidden>
+              <section class="settings-section settings-section--photo-queue" aria-labelledby="mediaIntakeSettingsHeading">
+                <div class="settings-section-copy">
+                  <h4 id="mediaIntakeSettingsHeading" data-i18n="Photo Queue">Photo Queue</h4>
+                  <p data-i18n="Upload photos on your phone for use on desktop.">Upload photos on your phone for use on desktop.</p>
+                </div>
+                <button class="button secondary settings-button-with-icon" id="photoQueueButton" type="button">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.25 4.25 6.2 3h3.6l.95 1.25H13A1.5 1.5 0 0 1 14.5 5.75v6A1.5 1.5 0 0 1 13 13.25H3A1.5 1.5 0 0 1 1.5 11.75v-6A1.5 1.5 0 0 1 3 4.25z" /><circle cx="8" cy="8.75" r="2.25" /></svg>
+                  <span data-i18n="Open Photo Queue">Open Photo Queue</span>
+                </button>
               </section>
             </div>
             <div class="settings-tab-panel" role="tabpanel" id="settings-panel-archive" aria-labelledby="settings-tab-archive" data-settings-panel="archive" hidden>
@@ -234,6 +244,12 @@
               </section>
             </div>
             <div class="settings-tab-panel" role="tabpanel" id="settings-panel-trolling-spread" aria-labelledby="settings-tab-trolling-spread" data-settings-panel="trolling-spread" hidden>
+              <section class="settings-section settings-section--trolling-display" aria-labelledby="trollingDisplaySettingsHeading">
+                <div class="settings-section-copy">
+                  <h4 id="trollingDisplaySettingsHeading" data-i18n="Trolling display">Trolling display</h4>
+                </div>
+                <div class="spread-display" data-spread-display="library"></div>
+              </section>
               <section class="settings-section trolling-spread-settings-section" aria-labelledby="trollingSpreadSettingsHeading">
                 <div class="settings-section-copy">
                   <div>
@@ -241,10 +257,6 @@
                     <p data-i18n="Create reusable named spreads, then choose which one should start every new trolling trip. Spread changes save automatically.">Create reusable named spreads, then choose which one should start every new trolling trip. Spread changes save automatically.</p>
                   </div>
                 </div>
-                <details class="spread-display-disclosure">
-                  <summary><span data-i18n="Trolling display">Trolling display</span> <small data-spread-display-summary></small></summary>
-                  <div class="spread-display" data-spread-display="library"></div>
-                </details>
                 <div class="trolling-spread-settings-controls">
                   <label class="settings-control">
                     <span data-i18n="Trolling default">Trolling default</span>
@@ -271,7 +283,7 @@
               </section>
             </div>
             <div class="settings-tab-panel" role="tabpanel" id="settings-panel-navigation" aria-labelledby="settings-tab-navigation" data-settings-panel="navigation" hidden>
-              <section class="settings-section" aria-labelledby="navigationHeading">
+              <section class="settings-section settings-section--navigation" aria-labelledby="navigationHeading">
                 <div class="settings-section-copy">
                   <h4 id="navigationHeading" data-fr="Barre de navigation">Navigation bar</h4>
                   <p data-fr="Choisissez les écrans à afficher dans la barre de navigation. Sorties et Paramètres restent visibles. Vous pouvez ouvrir les écrans masqués ici.">Choose which screens appear in the navigation bar. Trips and Settings stay visible. You can open hidden screens here.</p>
@@ -324,7 +336,7 @@
             <div class="settings-tab-panel" role="tabpanel" id="settings-panel-logbook-fields" aria-labelledby="settings-tab-logbook-fields" data-settings-panel="logbook-fields" hidden>
               <nav class="settings-tabs logbook-field-tabs" aria-label="Logbook Fields" data-i18n-aria="Logbook Fields">
                 <button class="settings-tab is-active" type="button" data-logbook-fields-tab="custom" aria-pressed="true" data-i18n="Custom fields">Custom fields</button>
-                <button class="settings-tab" type="button" data-logbook-fields-tab="lists" aria-pressed="false" data-i18n="Lists">Lists</button>
+                <button class="settings-tab" type="button" data-logbook-fields-tab="lists" aria-pressed="false" data-i18n="Categories">Categories</button>
                 <button class="settings-tab" type="button" data-logbook-fields-tab="rigging" aria-pressed="false" data-i18n="Rigging">Rigging</button>
               </nav>
               <section data-logbook-fields-panel="lists" hidden>

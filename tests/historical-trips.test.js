@@ -43,3 +43,13 @@ test("targeted or landed species ignore lost fish and order equal matches by tim
   const matches = matchHistoricalTrips(trips, { ...filters, species: " TROUT " });
   assert.deepEqual(matches.map(item => [item.trip.id, item.landed]), [["a", 2], ["b", 5], ["target", 0]]);
 });
+
+test("historical filters include older trips with absent or null catches", () => {
+  const trips = historicalTrips([
+    { id: "absent", date: "2020-01-01", targetSpecies: "Trout" },
+    trip("null", "2021-01-01", { targetSpecies: "Trout", catches: null })
+  ], "2024-01-01");
+  assert.ok(historicalSpeciesOptions(trips).some(option => option.value === "trout"));
+  assert.deepEqual(matchHistoricalTrips(trips, { ...filters, species: "trout" }).map(item => [item.trip.id, item.landed]),
+    [["null", 0], ["absent", 0]]);
+});

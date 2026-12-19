@@ -32,7 +32,7 @@ function speciesKey(species) {
 export function historicalSpeciesOptions(trips) {
   const labels = new Map();
   for (const { trip } of trips) {
-    for (const name of [trip.targetSpecies, ...trip.catches.map(record => record.species)]) {
+    for (const name of [trip.targetSpecies, ...(trip.catches ?? []).map(record => record.species)]) {
       const key = speciesKey(name);
       if (key && key !== "anything" && !labels.has(key)) labels.set(key, name.trim());
     }
@@ -59,7 +59,7 @@ export function matchHistoricalTrips(trips, filters) {
       ? 0 : Math.abs(temperature - filters.temperature);
     if (filters.temperature !== null && (temperature === null || temperatureDifference > filters.temperatureRange + 1e-9)) continue;
 
-    const landed = trip.catches.reduce((sum, record) =>
+    const landed = (trip.catches ?? []).reduce((sum, record) =>
       !species || speciesKey(record.species) === species ? sum + catchQuantity(record) : sum, 0);
     if (species && !landed && speciesKey(trip.targetSpecies) !== species) continue;
     matches.push({ trip, temperature, landed, dayDifference, temperatureDifference });

@@ -14,7 +14,7 @@ from werkzeug.utils import secure_filename
 from ..archive_service import ArchiveImportError, read_import_bundle, write_archive
 from ..cloud_storage import CloudStorageError
 from ..logbook_store import LogbookStorageError, validate_logbook
-from ..media_service import scrub_private_photo_metadata
+from ..media_service import referenced_uploads, scrub_private_photo_metadata
 from ..shared_trip_archive import (
     ArchiveMedia,
     SharedTripArchiveError,
@@ -23,8 +23,8 @@ from ..shared_trip_archive import (
     merge_shared_archive,
     read_shared_archive,
 )
-from ..storage import MediaRequestError, RevisionConflict
-from ..storage.local import LocalLogbookStore, parse_revision_tag
+from ..storage import MediaRequestError, RevisionConflict, Storage
+from ..storage.local import parse_revision_tag
 from . import app_config, read_document, storage
 
 
@@ -49,7 +49,14 @@ def update_logbook() -> tuple[Response, int] | Response:
     is_valid, error = validate_logbook(payload)
     if not is_valid:
         return jsonify({"error": error}), 400
-    store = storage().logbook
+    stores = storage()
+    expected = parse_revision_tag(request.headers.get("If-Match"))
+    with stores.logbook.serialize_writes():
+        return _save_logbook_document(stores, payload, expected)
+
+
+def _save_logbook_document(stores: Storage, payload: dict, expected: int | None) -> tuple[Response, int] | Response:
+    store = stores.logbook
     # A normal save must never replace an unreadable database with the
     # browser's fallback state. Archive import is the explicit recovery path
     # and is allowed to replace the stored document.
@@ -60,8 +67,7 @@ def update_logbook() -> tuple[Response, int] | Response:
             "error": "The stored logbook database is unavailable. Restore a valid archive before saving changes.",
             "databaseUnavailable": True,
         }), 503
-    expected = request.headers.get("If-Match")
-    if isinstance(store, LocalLogbookStore) and parse_revision_tag(expected) not in {None, parse_revision_tag(snapshot.revision)}:
+    if expected is not None and expected != parse_revision_tag(snapshot.revision):
         raise RevisionConflict(snapshot.revision)
     previous = snapshot.document
     removed = {item["id"] for item in previous["trips"]} - {item["id"] for item in payload["trips"]}
@@ -70,7 +76,13 @@ def update_logbook() -> tuple[Response, int] | Response:
         return jsonify({"error": "Invalid trip deletion records."}), 400
     if len(removed) > 1 or removed != set(markers) - set(previous.get("deletedTripIds", [])):
         return jsonify({"error": "Save stopped. Use Delete trip to remove a trip."}), 409
-    revision = store.write_validated(payload, snapshot.revision if expected in (None, "*") else expected)
+    queue_references = {filename for category, filename in referenced_uploads(payload) if category == "queue"}
+    if queue_references:
+        previous_queue = {filename for category, filename in referenced_uploads(previous) if category == "queue"}
+        added_queue = queue_references - previous_queue
+        if any(not stores.media.queue_item_exists(filename) for filename in added_queue):
+            return jsonify({"error": "A queued file is no longer available. Reload before saving."}), 409
+    revision = store.write_validated(payload, snapshot.revision)
     return _with_revision(jsonify({"ok": True}), revision)
 
 
@@ -119,7 +131,8 @@ def import_archive() -> tuple[Response, int] | Response:
         with ZipFile(upload.stream) as bundle:
             payload, names = read_import_bundle(bundle)
             payload.pop("deletedTripIds", None)
-            stores.media.import_archive(bundle, names, lambda: stores.logbook.install(payload))
+            with stores.logbook.serialize_writes():
+                stores.media.import_archive(bundle, names, lambda: stores.logbook.install(payload))
     except (ArchiveImportError, MediaRequestError) as error:
         return jsonify({"error": str(error)}), 400
     except CloudStorageError:
@@ -190,10 +203,11 @@ def import_shared_trip_archive() -> tuple[Response, int] | Response:
             for item in archive.media.values()
         ]
         expected_revision = request.headers.get("If-Match") or snapshot.revision
-        revision = stores.media.import_shared_media(
-            prepared,
-            lambda: stores.logbook.write(merged, expected_revision),
-        )
+        with stores.logbook.serialize_writes():
+            revision = stores.media.import_shared_media(
+                prepared,
+                lambda: stores.logbook.write(merged, expected_revision),
+            )
         response = jsonify({"ok": True, "tripId": trip_id, "discardedMedia": discarded_media})
         return _with_revision(response, revision)
     except SharedTripArchiveError as error:

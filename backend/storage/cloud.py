@@ -27,9 +27,16 @@ from ..media_service import MediaNotFound, upload_media_type, upload_payload
 from ..shared_trip_archive import ArchiveMedia
 from .base import LogbookSnapshot, archive_media_entries
 from .local import LocalMediaStore
+from .write_lock import LogbookWriteLock
 
 
 class CloudLogbookStore:
+    def __init__(self, data_dir: Path):
+        self._write_lock = LogbookWriteLock(data_dir / ".cloud-logbook.write-lock")
+
+    def serialize_writes(self):
+        return self._write_lock.hold()
+
     def exists(self) -> bool:
         return True
 
@@ -51,10 +58,12 @@ class CloudLogbookStore:
 
     def write_validated(self, document: dict, expected_revision: str | None) -> str:
         """Persist a document validated by its caller."""
-        return cloud_storage.put_logbook(canonical_trip_times(document), expected_revision or "")
+        with self.serialize_writes():
+            return cloud_storage.put_logbook(canonical_trip_times(document), expected_revision or "")
 
     def install(self, document: dict) -> str:
-        return cloud_storage.put_logbook(canonical_trip_times(document))
+        with self.serialize_writes():
+            return cloud_storage.put_logbook(canonical_trip_times(document))
 
 
 def _inventory_metadata(item: dict) -> dict:
@@ -170,6 +179,9 @@ class CloudMediaStore:
 
     def copy_queue_item(self, filename: str, target_category: str) -> dict:
         return self._copy_queue_item(filename, target_category, move=False)
+
+    def queue_item_exists(self, filename: str) -> bool:
+        return bool(cloud_storage.inventory_item("queue", filename))
 
     def delete_queue_item(self, filename: str) -> None:
         item = cloud_storage.inventory_item("queue", filename)

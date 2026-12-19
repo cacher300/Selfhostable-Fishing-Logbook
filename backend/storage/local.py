@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import sqlite3
 import threading
 import uuid
@@ -34,6 +35,7 @@ from ..media_service import (
 from ..shared_trip_archive import ArchiveMedia, SharedTripArchiveError
 from .base import InvalidRevision, LogbookSnapshot, MediaRequestError, RevisionConflict, archive_media_entries
 from .media_transaction import MediaTransaction
+from .write_lock import LogbookWriteLock
 
 
 logger = logging.getLogger(__name__)
@@ -44,13 +46,14 @@ def revision_tag(revision: int) -> str:
 
 
 def parse_revision_tag(tag: str | None) -> int | None:
-    """Parse an ``If-Match`` value; ``None`` means the write is unconditional."""
-    value = str(tag or "").strip()
-    if not value or value == "*":
+    """Parse an optional revision tag or the wildcard."""
+    if tag is None or tag.strip() == "*":
         return None
-    value = value.removeprefix("W/").strip().strip('"')
+    match = re.fullmatch(r'(?:([0-9]+)|(?:W/)?"([0-9]+)")', tag.strip())
+    if match is None:
+        raise InvalidRevision("If-Match must contain a logbook revision")
     try:
-        return int(value)
+        return int(match[1] or match[2])
     except ValueError as error:
         raise InvalidRevision("If-Match must contain a logbook revision") from error
 
@@ -58,6 +61,7 @@ def parse_revision_tag(tag: str | None) -> int | None:
 class LocalLogbookStore:
     def __init__(self, database_file: Path):
         self.database_file = Path(database_file)
+        self._write_lock = LogbookWriteLock(self.database_file.with_name(f".{self.database_file.name}.write-lock"))
         self._lock = threading.Lock()
         # (revision, file identity, document). The identity guards against the
         # database file being replaced by another process at the same revision.
@@ -126,6 +130,13 @@ class LocalLogbookStore:
 
     def write_validated(self, document: dict, expected_revision: str | None) -> str:
         """Persist a document validated by its caller."""
+        with self.serialize_writes():
+            return self._write_validated(document, expected_revision)
+
+    def serialize_writes(self):
+        return self._write_lock.hold()
+
+    def _write_validated(self, document: dict, expected_revision: str | None) -> str:
         expected = parse_revision_tag(expected_revision)
         document = canonical_trip_times(document)
         try:
@@ -145,6 +156,10 @@ class LocalLogbookStore:
         is_valid, error = validate_logbook(document)
         if not is_valid:
             raise ValueError(error)
+        with self.serialize_writes():
+            return self._install_validated(document)
+
+    def _install_validated(self, document: dict) -> str:
         document = canonical_trip_times(document)
         try:
             revision = logbook_repository.write(self.database_file, document, COLLECTION_KEYS, OBJECT_COLLECTION_KEYS)
@@ -293,6 +308,10 @@ class LocalMediaStore:
         if not filename or not source.is_file():
             raise MediaNotFound("Queued photo not found")
         return source
+
+    def queue_item_exists(self, filename: str) -> bool:
+        return bool(filename and secure_filename(filename) == filename and
+                    (self.library.category_path("queue") / filename).is_file())
 
     def _transfer_queue_item(self, filename: str, target_category: str, *, move: bool) -> dict:
         source = self._queue_source(filename)

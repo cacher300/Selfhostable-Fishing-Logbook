@@ -160,7 +160,7 @@ export function renderSavedSetupMethodSection(method, setups, methodIndex = 0) {
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4" /></svg>
           </button>
         </h4>
-        <button class="button secondary add-saved-setup" type="button" data-saved-setup-new-method="${method}" aria-label="${translate("New Setup")}: ${translate(method)}">+ ${translate("New Setup")}</button>
+        <button class="button secondary add-saved-setup" type="button" data-saved-setup-new-method="${method}" aria-label="${translate("New Setup")}: ${translate(method)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${translate("New Setup")}</span></button>
       </div>
       <div class="saved-setup-list" id="${contentId}" data-saved-setup-list="${method}"${expanded ? "" : " hidden"}>
         ${expanded ? html`<label class="settings-control saved-setup-method-controls"${saved.length ? "" : " hidden"}>

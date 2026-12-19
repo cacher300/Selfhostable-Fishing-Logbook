@@ -20,7 +20,7 @@ def create_storage(config: AppConfig) -> Storage:
     if config.cloud_enabled:
         from .cloud import CloudLogbookStore, CloudMediaStore
 
-        logbook_store: LogbookStore = CloudLogbookStore()
+        logbook_store: LogbookStore = CloudLogbookStore(config.data_dir)
         scratch = LocalMediaStore(config.uploads_dir, config.data_dir, lambda: logbook_store.read().document)
         return Storage(logbook_store, CloudMediaStore(scratch))
 

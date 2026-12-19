@@ -520,7 +520,12 @@ export function renderPreferenceSettings() {
     els.timeFormatSelect.setAttribute("data-settings-bind", "timeFormat");
   }
   if (els.defaultHomeLakeSelect) {
-    els.defaultHomeLakeSelect.value = state.settings?.defaultHomeLake || "";
+    const selectedLake = state.settings?.defaultHomeLake || "";
+    const availableLakes = ["Superior", "Michigan", "Huron", "Erie", "Ontario"].filter((lake) =>
+      lake === selectedLake || (state.locations || []).some((location) =>
+        String(location.name || "").trim().toLowerCase() === `lake ${lake.toLowerCase()}`));
+    setHtml(els.defaultHomeLakeSelect, html`<option value="">${translate("All lakes")}</option>${joinHtml(availableLakes.map((lake) => html`<option value="${lake}">${translate(`Lake ${lake}`)}</option>`))}`);
+    els.defaultHomeLakeSelect.value = selectedLake;
     els.defaultHomeLakeSelect.setAttribute("data-settings-draft", "preferencesDraft");
     els.defaultHomeLakeSelect.setAttribute("data-settings-bind", "defaultHomeLake");
   }
@@ -677,11 +682,23 @@ export async function saveDefaultHomeLake(options = {}) {
 export function bindSettingsTabs() {
   const list = document.querySelector(".settings-toolbar .settings-tabs");
   const tabs = [...list.querySelectorAll("[data-settings-tab]")];
+  const categoryButtons = [...document.querySelectorAll("[data-settings-group-button]")];
   const previous = document.querySelector("#settingsPrevious");
   const next = document.querySelector("#settingsNext");
   const toggle = document.querySelector("#settingsSearchButton");
   const search = document.querySelector("#settingsSearch");
   const empty = document.querySelector("#settingsSearchEmpty");
+  let activeGroup = tabs.find(tab => tab.dataset.settingsTab === settingsUi.activeSettingsTab)?.dataset.group
+    || categoryButtons[0]?.dataset.settingsGroupButton
+    || "";
+
+  function syncCategoryButtons() {
+    for (const button of categoryButtons) {
+      const active = button.dataset.settingsGroupButton === activeGroup;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+  }
 
   function updateArrows() {
     previous.disabled = list.scrollLeft <= 1;
@@ -701,6 +718,8 @@ export function bindSettingsTabs() {
 
   function select(tab) {
     settingsUi.activeSettingsTab = tab.dataset.settingsTab;
+    activeGroup = tab.dataset.group;
+    syncCategoryButtons();
     syncSettingsTabs();
     tab.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (settingsUi.activeSettingsTab === "waterbodies") {
@@ -713,8 +732,11 @@ export function bindSettingsTabs() {
     for (const tab of tabs) {
       const panel = document.getElementById(tab.getAttribute("aria-controls"));
       const headings = [...panel.querySelectorAll("h4[data-i18n], h4[data-fr], legend[data-i18n]")].map(node => node.textContent);
-      if (tab.dataset.group === "Data & help") headings.push(panel.textContent);
-      tab.hidden = ![translate(tab.dataset.group), tab.textContent, ...headings].some(text => text.toLocaleLowerCase().includes(query));
+      if (["Photos & media", "Data & backups"].includes(tab.dataset.group)) headings.push(panel.textContent);
+      const groupVisible = query || tab.dataset.group === activeGroup;
+      const queryMatches = !query || [translate(tab.dataset.group), tab.textContent, ...headings]
+        .some(text => text.toLocaleLowerCase().includes(query));
+      tab.hidden = !groupVisible || !queryMatches;
     }
     const matches = tabs.filter(tab => !tab.hidden);
     empty.hidden = matches.length > 0;
@@ -730,6 +752,13 @@ export function bindSettingsTabs() {
     search.value = "";
     filterTabs();
   }
+
+  categoryButtons.forEach(button => button.addEventListener("click", () => {
+    activeGroup = button.dataset.settingsGroupButton;
+    search.value = "";
+    syncCategoryButtons();
+    filterTabs();
+  }));
 
   toggle.addEventListener("click", () => {
     if (!search.hidden) return closeSearch();
@@ -766,6 +795,8 @@ export function bindSettingsTabs() {
     select(target);
     target.focus();
   });
+  syncCategoryButtons();
+  filterTabs();
 }
 
 export function syncSettingsTabs() {

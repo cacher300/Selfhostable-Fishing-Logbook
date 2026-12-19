@@ -13,6 +13,7 @@ let editor = null;
 let saving = false;
 let query = "";
 let riggingQuery = "";
+let savedStatusTimer = 0;
 
 const editableRiggingFields = (id, settings) => id ? riggingFields(id, settings) : riggingFields("other");
 
@@ -162,6 +163,7 @@ export function renderLogbookFieldSettings({ force = false } = {}) {
   if (!target || saving || (!force && editor && target.querySelector("form"))) return;
   const settings = state.settings;
   const fields = Object.entries(allFields(settings));
+  const scopesWithFields = new Set(fields.map(([, field]) => field.scope));
   const add = (scope, text) => html`<button type="button" class="button secondary" data-customization-edit="field" data-scope="${scope}" data-id=""
     aria-label="${translate("Add field to {section}").replace("{section}", translate(text))}">${translate("Add field")}</button>`;
   setHtml(target, html`
@@ -174,7 +176,6 @@ export function renderLogbookFieldSettings({ force = false } = {}) {
       <div class="field-catalog">
         ${joinHtml(Object.entries(fieldSections).map(([scope, title]) => {
           const entries = fields.filter(([, field]) => field.scope === scope);
-          if (!entries.length && fields.length) return "";
           if (!entries.length && !Object.hasOwn(fieldGroups["Trip log"], scope)) return "";
           return html`<section class="settings-section field-section">
             <div class="logbook-field-setting-actions"><h4>${translate(title)}</h4>${add(scope, title)}</div>
@@ -186,11 +187,14 @@ export function renderLogbookFieldSettings({ force = false } = {}) {
             }))}
           </section>`;
         }))}
-        ${fields.length ? "" : joinHtml(Object.entries(fieldGroups).slice(1).map(([name, sections]) => html`
-          <section class="settings-section field-section"><h4>${translate(name)}</h4>
-            <div class="field-shortcuts">${joinHtml(Object.entries(sections).map(([scope, text]) => html`
+        ${joinHtml(Object.entries(fieldGroups).slice(1).map(([name, sections]) => {
+          const shortcuts = Object.entries(sections).filter(([scope]) => !scopesWithFields.has(scope));
+          if (!shortcuts.length) return "";
+          return html`<section class="settings-section field-section"><h4>${translate(name)}</h4>
+            <div class="field-shortcuts">${joinHtml(shortcuts.map(([scope, text]) => html`
               <button type="button" class="button secondary" data-customization-edit="field" data-scope="${scope}" data-id="">${translate(text)}</button>`))}</div>
-          </section>`))}
+          </section>`;
+        }))}
       </div>
       <p data-fields-empty hidden>${translate("No matching fields")}</p>
     </div>
@@ -224,6 +228,8 @@ export function bindLogbookFieldSettings() {
   }));
   const save = async (persist, { closeEditor = false, riggingSwitch, focus } = {}) => {
     if (saving) return;
+    window.clearTimeout(savedStatusTimer);
+    savedStatusTimer = 0;
     saving = true;
     target.inert = true;
     status.textContent = riggingSwitch ? "" : translate("Saving…");
@@ -237,6 +243,10 @@ export function bindLogbookFieldSettings() {
       } else {
         renderLogbookFieldSettings({ force: !editor });
         status.textContent = translate("Saved");
+        savedStatusTimer = window.setTimeout(() => {
+          if (status.textContent === translate("Saved")) status.textContent = "";
+          savedStatusTimer = 0;
+        }, 2200);
       }
     } catch (error) {
       status.textContent = translate(error.message || "Could not save logbook settings.");

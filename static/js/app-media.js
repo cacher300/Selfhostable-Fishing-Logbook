@@ -145,7 +145,7 @@ export function removeQueuedOriginal(filename) {
     const headers = logbookRevision ? { "If-Match": logbookRevision } : {};
     const response = await protectedFetch(`/api/photo-queue/${encodeURIComponent(filename)}`, { method: "DELETE", headers });
     if (!response.ok) throw new Error(`Could not delete queued photo (${response.status})`);
-    // A Mobile inbox reference makes this a document change as well as a file deletion.
+    // Deleting a queue file advances the logbook revision and may remove an inbox entry.
     const revision = response.headers.get("ETag");
     if (revision && logbookRevision) {
       const mediaInbox = (state.mediaInbox || []).filter(item => mediaReferenceKey(item) !== `queue/${filename}`);
