@@ -81,7 +81,13 @@ export function reorderLocations(orderedIds) {
   });
 }
 
-export function saveLocation(location, { launch, mode = "location" } = {}) {
+function clearHomePortFor(draft, locationId, launchId = "") {
+  const homePort = draft.settings?.homePort;
+  if (!homePort || homePort.locationId !== locationId || (launchId && homePort.launchId !== launchId)) return;
+  delete draft.settings.homePort;
+}
+
+export function saveLocation(location, { launch, mode = "location", clearHomePort = false } = {}) {
   return commit((draft) => {
     const locations = ensureArray(draft, "locations");
     if (mode === "launch") {
@@ -96,6 +102,7 @@ export function saveLocation(location, { launch, mode = "location" } = {}) {
           ? { ...trip, launch: launch.record.name }
           : trip
       ));
+      if (clearHomePort) clearHomePortFor(draft, existingLocation.id, launch.record.id);
       return;
     }
     const existing = locations.find((item) => item.id === location.id);
@@ -105,11 +112,15 @@ export function saveLocation(location, { launch, mode = "location" } = {}) {
     draft.trips = ensureArray(draft, "trips").map((trip) => (
       trip.locationId === location.id ? { ...trip, location: location.name } : trip
     ));
+    if (clearHomePort) clearHomePortFor(draft, location.id);
   });
 }
 
 export function deleteLocation(locationId) {
-  return deleteRecord("locations", locationId);
+  return commit((draft) => {
+    draft.locations = ensureArray(draft, "locations").filter((item) => item.id !== locationId);
+    clearHomePortFor(draft, locationId);
+  });
 }
 
 export function replaceFishingSpots(spots) {
@@ -154,6 +165,7 @@ export function deleteLaunch(locationId, launchId) {
     const location = ensureArray(draft, "locations").find((item) => item.id === locationId);
     if (!location) return;
     location.launches = (location.launches || []).filter((item) => item.id !== launchId);
+    clearHomePortFor(draft, locationId, launchId);
   });
 }
 

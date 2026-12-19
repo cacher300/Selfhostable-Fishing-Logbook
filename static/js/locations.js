@@ -3,7 +3,7 @@ import { L } from "./vendor.js";
 import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { findLaunchByIdOrName, slugId } from "./app-normalization.js";
-import { deleteLaunch, deleteLocation, reorderLocations, saveLocation, updateSettings } from "./actions.js";
+import { deleteLaunch, deleteLocation, reorderLocations, saveLocation } from "./actions.js";
 import { els } from "./app-elements.js";
 import { isUsableCoordinates } from "./app-media.js";
 import { scheduleTripWeatherPreview } from "./location-weather.js";
@@ -581,8 +581,11 @@ export async function saveLocationPin(event) {
       coordinates
     };
     try {
-      if (!checkGreatLakesHomePort(coordinates)) await clearHomePortReference(location.id, launch.id);
-      await saveLocation(location, { mode: "launch", launch: { existingId: existing?.id || "", record: launch } });
+      await saveLocation(location, {
+        mode: "launch",
+        launch: { existingId: existing?.id || "", record: launch },
+        clearHomePort: !checkGreatLakesHomePort(coordinates),
+      });
       selectSavedTripLocation(location.id, launch.id);
       renderLocationManager();
       els.locationDialog.close();
@@ -608,7 +611,7 @@ export async function saveLocationPin(event) {
       launches: existing?.launches || []
     };
     try {
-      await saveLocation(location);
+      await saveLocation(location, { clearHomePort: !checkGreatLakesHomePort(coordinates) });
       selectSavedTripLocation(location.id);
       renderLocationManager();
       els.locationDialog.close();
@@ -617,14 +620,6 @@ export async function saveLocationPin(event) {
       console.error("Could not save location pin.", error);
     }
   }
-}
-
-// Statistical Angler has no Home Port UI. A Home Port synced from another
-// client is cleared rather than blocking edits to the area it references.
-async function clearHomePortReference(locationId, launchId = "") {
-  const homePort = state.settings?.homePort;
-  if (!homePort || homePort.locationId !== locationId || (launchId && homePort.launchId !== launchId)) return;
-  await updateSettings((settings) => { delete settings.homePort; });
 }
 
 export function tripUsesLocation(trip, location) {
@@ -648,7 +643,6 @@ export async function deleteManagedLocation(locationId) {
     return false;
   }
   if (!confirm(`${translate("Delete")} ${location.name}?`)) return false;
-  await clearHomePortReference(location.id);
   await deleteLocation(location.id);
   populateLocationSelect();
   renderLocationManager();
@@ -667,7 +661,6 @@ export async function deleteManagedLaunch(locationId, launchId) {
     return false;
   }
   if (!confirm(`${translate("Delete")} ${launch.name}?`)) return false;
-  await clearHomePortReference(location.id, launch.id);
   await deleteLaunch(location.id, launch.id);
   populateLocationSelect(location.id);
   populateLaunchSelect();
