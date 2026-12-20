@@ -709,14 +709,20 @@ export function setShareMode(mode) {
   shareControl("shareTripTextEditor").hidden = !isText;
   shareControl("shareTripCopyImage").hidden = !isImage || !(window.ClipboardItem && navigator.clipboard?.write);
   shareControl("shareTripCopyText").hidden = !isText || !navigator.clipboard?.writeText;
-  shareControl("shareTripDownloadArchive").hidden = isFriend;
+  shareControl("shareTripDescription").textContent = translate(isFriend
+    ? "Share this trip with a friend or download it as a .trip file."
+    : "Build the report before it leaves your logbook.");
   shareControl("sharePreviewTitle").textContent = translate(isText ? "Your draft" : "Image preview");
   shareControl("sharePreviewMeta").hidden = !isText;
   shareControl("shareSettingsLabel").textContent = translate(isText ? "Text report settings" : "Customize image");
   shareControl("shareSettings").open = !isFriend && window.matchMedia("(min-width: 861px)").matches;
-  els.shareTripDialog.querySelector(".share-trip-layout").hidden = isFriend;
-  els.shareTripDialog.querySelector(".share-friend-panel").hidden = !isFriend;
-  els.shareTripDialog.querySelector(".share-trip-layout").scrollTop = 0;
+  const reportPanel = shareControl("shareTripLayout");
+  const friendPanel = shareControl("shareFriendPanel");
+  reportPanel.hidden = isFriend;
+  reportPanel.setAttribute("aria-labelledby", isText ? "shareTextTab" : "shareImageTab");
+  friendPanel.hidden = !isFriend;
+  reportPanel.scrollTop = 0;
+  friendPanel.scrollTop = 0;
   shareSetStatus("");
   if (!isFriend) sharePreview();
 }

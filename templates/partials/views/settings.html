@@ -145,81 +145,112 @@
               </section>
             </div>
             <div class="settings-tab-panel" role="tabpanel" id="settings-panel-sync" aria-labelledby="settings-tab-sync" data-settings-panel="sync" hidden>
-              <section class="settings-section" aria-labelledby="accountSettingsHeading">
+              <section class="settings-section account-settings-section" aria-labelledby="accountSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="accountSettingsHeading" data-i18n="Account">Account</h4>
-                  <p data-i18n="Sign-in is optional. Your local logbook remains on this computer unless you explicitly connect it to an account-owned synced logbook.">Sign-in is optional. Your local logbook remains on this computer unless you explicitly connect it to an account-owned synced logbook.</p>
+                  <h4 id="accountSettingsHeading" data-i18n="Account & sharing">Account &amp; sharing</h4>
+                  <p data-i18n="Sign-in is optional.">Sign-in is optional.</p>
                 </div>
-                <div class="settings-row database-backup-actions">
-                  <span id="logbookAccountStatus" role="status" aria-live="polite" data-i18n="Checking account…">Checking account…</span>
-                  <button class="button secondary" id="logbookAccountSignInButton" type="button" data-i18n="Sign in">Sign in</button>
-                  <a class="button secondary" id="logbookAccountCreateLink" href="https://greatlakestrolling.com/account/register" target="_blank" rel="noopener noreferrer" data-i18n="Create account">Create account</a>
-                  <a class="button secondary" href="https://greatlakestrolling.com/account" target="_blank" rel="noopener noreferrer" data-i18n="Manage account">Manage account</a>
-                  <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Connect account logbook">Connect account logbook</button>
-                  <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
-                  <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
-                </div>
-                <dialog id="logbookAccountSignInDialog" class="dialog small-dialog account-signin-dialog" aria-labelledby="logbookAccountSignInTitle">
-                  <form id="logbookAccountSignInForm" novalidate>
-                    <div class="dialog-header">
-                      <h2 id="logbookAccountSignInTitle" data-i18n="Sign in">Sign in</h2>
-                      <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
-                    </div>
-                    <label class="settings-control">
-                      <span data-i18n="Username or email">Username or email</span>
-                      <input id="logbookAccountUsername" name="username" type="text" maxlength="254" autocomplete="username" required autofocus />
-                    </label>
-                    <label class="settings-control">
-                      <span data-i18n="Password">Password</span>
-                      <input id="logbookAccountPassword" name="password" type="password" maxlength="128" autocomplete="current-password" required />
-                    </label>
-                    <p id="logbookAccountSignInError" class="account-signin-error" role="alert" hidden></p>
-                    <div class="dialog-actions">
-                      <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
-                      <button class="button primary" id="logbookAccountSignInSubmit" type="submit" data-i18n="Sign in">Sign in</button>
-                    </div>
-                    <div class="account-signin-provider-actions">
-                      <div class="account-signin-divider" aria-hidden="true"><span data-i18n="or">or</span></div>
-                      <button class="account-signin-provider-choice" id="logbookAccountGoogleSignInButton" type="button" data-account-provider-signin="google">
-                        <svg aria-hidden="true" viewBox="0 0 48 48" focusable="false">
-                          <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.9-.4-4.3H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-14.8Z"/>
-                          <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2C9.2 39.5 16 44 24 44Z"/>
-                          <path fill="#FBBC05" d="M12.6 27.7c-.4-1.2-.7-2.4-.7-3.7s.2-2.5.6-3.7v-5.2H5.8C4.4 17.8 3.6 20.8 3.6 24s.8 6.2 2.2 8.9l6.8-5.2Z"/>
-                          <path fill="#EA4335" d="M24 9.4c3 0 5.7 1 7.8 3l5.8-5.8C34.1 3.5 29.5 1.2 24 1.2c-8 0-14.8 4.5-18.2 11l6.8 5.2C14.2 12.9 18.7 9.4 24 9.4Z"/>
-                        </svg>
-                        <span data-i18n="Continue with Google">Continue with Google</span>
-                      </button>
-                      <button class="account-signin-provider-choice" id="logbookAccountAppleSignInButton" type="button" data-account-provider-signin="apple">
-                        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                          <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.09 2.47-1.37.03-1.81-.79-3.39-.79-1.58 0-2.07.77-3.38.82-1.32.05-2.32-1.32-3.16-2.53-1.72-2.49-3.03-7.05-1.26-10.13.88-1.53 2.45-2.49 4.15-2.52 1.3-.03 2.52.87 3.33.87.8 0 2.3-1.07 3.88-.91.66.03 2.51.27 3.7 2.14-.09.06-2.21 1.29-2.19 3.85.03 3.06 2.68 4.08 2.71 4.09-.02.07-.42 1.44-1.39 2.58ZM13 3.5c.71-.82 1.88-1.46 2.85-1.5.12 1.12-.33 2.22-1 3.05-.67.84-1.78 1.49-2.85 1.4-.14-1.09.39-2.22 1-2.95Z"/>
-                        </svg>
-                        <span data-i18n="Continue with Apple">Continue with Apple</span>
-                      </button>
-                    </div>
-                  </form>
-                </dialog>
-                <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
-                  <div class="account-friends-heading">
-                    <h5 id="accountFriendsHeading" data-i18n="Friends">Friends</h5>
+                <div class="account-settings-layout">
+                  <div class="account-settings-column">
+                    <section class="account-card account-profile-card" aria-labelledby="accountProfileHeading">
+                      <div class="account-profile-summary">
+                        <span class="account-profile-avatar" aria-hidden="true">
+                          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>
+                        </span>
+                        <div class="account-profile-details">
+                          <h5 id="accountProfileHeading" data-i18n="Account">Account</h5>
+                          <span id="logbookAccountStatus" role="status" aria-live="polite" data-i18n="Checking account…">Checking account…</span>
+                        </div>
+                      </div>
+                      <div class="account-profile-actions">
+                        <button class="button secondary" id="logbookAccountSignInButton" type="button" data-i18n="Sign in">Sign in</button>
+                        <a class="button secondary" id="logbookAccountCreateLink" href="https://greatlakestrolling.com/account/register" target="_blank" rel="noopener noreferrer" data-i18n="Create account">Create account</a>
+                        <a class="button secondary" href="https://greatlakestrolling.com/account" target="_blank" rel="noopener noreferrer" data-i18n="Manage account">Manage account</a>
+                        <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
+                      </div>
+                      <dialog id="logbookAccountSignInDialog" class="dialog small-dialog account-signin-dialog" aria-labelledby="logbookAccountSignInTitle">
+                        <form id="logbookAccountSignInForm" novalidate>
+                          <div class="dialog-header">
+                            <h2 id="logbookAccountSignInTitle" data-i18n="Sign in">Sign in</h2>
+                            <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+                          </div>
+                          <label class="settings-control">
+                            <span data-i18n="Username or email">Username or email</span>
+                            <input id="logbookAccountUsername" name="username" type="text" maxlength="254" autocomplete="username" required autofocus />
+                          </label>
+                          <label class="settings-control">
+                            <span data-i18n="Password">Password</span>
+                            <input id="logbookAccountPassword" name="password" type="password" maxlength="128" autocomplete="current-password" required />
+                          </label>
+                          <p id="logbookAccountSignInError" class="account-signin-error" role="alert" hidden></p>
+                          <p id="logbookAccountSignInStatus" class="account-signin-status" role="status" hidden></p>
+                          <div class="dialog-actions">
+                            <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+                            <button class="button primary" id="logbookAccountSignInSubmit" type="submit" data-i18n="Sign in">Sign in</button>
+                          </div>
+                          <div class="account-signin-provider-actions">
+                            <div class="account-signin-divider" aria-hidden="true"><span data-i18n="or">or</span></div>
+                            <button class="account-signin-provider-choice" id="logbookAccountGoogleSignInButton" type="button" data-account-provider-signin="google">
+                              <svg aria-hidden="true" viewBox="0 0 48 48" focusable="false">
+                                <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.9-.4-4.3H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-14.8Z"/>
+                                <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2C9.2 39.5 16 44 24 44Z"/>
+                                <path fill="#FBBC05" d="M12.6 27.7c-.4-1.2-.7-2.4-.7-3.7s.2-2.5.6-3.7v-5.2H5.8C4.4 17.8 3.6 20.8 3.6 24s.8 6.2 2.2 8.9l6.8-5.2Z"/>
+                                <path fill="#EA4335" d="M24 9.4c3 0 5.7 1 7.8 3l5.8-5.8C34.1 3.5 29.5 1.2 24 1.2c-8 0-14.8 4.5-18.2 11l6.8 5.2C14.2 12.9 18.7 9.4 24 9.4Z"/>
+                              </svg>
+                              <span data-i18n="Continue with Google">Continue with Google</span>
+                            </button>
+                            <button class="account-signin-provider-choice" id="logbookAccountAppleSignInButton" type="button" data-account-provider-signin="apple">
+                              <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                                <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.09 2.47-1.37.03-1.81-.79-3.39-.79-1.58 0-2.07.77-3.38.82-1.32.05-2.32-1.32-3.16-2.53-1.72-2.49-3.03-7.05-1.26-10.13.88-1.53 2.45-2.49 4.15-2.52 1.3-.03 2.52.87 3.33.87.8 0 2.3-1.07 3.88-.91.66.03 2.51.27 3.7 2.14-.09.06-2.21 1.29-2.19 3.85.03 3.06 2.68 4.08 2.71 4.09-.02.07-.42 1.44-1.39 2.58ZM13 3.5c.71-.82 1.88-1.46 2.85-1.5.12 1.12-.33 2.22-1 3.05-.67.84-1.78 1.49-2.85 1.4-.14-1.09.39-2.22 1-2.95Z"/>
+                              </svg>
+                              <span data-i18n="Continue with Apple">Continue with Apple</span>
+                            </button>
+                          </div>
+                        </form>
+                      </dialog>
+                    </section>
+                    <section class="account-card account-local-logbook" aria-labelledby="localLogbookHeading">
+                      <div class="account-local-heading">
+                        <span class="account-local-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="12" rx="1.5"/><path d="M2.5 19h19l-1.5-3H4z"/></svg>
+                        </span>
+                        <div>
+                          <h5 id="localLogbookHeading" data-i18n="Local logbook">Local logbook</h5>
+                          <span class="account-local-tag" data-i18n="On this device">On this device</span>
+                        </div>
+                      </div>
+                      <p data-i18n="Your fishing data stays here until you connect a logbook.">Your fishing data stays here until you connect a logbook.</p>
+                      <div class="account-storage-actions">
+                        <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Connect account logbook">Connect account logbook</button>
+                        <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
+                      </div>
+                    </section>
                   </div>
-                  <form id="accountFriendRequestForm" class="account-friends-add">
-                    <label for="accountFriendUsername" data-i18n="Friend username">Friend username</label>
-                    <div class="account-friends-add-controls">
-                      <input id="accountFriendUsername" type="text" maxlength="30" autocomplete="off" />
-                      <button class="button primary" type="submit" data-i18n="Send friend request">Send friend request</button>
-                    </div>
-                  </form>
-                  <div id="accountFriendsStatus" class="account-friends-status" role="status" aria-live="polite"></div>
-                  <div id="accountFriendRequests" class="account-friends-list-panel"></div>
-                  <div id="accountFriendList" class="account-friends-list-panel"></div>
-                  <section class="account-shared-trips" id="accountSharedTrips" aria-labelledby="accountSharedTripsHeading">
-                    <div class="account-shared-trips-heading">
-                      <h6 id="accountSharedTripsHeading" data-i18n="Trips from friends">Trips from friends</h6>
-                      <button class="button secondary" id="accountSharedTripsRefresh" type="button" data-i18n="Refresh received trips">Refresh received trips</button>
-                    </div>
-                    <div id="accountSharedTripInbox"></div>
+                  <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
+                    <section class="account-card account-friends-panel">
+                      <div class="account-friends-heading">
+                        <h5 id="accountFriendsHeading" data-i18n="Friends">Friends</h5>
+                      </div>
+                      <form id="accountFriendRequestForm" class="account-friends-add">
+                        <label for="accountFriendUsername" data-i18n="Friend username">Friend username</label>
+                        <div class="account-friends-add-controls">
+                          <input id="accountFriendUsername" type="text" maxlength="30" autocomplete="off" placeholder="Enter username" data-i18n-placeholder="Enter username" />
+                          <button class="button primary" type="submit" data-i18n="Send friend request">Send friend request</button>
+                        </div>
+                      </form>
+                      <div id="accountFriendsStatus" class="account-friends-status" role="status" aria-live="polite"></div>
+                      <div id="accountFriendRequests" class="account-friends-list-panel"></div>
+                      <div id="accountFriendList" class="account-friends-list-panel"></div>
+                    </section>
+                    <section class="account-card account-shared-trips" id="accountSharedTrips" aria-labelledby="accountSharedTripsHeading">
+                      <div class="account-shared-trips-heading">
+                        <h5 id="accountSharedTripsHeading" data-i18n="Trips from friends">Trips from friends</h5>
+                        <button class="button secondary account-refresh-button" id="accountSharedTripsRefresh" type="button" data-i18n="Refresh">Refresh</button>
+                      </div>
+                      <div id="accountSharedTripInbox"></div>
+                    </section>
                   </section>
-                </section>
+                </div>
               </section>
               <section class="settings-section logbook-sync-section" aria-labelledby="logbookSyncSettingsHeading">
                 <div class="settings-section-copy">

@@ -42,8 +42,11 @@ function renderList(payload) {
   const incoming = payload.incoming || [];
   const outgoing = payload.outgoing || [];
   const friends = payload.friends || [];
+  const pendingCount = incoming.length + outgoing.length;
   setHtml(els.requests, html`
-    ${incoming.length ? html`<section class="account-friend-group" aria-labelledby="accountIncomingRequestsHeading">
+    <section class="account-friend-group" aria-labelledby="accountPendingRequestsHeading">
+      <h6 id="accountPendingRequestsHeading">${translate("Pending requests")} <span class="account-friend-count" aria-hidden="true">${pendingCount}</span></h6>
+      ${incoming.length ? html`<section class="account-friend-group" aria-labelledby="accountIncomingRequestsHeading">
       <h6 id="accountIncomingRequestsHeading">${translate("Incoming friend requests")} <span class="account-friend-count" aria-hidden="true">${incoming.length}</span></h6>
       <ul class="account-friend-list-items">${joinHtml(incoming.map(item => html`
         <li class="account-friend-row">
@@ -56,7 +59,7 @@ function renderList(payload) {
         </li>
       `), "")}</ul>
     </section>` : ""}
-    ${outgoing.length ? html`<section class="account-friend-group" aria-labelledby="accountOutgoingRequestsHeading">
+      ${outgoing.length ? html`<section class="account-friend-group" aria-labelledby="accountOutgoingRequestsHeading">
       <h6 id="accountOutgoingRequestsHeading">${translate("Outgoing friend requests")} <span class="account-friend-count" aria-hidden="true">${outgoing.length}</span></h6>
       <ul class="account-friend-list-items">${joinHtml(outgoing.map(item => html`
         <li class="account-friend-row">
@@ -66,7 +69,8 @@ function renderList(payload) {
         </li>
       `), "")}</ul>
     </section>` : ""}
-    ${!incoming.length && !outgoing.length ? html`<p class="account-friend-empty">${translate("No pending friend requests.")}</p>` : ""}
+      ${!pendingCount ? html`<p class="account-friend-empty">${translate("No pending friend requests.")}</p>` : ""}
+    </section>
   `);
   setHtml(els.friends, html`
     <section class="account-friend-group" aria-labelledby="accountAcceptedFriendsHeading">

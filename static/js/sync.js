@@ -41,8 +41,8 @@ let accountSigninInProgress = false;
 let providerSigninInProgress = false;
 let providerSigninFlow = null;
 let providerSigninTimer = 0;
-let providerSigninExpiresAt = 0;
 let providerSigninPollInProgress = false;
+const PROVIDER_SIGNIN_KEY = "logbook-pending-provider-signin";
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -52,7 +52,7 @@ async function syncRequest(url, { method = "GET", body } = {}) {
   }
   const response = await protectedFetch(url, options);
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Logbook sync failed.");
+  if (!response.ok) throw Object.assign(new Error(payload.error || "Logbook sync failed."), { status: response.status });
   return payload;
 }
 
@@ -387,8 +387,8 @@ function renderAccount() {
       ? translate(accountMessage)
       : signedIn
         ? language() === "fr"
-          ? `Connecté${accountStatus.account?.username ? ` en tant que ${accountStatus.account.username}` : ""}. ${translate("Local logbook data stays here until you connect it.")}`
-          : `Signed in${accountStatus.account?.username ? ` as ${accountStatus.account.username}` : ""}. Local logbook data stays here until you connect it.`
+          ? `Connecté${accountStatus.account?.username ? ` en tant que ${accountStatus.account.username}` : ""}.`
+          : `Signed in${accountStatus.account?.username ? ` as ${accountStatus.account.username}` : ""}.`
         : translate(accountStatus?.message || "");
   }
   if (syncEls.accountSignInButton) syncEls.accountSignInButton.hidden = signedIn;
@@ -407,10 +407,14 @@ function renderAccount() {
 }
 
 async function loadAccountStatus() {
+  const previous = accountStatus;
   try {
-    accountStatus = await syncRequest("/api/sync/account");
+    const next = await syncRequest("/api/sync/account");
+    if (accountStatus !== previous) return;
+    accountStatus = next;
     accountMessage = accountStatus.message || "";
   } catch (error) {
+    if (accountStatus !== previous) return;
     accountStatus = { signedIn: false };
     accountMessage = language() === "fr" ? `État du compte indisponible : ${error.message}` : `Account status is unavailable: ${error.message}`;
   }
@@ -434,7 +438,9 @@ function stopProviderSignin(closePopup = false) {
   providerSigninFlow = null;
   providerSigninInProgress = false;
   providerSigninPollInProgress = false;
+  try { sessionStorage.removeItem(PROVIDER_SIGNIN_KEY); } catch { /* Storage can be disabled. */ }
   if (closePopup && popup && !popup.closed) popup.close();
+  setProviderSigninStatus("");
   syncEls.accountProviderSignInButtons?.forEach((button) => {
     button.disabled = false;
     button.removeAttribute("aria-busy");
@@ -449,12 +455,50 @@ function setAccountSigninError(text) {
   if (!syncEls.accountSignInError) return;
   syncEls.accountSignInError.textContent = translate(text);
   syncEls.accountSignInError.hidden = false;
+  if (!syncEls.accountSignInDialog?.open) {
+    accountMessage = text;
+    render();
+  }
+}
+
+function setProviderSigninStatus(text) {
+  if (!syncEls.accountSignInStatus) return;
+  syncEls.accountSignInStatus.textContent = translate(text);
+  syncEls.accountSignInStatus.hidden = !text;
+}
+
+function trackProviderSignin(flow) {
+  providerSigninFlow = flow;
+  providerSigninInProgress = true;
+  setProviderSigninStatus("Finish sign-in in your browser, then return here.");
+  for (const button of [...syncEls.accountProviderSignInButtons, syncEls.accountSignInSubmit].filter(Boolean)) {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+  }
+  if (flow.state) {
+    window.clearInterval(providerSigninTimer);
+    providerSigninTimer = window.setInterval(pollProviderSignin, 2500);
+    void pollProviderSignin();
+  }
+}
+
+function resumeProviderSignin() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(PROVIDER_SIGNIN_KEY) || "null");
+    if (!saved) return;
+    if (typeof saved.state !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(saved.state)
+      || !Number.isFinite(saved.expiresAt) || saved.expiresAt <= Date.now()) {
+      sessionStorage.removeItem(PROVIDER_SIGNIN_KEY);
+      return;
+    }
+    trackProviderSignin({ ...saved, popup: null });
+  } catch { /* Storage can be disabled. */ }
 }
 
 async function pollProviderSignin() {
   const flow = providerSigninFlow;
   if (!flow?.state || providerSigninPollInProgress) return;
-  if (Date.now() >= providerSigninExpiresAt) {
+  if (Date.now() >= flow.expiresAt) {
     stopProviderSignin(true);
     setAccountSigninError("Provider sign-in timed out. Try again.");
     return;
@@ -481,9 +525,16 @@ async function pollProviderSignin() {
     } else if (next.status === "expired") {
       stopProviderSignin(true);
       setAccountSigninError("Provider sign-in timed out. Try again.");
+    } else {
+      setProviderSigninStatus("Finish sign-in in your browser, then return here.");
     }
   } catch (error) {
     if (providerSigninFlow !== flow) return;
+    const retryable = error instanceof TypeError || [408, 429, 500, 502, 503, 504].includes(error.status);
+    if (retryable) {
+      setProviderSigninStatus("Still connecting to your account. Keep this tab open.");
+      return;
+    }
     stopProviderSignin(true);
     setAccountSigninError(error.message);
   } finally {
@@ -507,24 +558,20 @@ async function startProviderSignin(event) {
   }
   if (popup) popup.opener = null;
   if (syncEls.accountSignInError) syncEls.accountSignInError.hidden = true;
-  const flow = { popup, state: "" };
-  providerSigninFlow = flow;
-  providerSigninInProgress = true;
-  providerSigninExpiresAt = Date.now() + 10 * 60 * 1000;
-  syncEls.accountProviderSignInButtons?.forEach((button) => {
-    button.disabled = true;
-    button.setAttribute("aria-busy", "true");
-  });
-  if (syncEls.accountSignInSubmit) {
-    syncEls.accountSignInSubmit.disabled = true;
-    syncEls.accountSignInSubmit.setAttribute("aria-busy", "true");
-  }
+  const flow = { popup, state: "", expiresAt: Date.now() + 10 * 60 * 1000 };
+  trackProviderSignin(flow);
   try {
     const started = await syncRequest(`/api/sync/account/oauth/start/${provider}`, { method: "POST" });
     if (providerSigninFlow !== flow) return;
     flow.state = started.state;
+    if (typeof flow.state !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(flow.state)) {
+      throw new Error("Could not start provider sign-in. Try again.");
+    }
+    try {
+      sessionStorage.setItem(PROVIDER_SIGNIN_KEY, JSON.stringify({ state: flow.state, expiresAt: flow.expiresAt }));
+    } catch { /* Storage can be disabled. */ }
     popup?.location.replace(started.url);
-    providerSigninTimer = window.setInterval(pollProviderSignin, 2500);
+    trackProviderSignin(flow);
   } catch (error) {
     if (providerSigninFlow !== flow) return;
     stopProviderSignin(true);
@@ -775,6 +822,7 @@ export function setup() {
     accountUsername: document.querySelector("#logbookAccountUsername"),
     accountPassword: document.querySelector("#logbookAccountPassword"),
     accountSignInError: document.querySelector("#logbookAccountSignInError"),
+    accountSignInStatus: document.querySelector("#logbookAccountSignInStatus"),
     accountSignInSubmit: document.querySelector("#logbookAccountSignInSubmit"),
     accountProviderSignInButtons: Array.from(document.querySelectorAll("[data-account-provider-signin]")),
   });
@@ -817,8 +865,12 @@ export function setup() {
   // Status only: shows the last sync and finishes reloading after one that
   // was still running when the page was opened or hidden. It never syncs.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && syncStatus?.connected) loadStatus();
+    if (document.visibilityState !== "visible") return;
+    if (syncStatus?.connected) loadStatus();
+    void pollProviderSignin();
   });
+  window.addEventListener("focus", pollProviderSignin);
   loadStatus();
   loadAccountStatus();
+  resumeProviderSignin();
 }

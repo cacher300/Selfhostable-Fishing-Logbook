@@ -1,15 +1,15 @@
 <dialog id="shareTripDialog" class="dialog share-trip-dialog" aria-labelledby="shareTripHeading">
       <div class="share-trip-shell">
         <div class="share-trip-header">
-          <div><h2 id="shareTripHeading" data-i18n="Share trip">Share trip</h2><p data-i18n="Build the report before it leaves your logbook.">Build the report before it leaves your logbook.</p></div>
+          <div><h2 id="shareTripHeading" data-i18n="Share trip">Share trip</h2><p id="shareTripDescription" data-i18n="Build the report before it leaves your logbook.">Build the report before it leaves your logbook.</p></div>
           <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div class="share-trip-tabs" role="tablist" aria-label="Share options" data-i18n-aria="Share options">
-          <button class="share-tab is-active" type="button" role="tab" aria-selected="true" data-share-mode="image" data-i18n="Image Report">Image Report</button>
-          <button class="share-tab" type="button" role="tab" aria-selected="false" data-share-mode="text" data-i18n="Text Report">Text Report</button>
-          <button class="share-tab" type="button" role="tab" aria-selected="false" data-share-mode="friend" data-i18n="Share with a friend">Share with a friend</button>
+          <button class="share-tab is-active" id="shareImageTab" type="button" role="tab" aria-controls="shareTripLayout" aria-selected="true" data-share-mode="image" data-i18n="Image Report">Image Report</button>
+          <button class="share-tab" id="shareTextTab" type="button" role="tab" aria-controls="shareTripLayout" aria-selected="false" data-share-mode="text" data-i18n="Text Report">Text Report</button>
+          <button class="share-tab" id="shareFriendTab" type="button" role="tab" aria-controls="shareFriendPanel" aria-selected="false" data-share-mode="friend" data-i18n="Share with a friend">Share with a friend</button>
         </div>
-        <div class="share-trip-layout">
+        <div class="share-trip-layout" id="shareTripLayout" role="tabpanel" aria-labelledby="shareImageTab">
           <form id="shareTripForm" class="share-trip-controls">
             <fieldset class="share-image-settings share-layout-picker">
               <legend data-i18n="Image layout">Image layout</legend>
@@ -111,7 +111,7 @@
             <textarea id="shareTripTextEditor" class="share-trip-text-editor" aria-label="Editable text report" spellcheck="true" hidden data-i18n-aria="Editable text report"></textarea>
           </section>
         </div>
-        <section class="share-friend-panel" aria-labelledby="shareFriendHeading" hidden>
+        <section class="share-friend-panel" id="shareFriendPanel" role="tabpanel" aria-labelledby="shareFriendTab" hidden>
           <div class="share-friend-card">
             <div class="share-friend-copy">
               <h3 id="shareFriendHeading" data-i18n="Share with a friend">Share with a friend</h3>
@@ -124,6 +124,12 @@
                 <button class="button primary" id="shareTripSendToFriend" type="button" data-i18n="Send trip to friend">Send trip to friend</button>
               </span>
             </label>
+            <div class="share-friend-file">
+              <div>
+                <p data-i18n="Or download a .trip file to share this trip yourself.">Or download a .trip file to share this trip yourself.</p>
+              </div>
+              <button class="button secondary" id="shareTripDownloadArchive" type="button" data-i18n="Download Shared Trip .trip">Download Shared Trip .trip</button>
+            </div>
           </div>
         </section>
         <div class="share-trip-actions">
@@ -135,7 +141,6 @@
             <button class="button secondary share-image-action" id="shareTripCopyImage" type="button" data-i18n="Copy Image">Copy Image</button>
             <button class="button secondary share-image-action" id="shareTripDownloadJpg" type="button" data-i18n="Download JPG">Download JPG</button>
             <button class="button primary share-image-action" id="shareTripDownloadPng" type="button" data-i18n="Download PNG">Download PNG</button>
-            <button class="button secondary" id="shareTripDownloadArchive" type="button" data-i18n="Download Shared Trip .trip">Download Shared Trip .trip</button>
           </div>
         </div>
       </div>

@@ -1109,10 +1109,12 @@ def test_desktop_identity_provider_signin_uses_pkce_and_keeps_account_token_serv
     assert "provider-account-token" not in json.dumps(service.status())
 
 
-def test_desktop_provider_signin_uses_server_relay_without_loopback_callback(tmp_path: Path) -> None:
+def test_desktop_provider_signin_retries_profile_lookup_without_redeeming_twice(tmp_path: Path) -> None:
     calls: list[dict] = []
+    profile_calls = 0
 
     def account_transport(method: str, url: str, headers: dict[str, str], body: bytes | None):
+        nonlocal profile_calls
         path = urlsplit(url).path
         if path == "/oauth/desktop-token":
             payload = json.loads(body or b"{}")
@@ -1124,6 +1126,9 @@ def test_desktop_provider_signin_uses_server_relay_without_loopback_callback(tmp
             return _json(200, {"access_token": "relayed-provider-token", "token_type": "Bearer"})
         if path == "/api/v1/account/me":
             assert headers.get("Authorization") == "Bearer relayed-provider-token"
+            profile_calls += 1
+            if profile_calls == 1:
+                raise SyncRemoteError(0, "Account service temporarily unavailable")
             return _json(200, {"accountId": "apple|angler", "username": "RemoteAngler", "needsUsername": False})
         raise AssertionError(f"Unexpected account request: {method} {path}")
 
@@ -1139,7 +1144,15 @@ def test_desktop_provider_signin_uses_server_relay_without_loopback_callback(tmp
     assert params["code_challenge_method"] == ["S256"]
     assert params["state"]
     assert service.poll_account_oauth(params["state"][0]) == {"signedIn": False, "status": "pending"}
-    signed_in = service.poll_account_oauth(params["state"][0])
+    with pytest.raises(SyncRemoteError, match="temporarily unavailable"):
+        service.poll_account_oauth(params["state"][0])
+    assert not (service.directory / "account-token").exists()
+
+    # The next hosted request may land on a different Gunicorn worker.
+    another_worker = LogbookSyncService(
+        fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL, transport=account_transport,
+    )
+    signed_in = another_worker.poll_account_oauth(params["state"][0])
 
     assert signed_in == {
         "signedIn": True,
@@ -1148,6 +1161,7 @@ def test_desktop_provider_signin_uses_server_relay_without_loopback_callback(tmp
     assert calls[0]["state"] == params["state"][0] == calls[1]["state"]
     assert calls[0]["codeVerifier"] == calls[1]["codeVerifier"]
     assert calls[0]["clientId"] == "fishing-logbook-desktop"
+    assert len(calls) == 2
     assert (service.directory / "account-token").read_text(encoding="utf-8") == "relayed-provider-token"
     assert not service._read_account_oauth_flows()
 

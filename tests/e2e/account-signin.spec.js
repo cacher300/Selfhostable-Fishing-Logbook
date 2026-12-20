@@ -43,10 +43,15 @@ for (const provider of ["google", "apple"]) {
   test(`${provider} sign-in returns to the app without a user code`, async ({ page }) => {
     let accountStatusRequests = 0;
     const state = "s".repeat(43);
+    let approved = false;
     await page.route("**/api/sync/account/oauth/poll", async (route) => {
       expect(route.request().postDataJSON()).toEqual({ state });
       accountStatusRequests += 1;
-      const signedIn = accountStatusRequests > 2;
+      if (provider === "google" && accountStatusRequests === 1) {
+        await route.fulfill({ status: 503, json: { error: "Test service interruption" } });
+        return;
+      }
+      const signedIn = approved;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -75,9 +80,21 @@ for (const provider of ["google", "apple"]) {
     const popup = await popupPromise;
 
     await expect(popup).toHaveURL(new RegExp(`/mock-provider/${provider}$`));
+    if (provider === "google") {
+      await expect(dialog.locator("#logbookAccountSignInStatus")).toContainText("Still connecting");
+      approved = true;
+    } else {
+      // The provider remains open while the main Logbook tab is reloaded.
+      await page.reload();
+      await page.locator('[data-settings-group-button="Data & backups"]').click();
+      await page.locator('[data-settings-tab="sync"]').click();
+      approved = true;
+    }
+    await page.bringToFront();
     await expect(dialog).not.toBeVisible({ timeout: 12000 });
     await expect(page.locator("#logbookAccountStatus")).toContainText("Signed in as ProviderUser");
-    expect(popup.isClosed()).toBe(true);
+    if (provider === "google") expect(popup.isClosed()).toBe(true);
+    else await popup.close();
   });
 }
 

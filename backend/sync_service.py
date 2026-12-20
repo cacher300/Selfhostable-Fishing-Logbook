@@ -369,7 +369,7 @@ class LogbookSyncService:
         self._sync_lock = _FileLock(self.directory / "sync.lock")
         self._state_lock = _FileLock(self.directory / "state.lock")
         self._state_thread_lock = threading.Lock()
-        self._account_oauth_poll_lock = threading.Lock()
+        self._account_oauth_poll_lock = _FileLock(self.directory / "account-oauth-poll.lock")
         self._worker: threading.Thread | None = None
 
     # State ------------------------------------------------------------------------
@@ -499,8 +499,9 @@ class LogbookSyncService:
         return f"{self.server_url}/oauth/authorize?{query}"
 
     def poll_account_oauth(self, state: str) -> dict:
-        if not self._account_oauth_poll_lock.acquire(blocking=False):
-            return self.account_status()
+        lock = self._account_oauth_poll_lock.acquire(blocking=False)
+        if lock is None:
+            return {"signedIn": False, "status": "pending"}
         try:
             relay_uri = self._account_oauth_relay_uri()
             flow = self._read_account_oauth_flows().get(state)
@@ -510,49 +511,67 @@ class LogbookSyncService:
                 if not isinstance(expires_at, (int, float)) or expires_at <= time.time() or not isinstance(verifier, str):
                     self.cancel_account_oauth(state)
                     return {"signedIn": False, "status": "expired"}
-                headers = {
-                    "User-Agent": USER_AGENT,
-                    "Accept": "application/json",
-                    "Content-Type": "application/json",
-                }
-                body = json_bytes({
-                    "clientId": "fishing-logbook-desktop",
-                    "state": state,
-                    "codeVerifier": verifier,
-                })
+                token = flow.get("accessToken")
+                if not isinstance(token, str):
+                    result = self._redeem_account_oauth(state, verifier)
+                    if result.get("status") == "pending":
+                        return {"signedIn": False, "status": "pending"}
+                    if result.get("status") == "denied":
+                        self.cancel_account_oauth(state)
+                        return {"signedIn": False, "status": "denied"}
+                    token = result.get("access_token")
+                    if result.get("token_type") != "Bearer" or not isinstance(token, str) or not token:
+                        raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
+                    # A grant is single use. Keep the result private so an
+                    # interrupted profile lookup can finish on the next poll.
+                    def remember_token(flows: dict) -> None:
+                        pending = flows.get(state)
+                        if not isinstance(pending, dict):
+                            raise SyncError("The account sign-in request is invalid or expired.", 400)
+                        pending["accessToken"] = token
+
+                    self._update_account_oauth_flows(remember_token)
                 try:
-                    status, _response_headers, content = self.transport(
-                        "POST", f"{self.server_url}/oauth/desktop-token", headers, body
-                    )
-                except SyncRemoteError:
+                    signed_in = self._finish_account_signin(token)
+                except (SyncError, SyncRemoteError) as error:
+                    if 400 <= error.status < 500 and error.status not in {408, 429}:
+                        self.cancel_account_oauth(state)
                     raise
-                except Exception as error:  # noqa: BLE001 - transports may use different network exception types
-                    raise SyncRemoteError(0, "Could not reach the account service. Check the internet connection and try again.") from error
-                if status == 404:
-                    raise SyncError("The account service needs an update to support provider sign-in.", 503)
-                try:
-                    result = json.loads(content or b"{}")
-                except (ValueError, UnicodeDecodeError) as error:
-                    raise SyncRemoteError(502, "The account service sent an unreadable response.") from error
-                if not isinstance(result, dict):
-                    raise SyncRemoteError(502, "The account service sent an unreadable response.")
-                if status == 202 and result.get("status") == "pending":
-                    return {"signedIn": False, "status": "pending"}
-                if status == 200 and result.get("status") == "denied":
-                    self.cancel_account_oauth(state)
-                    return {"signedIn": False, "status": "denied"}
-                if status != 200:
-                    message = str(result.get("error_description") or result.get("error") or f"The account service returned HTTP {status}.")
-                    raise SyncRemoteError(status, message, result)
-                token = result.get("access_token")
-                if result.get("token_type") != "Bearer" or not isinstance(token, str) or not token:
-                    raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
                 self.cancel_account_oauth(state)
-                signed_in = self._finish_account_signin(token)
                 return {"signedIn": True, "account": signed_in["account"]}
-            return self.account_status()
+            account = self.account_status()
+            if not account.get("signedIn"):
+                account["status"] = "expired"
+            return account
         finally:
-            self._account_oauth_poll_lock.release()
+            self._account_oauth_poll_lock.release(lock)
+
+    def _redeem_account_oauth(self, state: str, verifier: str) -> dict:
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+        body = json_bytes({
+            "clientId": "fishing-logbook-desktop",
+            "state": state,
+            "codeVerifier": verifier,
+        })
+        status, _response_headers, content = self.transport(
+            "POST", f"{self.server_url}/oauth/desktop-token", headers, body
+        )
+        if status == 404:
+            raise SyncError("The account service needs an update to support provider sign-in.", 424)
+        try:
+            result = json.loads(content or b"{}")
+        except (ValueError, UnicodeDecodeError) as error:
+            raise SyncRemoteError(502, "The account service sent an unreadable response.") from error
+        if not isinstance(result, dict):
+            raise SyncRemoteError(502, "The account service sent an unreadable response.")
+        if status not in {200, 202}:
+            message = str(result.get("error_description") or result.get("error") or f"The account service returned HTTP {status}.")
+            raise SyncRemoteError(status, message, result)
+        return result
 
     def _take_account_oauth_flow(self, state: str) -> dict:
         if not isinstance(state, str) or not 32 <= len(state) <= 128:
