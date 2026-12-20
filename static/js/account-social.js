@@ -7,7 +7,13 @@ const els = {};
 let busy = false;
 
 async function request(url, options = {}) {
-  const response = await protectedFetch(url, options);
+  const requestOptions = { ...options };
+  if (requestOptions.body !== undefined) {
+    requestOptions.headers = new Headers(requestOptions.headers || {});
+    requestOptions.headers.set("Content-Type", "application/json");
+    requestOptions.body = JSON.stringify(requestOptions.body);
+  }
+  const response = await protectedFetch(url, requestOptions);
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "Account sharing failed.");
   return payload;

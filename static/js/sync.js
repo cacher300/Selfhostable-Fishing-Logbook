@@ -39,7 +39,7 @@ let accountMessage = "";
 let socialAccountState = null;
 let accountSigninInProgress = false;
 let providerSigninInProgress = false;
-let providerSigninPopup = null;
+let providerSigninFlow = null;
 let providerSigninTimer = 0;
 let providerSigninExpiresAt = 0;
 let providerSigninPollInProgress = false;
@@ -430,15 +430,15 @@ function openAccountSignin() {
 function stopProviderSignin(closePopup = false) {
   if (providerSigninTimer) window.clearInterval(providerSigninTimer);
   providerSigninTimer = 0;
-  const popup = providerSigninPopup;
-  providerSigninPopup = null;
+  const popup = providerSigninFlow?.popup;
+  providerSigninFlow = null;
   providerSigninInProgress = false;
   providerSigninPollInProgress = false;
   if (closePopup && popup && !popup.closed) popup.close();
-  if (syncEls.accountProviderSignInButton) {
-    syncEls.accountProviderSignInButton.disabled = false;
-    syncEls.accountProviderSignInButton.removeAttribute("aria-busy");
-  }
+  syncEls.accountProviderSignInButtons?.forEach((button) => {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  });
   if (syncEls.accountSignInSubmit && !accountSigninInProgress) {
     syncEls.accountSignInSubmit.disabled = false;
     syncEls.accountSignInSubmit.removeAttribute("aria-busy");
@@ -452,11 +452,19 @@ function setAccountSigninError(text) {
 }
 
 async function pollProviderSignin() {
-  const popup = providerSigninPopup;
-  if (!providerSigninInProgress || !popup || providerSigninPollInProgress) return;
+  const flow = providerSigninFlow;
+  if (!flow?.state || providerSigninPollInProgress) return;
+  if (Date.now() >= providerSigninExpiresAt) {
+    stopProviderSignin(true);
+    setAccountSigninError("Provider sign-in timed out. Try again.");
+    return;
+  }
   providerSigninPollInProgress = true;
   try {
-    const next = await syncRequest("/api/sync/account");
+    const next = await syncRequest("/api/sync/account/oauth/poll", {
+      method: "POST", body: { state: flow.state },
+    });
+    if (providerSigninFlow !== flow) return;
     if (next.signedIn) {
       accountStatus = next;
       accountMessage = language() === "fr"
@@ -467,53 +475,61 @@ async function pollProviderSignin() {
       render();
       return;
     }
-    if (popup.closed) {
-      stopProviderSignin();
+    if (next.status === "denied") {
+      stopProviderSignin(true);
       setAccountSigninError("Sign-in was cancelled.");
-    } else if (Date.now() >= providerSigninExpiresAt) {
+    } else if (next.status === "expired") {
       stopProviderSignin(true);
       setAccountSigninError("Provider sign-in timed out. Try again.");
     }
   } catch (error) {
-    if (popup.closed) {
-      stopProviderSignin();
-      setAccountSigninError("Sign-in was cancelled.");
-    } else if (Date.now() >= providerSigninExpiresAt) {
-      stopProviderSignin(true);
-      setAccountSigninError("Provider sign-in timed out. Try again.");
-    }
+    if (providerSigninFlow !== flow) return;
+    stopProviderSignin(true);
+    setAccountSigninError(error.message);
   } finally {
-    providerSigninPollInProgress = false;
+    if (providerSigninFlow === flow) providerSigninPollInProgress = false;
   }
 }
 
-function startProviderSignin() {
+async function startProviderSignin(event) {
   if (providerSigninInProgress || accountSigninInProgress) return;
-  if (providerSigninPopup && !providerSigninPopup.closed) {
-    providerSigninPopup.focus();
-    return;
-  }
-  const popup = window.open(
-    "/api/sync/account/oauth/start",
-    "fishing-logbook-provider-signin",
+  const provider = event.currentTarget?.dataset.accountProviderSignin;
+  if (provider !== "google" && provider !== "apple") return;
+  const systemBrowser = document.documentElement.hasAttribute("data-system-account-browser");
+  const popup = systemBrowser ? null : window.open(
+    "about:blank",
+    "_blank",
     "popup,width=520,height=700,resizable=yes,scrollbars=yes",
   );
-  if (!popup) {
+  if (!systemBrowser && !popup) {
     setAccountSigninError("Allow pop-ups to sign in with an identity provider.");
     return;
   }
-  providerSigninPopup = popup;
+  if (popup) popup.opener = null;
+  if (syncEls.accountSignInError) syncEls.accountSignInError.hidden = true;
+  const flow = { popup, state: "" };
+  providerSigninFlow = flow;
   providerSigninInProgress = true;
   providerSigninExpiresAt = Date.now() + 10 * 60 * 1000;
-  if (syncEls.accountProviderSignInButton) {
-    syncEls.accountProviderSignInButton.disabled = true;
-    syncEls.accountProviderSignInButton.setAttribute("aria-busy", "true");
-  }
+  syncEls.accountProviderSignInButtons?.forEach((button) => {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+  });
   if (syncEls.accountSignInSubmit) {
     syncEls.accountSignInSubmit.disabled = true;
     syncEls.accountSignInSubmit.setAttribute("aria-busy", "true");
   }
-  providerSigninTimer = window.setInterval(pollProviderSignin, 1500);
+  try {
+    const started = await syncRequest(`/api/sync/account/oauth/start/${provider}`, { method: "POST" });
+    if (providerSigninFlow !== flow) return;
+    flow.state = started.state;
+    popup?.location.replace(started.url);
+    providerSigninTimer = window.setInterval(pollProviderSignin, 2500);
+  } catch (error) {
+    if (providerSigninFlow !== flow) return;
+    stopProviderSignin(true);
+    setAccountSigninError(error.message);
+  }
 }
 
 async function submitAccountSignin(event) {
@@ -760,11 +776,11 @@ export function setup() {
     accountPassword: document.querySelector("#logbookAccountPassword"),
     accountSignInError: document.querySelector("#logbookAccountSignInError"),
     accountSignInSubmit: document.querySelector("#logbookAccountSignInSubmit"),
-    accountProviderSignInButton: document.querySelector("#logbookAccountProviderSignInButton"),
+    accountProviderSignInButtons: Array.from(document.querySelectorAll("[data-account-provider-signin]")),
   });
 
   syncEls.accountSignInButton?.addEventListener("click", openAccountSignin);
-  syncEls.accountProviderSignInButton?.addEventListener("click", startProviderSignin);
+  syncEls.accountProviderSignInButtons?.forEach((button) => button.addEventListener("click", startProviderSignin));
   syncEls.accountSignInForm?.addEventListener("submit", submitAccountSignin);
   syncEls.accountSignInDialog?.addEventListener("close", () => {
     stopProviderSignin(true);

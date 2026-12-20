@@ -970,24 +970,16 @@ def test_sync_routes_require_csrf_hide_the_token_and_sync_in_the_background(tmp_
     assert again.status_code == 409
 
 
-def test_account_device_authorization_keeps_the_access_token_server_side(tmp_path: Path) -> None:
+def test_account_signin_enrolls_and_disconnects_the_owned_logbook(tmp_path: Path) -> None:
     calls: list[tuple[str, str, dict[str, str]]] = []
 
     def account_transport(method: str, url: str, headers: dict[str, str], body: bytes | None):
         path = urlsplit(url).path
         payload = json.loads(body) if body else {}
         calls.append((method, path, headers))
-        if path == "/api/v1/account/device-authorization":
-            return _json(201, {
-                "deviceCode": "high-entropy-device-code",
-                "userCode": "ABCD-EFGH",
-                "verificationUri": "https://signin.example/account/device",
-                "expiresIn": 600,
-                "interval": 5,
-            })
-        if path == "/api/v1/account/device-token":
-            assert payload["deviceCode"] == "high-entropy-device-code"
-            return _json(200, {"status": "authorized", "accessToken": "opaque-account-token"})
+        if path == "/api/v1/account/password-token":
+            assert payload["username"] == "LakeAngler"
+            return _json(200, {"accessToken": "opaque-account-token"})
         if path == "/api/v1/account/me":
             assert headers.get("Authorization") == "Bearer opaque-account-token"
             return _json(200, {"accountId": "provider|angler", "username": "LakeAngler", "needsUsername": False})
@@ -1011,9 +1003,7 @@ def test_account_device_authorization_keeps_the_access_token_server_side(tmp_pat
     fish = make_app(tmp_path / "account-desktop")
     service = LogbookSyncService(fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL, transport=account_transport)
 
-    flow = service.begin_account_signin()
-    assert flow["userCode"] == "ABCD-EFGH"
-    approved = service.poll_account_signin(flow["deviceCode"])
+    approved = service.sign_in_account("LakeAngler", "test password")
     assert approved["status"] == "authorized"
     assert "accessToken" not in approved
     assert service.account_status()["account"]["username"] == "LakeAngler"
@@ -1117,3 +1107,114 @@ def test_desktop_identity_provider_signin_uses_pkce_and_keeps_account_token_serv
     assert calls[1][1] == "/api/v1/account/me"
     assert (service.directory / "account-token").read_text(encoding="utf-8") == "provider-account-token"
     assert "provider-account-token" not in json.dumps(service.status())
+
+
+def test_desktop_provider_signin_uses_server_relay_without_loopback_callback(tmp_path: Path) -> None:
+    calls: list[dict] = []
+
+    def account_transport(method: str, url: str, headers: dict[str, str], body: bytes | None):
+        path = urlsplit(url).path
+        if path == "/oauth/desktop-token":
+            payload = json.loads(body or b"{}")
+            calls.append(payload)
+            assert method == "POST"
+            assert headers["Content-Type"] == "application/json"
+            if len(calls) == 1:
+                return 202, {"content-type": "application/json"}, b'{"status":"pending"}'
+            return _json(200, {"access_token": "relayed-provider-token", "token_type": "Bearer"})
+        if path == "/api/v1/account/me":
+            assert headers.get("Authorization") == "Bearer relayed-provider-token"
+            return _json(200, {"accountId": "apple|angler", "username": "RemoteAngler", "needsUsername": False})
+        raise AssertionError(f"Unexpected account request: {method} {path}")
+
+    fish = make_app(tmp_path / "account-provider-relay")
+    service = LogbookSyncService(
+        fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL, transport=account_transport,
+    )
+    fish.app.extensions["fish.sync"] = service
+
+    authorization = urlsplit(service.begin_account_oauth())
+    params = parse_qs(authorization.query)
+    assert params["redirect_uri"] == [f"{SERVER_URL}/oauth/desktop-callback"]
+    assert params["code_challenge_method"] == ["S256"]
+    assert params["state"]
+    assert service.poll_account_oauth(params["state"][0]) == {"signedIn": False, "status": "pending"}
+    signed_in = service.poll_account_oauth(params["state"][0])
+
+    assert signed_in == {
+        "signedIn": True,
+        "account": {"accountId": "apple|angler", "username": "RemoteAngler", "needsUsername": False},
+    }
+    assert calls[0]["state"] == params["state"][0] == calls[1]["state"]
+    assert calls[0]["codeVerifier"] == calls[1]["codeVerifier"]
+    assert calls[0]["clientId"] == "fishing-logbook-desktop"
+    assert (service.directory / "account-token").read_text(encoding="utf-8") == "relayed-provider-token"
+    assert not service._read_account_oauth_flows()
+
+
+@pytest.mark.parametrize("provider", ["google", "apple"])
+def test_desktop_provider_signin_starts_selected_provider_on_website(tmp_path: Path, provider: str) -> None:
+    fish = make_app(tmp_path / f"account-{provider}-start")
+    service = LogbookSyncService(
+        fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL,
+    )
+    fish.app.extensions["fish.sync"] = service
+
+    response = fish.client.get(
+        f"/api/sync/account/oauth/start/{provider}",
+        environ_overrides={"REMOTE_ADDR": "203.0.113.8"},
+        headers={"Host": "logbook.example"},
+    )
+
+    assert response.status_code == 302
+    redirect_url = urlsplit(response.headers["Location"])
+    assert f"{redirect_url.scheme}://{redirect_url.netloc}" == SERVER_URL
+    assert redirect_url.path == "/account/signin"
+    params = parse_qs(redirect_url.query)
+    assert params["provider"] == [provider]
+    next_url = urlsplit(params["next"][0])
+    assert next_url.path == "/oauth/authorize"
+    authorization = parse_qs(next_url.query)
+    assert authorization["client_id"] == ["fishing-logbook-desktop"]
+    callback_uri = urlsplit(authorization["redirect_uri"][0])
+    assert callback_uri.geturl() == f"{SERVER_URL}/oauth/desktop-callback"
+    assert authorization["code_challenge_method"] == ["S256"]
+    assert authorization["code_challenge"]
+    assert authorization["state"]
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_desktop_provider_signin_rejects_unknown_provider(tmp_path: Path) -> None:
+    fish = make_app(tmp_path / "account-invalid-provider-start")
+
+    response = fish.client.get("/api/sync/account/oauth/start/facebook")
+
+    assert response.status_code == 404
+    assert response.get_json() == {"error": "That identity provider is not available."}
+
+
+def test_desktop_provider_signin_opens_system_browser_from_authenticated_app(tmp_path: Path) -> None:
+    fish = make_app(tmp_path / "account-provider-native")
+    fish.app.extensions["fish.sync"] = LogbookSyncService(
+        fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL,
+    )
+    opened = []
+
+    def open_browser(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    fish.app.extensions["fish.open_account_browser"] = open_browser
+    path = "/api/sync/account/oauth/start/apple"
+    assert fish.client.post(path).status_code == 403
+    assert not opened
+    response = fish.client.post(path, headers={"X-CSRF-Token": fish.csrf()})
+    assert response.status_code == 200
+    data = response.get_json()
+    assert opened == [data["url"]]
+    provider_request = parse_qs(urlsplit(data["url"]).query)
+    assert provider_request["provider"] == ["apple"]
+    authorization = parse_qs(urlsplit(provider_request["next"][0]).query)
+    assert authorization["state"] == [data["state"]]
+    assert authorization["redirect_uri"] == [f"{SERVER_URL}/oauth/desktop-callback"]

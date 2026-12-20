@@ -4,9 +4,10 @@
           <div><h2 id="shareTripHeading" data-i18n="Share trip">Share trip</h2><p data-i18n="Build the report before it leaves your logbook.">Build the report before it leaves your logbook.</p></div>
           <button class="icon-button" value="cancel" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
-        <div class="share-trip-tabs" role="tablist" aria-label="Report format" data-i18n-aria="Report format">
+        <div class="share-trip-tabs" role="tablist" aria-label="Share options" data-i18n-aria="Share options">
           <button class="share-tab is-active" type="button" role="tab" aria-selected="true" data-share-mode="image" data-i18n="Image Report">Image Report</button>
           <button class="share-tab" type="button" role="tab" aria-selected="false" data-share-mode="text" data-i18n="Text Report">Text Report</button>
+          <button class="share-tab" type="button" role="tab" aria-selected="false" data-share-mode="friend" data-i18n="Share with a friend">Share with a friend</button>
         </div>
         <div class="share-trip-layout">
           <form id="shareTripForm" class="share-trip-controls">
@@ -110,14 +111,21 @@
             <textarea id="shareTripTextEditor" class="share-trip-text-editor" aria-label="Editable text report" spellcheck="true" hidden data-i18n-aria="Editable text report"></textarea>
           </section>
         </div>
-        <div class="share-trip-send">
-          <label for="shareTripFriendUsername" data-i18n="Friend username">Friend username</label>
-          <div>
-            <input id="shareTripFriendUsername" type="text" maxlength="30" autocomplete="off" />
-            <button class="button secondary" id="shareTripSendToFriend" type="button" data-i18n="Send trip to friend">Send trip to friend</button>
+        <section class="share-friend-panel" aria-labelledby="shareFriendHeading" hidden>
+          <div class="share-friend-card">
+            <div class="share-friend-copy">
+              <h3 id="shareFriendHeading" data-i18n="Share with a friend">Share with a friend</h3>
+              <p data-i18n="Send this trip to one of your accepted friends. Shared trips expire after 48 hours.">Send this trip to one of your accepted friends. Shared trips expire after 48 hours.</p>
+            </div>
+            <label class="share-friend-field" for="shareTripFriendUsername">
+              <span data-i18n="Friend username">Friend username</span>
+              <span class="share-friend-controls">
+                <input id="shareTripFriendUsername" type="text" maxlength="30" autocomplete="off" />
+                <button class="button primary" id="shareTripSendToFriend" type="button" data-i18n="Send trip to friend">Send trip to friend</button>
+              </span>
+            </label>
           </div>
-          <small data-i18n="You can send trips to accepted friends. Shared trips expire after 48 hours.">You can send trips to accepted friends. Shared trips expire after 48 hours.</small>
-        </div>
+        </section>
         <div class="share-trip-actions">
           <button class="button secondary" type="button" data-close-dialog data-i18n="Close">Close</button>
           <span id="shareTripStatus" class="share-trip-status" role="status" aria-live="polite"></span>

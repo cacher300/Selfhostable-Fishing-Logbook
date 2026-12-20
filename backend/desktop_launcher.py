@@ -12,6 +12,7 @@ import secrets
 import sys
 import threading
 from typing import Mapping
+import webbrowser
 
 from werkzeug.wrappers import Request, Response
 
@@ -141,6 +142,7 @@ def run_desktop(config: AppConfig) -> None:
     if not frontend_is_built():
         raise RuntimeError("The frontend bundle is missing. Rebuild or download FishingLogbook.exe again.")
     app = create_app(config)
+    app.extensions["fish.open_account_browser"] = webbrowser.open_new_tab
     try:
         app.extensions["fish.storage"].logbook.initialize()
     except Exception:

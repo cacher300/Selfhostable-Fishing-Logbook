@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from ipaddress import ip_address
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from flask import Blueprint, Response, current_app, jsonify, redirect, request
 
@@ -46,22 +46,23 @@ def _safe_account_resource(resource_id: str) -> str:
     return quote(resource_id, safe="")
 
 
-def _local_account_oauth_callback_uri() -> str:
+def _local_account_oauth_callback_uri() -> str | None:
     try:
-        remote = ip_address(request.remote_addr or "")
         origin = urlsplit(f"{request.scheme}://{request.host}")
         port = origin.port if origin.port is not None else (443 if request.scheme == "https" else 80)
-    except ValueError as error:
-        raise SyncError("Provider sign-in needs a local desktop connection. Open Fishing Logbook on this computer and try again.", 400) from error
+        is_loopback = origin.hostname in {"localhost", "127.0.0.1", "::1"} or (
+            origin.hostname is not None and ip_address(origin.hostname).is_loopback
+        )
+    except ValueError:
+        return None
     if (
-        not remote.is_loopback
-        or request.scheme not in {"http", "https"}
-        or origin.hostname not in {"127.0.0.1", "localhost", "::1"}
+        request.scheme not in {"http", "https"}
+        or not is_loopback
         or origin.username is not None
         or origin.password is not None
         or not 1 <= port <= 65535
     ):
-        raise SyncError("Provider sign-in needs a local desktop connection. Open Fishing Logbook on this computer and try again.", 400)
+        return None
     return f"{request.scheme}://127.0.0.1:{port}/api/sync/account/oauth/callback"
 
 
@@ -126,6 +127,38 @@ def begin_browser_account_signin() -> Response:
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@blueprint.route("/api/sync/account/oauth/start/<provider>", methods=["GET", "POST"])
+def begin_provider_account_signin(provider: str) -> Response:
+    if provider not in {"google", "apple"}:
+        raise SyncError("That identity provider is not available.", 404)
+    callback_uri = _local_account_oauth_callback_uri() if request.method == "GET" else None
+    authorization_url = urlsplit(_service().begin_account_oauth(callback_uri))
+    next_url = authorization_url.path + (f"?{authorization_url.query}" if authorization_url.query else "")
+    query = urlencode({"provider": provider, "next": next_url})
+    provider_url = f"{authorization_url.scheme}://{authorization_url.netloc}/account/signin?{query}"
+    if request.method == "POST":
+        state = parse_qs(authorization_url.query)["state"][0]
+        open_browser = current_app.extensions.get("fish.open_account_browser")
+        if open_browser is not None:
+            if authorization_url.scheme != "https" or not open_browser(provider_url):
+                _service().cancel_account_oauth(state)
+                raise SyncError("Could not open your browser to sign in. Try again.", 502)
+        response = jsonify({"url": provider_url, "state": state})
+    else:
+        response = redirect(provider_url)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@blueprint.post("/api/sync/account/oauth/poll")
+def poll_browser_account_signin() -> Response:
+    state = _text(_body(), "state", 129)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", state):
+        raise SyncError("The account sign-in request is invalid or expired.", 400)
+    return jsonify(_service().poll_account_oauth(state))
 
 
 @blueprint.get("/api/sync/account/oauth/callback")
@@ -208,11 +241,6 @@ def account_trip_share_delete(share_id: str) -> Response:
     return _account_api("DELETE", f"/api/v1/trip-shares/{safe_id}")
 
 
-@blueprint.post("/api/sync/account/device-authorization")
-def begin_account_signin() -> tuple[Response, int]:
-    return jsonify(_service().begin_account_signin()), 201
-
-
 @blueprint.post("/api/sync/account/password-signin")
 def password_account_signin() -> Response:
     payload = _body()
@@ -221,15 +249,6 @@ def password_account_signin() -> Response:
     if not username or not isinstance(password, str) or not password or len(password) > 128:
         return jsonify({"error": "Enter your username and password."}), 400
     return jsonify(_service().sign_in_account(username, password))
-
-
-@blueprint.post("/api/sync/account/device-token")
-def poll_account_signin() -> Response:
-    payload = _body()
-    code = _text(payload, "deviceCode", 128)
-    if not code:
-        return jsonify({"error": "The account sign-in request is invalid or expired."}), 400
-    return jsonify(_service().poll_account_signin(code))
 
 
 @blueprint.post("/api/sync/account/connect")

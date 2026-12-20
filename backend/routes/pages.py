@@ -52,6 +52,7 @@ def app_page() -> Response:
             initial_theme="dark" if theme == "dark" else "light",
             database_error=database_error,
             great_lakes_api_url=current_app.extensions["fish.config"].great_lakes_api_url,
+            system_account_browser="fish.open_account_browser" in current_app.extensions,
         ),
         mimetype="text/html",
     )

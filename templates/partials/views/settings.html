@@ -154,6 +154,7 @@
                   <span id="logbookAccountStatus" role="status" aria-live="polite" data-i18n="Checking account…">Checking account…</span>
                   <button class="button secondary" id="logbookAccountSignInButton" type="button" data-i18n="Sign in">Sign in</button>
                   <a class="button secondary" id="logbookAccountCreateLink" href="https://greatlakestrolling.com/account/register" target="_blank" rel="noopener noreferrer" data-i18n="Create account">Create account</a>
+                  <a class="button secondary" href="https://greatlakestrolling.com/account" target="_blank" rel="noopener noreferrer" data-i18n="Manage account">Manage account</a>
                   <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Connect account logbook">Connect account logbook</button>
                   <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
                   <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
@@ -177,8 +178,24 @@
                       <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
                       <button class="button primary" id="logbookAccountSignInSubmit" type="submit" data-i18n="Sign in">Sign in</button>
                     </div>
-                    <div class="account-signin-divider" aria-hidden="true"><span data-i18n="or">or</span></div>
-                    <button class="button secondary account-signin-provider-button" id="logbookAccountProviderSignInButton" type="button" data-i18n="Sign in with Google or Apple">Sign in with Google or Apple</button>
+                    <div class="account-signin-provider-actions">
+                      <div class="account-signin-divider" aria-hidden="true"><span data-i18n="or">or</span></div>
+                      <button class="account-signin-provider-choice" id="logbookAccountGoogleSignInButton" type="button" data-account-provider-signin="google">
+                        <svg aria-hidden="true" viewBox="0 0 48 48" focusable="false">
+                          <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.9-.4-4.3H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-14.8Z"/>
+                          <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2C9.2 39.5 16 44 24 44Z"/>
+                          <path fill="#FBBC05" d="M12.6 27.7c-.4-1.2-.7-2.4-.7-3.7s.2-2.5.6-3.7v-5.2H5.8C4.4 17.8 3.6 20.8 3.6 24s.8 6.2 2.2 8.9l6.8-5.2Z"/>
+                          <path fill="#EA4335" d="M24 9.4c3 0 5.7 1 7.8 3l5.8-5.8C34.1 3.5 29.5 1.2 24 1.2c-8 0-14.8 4.5-18.2 11l6.8 5.2C14.2 12.9 18.7 9.4 24 9.4Z"/>
+                        </svg>
+                        <span data-i18n="Continue with Google">Continue with Google</span>
+                      </button>
+                      <button class="account-signin-provider-choice" id="logbookAccountAppleSignInButton" type="button" data-account-provider-signin="apple">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                          <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.09 2.47-1.37.03-1.81-.79-3.39-.79-1.58 0-2.07.77-3.38.82-1.32.05-2.32-1.32-3.16-2.53-1.72-2.49-3.03-7.05-1.26-10.13.88-1.53 2.45-2.49 4.15-2.52 1.3-.03 2.52.87 3.33.87.8 0 2.3-1.07 3.88-.91.66.03 2.51.27 3.7 2.14-.09.06-2.21 1.29-2.19 3.85.03 3.06 2.68 4.08 2.71 4.09-.02.07-.42 1.44-1.39 2.58ZM13 3.5c.71-.82 1.88-1.46 2.85-1.5.12 1.12-.33 2.22-1 3.05-.67.84-1.78 1.49-2.85 1.4-.14-1.09.39-2.22 1-2.95Z"/>
+                        </svg>
+                        <span data-i18n="Continue with Apple">Continue with Apple</span>
+                      </button>
+                    </div>
                   </form>
                 </dialog>
                 <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
@@ -215,7 +232,6 @@
                       <span data-i18n="Name for this computer">Name for this computer</span>
                       <input id="logbookSyncDeviceName" type="text" maxlength="64" autocomplete="off" />
                     </label>
-                    <p>Sign in above and connect this computer to your account logbook. Sign in with the same account on your other devices.</p>
                   </div>
                   <div class="logbook-sync-connected" id="logbookSyncConnected" hidden>
                     <div class="logbook-sync-summary" id="logbookSyncSummary" aria-live="polite"></div>

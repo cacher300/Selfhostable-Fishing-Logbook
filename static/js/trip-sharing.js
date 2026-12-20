@@ -688,30 +688,37 @@ export function shareValidatePreviewImages() {
 }
 
 export function setShareMode(mode) {
+  const isImage = mode === "image";
+  const isText = mode === "text";
+  const isFriend = mode === "friend";
   activeShareMode = mode;
   if (!customHeadline) shareControl("shareTripHeadline").value = defaultShareHeadline(activeShareTrip, mode === "image" ? activeLayout : "journal");
+  els.shareTripDialog.dataset.activeShareMode = mode;
   document.querySelectorAll("[data-share-mode]").forEach((button) => {
     const selected = button.dataset.shareMode === mode;
     button.classList.toggle("is-active", selected);
     button.setAttribute("aria-selected", String(selected));
   });
   document.querySelectorAll(".share-image-settings, .share-image-action").forEach((element) => {
-    element.hidden = mode !== "image";
+    element.hidden = !isImage;
   });
   document.querySelectorAll(".share-text-settings, .share-text-action").forEach((element) => {
-    element.hidden = mode !== "text";
+    element.hidden = !isText;
   });
-  shareControl("shareTripPreviewFrame").hidden = mode !== "image";
-  shareControl("shareTripTextEditor").hidden = mode !== "text";
-  shareControl("shareTripCopyImage").hidden = mode !== "image" || !(window.ClipboardItem && navigator.clipboard?.write);
-  shareControl("shareTripCopyText").hidden = mode !== "text" || !navigator.clipboard?.writeText;
-  shareControl("sharePreviewTitle").textContent = translate(mode === "text" ? "Your draft" : "Image preview");
-  shareControl("sharePreviewMeta").hidden = mode !== "text";
-  shareControl("shareSettingsLabel").textContent = translate(mode === "text" ? "Text report settings" : "Customize image");
-  shareControl("shareSettings").open = window.matchMedia("(min-width: 861px)").matches;
+  shareControl("shareTripPreviewFrame").hidden = !isImage;
+  shareControl("shareTripTextEditor").hidden = !isText;
+  shareControl("shareTripCopyImage").hidden = !isImage || !(window.ClipboardItem && navigator.clipboard?.write);
+  shareControl("shareTripCopyText").hidden = !isText || !navigator.clipboard?.writeText;
+  shareControl("shareTripDownloadArchive").hidden = isFriend;
+  shareControl("sharePreviewTitle").textContent = translate(isText ? "Your draft" : "Image preview");
+  shareControl("sharePreviewMeta").hidden = !isText;
+  shareControl("shareSettingsLabel").textContent = translate(isText ? "Text report settings" : "Customize image");
+  shareControl("shareSettings").open = !isFriend && window.matchMedia("(min-width: 861px)").matches;
+  els.shareTripDialog.querySelector(".share-trip-layout").hidden = isFriend;
+  els.shareTripDialog.querySelector(".share-friend-panel").hidden = !isFriend;
   els.shareTripDialog.querySelector(".share-trip-layout").scrollTop = 0;
   shareSetStatus("");
-  sharePreview();
+  if (!isFriend) sharePreview();
 }
 
 export function openTripShareStudio(trip) {
