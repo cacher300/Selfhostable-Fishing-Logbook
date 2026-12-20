@@ -655,7 +655,7 @@ async function signOutAccount() {
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/logout", { method: "POST", body: {} });
     accountStatus = { signedIn: false };
-    accountMessage = translate(result.warning || "Signed out. Local logbook data remains saved.");
+    accountMessage = result.warning ? translate(result.warning) : "";
     await loadStatus();
     render();
   }, syncEls.accountSignOutButton);

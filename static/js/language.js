@@ -681,7 +681,6 @@ const french = {
   "Assign this existing synced logbook to your account? This is permanent. Its revision and local data remain intact.": "Associer ce carnet synchronisé existant à votre compte ? Cette opération est définitive. Sa révision et ses données locales resteront intactes.",
   "This synced logbook is now owned by your account.": "Ce carnet synchronisé appartient maintenant à votre compte.",
   "Sign out and disconnect from sync? Your logbook stays here, but local sync recovery copies will be deleted.": "Fermer la session et arrêter la synchronisation ? Votre carnet reste ici, mais les copies de récupération locales seront supprimées.",
-  "Signed out. Local logbook data remains saved.": "Déconnecté. Les données locales du carnet restent enregistrées.",
   "Sync finished, but the logbook could not be reloaded. Reload the page.": "La synchronisation est terminée, mais le carnet n’a pas pu être rechargé. Rechargez la page.",
   "Creating your synced logbook…": "Création de votre carnet synchronisé…",
   "Replace this computer's logbook with the synced logbook? Records only on this computer will be removed.": "Remplacer le carnet de cet ordinateur par le carnet synchronisé ? Les enregistrements présents uniquement sur cet ordinateur seront supprimés.",
