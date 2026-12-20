@@ -87,29 +87,40 @@ Downloads a `.trip` file containing a versioned `fishing-logbook-shared-trip` ZI
 
 ### `POST /api/shared-trip-archive/preview`
 
-Accepts multipart field `archive` containing a `.trip` file (ZIP) and returns its trip summary, normalized-name person suggestions, and likely local overlap candidates. It does not change the logbook.
+Accepts multipart field `archive` containing a `.trip` file (ZIP) and returns its trip summary, entity match suggestions for referenced people, waterbodies, launches, spots, drifts, and gear, plus likely local trip-overlap candidates. Exact matches and previously saved links are preselected. Similar candidates remain suggestions and the user can create a separate local item. It does not change the logbook.
 
 ### `POST /api/shared-trip-archive/import`
 
-Accepts multipart `archive` containing a `.trip` file (ZIP), JSON `personMappings` (`sourcePersonId` to existing local person ID), `duplicateAction` (`add`, `replace`, or `keep-local`), and `replacementTripId` for `replace`. It merges the one imported trip without replacing unrelated logbook data. Imported media is copied under collision-free filenames. `replace` is allowed only for a candidate returned by preview.
+Accepts multipart `archive` containing a `.trip` file (ZIP), JSON `entityMappings` (`<collection>:<sourceId>` to an existing local entity ID, or an empty string to create a new local entity), `duplicateAction` (`add`, `replace`, or `keep-local`), and `replacementTripId` for `replace`. It remaps the trip references without replacing unrelated logbook data. Selected links are remembered in `settings.sharedTripLinks` so later trips from the same source IDs reuse them. Imported media is copied under collision-free filenames only for records created locally. `replace` is allowed only for a candidate returned by preview. The former `personMappings` request field remains accepted for compatibility.
+
 
 ## Logbook Sync
 
-These routes connect this logbook to the Great Lakes Trolling website (`GREAT_LAKES_API_URL`, default `https://greatlakestrolling.com`) so desktop and mobile keep one shared logbook. The website only relays the logbook: it holds the changes of each sync (a whole copy only for the first upload or while a device needs one) and uploaded media until every connected device has them, and never longer than 24 hours. Only the records that changed are sent and received. Flask calls the website's `/api/v1/sync` API server-side with a per-device token stored in `<data_dir>/sync/state.json`; the token is never returned to the browser. Syncs run in a background thread, and routes that start one reply `202` with the current status. Poll `GET /api/sync` until `running` is false. Mutating routes need the usual `X-CSRF-Token` header.
+These routes connect the local logbook to the account on the Great Lakes Trolling website (`GREAT_LAKES_API_URL`). Account-owned revisions and media are retained on the website subject to storage limits. Legacy anonymous vaults still use the temporary relay. Flask calls `/api/v1/sync` with a device token held in `<data_dir>/sync/state.json`; the browser does not receive it. Sync runs in a background thread; poll `GET /api/sync` until `running` is false. Mutating routes require `X-CSRF-Token`.
 
-Errors are `{"error": "..."}`. `503` with `offline: true` means the website could not be reached. A `409` with `needsReconnect: true` means this computer's access was removed. Other website refusals, such as an invalid pairing code, are `400`, and unexpected website failures are `502`.
+`POST /api/sync/account/connect` enrolls the signed-in device without starting a sync. A second device connects by signing in to the same website account; devices do not exchange sync codes. `POST /api/sync/account/preview` previews a first account sync, recording the revisions reviewed. `POST /api/sync/run` requires a current preview for the first account sync and starts a background sync. A local or account revision change invalidates that preview. Sync is manual: each device runs it when the user chooses Sync now.
+
+Errors are `{"error": "..."}`. `503` with `offline: true` means the website could not be reached. A `409` with `needsReconnect: true` means this computer's access was removed. Website validation failures are forwarded; unexpected website failures are `502`.
+
+### Account friends and Shared Trip delivery
+
+These CSRF-protected local routes proxy username-based account sharing to the Great Lakes Trolling account service. The browser never receives the account bearer token. Friend requests use accepted account usernames. Shared Trip ZIPs are private and expire after 48 hours.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/sync/account/friends` | List incoming and outgoing requests and accepted friends. |
+| `POST /api/sync/account/friends/requests` | JSON `{username}`: request friendship. |
+| `POST /api/sync/account/friends/requests/<request_id>/<accept|decline>` | Answer an incoming request. |
+| `DELETE /api/sync/account/friends/requests/<request_id>` | Cancel an outgoing request. |
+| `DELETE /api/sync/account/friends/<username>` | Remove an accepted friend; deliveries between those accounts are deleted. |
+| `GET /api/sync/account/trip-shares/inbox` and `/sent` | List non-expired trip deliveries. |
+| `POST /api/sync/account/trip-shares/send` | Raw ZIP body, `Content-Type: application/zip`, and `X-Recipient-Username`. Recipient must be an accepted friend; maximum upload is 50 MB. |
+| `GET /api/sync/account/trip-shares/<share_id>/download` | Download the `.trip` ZIP for review and import. |
+| `DELETE /api/sync/account/trip-shares/<share_id>` | Remove a delivery as either participant. |
 
 ### `GET /api/sync`
 
 Returns `connected`, `running`, `activity` (`phase`, `done`, `total`), `serverUrl`, `defaultDeviceName`, `vaultId`, `deviceId`, `deviceName`, `baseRevision`, `lastSyncAt`, `lastAttemptAt`, `lastError`, `needsReconnect`, `lastResult` (`pushed`, `pulled`, `changed`, `uploadedMedia`, `downloadedMedia`, `uploadedFiles`, `downloadedFiles`, `conflicts`, `strategy`, `waiting`, `waitingFor`, `pendingTransfers`, `changeSummary`), `localRevision`, `conflicts`, `notes`, `warnings`, and `waitingFor`. `changeSummary.sent` lists the records and fields sent to the shared logbook; `changeSummary.received` lists the records and fields applied to this computer. `uploadedFiles` and `downloadedFiles` list the media paths transferred by this sync. `waitingFor` lists the devices that have newer changes the website no longer holds; this computer's edits are kept and merged once one of them syncs. `pendingTransfers` means another sync should follow soon, for example because photos are still being exchanged.
-
-### `POST /api/sync/create`
-
-Body `{deviceName}`. Creates a new shared logbook on the website, then starts the first sync (`202`). Because no other device is connected yet, the website does not keep the copy. Returns `409` when this computer is already connected.
-
-### `POST /api/sync/pair`
-
-Body `{code, deviceName, strategy}`. Joins an existing shared logbook with a pairing code from another device, then starts the first sync. Both logbooks are merged, including when a legacy client requests `use-remote`.
 
 ### `POST /api/sync/run`
 
@@ -118,10 +129,6 @@ Body `{}`. Starts a sync (`202`). Sync always merges; legacy `use-local` and `us
 ### `POST /api/sync/recover`
 
 Body `{source: "base"}` for the last agreed copy or `{source: "previous"}` for the last pre-removal copy (`hasRecovery` in status). Adds missing records locally, preferring current edits. Returns sync status without uploading or advancing the shared revision. Review the result before syncing.
-
-### `POST /api/sync/pairing-code`
-
-Returns `201 {code, expiresAt, expiresInSeconds}`. The single-use code expires after 10 minutes. A sync starts as well, so the website holds a copy of this logbook for the joining device; if this computer first had to receive changes, it syncs a second time to leave that copy. After the device joins, run `POST /api/sync/run` here so its changes arrive and the photos it asks for are uploaded.
 
 ### `GET /api/sync/devices` and `DELETE /api/sync/devices/<device_id>`
 
@@ -133,7 +140,7 @@ Revokes this computer's access when the website is reachable and forgets the loc
 
 ### `POST /api/sync/conflicts/dismiss` and `POST /api/sync/conflicts/resolve`
 
-Body `{id}`, or `{all: true}` to dismiss every listed conflict. Dismiss keeps the merged value. Resolve switches the field to the other device's value, saves the logbook (the response includes the new `localRevision`), and starts a sync.
+Body `{id}`, or `{all: true}` to dismiss every listed conflict. Dismiss keeps the merged value. Resolve switches the field to the other device's value and saves locally (the response includes the new `localRevision`). Choose Sync now to publish the choice.
 
 ## Environmental Proxies
 

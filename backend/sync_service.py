@@ -206,42 +206,6 @@ def _remote_document(fetched: dict, base: tuple[int, dict, dict] | None) -> tupl
     return start, download
 
 
-def _combine_change_entries(*groups: list[dict]) -> list[dict]:
-    combined: dict[tuple[str, str], dict] = {}
-    for entry in (item for group in groups for item in group):
-        key = (str(entry.get("action")), str(entry.get("record")))
-        if key in combined:
-            fields = combined[key]["fields"]
-            fields.extend(field for field in entry.get("fields", []) if field not in fields)
-        else:
-            combined[key] = {**entry, "fields": list(entry.get("fields") or [])}
-    return list(combined.values())
-
-
-def _combine_sync_passes(first: dict, second: dict) -> dict:
-    uploaded_files = sorted(set(first.get("uploadedFiles") or []) | set(second.get("uploadedFiles") or []))
-    downloaded_files = sorted(set(first.get("downloadedFiles") or []) | set(second.get("downloadedFiles") or []))
-    first_summary = first.get("changeSummary") or {}
-    second_summary = second.get("changeSummary") or {}
-    return {
-        **second,
-        "pushed": bool(first.get("pushed") or second.get("pushed")),
-        "pulled": bool(first.get("pulled") or second.get("pulled")),
-        "changed": bool(first.get("changed") or second.get("changed")),
-        "uploadedMedia": len(uploaded_files) or int(first.get("uploadedMedia") or 0) + int(second.get("uploadedMedia") or 0),
-        "downloadedMedia": len(downloaded_files) or int(first.get("downloadedMedia") or 0) + int(second.get("downloadedMedia") or 0),
-        "conflicts": int(first.get("conflicts") or 0) + int(second.get("conflicts") or 0),
-        "upload": second.get("upload") or first.get("upload"),
-        "download": second.get("download") or first.get("download"),
-        "uploadedFiles": uploaded_files,
-        "downloadedFiles": downloaded_files,
-        "changeSummary": {
-            "sent": _combine_change_entries(first_summary.get("sent", []), second_summary.get("sent", [])),
-            "received": _combine_change_entries(first_summary.get("received", []), second_summary.get("received", [])),
-        },
-    }
-
-
 def default_device_name() -> str:
     host = socket.gethostname().split(".")[0].strip()
     return f"Desktop ({host})"[:64] if host else "Desktop"
@@ -389,6 +353,8 @@ class LogbookSyncService:
         self._base_path = self.directory / "base.json.gz"
         self._recovery_path = self.directory / "before-removal.zip"
         self._account_token_path = self.directory / "account-token"
+        # Keep the local logbook's account binding even after signing out.
+        self._account_owner_path = self.directory / "account-owner.json"
         self._sync_lock = _FileLock(self.directory / "sync.lock")
         self._state_lock = _FileLock(self.directory / "state.lock")
         self._state_thread_lock = threading.Lock()
@@ -447,6 +413,32 @@ class LogbookSyncService:
         else:
             self._account_token_path.unlink(missing_ok=True)
 
+    def _bind_account_owner(self, token: str) -> None:
+        """Prevent a retained local logbook from being uploaded to another account."""
+        self._account_request("GET", "/me", token=token)
+        account_id = profile.get("accountId")
+        if not isinstance(account_id, str) or not account_id:
+            raise SyncError("The account service did not identify this account.", 502)
+        handle = self._state_lock.acquire(timeout=30)
+        if handle is None:
+            raise SyncError("Sync settings are busy. Try again.", 503)
+        try:
+            try:
+                owner = json.loads(self._account_owner_path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                owner = None
+            except (OSError, ValueError) as error:
+                raise SyncError("The local logbook account binding cannot be read.", 409) from error
+            else:
+                if not isinstance(owner, dict) or not isinstance(owner.get("serverUrl"), str) or not isinstance(owner.get("accountId"), str):
+                    raise SyncError("The local logbook account binding cannot be read.", 409)
+            if owner is not None and owner != {"serverUrl": self.server_url, "accountId": account_id}:
+                raise SyncError("This local logbook is already associated with another account. Use a separate installation for the other account.", 409)
+            if owner is None:
+                _atomic_write(self._account_owner_path, json.dumps({"serverUrl": self.server_url, "accountId": account_id}).encode("utf-8"))
+        finally:
+            self._state_lock.release(handle)
+
     def _account_request(self, method: str, path: str, *, token: str = "", body: dict | None = None) -> dict:
         headers = {"Accept": "application/json"}
         if token:
@@ -467,6 +459,47 @@ class LogbookSyncService:
             raise SyncRemoteError(status, str(result.get("error") or f"The account service returned HTTP {status}."), result)
         return result
 
+    def account_api_request(
+        self,
+        method: str,
+        path: str,
+        *,
+        body: bytes | None = None,
+        content_type: str = "application/json",
+        extra_headers: dict[str, str] | None = None,
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Proxy an account feature request without exposing the account token to the browser."""
+        if method not in {"GET", "POST", "DELETE"} or not path.startswith(("/api/v1/friends", "/api/v1/trip-shares")):
+            raise SyncError("That account feature request is not supported.", 400)
+        token = self._account_token()
+        if not token:
+            raise SyncError("Sign in to your Great Lakes Trolling account first.", 401)
+        profile = self._account_request("GET", "/me", token=token)
+        state = self._read_state()
+        if state.get("accountOwned") and state.get("token"):
+            self._bind_account_owner(token)
+        headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
+        if body is not None:
+            headers["Content-Type"] = content_type
+        for key, value in (extra_headers or {}).items():
+            if key.lower() not in {"x-recipient-username"} or not isinstance(value, str) or "\r" in value or "\n" in value:
+                raise SyncError("That account feature request is not supported.", 400)
+            headers[key] = value
+        try:
+            status, response_headers, content = self.transport(method, f"{self.server_url}{path}", headers, body)
+        except SyncRemoteError:
+            raise
+        except Exception as error:  # noqa: BLE001 - transport implementations may use different network exceptions
+            raise SyncRemoteError(0, "Could not reach the account service. Check the internet connection and try again.") from error
+        if status >= 400:
+            try:
+                payload = json.loads(content or b"{}")
+            except (ValueError, UnicodeDecodeError):
+                payload = {}
+            message = str(payload.get("error") or f"The account service returned HTTP {status}.") if isinstance(payload, dict) else f"The account service returned HTTP {status}."
+            raise SyncRemoteError(status, message, payload if isinstance(payload, dict) else {})
+        return status, response_headers, content
+
     def account_status(self) -> dict:
         token = self._account_token()
         if not token:
@@ -478,6 +511,12 @@ class LogbookSyncService:
                 self._write_account_token(None)
                 return {"signedIn": False, "message": "Your account session expired. Sign in again."}
             raise
+        state = self._read_state()
+        if state.get("accountOwned") and state.get("token"):
+            owner = self._client(state).status().get("ownerAccountId")
+            if not owner or owner != profile.get("accountId"):
+                return {"signedIn": False, "message": "This logbook is connected to a different account. Sign in with that account."}
+            self._bind_account_owner(token)
         return {"signedIn": True, "account": profile}
 
     def begin_account_signin(self) -> dict:
@@ -493,6 +532,12 @@ class LogbookSyncService:
         if not isinstance(token, str) or not token:
             raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
         profile = self._account_request("GET", "/me", token=token)
+        state = self._read_state()
+        if state.get("accountOwned") and state.get("token"):
+            owner = self._client(state).status().get("ownerAccountId")
+            if not owner or owner != profile.get("accountId"):
+                raise SyncError("This logbook is connected to a different account. Sign in with that account.", 409)
+            self._bind_account_owner(token)
         self._write_account_token(token)
         return {"status": "authorized", "account": profile}
 
@@ -503,9 +548,18 @@ class LogbookSyncService:
         token = self._account_token()
         if not token:
             raise SyncError("Sign in to your account before connecting this computer.", 401)
+        retained = self._read_state().get("retainedVaultId")
+        unbound_retained = bool(retained) and not self._account_owner_path.exists()
+        if not unbound_retained:
+            self._bind_account_owner(token)
         credentials = SyncClient(self.server_url, token, self.transport).connect_account_device(
             device_name.strip() or default_device_name()
         )
+        if unbound_retained:
+            if credentials.get("vaultId") != retained:
+                SyncClient(self.server_url, credentials["token"], self.transport).revoke_device(credentials["deviceId"])
+                raise SyncError("This local logbook is associated with another account. Sign in with that account.", 409)
+            self._bind_account_owner(token)
         created_vault = credentials.get("createdVault") is True
         self._save_credentials(credentials, account_owned=True)
         return {"createdVault": created_vault}
@@ -515,6 +569,7 @@ class LogbookSyncService:
         token = self._account_token()
         if not token:
             raise SyncError("Sign in to your account before assigning this synced logbook.", 401)
+        self._bind_account_owner(token)
         result = SyncClient(self.server_url, token, self.transport).claim_legacy_vault(str(state["token"]))
         self._update_state(lambda current: {**current, "accountOwned": True})
         return result
@@ -535,9 +590,12 @@ class LogbookSyncService:
         return {"signedOut": True, "warning": warning}
 
     def _clear(self) -> None:
-        self._base_path.unlink(missing_ok=True)
-        self._recovery_path.unlink(missing_ok=True)
-        self._update_state(lambda _state: {})
+        state = self._read_state()
+        retained = state.get("vaultId") if state.get("accountOwned") else None
+        if not retained:
+            self._base_path.unlink(missing_ok=True)
+            self._recovery_path.unlink(missing_ok=True)
+        self._update_state(lambda _state: {"retainedVaultId": retained} if retained else {})
 
     def _connected_state(self) -> dict:
         state = self._read_state()
@@ -583,8 +641,10 @@ class LogbookSyncService:
     # Connection -------------------------------------------------------------------
 
     def _save_credentials(self, credentials: dict, *, account_owned: bool = False) -> None:
-        self._base_path.unlink(missing_ok=True)
-        self._recovery_path.unlink(missing_ok=True)
+        retained = self._read_state().get("retainedVaultId")
+        if not account_owned or retained != credentials["vaultId"]:
+            self._base_path.unlink(missing_ok=True)
+            self._recovery_path.unlink(missing_ok=True)
         self._update_state(lambda _state: {
             "serverUrl": self.server_url,
             "vaultId": credentials["vaultId"],
@@ -602,31 +662,6 @@ class LogbookSyncService:
     def _require_disconnected(self) -> None:
         if self._read_state().get("token"):
             raise SyncError("This computer is already connected to a synced logbook. Disconnect it first.", 409)
-
-    def create_vault(self, device_name: str) -> dict:
-        """Start a new synced logbook from this computer's logbook."""
-        self._require_disconnected()
-        account_token = self._account_token()
-        client = SyncClient(self.server_url, account_token, self.transport)
-        name = device_name.strip() or default_device_name()
-        credentials = client.create_account_vault(name) if account_token else client.create_vault(name)
-        self._save_credentials(credentials, account_owned=bool(account_token))
-        return self.status()
-
-    def join_vault(self, code: str, device_name: str, strategy: str) -> dict:
-        """Connect with a pairing code shown on another device."""
-        if strategy not in {"merge", "use-remote"}:
-            raise SyncError("Choose whether to merge or replace this computer's logbook.")
-        self._require_disconnected()
-        account_token = self._account_token()
-        client = SyncClient(self.server_url, account_token, self.transport)
-        name = device_name.strip() or default_device_name()
-        credentials = client.claim_account_pairing(code, name) if account_token else client.claim_pairing(code, name)
-        self._save_credentials(credentials, account_owned=bool(account_token))
-        return self.status()
-
-    def create_pairing_code(self) -> dict:
-        return self._client().create_pairing()
 
     def devices(self) -> dict:
         return self._client().status()
@@ -757,7 +792,39 @@ class LogbookSyncService:
 
     # Sync -------------------------------------------------------------------------
 
-    def start(self, strategy: str | None = None, *, app=None, for_pairing: bool = False) -> dict:
+    def preview_first_sync(self) -> dict:
+        """Describe a first account merge without writing the local or shared logbook."""
+        state = self._connected_state()
+        if not state.get("accountOwned") or self._read_base() is not None:
+            raise SyncError("A first account sync is not pending.", 409)
+        client = self._client(state)
+        if client.status().get("durable") is not True:
+            raise SyncError("The account sync service must be updated before this device can sync.", 409)
+        snapshot = self.storage.logbook.read()
+        local = canonical_trip_times(snapshot.document)
+        fetched = client.get_logbook()
+        remote, _ = _remote_document(fetched, None)
+        if remote is None and fetched["revision"]:
+            raise SyncError("The account's latest copy is unavailable. Sync the device that has it first.", 409)
+        if remote is None:
+            self._update_state(lambda current: current.update(firstSyncPreview={"localRevision": snapshot.revision, "accountRevision": fetched["revision"]}))
+            return {"kind": "upload", "trips": len(local.get("trips", [])), "sent": summarize_changes(DEFAULT_LOGBOOK, local), "received": [], "conflicts": 0}
+        remote = canonical_trip_times(remote)
+        valid, message = self.validate(remote)
+        if not valid:
+            raise SyncError(f"The account logbook is invalid ({message}). Nothing was changed.", 409)
+        here, there = local, remote
+        if _empty_copy(local, None) and not _empty_copy(remote, None):
+            here = remote
+        elif _empty_copy(remote, None) and not _empty_copy(local, None):
+            there = local
+        merged, conflicts, _ = merge_documents(None, here, there, self.validate, prefer="remote")
+        _protect_records(merged, [local, remote])
+        self._update_state(lambda current: current.update(firstSyncPreview={"localRevision": snapshot.revision, "accountRevision": fetched["revision"]}))
+        return {"kind": "merge", "localTrips": len(local.get("trips", [])), "accountTrips": len(remote.get("trips", [])),
+                "sent": summarize_changes(remote, merged), "received": summarize_changes(local, merged), "conflicts": len(conflicts)}
+
+    def start(self, strategy: str | None = None, *, app=None) -> dict:
         """Run a sync in a background thread; returns immediately."""
         if strategy is not None and strategy not in STRATEGIES:
             raise SyncError("Unknown sync option.")
@@ -770,9 +837,9 @@ class LogbookSyncService:
             try:
                 if app is not None:
                     with app.app_context():
-                        self._run_passes(for_pairing)
+                        self._run_passes()
                 else:
-                    self._run_passes(for_pairing)
+                    self._run_passes()
             except Exception:  # noqa: BLE001 - recorded in state by _run_locked
                 pass
             finally:
@@ -787,7 +854,7 @@ class LogbookSyncService:
             raise
         return self.status()
 
-    def run(self, strategy: str | None = None, *, for_pairing: bool = False) -> dict:
+    def run(self, strategy: str | None = None) -> dict:
         """Run a sync in the calling thread (tests and scripts)."""
         if strategy is not None and strategy not in STRATEGIES:
             raise SyncError("Unknown sync option.")
@@ -796,18 +863,12 @@ class LogbookSyncService:
         if handle is None:
             raise SyncError("A sync is already running.", 409)
         try:
-            return self._run_passes(for_pairing)
+            return self._run_passes()
         finally:
             self._sync_lock.release(handle)
 
-    def _run_passes(self, for_pairing: bool) -> dict:
-        result = self._run_locked()
-        if for_pairing and result.get("download"):
-            # The website only asks a computer that already had the latest revision to share
-            # its copy, so after catching up, sync once more to leave one for the joining device.
-            result = _combine_sync_passes(result, self._run_locked())
-            self._update_state(lambda state: state.update(lastResult=result) if state.get("token") else None)
-        return result
+    def _run_passes(self) -> dict:
+        return self._run_locked()
 
     def _activity(self, phase: str, **details: Any) -> None:
         self._update_state(lambda state: state.update(activity={"phase": phase, "startedAt": (state.get("activity") or {}).get("startedAt") or _now_iso(), **details}))
@@ -873,6 +934,8 @@ class LogbookSyncService:
         warnings: list[str] = []
         self._activity("checking")
         vault = client.status()
+        if state.get("accountOwned") and vault.get("durable") is not True:
+            raise SyncError("The account sync service must be updated before this device can sync.", 409)
         limits = vault.get("limits") or {}
         # Media sent while no other device is connected would not be kept; devices that join later ask for them.
         others = any(isinstance(item, dict) and not item.get("current") for item in vault.get("devices") or [])
@@ -890,6 +953,10 @@ class LogbookSyncService:
             snapshot = self.storage.logbook.read()
             local = deepcopy(snapshot.document)
             fetched = client.get_logbook(None if full_copy else base_revision)
+            if state.get("accountOwned") and base is None:
+                preview = state.get("firstSyncPreview") or {}
+                if preview.get("localRevision") != snapshot.revision or preview.get("accountRevision") != fetched["revision"]:
+                    raise SyncError("The logbook changed since the preview. Review the first sync again.", 409)
             server_media = _ServerMedia(client)
             conflicts: list[dict] = []
             notes: list[str] = []
@@ -976,7 +1043,8 @@ class LogbookSyncService:
             revision = remote_revision
             self._activity("uploading-media")
             added = references - (referenced_uploads(remote) if remote is not None else set())
-            self._upload_media(client, server_media, sorted(added) if others else [], uploads, warnings)
+            upload_candidates = references if state.get("accountOwned") else added if others else set()
+            self._upload_media(client, server_media, sorted(upload_candidates), uploads, warnings)
             self._upload_media(client, server_media, sorted(server_media.wanted()), uploads, warnings)
             upload = None
             if remote is None or force_upload or share or not json_equal(merged, remote):

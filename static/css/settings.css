@@ -1535,7 +1535,7 @@ div.saved-setup-row {
 
 .logbook-sync-setup[hidden],
 .logbook-sync-connected[hidden],
-.logbook-sync-pairing[hidden] {
+.logbook-account-verification[hidden] {
   display: none;
 }
 
@@ -1570,7 +1570,7 @@ div.saved-setup-row {
 .logbook-sync-conflict span,
 .logbook-sync-conflicts-header span,
 .logbook-sync-devices span,
-.logbook-sync-pairing span {
+.logbook-account-verification span {
   color: var(--muted);
   font-size: 13px;
 }
@@ -1619,46 +1619,13 @@ div.saved-setup-row {
   color: var(--warning-text);
 }
 
-.logbook-sync-pairing {
+.logbook-account-verification {
   display: grid;
   gap: 8px;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel-soft);
-}
-
-.logbook-sync-code {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  user-select: all;
-}
-
-.logbook-sync-pairing-methods {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.logbook-sync-pairing-code {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.logbook-sync-pairing-qr {
-  display: block;
-  flex: 0 0 176px;
-  width: 176px;
-  height: 176px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
 }
 
 .logbook-sync-conflicts {
@@ -2577,6 +2544,24 @@ div.saved-setup-row {
   min-height: 38px;
   padding: 7px 14px;
 }
+
+.account-friends { display: grid; gap: 8px; margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.account-friends h5, .account-friends h6 { margin: 0; color: var(--text); }
+.account-friends-add { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.account-friends-add label { color: var(--text-muted); font-size: 12px; font-weight: 700; }
+.account-friends-add input { min-width: 160px; flex: 1; }
+.account-friends-status { color: var(--text-muted); font-size: 12px; }
+.account-friends-status[data-type=success] { color: var(--active-text); }
+.account-friends-status[data-type=error] { color: var(--danger); }
+.account-friend-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.account-friend-row > span { display: flex; gap: 6px; }
+.account-friend-row .button, .account-friends-add .button { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+.account-shared-trips { display: grid; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.account-shared-trips h6 { margin: 0; color: var(--text); }
+.account-shared-trip-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.account-shared-trip-row > span { display: grid; min-width: 0; gap: 3px; }
+.account-shared-trip-row small { color: var(--text-muted); overflow-wrap: anywhere; }
+.account-friend-empty { margin: 0; color: var(--text-muted); font-size: 12px; }
 
 @media (max-width: 980px) {
   #settings-panel-navigation #navigationChoices {

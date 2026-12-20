@@ -2,7 +2,7 @@
 //
 // The server runs each sync in the background (backend/sync_service.py). This
 // module shows the Settings controls, starts a sync only when one of them is
-// used (Start syncing, Join, Sync now, Add a device or a conflict switch),
+// used (connect, Sync now, or a conflict switch),
 // polls its progress, and reloads the logbook when a sync brought in
 // changes from another device. Nothing syncs on its own.
 import { html, joinHtml, setHtml } from "./html.js";
@@ -11,7 +11,6 @@ import { logbookRevision } from "./app-state.js";
 import { exclusive, replaceState } from "./store.js";
 import { renderAll } from "./dashboard.js";
 import { locale, language, translate, translateMetricLabel } from "./language.js";
-import QRCode from "qrcode";
 
 const POLL_MS = 1500;
 
@@ -35,13 +34,11 @@ let syncStatus = null;
 let seenRevision = null;
 let pollTimer = 0;
 let actionInProgress = false;
-let pairing = null;
-let pairingQr = "";
-let pairingTimer = 0;
 let accountFlow = null;
 let accountPollTimer = 0;
 let accountStatus = null;
 let accountMessage = "";
+let socialAccountState = null;
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -252,7 +249,7 @@ function summaryHtml(current) {
     const when = formatWhen(current.lastAttemptAt);
     rows.push(html`<p class="logbook-sync-error">${when ? `${translate("Sync failed")} ${when}: ` : `${translate("Sync failed")}: `}${translate(current.lastError)}</p>`);
     if (current.needsReconnect) {
-      rows.push(html`<p class="logbook-sync-error">${translate("This computer was removed from the synced logbook. Disconnect, then join again with a new pairing code.")}</p>`);
+      rows.push(html`<p class="logbook-sync-error">This computer was removed from the synced logbook. Disconnect, then sign in and connect again.</p>`);
     }
   } else if (current.waitingFor?.length) {
     rows.push(html`<p class="logbook-sync-waiting">${syncWaitingText(current.waitingFor)}</p>`);
@@ -314,7 +311,9 @@ function devicesHtml(payload, actionsDisabled = false) {
   const usage = payload.usage || {};
   const held = Number(usage.bytes || 0);
   const retention = Number(payload.retentionHours || 24);
-  const usageText = language() === "fr"
+  const usageText = payload.durable
+    ? `${(held / 1048576).toFixed(1)} MB stored in your account.`
+    : language() === "fr"
     ? `Le site ne fait que transmettre les modifications entre vos appareils. ${held
       ? `${(held / 1048576).toFixed(1)} Mo attendent les appareils qui ne se sont pas encore synchronisés ; ces données sont supprimées après leur synchronisation ou au bout de ${retention} heures.`
       : "Aucune donnée n’est en attente pour le moment."}`
@@ -335,46 +334,6 @@ function devicesHtml(payload, actionsDisabled = false) {
     </ul>
     <p>${usageText}</p>
   `;
-}
-
-function renderPairing() {
-  if (!syncEls.pairing) return;
-  if (!pairing) {
-    syncEls.pairing.hidden = true;
-    pairingQr = "";
-    syncEls.pairing.dataset.pairingCode = "";
-    setHtml(syncEls.pairing, "");
-    return;
-  }
-  const remaining = Math.max(0, Math.round((new Date(pairing.expiresAt).getTime() - Date.now()) / 1000));
-  if (!remaining) {
-    pairing = null;
-    pairingQr = "";
-    clearInterval(pairingTimer);
-    renderPairing();
-    return;
-  }
-  syncEls.pairing.hidden = false;
-  const timeLeft = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
-  const expiryText = language() === "fr" ? `Expire dans ${timeLeft}.` : `Expires in ${timeLeft}.`;
-  const existingExpiry = syncEls.pairing.querySelector("[data-pairing-expires]");
-  if (syncEls.pairing.dataset.pairingCode === pairing.code && existingExpiry) {
-    existingExpiry.textContent = expiryText;
-    return;
-  }
-  setHtml(syncEls.pairing, html`
-    <p>${translate("On Mobile, tap Scan QR code. On Desktop, enter the code:")}</p>
-    <div class="logbook-sync-pairing-methods">
-      <div class="logbook-sync-pairing-code">
-        <span>${translate("Pairing code")}</span>
-        <output class="logbook-sync-code" aria-label="${translate("Pairing code")}">${pairing.code}</output>
-      </div>
-      ${pairingQr ? html`<img class="logbook-sync-pairing-qr" src="${pairingQr}" alt="${translate("QR code for pairing code")}" />` : ""}
-    </div>
-    <span><span data-pairing-expires>${expiryText}</span> ${translate("Use it once.")}</span>
-    <span>${translate("After it joins, click Sync now here, then on the new device.")}</span>
-  `);
-  syncEls.pairing.dataset.pairingCode = pairing.code;
 }
 
 function render() {
@@ -398,7 +357,7 @@ function render() {
   syncEls.syncNowButton.setAttribute("aria-busy", String(busy));
   if (syncEls.recoverBaseButton) syncEls.recoverBaseButton.hidden = !current.baseRevision;
   if (syncEls.recoverPreviousButton) syncEls.recoverPreviousButton.hidden = !current.hasRecovery;
-  for (const button of [syncEls.pairButton, syncEls.disconnectButton, syncEls.recoverBaseButton, syncEls.recoverPreviousButton]) {
+  for (const button of [syncEls.disconnectButton, syncEls.recoverBaseButton, syncEls.recoverPreviousButton]) {
     if (button) button.disabled = actionsDisabled;
   }
   syncEls.conflicts?.querySelectorAll("button").forEach(button => { button.disabled = actionsDisabled; });
@@ -425,11 +384,15 @@ function renderAccount() {
     syncEls.accountVerification.hidden = !accountFlow;
     if (accountFlow) {
       setHtml(syncEls.accountVerification, html`
-        <p>${translate("Open the Great Lakes Trolling sign-in page and approve this computer. The code expires in")} ${Math.max(0, Math.ceil((accountFlow.expiresAt - Date.now()) / 1000))} ${translate("seconds.")}</p>
-        <p>${translate("Code:")} <strong>${accountFlow.userCode}</strong></p>
+        <p>Open the sign-in page and approve this computer.</p>
         <a href="${accountFlow.verificationUrl}" target="_blank" rel="noopener noreferrer">${translate("Open sign-in page")}</a>
       `);
     }
+  }
+  const nextSocialState = signedIn ? String(accountStatus?.account?.accountId || accountStatus?.account?.username || "signed-in") : "signed-out";
+  if (socialAccountState !== nextSocialState) {
+    socialAccountState = nextSocialState;
+    window.dispatchEvent(new CustomEvent("fishing-account-status-changed", { detail: { signedIn } }));
   }
 }
 
@@ -494,15 +457,13 @@ async function startAccountSignin() {
 }
 
 async function connectAccountLogbook() {
-  if (!confirm(translate("Connect this computer's local logbook to the signed-in account? This may upload or merge records and photos. The sync relay is temporary storage, not a backup."))) return;
+  if (!confirm("Connect this computer's local logbook to the signed-in account? Records and photos may be uploaded or merged.")) return;
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/connect", {
       method: "POST",
       body: { deviceName: deviceName(), strategy: "merge" },
     });
-    accountMessage = result.createdVault
-      ? translate("Account logbook created; this computer's local data is being uploaded.")
-      : translate("Connected to the account logbook. Review the sync result before connecting other devices.");
+    accountMessage = "Connected. Choose Sync now to review the first sync.";
     await applyStatus(result);
   }, syncEls.accountConnectButton);
 }
@@ -517,7 +478,7 @@ async function claimLegacyLogbook() {
 }
 
 async function signOutAccount() {
-  if (!confirm(translate("Sign out and disconnect from sync? Your logbook stays here, but local sync recovery copies will be deleted."))) return;
+  if (!confirm("Sign out and disconnect from sync? Your logbook stays on this computer.")) return;
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/logout", { method: "POST", body: {} });
     accountStatus = { signedIn: false };
@@ -568,6 +529,14 @@ async function loadStatus() {
 async function startSync() {
   if (!syncStatus?.connected) return;
   try {
+    if (syncStatus.accountOwned && syncStatus.baseRevision == null) {
+      const preview = await syncRequest("/api/sync/account/preview", { method: "POST", body: {} });
+      const format = entries => entries.length ? `${entries.slice(0, 20).map(item => `• ${item.action}: ${item.record}${item.fields?.length ? ` — ${item.fields.join("; ")}` : ""}`).join("\n")}${entries.length > 20 ? `\n…and ${entries.length - 20} more` : ""}` : "None";
+      const text = preview.kind === "upload"
+        ? `Create your account logbook from this computer (${preview.trips} trips)?\n\nChanges to upload:\n${format(preview.sent)}`
+        : `Review the first sync: ${preview.localTrips} trips here, ${preview.accountTrips} in your account.\n\nTo account:\n${format(preview.sent)}\n\nTo this computer:\n${format(preview.received)}\n\nConflicts to review: ${preview.conflicts}`;
+      if (!confirm(`${text}\n\nContinue with sync?`)) return;
+    }
     const next = await exclusive(() => syncRequest("/api/sync/run", { method: "POST", body: {} }));
     setSyncMessage("");
     await applyStatus(next);
@@ -596,53 +565,6 @@ function deviceName() {
   return syncEls.deviceName?.value.trim() || syncStatus?.defaultDeviceName || "";
 }
 
-async function createVault() {
-  if (!confirm(translate("Start syncing this computer's local logbook and photos to the sync relay? The relay is temporary storage, not a backup."))) return;
-  await runAction(async () => {
-    setSyncMessage("Creating your synced logbook…");
-    await applyStatus(await syncRequest("/api/sync/create", { method: "POST", body: { deviceName: deviceName() } }));
-    setSyncMessage("Sync is ready. Click Add a device to connect another device.", "success");
-  }, syncEls.createButton);
-}
-
-async function joinVault() {
-  const code = syncEls.codeInput?.value.trim() || "";
-  if (!code) {
-    setSyncMessage("Enter the code shown on your other device.", "error");
-    syncEls.codeInput?.focus();
-    return;
-  }
-  const prompt = translate("Merge this computer's local logbook with the synced logbook? Records and photos may be transferred.");
-  if (!confirm(prompt)) return;
-  await runAction(async () => {
-    setSyncMessage("Joining…");
-    await applyStatus(await syncRequest("/api/sync/pair", { method: "POST", body: { code, deviceName: deviceName(), strategy: "merge" } }));
-    if (syncEls.codeInput) syncEls.codeInput.value = "";
-    setSyncMessage("Connected. Click Sync now on both devices to share changes.", "success");
-  }, syncEls.joinButton);
-}
-
-async function showPairingCode() {
-  await runAction(async () => {
-    pairing = await syncRequest("/api/sync/pairing-code", { method: "POST", body: {} });
-    pairingQr = "";
-    try {
-      const svg = await QRCode.toString(pairing.code, { type: "svg", errorCorrectionLevel: "M", margin: 3, width: 192 });
-      pairingQr = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    } catch (error) {
-      pairingQr = "";
-      console.error("Pairing QR code could not be generated", error);
-    }
-    // Creating the code started a sync on the server that shares this
-    // computer's copy with the joining device.
-    clearInterval(pairingTimer);
-    pairingTimer = setInterval(renderPairing, 1000);
-    renderPairing();
-    setSyncMessage("");
-    loadStatus();
-  }, syncEls.pairButton);
-}
-
 async function loadDevices() {
   if (!syncEls.devices || !syncStatus?.connected) return;
   setHtml(syncEls.devices, html`<p>${translate("Loading devices…")}</p>`);
@@ -666,13 +588,9 @@ async function removeDevice(button) {
 }
 
 async function disconnect() {
-  if (!confirm(translate("Stop syncing? Your logbook stays here, but local sync recovery copies will be deleted."))) return;
+  if (!confirm("Stop syncing? Your logbook stays on this computer.")) return;
   await runAction(async () => {
     const result = await syncRequest("/api/sync/disconnect", { method: "POST", body: {} });
-    pairing = null;
-    pairingQr = "";
-    clearInterval(pairingTimer);
-    renderPairing();
     await applyStatus(result);
     setSyncMessage(result.warning || "This computer no longer syncs.", result.warning ? "error" : "success");
   }, syncEls.disconnectButton);
@@ -699,7 +617,7 @@ async function resolveConflict(conflictId) {
   await runAction(async () => {
     await applyStatus(await syncRequest("/api/sync/conflicts/resolve", { method: "POST", body: { id: conflictId } }));
     await refreshLogbook();
-    setSyncMessage("Choice saved and syncing now. Tap Sync now on your other devices to receive it.", "success");
+    setSyncMessage("Choice saved. Choose Sync now to send it to your account.", "success");
   });
 }
 
@@ -710,15 +628,10 @@ export function setup() {
     setup: document.querySelector("#logbookSyncSetup"),
     connected: document.querySelector("#logbookSyncConnected"),
     deviceName: document.querySelector("#logbookSyncDeviceName"),
-    createButton: document.querySelector("#logbookSyncCreateButton"),
-    codeInput: document.querySelector("#logbookSyncCodeInput"),
-    joinButton: document.querySelector("#logbookSyncJoinButton"),
     summary: document.querySelector("#logbookSyncSummary"),
     changes: document.querySelector("#logbookSyncChanges"),
     syncNowButton: document.querySelector("#logbookSyncNowButton"),
-    pairButton: document.querySelector("#logbookSyncPairButton"),
     disconnectButton: document.querySelector("#logbookSyncDisconnectButton"),
-    pairing: document.querySelector("#logbookSyncPairing"),
     conflicts: document.querySelector("#logbookSyncConflicts"),
     devicesDetails: document.querySelector("#logbookSyncDevicesDetails"),
     devices: document.querySelector("#logbookSyncDevices"),
@@ -737,16 +650,10 @@ export function setup() {
   syncEls.accountSignOutButton?.addEventListener("click", signOutAccount);
   syncEls.accountConnectButton?.addEventListener("click", connectAccountLogbook);
   syncEls.accountClaimButton?.addEventListener("click", claimLegacyLogbook);
-  syncEls.createButton?.addEventListener("click", createVault);
-  syncEls.joinButton?.addEventListener("click", joinVault);
-  syncEls.codeInput?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") joinVault();
-  });
   syncEls.syncNowButton?.addEventListener("click", () => runAction(() => startSync()));
   document.addEventListener("logbook-revision-changed", () => {
     if (syncStatus?.connected) setHtml(syncEls.summary, summaryHtml(syncStatus));
   });
-  syncEls.pairButton?.addEventListener("click", showPairingCode);
   syncEls.disconnectButton?.addEventListener("click", disconnect);
   syncEls.recoverBaseButton?.addEventListener("click", () => recoverRecords("base"));
   syncEls.recoverPreviousButton?.addEventListener("click", () => recoverRecords("previous"));

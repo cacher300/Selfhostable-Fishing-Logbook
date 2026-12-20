@@ -195,6 +195,11 @@ the provider secret stays on that server. Desktop stores its short-lived
 account token in its local sync data directory. Each installation still has one
 local logbook, so do not enable account sign-in for real users until local
 account-profile isolation is implemented and tested.
+Connecting an account now records its account ID and service URL in
+`data/sync/account-owner.json`, which is retained after sign-out. Later account
+connections from this installation must use the same account and service. This
+guard does not isolate local profiles, and existing connections created before
+the guard are not retroactively bound until they reconnect.
 Launcher: `APP_URL`, `CONTAINER_NAME`, and `LEGACY_CONTAINER_NAME`.
 
 Browser tests use Node.js 22+ and Playwright for Chromium. Run `npm ci`,

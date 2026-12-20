@@ -19,6 +19,7 @@ import { translate } from "./language.js";
 import { loadShareBathymetry, shareTrackMap } from "./share-track-map.js";
 import { buildShareSheet, sheetLayouts } from "./share-sheets.js";
 import { sharePrint } from "./share-prints.js";
+import { protectedFetch } from "./app-config.js";
 
 export let activeShareTrip = null;
 export let activeShareMode = "image";
@@ -771,8 +772,8 @@ export async function shareWithStatus(button, action, successMessage) {
   button.classList.add("is-loading");
   shareSetStatus("Preparing report…");
   try {
-    await action();
-    shareSetStatus(successMessage, "success");
+    const result = await action();
+    shareSetStatus(typeof result === "string" ? result : successMessage, "success");
   } catch (error) {
     console.error("Share Trip export failed", error);
     shareSetStatus(error?.message || "Export failed. Please try again.", "error");
@@ -877,6 +878,25 @@ export async function shareDownloadTripArchive() {
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+export async function shareTripToFriend() {
+  if (!activeShareTrip?.id) throw new Error("This trip is no longer available to share.");
+  const username = shareControl("shareTripFriendUsername")?.value.trim();
+  if (!username) throw new Error("Enter your friend's username.");
+  const archiveResponse = await fetch(`/api/trips/${encodeURIComponent(activeShareTrip.id)}/shared-archive`);
+  if (!archiveResponse.ok) {
+    const payload = await archiveResponse.json().catch(() => ({}));
+    throw new Error(payload.error || "Could not prepare the Shared Trip ZIP.");
+  }
+  const response = await protectedFetch("/api/sync/account/trip-shares/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/zip", "X-Recipient-Username": username },
+    body: await archiveResponse.blob(),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || "Could not send the trip.");
+  return translate("Trip sent to {username}. It expires in 48 hours.").replace("{username}", payload.username || username);
+}
+
 export async function saveShareAppearancePreset() {
   const name = shareControl("shareTripAppearanceName")?.value.trim();
   if (!name) {
@@ -945,6 +965,7 @@ export function setup() {
   shareControl("shareTripDownloadText")?.addEventListener("click", (event) => shareWithStatus(event.currentTarget, async () => shareDownloadText(), "Text downloaded"));
 
   shareControl("shareTripDownloadArchive")?.addEventListener("click", (event) => shareWithStatus(event.currentTarget, shareDownloadTripArchive, "Shared Trip ZIP downloaded"));
+  shareControl("shareTripSendToFriend")?.addEventListener("click", (event) => shareWithStatus(event.currentTarget, shareTripToFriend, "Trip sent to friend"));
 
   shareControl("shareSaveAppearance")?.addEventListener("click", saveShareAppearancePreset);
 

@@ -157,12 +157,28 @@
                   <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
                   <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
                 </div>
-                <div class="logbook-sync-pairing" id="logbookAccountVerification" hidden></div>
+                <div class="logbook-account-verification" id="logbookAccountVerification" hidden></div>
+                <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
+                  <h5 id="accountFriendsHeading" data-i18n="Friends">Friends</h5>
+                  <form id="accountFriendRequestForm" class="account-friends-add">
+                    <label for="accountFriendUsername" data-i18n="Friend username">Friend username</label>
+                    <input id="accountFriendUsername" type="text" maxlength="30" autocomplete="off" />
+                    <button class="button secondary" type="submit" data-i18n="Send friend request">Send friend request</button>
+                  </form>
+                  <div id="accountFriendsStatus" class="account-friends-status" role="status" aria-live="polite"></div>
+                  <div id="accountFriendRequests"></div>
+                  <div id="accountFriendList"></div>
+                  <section class="account-shared-trips" id="accountSharedTrips" aria-labelledby="accountSharedTripsHeading">
+                    <h6 id="accountSharedTripsHeading" data-i18n="Trips from friends">Trips from friends</h6>
+                    <button class="button secondary" id="accountSharedTripsRefresh" type="button" data-i18n="Refresh received trips">Refresh received trips</button>
+                    <div id="accountSharedTripInbox"></div>
+                  </section>
+                </section>
               </section>
               <section class="settings-section logbook-sync-section" aria-labelledby="logbookSyncSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="logbookSyncSettingsHeading" data-i18n="Logbook Sync">Logbook Sync</h4>
-                  <p data-i18n="Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now first on the device where you made it, then on the other device.">Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now first on the device where you made it, then on the other device.</p>
+                  <p data-i18n="Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now on the device where you made it, then on each device that should receive it.">Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now on the device where you made it, then on each device that should receive it.</p>
                 </div>
                 <div class="logbook-sync">
                   <div class="logbook-sync-setup" id="logbookSyncSetup" hidden>
@@ -170,39 +186,15 @@
                       <span data-i18n="Name for this computer">Name for this computer</span>
                       <input id="logbookSyncDeviceName" type="text" maxlength="64" autocomplete="off" />
                     </label>
-                    <div class="logbook-sync-choice">
-                      <div>
-                        <strong data-i18n="New synced logbook">New synced logbook</strong>
-                        <span data-i18n="Click Start syncing here. Then connect your other devices.">Click Start syncing here. Then connect your other devices.</span>
-                      </div>
-                      <div class="settings-row database-backup-actions">
-                        <button class="button secondary" id="logbookSyncCreateButton" type="button" data-i18n="Start syncing">Start syncing</button>
-                      </div>
-                    </div>
-                    <div class="logbook-sync-choice">
-                      <div>
-                        <strong data-i18n="Join a synced logbook">Join a synced logbook</strong>
-                        <span data-i18n="On the device already syncing, click Add a device. Then enter its code here.">On the device already syncing, click Add a device. Then enter its code here.</span>
-                      </div>
-                      <label class="settings-control">
-                        <span data-i18n="Pairing code">Pairing code</span>
-                        <input id="logbookSyncCodeInput" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" />
-                      </label>
-                      <p data-i18n="Sync combines both logbooks. An empty device receives your records. Only Delete trip can remove a trip through sync.">Sync combines both logbooks. An empty device receives your records. Only Delete trip can remove a trip through sync.</p>
-                      <div class="settings-row database-backup-actions">
-                        <button class="button secondary" id="logbookSyncJoinButton" type="button" data-i18n="Join">Join</button>
-                      </div>
-                    </div>
+                    <p>Sign in above and connect this computer to your account logbook. Sign in with the same account on your other devices.</p>
                   </div>
                   <div class="logbook-sync-connected" id="logbookSyncConnected" hidden>
                     <div class="logbook-sync-summary" id="logbookSyncSummary" aria-live="polite"></div>
                     <div class="settings-row database-backup-actions">
                       <button class="button primary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span data-i18n="Sync now">Sync now</span></button>
-                      <button class="button secondary" id="logbookSyncPairButton" type="button" data-i18n="Add a device">Add a device</button>
                       <button class="button secondary" id="logbookSyncDisconnectButton" type="button" data-i18n="Disconnect">Disconnect</button>
                     </div>
                     <div id="logbookSyncChanges"></div>
-                    <div class="logbook-sync-pairing" id="logbookSyncPairing" hidden></div>
                     <div class="logbook-sync-conflicts" id="logbookSyncConflicts"></div>
                     <details class="logbook-sync-details" id="logbookSyncDevicesDetails">
                       <summary data-i18n="Devices">Devices</summary>

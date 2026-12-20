@@ -84,6 +84,7 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 - `savedSetups[]`: named reusable non-trolling setup templates. Each item is `{ id, name, method, rows[] }`, where each row contains only `comboId`. Multiple setups may belong to the same method.
 - `defaultSavedSetupIds`: object mapping a non-trolling method name to the optional saved setup ID used to seed new trips for that method.
 - `shareAppearancePresets[]`: saved trip-report appearance presets (desktop-managed; preserved by mobile).
+- `sharedTripLinks`: optional map from `<collection>:<sourceId>` to a local person, waterbody, launch, spot, drift, lure, flasher, reel, rod, or combo ID. Shared Trip imports use it to remember item matches from the same sender across later trips and account syncs.
 
 These are the canonical settings used by both clients.
 
@@ -281,7 +282,7 @@ Backend validation recursively checks JSON value types, requires schema version 
 
 Shared copies stop recording and cannot become a second live trip. Setup references include the owner, cheater lure, and both components of a rod/reel combo. Matching a spot requires the same boundary type and polygon as well as the same name, lake, centre and radius.
 
-A Shared Trip ZIP is a portable, single-trip snapshot rather than a database backup. Its manifest format is `fishing-logbook-shared-trip` version 2 and its `logbook.json` contains exactly one trip with only the people, location/launch, spots, used gear, and media references required to display it. Import creates a new local trip ID, maps people through the recipient's reviewed choices, and never imports another user's settings, expedition history, or unrelated records.
+A Shared Trip ZIP is a portable, single-trip snapshot rather than a database backup. Its manifest format is `fishing-logbook-shared-trip` version 2 and its `logbook.json` contains exactly one trip with only the people, location/launch, spots, drifts, used gear, and media references required to display it. Import creates a new local trip ID and reviews referenced people, waterbodies, launches, spots, drifts, lures, flashers, reels, rods, and rod/reel combos. A unique exact match can be preselected; a close match is shown for confirmation. The recipient can link an incoming item to an existing local one or create a separate item. `settings.sharedTripLinks` remembers each source collection/ID to local ID choice, so later trips from that source reuse it. The link never overwrites details on the recipient's item. Unrelated settings, expedition history, and records are not imported.
 
 ## Bead lures and rigs
 

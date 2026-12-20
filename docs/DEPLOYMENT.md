@@ -78,7 +78,10 @@ data/sync/
 
 `data/sync/` exists once Logbook Sync is connected. It holds this computer's
 sync token and the last synced copy of the logbook. Treat it as a secret. Do not
-copy it to a second computer; pair that computer with its own code instead.
+copy it to a second computer; sign in to the same account on that computer to
+enroll it separately. Account-owned copies and media are retained on the Great
+Lakes service subject to its storage limits. Protect and back up its persistent
+data volume as well as this computer's data directory.
 
 `data/uploads/` is intentionally ignored by Git. The database stores references
 to those files, but not the binary photo data. Restore the photo files from a

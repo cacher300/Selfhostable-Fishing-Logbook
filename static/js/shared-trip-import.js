@@ -13,6 +13,12 @@ import { translate } from "./language.js";
 
 export let sharedTripImportFile = null;
 export let sharedTripImportPreviewData = null;
+let sharedTripEntityMappings = {};
+
+const SHARED_ENTITY_LABELS = {
+  people: "People", locations: "Waterbodies", launches: "Launches", spots: "Spots", drifts: "Drifts",
+  lures: "Lures", flashers: "Flashers", reels: "Reels", rods: "Rods", rodReelCombos: "Rod and reel combos",
+};
 
 export function sharedTripImportStatus(message = "", type = "") {
   if (!els.sharedTripImportStatus) return;
@@ -43,23 +49,25 @@ export function sharedTripImportSummaryHtml(trip) {
   `;
 }
 
-export function sharedTripImportPeopleHtml(people) {
-  if (!people.length) return html`<div class="shared-trip-no-candidate">${translate("This trip has no named people to match.")}</div>`;
-  const existingPeople = [...(state.people || [])].sort((first, second) => String(first.name || "").localeCompare(String(second.name || "")));
-  return joinHtml(people.map((person) => {
-    const suggested = existingPeople.find((item) => item.id === person.suggestedPersonId);
-    const choices = joinHtml(existingPeople.map((item) => (
-      html`<option value="${item.id}" ${item.id === person.suggestedPersonId ? "selected" : ""}>${translate("Use {name}").replace("{name}", item.name)}</option>`
-    )), "");
-    const message = suggested
-      ? translate("Suggested: {name}").replace("{name}", suggested.name)
-      : translate("No automatic match — choose a person or create a new one.");
+export function sharedTripImportEntitiesHtml(entities) {
+  if (!entities.length) return html`<div class="shared-trip-no-candidate">${translate("This trip has no saved items to match.")}</div>`;
+  return joinHtml(entities.map((entity) => {
+    const label = translate(SHARED_ENTITY_LABELS[entity.collection] || "Saved items");
+    const message = entity.matchKind === "remembered"
+      ? translate("Remembered link: {name}").replace("{name}", entity.suggestedLocalName)
+      : entity.matchKind === "exact"
+        ? translate("Exact match: {name}").replace("{name}", entity.suggestedLocalName)
+        : entity.candidates.length
+          ? translate("Possible matches found. Choose one or create a new item.")
+          : translate("No match found. A new item will be created.");
+    const selectedLocation = sharedTripEntityMappings[sharedTripImportPreviewData?.entities?.find((item) => item.collection === "locations")?.key] || "";
+    const choices = (entity.candidates || []).filter((candidate) => entity.collection !== "launches" || candidate.parentId === selectedLocation);
     return html`
       <label class="shared-trip-person-map">
-        <span><strong>${person.name}</strong><small>${message}</small></span>
-        <select data-shared-trip-person-id="${person.sourceId}" aria-label="${translate("Match {name}").replace("{name}", person.name)}">
-          <option value="" ${suggested ? "" : "selected"}>${translate("Create {name} as a new person").replace("{name}", person.name)}</option>
-          ${choices}
+        <span><strong>${label}: ${entity.name}</strong><small>${message}</small></span>
+        <select data-shared-trip-entity-key="${entity.key}" aria-label="${translate("Match {name}").replace("{name}", entity.name)}">
+          <option value="" ${sharedTripEntityMappings[entity.key] ? "" : "selected"}>${translate("Create a new {type}: {name}").replace("{type}", label.toLowerCase()).replace("{name}", entity.name)}</option>
+          ${joinHtml(choices.map((candidate) => html`<option value="${candidate.id}" ${candidate.id === sharedTripEntityMappings[entity.key] ? "selected" : ""}>${translate("Use {name}").replace("{name}", candidate.name)} · ${translate(candidate.match)}${candidate.parentName ? ` · ${candidate.parentName}` : ""}</option>`), "")}
         </select>
       </label>
     `;
@@ -108,11 +116,12 @@ export function sharedTripImportDuplicateHtml(candidates) {
 
 export function renderSharedTripImportPreview(preview) {
   sharedTripImportPreviewData = preview;
+  sharedTripEntityMappings = Object.fromEntries((preview.entities || []).map((entity) => [entity.key, entity.suggestedLocalId || ""]));
   const candidates = preview.candidates || [];
   const heading = candidates.length ? "Possible overlapping trip" : "No likely overlapping trip found";
   if (els.sharedTripImportDuplicateHeading) els.sharedTripImportDuplicateHeading.textContent = translate(heading);
   setHtml(document.querySelector("#sharedTripImportSummary"), sharedTripImportSummaryHtml(preview.trip || {}));
-  setHtml(els.sharedTripImportPeople, sharedTripImportPeopleHtml(preview.people || []));
+  setHtml(els.sharedTripImportPeople, sharedTripImportEntitiesHtml(preview.entities || (preview.people || []).map((person) => ({ ...person, key: `people:${person.sourceId}`, collection: "people", candidates: person.suggestedPersonId ? [{ id: person.suggestedPersonId, name: person.suggestedName, match: "Exact match" }] : [], suggestedLocalId: person.suggestedPersonId, suggestedLocalName: person.suggestedName, matchKind: person.suggestedPersonId ? "exact" : "none" }))));
   setHtml(els.sharedTripImportDuplicate, sharedTripImportDuplicateHtml(candidates));
   sharedTripImportStatus();
   els.sharedTripImportPreview.hidden = false;
@@ -122,6 +131,7 @@ export function renderSharedTripImportPreview(preview) {
 export function resetSharedTripImportDialog() {
   sharedTripImportFile = null;
   sharedTripImportPreviewData = null;
+  sharedTripEntityMappings = {};
   if (els.sharedTripImportInput) els.sharedTripImportInput.value = "";
   if (els.sharedTripImportPreview) els.sharedTripImportPreview.hidden = true;
   if (els.sharedTripImportPeople) setHtml(els.sharedTripImportPeople, html``);
@@ -136,6 +146,13 @@ export function openSharedTripImportDialog() {
   resetSharedTripImportDialog();
   els.sharedTripImportDialog.showModal();
   els.sharedTripImportInput?.click();
+}
+
+export function openSharedTripImportFile(file) {
+  if (!els.sharedTripImportDialog || !(file instanceof File)) return;
+  resetSharedTripImportDialog();
+  els.sharedTripImportDialog.showModal();
+  void previewSharedTripImport(file);
 }
 
 export async function previewSharedTripImport(file) {
@@ -171,11 +188,10 @@ export function sharedTripImportAction() {
   return document.querySelector('input[name="sharedTripImportAction"]:checked')?.value || "add";
 }
 
-export function sharedTripPersonMappings() {
+export function sharedTripEntityMappingsFromDialog() {
   return Object.fromEntries(
-    [...els.sharedTripImportPeople.querySelectorAll("[data-shared-trip-person-id]")]
-      .map((select) => [select.dataset.sharedTripPersonId, select.value])
-      .filter(([, personId]) => Boolean(personId))
+    [...els.sharedTripImportPeople.querySelectorAll("[data-shared-trip-entity-key]")]
+      .map((select) => [select.dataset.sharedTripEntityKey, select.value])
   );
 }
 
@@ -192,7 +208,7 @@ export async function confirmSharedTripImport() {
   try {
     const formData = new FormData();
     formData.append("archive", sharedTripImportFile);
-    formData.append("personMappings", JSON.stringify(sharedTripPersonMappings()));
+    formData.append("entityMappings", JSON.stringify(sharedTripEntityMappingsFromDialog()));
     formData.append("duplicateAction", action);
     formData.append("replacementTripId", replacementTripId);
     const headers = logbookRevision ? { "If-Match": logbookRevision } : {};
@@ -234,6 +250,19 @@ export function setup() {
     if (event.target.id !== "sharedTripImportCandidateSelect") return;
     const candidate = sharedTripImportPreviewData?.candidates.find((trip) => trip.id === event.target.value);
     if (candidate) setHtml(els.sharedTripImportDuplicate.querySelector(".shared-trip-candidate-details"), sharedTripCandidateDetails(candidate));
+  });
+  els.sharedTripImportPeople?.addEventListener("change", (event) => {
+    const select = event.target.closest("[data-shared-trip-entity-key]");
+    if (!select) return;
+    const changed = sharedTripImportPreviewData?.entities?.find((entity) => entity.key === select.dataset.sharedTripEntityKey);
+    sharedTripEntityMappings = { ...sharedTripEntityMappings, [select.dataset.sharedTripEntityKey]: select.value };
+    if (changed?.collection === "locations") {
+      for (const launch of sharedTripImportPreviewData.entities.filter((entity) => entity.collection === "launches")) {
+        const selected = launch.candidates.find((candidate) => candidate.id === sharedTripEntityMappings[launch.key]);
+        if (!select.value || (selected && selected.parentId !== select.value)) sharedTripEntityMappings[launch.key] = "";
+      }
+    }
+    setHtml(els.sharedTripImportPeople, sharedTripImportEntitiesHtml(sharedTripImportPreviewData?.entities || []));
   });
 
   els.sharedTripImportConfirmButton?.addEventListener("click", confirmSharedTripImport);

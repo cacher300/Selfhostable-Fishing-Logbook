@@ -7,6 +7,7 @@ import unicodedata
 import uuid
 from copy import deepcopy
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from io import BytesIO
 from pathlib import Path
 from typing import Callable
@@ -322,6 +323,149 @@ def _trip_summary(trip: dict) -> dict:
     }
 
 
+_MATCH_FIELDS = {
+    "lures": ("name", "brand", "model", "type", "color", "weight", "spoonSize", "beadSize", "beadMaterial", "beadFinish"),
+    "flashers": ("name", "brand", "model", "type", "color"),
+    "reels": ("name", "brand", "model", "style", "size", "gearRatio", "retrieveRate", "maxDrag"),
+    "rods": ("name", "brand", "model", "type", "length", "power", "action"),
+    "rodReelCombos": ("shortName", "name"),
+}
+
+
+def _entity_key(collection: str, source_id: object) -> str:
+    return f"{collection}:{str(source_id or '').strip()}"
+
+
+def _entity_name(collection: str, record: dict) -> str:
+    return str(record.get("name") or record.get("shortName") or record.get("model") or "Unnamed item").strip()
+
+
+def _entity_exact(collection: str, source: dict, candidate: dict) -> bool:
+    if collection in {"people", "locations", "launches"}:
+        if normalized_name(source.get("name")) != normalized_name(candidate.get("name")):
+            return False
+        if collection == "locations":
+            source_type = normalized_name(source.get("waterbodyType"))
+            candidate_type = normalized_name(candidate.get("waterbodyType"))
+            if source_type and candidate_type and source_type != candidate_type:
+                return False
+        return True
+    if collection == "spots":
+        return all((
+            normalized_name(source.get("name")) == normalized_name(candidate.get("name")),
+            normalized_name(source.get("lake")) == normalized_name(candidate.get("lake")),
+            source.get("coordinates") == candidate.get("coordinates"),
+            source.get("radiusMeters") == candidate.get("radiusMeters"),
+            (source.get("boundaryType") or "circle") == (candidate.get("boundaryType") or "circle"),
+            (source.get("polygon") or []) == (candidate.get("polygon") or []),
+        ))
+    if collection == "drifts":
+        return all((
+            normalized_name(source.get("name")) == normalized_name(candidate.get("name")),
+            normalized_name(source.get("waterbody")) == normalized_name(candidate.get("waterbody")),
+            (source.get("polygon") or []) == (candidate.get("polygon") or []),
+        ))
+    if collection == "rodReelCombos":
+        source_name = normalized_name(source.get("shortName") or source.get("name"))
+        candidate_name = normalized_name(candidate.get("shortName") or candidate.get("name"))
+        if source_name and source_name == candidate_name:
+            return True
+        return bool((source.get("rodId") or source.get("reelId")) and source.get("rodId") == candidate.get("rodId") and source.get("reelId") == candidate.get("reelId"))
+    fields = _MATCH_FIELDS.get(collection)
+    if fields:
+        return all(source.get(field) == candidate.get(field) for field in fields)
+    return False
+
+
+def _distance_meters(first: object, second: object) -> float | None:
+    if not isinstance(first, dict) or not isinstance(second, dict):
+        return None
+    try:
+        lat1, lon1 = float(first["latitude"]), float(first["longitude"])
+        lat2, lon2 = float(second["latitude"]), float(second["longitude"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not all(math.isfinite(value) for value in (lat1, lon1, lat2, lon2)):
+        return None
+    radius = 6_371_000
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    d_phi, d_lambda = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    value = math.sin(d_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
+    return radius * 2 * math.atan2(math.sqrt(value), math.sqrt(max(0, 1 - value)))
+
+
+def _entity_score(collection: str, source: dict, candidate: dict) -> int:
+    if _entity_exact(collection, source, candidate):
+        return 100
+    source_name = normalized_name(source.get("shortName") or source.get("name") or source.get("model")) if collection == "rodReelCombos" else normalized_name(_entity_name(collection, source))
+    candidate_name = normalized_name(candidate.get("shortName") or candidate.get("name") or candidate.get("model")) if collection == "rodReelCombos" else normalized_name(_entity_name(collection, candidate))
+    if not source_name or not candidate_name:
+        return 0
+    ratio = SequenceMatcher(None, source_name, candidate_name).ratio()
+    score = int(ratio * 65)
+    if collection == "locations":
+        source_type = normalized_name(source.get("waterbodyType"))
+        candidate_type = normalized_name(candidate.get("waterbodyType"))
+        if source_type and candidate_type and source_type != candidate_type:
+            return 0
+        if source_type and source_type == candidate_type:
+            score += 25
+    elif collection == "launches":
+        distance = _distance_meters(source.get("coordinates"), candidate.get("coordinates"))
+        if distance is not None and distance <= 500:
+            score += 25
+    elif collection == "spots":
+        same_lake = normalized_name(source.get("lake")) == normalized_name(candidate.get("lake"))
+        if same_lake:
+            score += 18
+        distance = _distance_meters(source.get("coordinates"), candidate.get("coordinates"))
+        if distance is not None and distance <= 500:
+            score += 20
+        if not same_lake and (distance is None or distance > 100):
+            return 0
+    elif collection == "drifts":
+        same_water = normalized_name(source.get("waterbody")) == normalized_name(candidate.get("waterbody"))
+        if same_water:
+            score += 20
+        if not same_water and ratio < 0.9:
+            return 0
+    elif collection in _MATCH_FIELDS:
+        same_brand = normalized_name(source.get("brand")) == normalized_name(candidate.get("brand"))
+        same_model = normalized_name(source.get("model")) == normalized_name(candidate.get("model"))
+        if same_brand and same_model and normalized_name(source.get("brand")) and normalized_name(source.get("model")):
+            score = max(score, 75)
+        if same_brand and normalized_name(source.get("brand")):
+            score += 12
+        if same_model and normalized_name(source.get("model")):
+            score += 20
+        for field in ("type", "color", "size"):
+            source_value = normalized_name(source.get(field))
+            if source_value and source_value == normalized_name(candidate.get(field)):
+                score += 5
+    return min(score, 99)
+
+
+def _source_entities(incoming: dict, trip: dict) -> list[tuple[str, dict]]:
+    referenced = _referenced_trip_ids(trip, incoming.get("rodReelCombos", []))
+    result: list[tuple[str, dict]] = []
+    for source in incoming.get("people", []):
+        if str(source.get("id") or "") in referenced["people"] and source.get("name"):
+            result.append(("people", deepcopy(source)))
+    location = _record_by_id(incoming.get("locations", []), trip.get("locationId"))
+    if not location:
+        location = next((item for item in incoming.get("locations", []) if normalized_name(item.get("name")) == normalized_name(trip.get("location"))), None)
+    if location:
+        result.append(("locations", deepcopy(location)))
+        launch = next((item for item in location.get("launches", []) if str(item.get("id") or "") == str(trip.get("launchId") or "")), None)
+        if not launch:
+            launch = next((item for item in location.get("launches", []) if normalized_name(item.get("name")) == normalized_name(trip.get("launch"))), None)
+        if launch:
+            result.append(("launches", deepcopy(launch)))
+    for collection in ("spots", "drifts", *_ID_COLLECTIONS):
+        result.extend((collection, item) for item in _records_by_ids(incoming.get(collection, []), referenced[collection]))
+    return result
+
+
 def _time_window_overlaps(first: dict, second: dict) -> bool | None:
     first_start = str(first.get("launchTime") or "")
     first_end = str(first.get("linesPulledTime") or "")
@@ -383,28 +527,86 @@ def likely_overlaps(incoming_trip: dict, local_logbook: dict) -> list[dict]:
 def archive_preview(archive: SharedTripArchive, local_logbook: dict) -> dict:
     trip = archive.logbook["trips"][0]
     local = _checked_logbook(local_logbook)
-    local_people = [person for person in local.get("people", []) if person.get("id") and person.get("name")]
-    source_people = {str(person.get("id")): person for person in trip.get("people", []) if isinstance(person, dict) and person.get("id") and person.get("name")}
-    for record_group in ("catches", "lostFish", "gearUsed"):
-        for record in trip.get(record_group, []):
-            person_id = str(record.get("personId") or "")
-            if person_id and person_id not in source_people:
-                source = _record_by_id(archive.logbook.get("people", []), person_id)
-                if source:
-                    source_people[person_id] = source
-    people = []
-    for source_id, source in sorted(source_people.items(), key=lambda item: str(item[1].get("name")).casefold()):
-        key = normalized_name(source.get("name"))
-        suggestion = next((person for person in local_people if normalized_name(person.get("name")) == key), None)
-        people.append({
+    saved = local.get("settings", {}).get("sharedTripLinks", {})
+    saved = saved if isinstance(saved, dict) else {}
+    entities = []
+    for collection, source in _source_entities(archive.logbook, trip):
+        source_id = str(source.get("id") or "")
+        if not source_id:
+            continue
+        key = _entity_key(collection, source_id)
+        targets = local.get(collection, [])
+        launch_targets = []
+        if collection == "launches":
+            launch_targets = [
+                (location, launch)
+                for location in local.get("locations", [])
+                for launch in location.get("launches", [])
+                if launch.get("id")
+            ]
+            targets = [launch for _, launch in launch_targets]
+        remembered_id = str(saved.get(key) or "")
+        remembered = _record_by_id(targets, remembered_id) if remembered_id else None
+        scored = sorted(
+            (( _entity_score(collection, source, candidate), candidate) for candidate in targets if candidate.get("id")),
+            key=lambda pair: (-pair[0], _entity_name(collection, pair[1]).casefold(), str(pair[1].get("id"))),
+        )
+        candidate_parent = {
+            str(launch.get("id") or ""): location
+            for location, launch in launch_targets
+        }
+        candidates = [
+            {
+                "id": str(candidate.get("id") or ""),
+                "name": _entity_name(collection, candidate),
+                "match": "Exact match" if score == 100 else "Possible match",
+                "score": score,
+                **({"parentId": str(candidate_parent[str(candidate.get("id") or "")].get("id") or ""), "parentName": str(candidate_parent[str(candidate.get("id") or "")].get("name") or "")} if collection == "launches" else {}),
+            }
+            for score, candidate in scored if score >= 45
+        ]
+        if remembered:
+            remembered_id = str(remembered.get("id") or "")
+            remembered_index = next((index for index, item in enumerate(candidates) if item["id"] == remembered_id), None)
+            if remembered_index is not None:
+                candidates.insert(0, candidates.pop(remembered_index))
+            else:
+                remembered_parent = candidate_parent.get(remembered_id)
+                candidates.insert(0, {
+                    "id": remembered_id,
+                    "name": _entity_name(collection, remembered),
+                    "match": "Remembered link",
+                    "score": _entity_score(collection, source, remembered),
+                    **({"parentId": str(remembered_parent.get("id") or ""), "parentName": str(remembered_parent.get("name") or "")} if collection == "launches" and remembered_parent else {}),
+                })
+        candidates = candidates[:6]
+        exact = [item for item in candidates if item["score"] == 100]
+        remembered_candidate = next((item for item in candidates if remembered and item["id"] == str(remembered.get("id") or "")), None)
+        suggested = remembered_candidate or (exact[0] if len(exact) == 1 else None)
+        if collection == "launches" and suggested:
+            location_source = next((item for kind, item in _source_entities(archive.logbook, trip) if kind == "locations"), None)
+            location_choice = str(saved.get(_entity_key("locations", (location_source or {}).get("id"))) or "")
+            if not location_choice and location_source:
+                exact_locations = [item for item in local.get("locations", []) if _entity_exact("locations", location_source, item)]
+                location_choice = str(exact_locations[0].get("id") or "") if len(exact_locations) == 1 else ""
+            if not location_choice or str(suggested.get("parentId") or "") != location_choice:
+                suggested = None
+        entities.append({
+            "key": key,
+            "collection": collection,
             "sourceId": source_id,
-            "name": str(source.get("name") or ""),
-            "suggestedPersonId": str(suggestion.get("id") or "") if suggestion else "",
-            "suggestedName": str(suggestion.get("name") or "") if suggestion else "",
+            "name": _entity_name(collection, source),
+            "suggestedLocalId": str((suggested or {}).get("id") or ""),
+            "suggestedLocalName": _entity_name(collection, suggested) if suggested else "",
+            "matchKind": "remembered" if remembered_candidate and suggested else "exact" if suggested else "possible" if candidates else "none",
+            "candidates": candidates,
         })
+    entities.sort(key=lambda item: (item["collection"], item["name"].casefold(), item["sourceId"]))
     return {
         "trip": _trip_summary(trip),
-        "people": people,
+        "entities": entities,
+        # Retain the former response field for older callers while clients move to entity review.
+        "people": [item for item in entities if item["collection"] == "people"],
         "candidates": likely_overlaps(trip, local),
     }
 
@@ -739,7 +941,7 @@ def _rewrite_imported_media(
 def merge_shared_archive(
     archive: SharedTripArchive,
     local_logbook: dict,
-    person_mappings: dict[str, str],
+    entity_mappings: dict[str, str],
     action: str,
     replacement_trip_id: str = "",
 ) -> tuple[dict, list[str], str]:
@@ -762,11 +964,147 @@ def merge_shared_archive(
         else []
     )
 
-    _merge_people(local, incoming, trip, person_mappings)
-    _merge_source_location(local, incoming, trip)
-    referenced = _merge_referenced_spots(local, incoming, trip)
-    _merge_referenced_drifts(local, incoming, trip, referenced)
-    imported_gear = _merge_referenced_gear(local, incoming, trip, referenced)
+    if not isinstance(entity_mappings, dict):
+        raise SharedTripArchiveError("Review the shared item matches before importing.")
+    all_entities = _source_entities(incoming, trip)
+    mapping = {str(key): str(value or "").strip() for key, value in entity_mappings.items()}
+    remembered = local["settings"].get("sharedTripLinks")
+    if not isinstance(remembered, dict):
+        remembered = {}
+        local["settings"]["sharedTripLinks"] = remembered
+
+    def resolve(collection: str, source: dict, destination: list[dict], *, parent_id: str = "", keep_children: bool = True) -> dict:
+        source_id = str(source.get("id") or "")
+        key = _entity_key(collection, source_id)
+        explicit = key in mapping
+        selected_id = mapping.get(key, "")
+        if collection == "people" and not explicit and source_id in mapping:
+            explicit = True
+            selected_id = mapping[source_id]
+        if not explicit:
+            remembered_id = str(remembered.get(key) or "")
+            if remembered_id and _record_by_id(destination, remembered_id):
+                selected_id = remembered_id
+            else:
+                exact = [candidate for candidate in destination if _entity_exact(collection, source, candidate)]
+                if len(exact) == 1:
+                    selected_id = str(exact[0].get("id") or "")
+        target = _record_by_id(destination, selected_id) if selected_id else None
+        if selected_id and not target:
+            raise SharedTripArchiveError(f"The selected {collection} item is no longer available in this logbook.")
+        if collection == "launches" and target and str(target.get("_parentId") or parent_id) != parent_id:
+            raise SharedTripArchiveError("Choose a launch in the selected waterbody.")
+        if target:
+            remembered[key] = str(target.get("id") or "")
+            return target
+
+        copied = deepcopy(source)
+        if not keep_children and collection == "locations":
+            copied["launches"] = []
+        used_ids = {str(item.get("id") or "") for item in destination}
+        copied["id"] = _unique_id(used_ids, source_id)
+        if collection in {"spots", "drifts"}:
+            used_names = {normalized_name(item.get("name")) for item in destination}
+            copied["name"] = _unique_spot_name(str(copied.get("name") or f"Imported {collection[:-1].title()}"), used_names)
+        if collection == "launches":
+            copied["_parentId"] = parent_id
+        destination.append(copied)
+        remembered[key] = str(copied["id"])
+        return copied
+
+    people_map: dict[str, str] = {}
+    for collection, source in all_entities:
+        if collection != "people":
+            continue
+        target = resolve("people", source, local["people"])
+        people_map[str(source["id"])] = str(target["id"])
+    for person in trip.get("people", []):
+        if isinstance(person, dict) and str(person.get("id") or "") in people_map:
+            person["id"] = people_map[str(person["id"])]
+            person["name"] = str(_record_by_id(local["people"], person["id"]).get("name") or person.get("name"))
+    for group in ("catches", "lostFish", "gearUsed"):
+        for record in trip.get(group, []):
+            source_person_id = str(record.get("personId") or "")
+            if source_person_id in people_map:
+                record["personId"] = people_map[source_person_id]
+
+    destination_waterbody = str(trip.get("location") or "")
+    source_location = next((item for collection, item in all_entities if collection == "locations"), None)
+    if source_location:
+        location_target = resolve("locations", source_location, local["locations"], keep_children=False)
+        trip["locationId"] = str(location_target["id"])
+        trip["location"] = str(location_target.get("name") or trip.get("location") or "")
+        destination_waterbody = str(location_target.get("name") or trip.get("location") or "")
+        source_launch = next((item for collection, item in all_entities if collection == "launches"), None)
+        if source_launch:
+            launch_key = _entity_key("launches", source_launch.get("id"))
+            raw_launch_choice = mapping.get(launch_key, "")
+            local_launches = location_target.setdefault("launches", [])
+            if raw_launch_choice and not _record_by_id(local_launches, raw_launch_choice):
+                raise SharedTripArchiveError("Choose a launch in the selected waterbody.")
+            launch_target = resolve("launches", source_launch, local_launches, parent_id=str(location_target["id"]))
+            launch_target.pop("_parentId", None)
+            trip["launchId"] = str(launch_target["id"])
+            trip["launch"] = str(launch_target.get("name") or trip.get("launch") or "")
+
+    id_maps: dict[str, dict[str, str]] = {collection: {} for collection in (*_ID_COLLECTIONS, "spots", "drifts")}
+    for collection in ("spots", "drifts"):
+        destination = local[collection]
+        for entity_collection, source in all_entities:
+            if entity_collection != collection:
+                continue
+            match_source = deepcopy(source)
+            if collection == "spots" and destination_waterbody:
+                match_source["lake"] = destination_waterbody
+            elif collection == "drifts" and destination_waterbody:
+                match_source["waterbody"] = destination_waterbody
+            target = resolve(collection, match_source, destination)
+            id_maps[collection][str(source["id"])] = str(target["id"])
+    for group in ("catches", "lostFish"):
+        for fish in trip.get(group, []):
+            for collection in ("spots", "drifts"):
+                source_id = str(fish.get("spotId" if collection == "spots" else "driftId") or "")
+                field = "spotId" if collection == "spots" else "driftId"
+                if source_id in id_maps[collection]:
+                    fish[field] = id_maps[collection][source_id]
+
+    imported_gear: dict[str, list[dict]] = {collection: [] for collection in _GEAR_COLLECTIONS}
+    for collection in ("lures", "flashers", "reels", "rods"):
+        for entity_collection, source in all_entities:
+            if entity_collection != collection:
+                continue
+            before = {str(item.get("id") or "") for item in local[collection]}
+            target = resolve(collection, source, local[collection])
+            id_maps[collection][str(source["id"])] = str(target["id"])
+            if str(target["id"]) not in before:
+                imported_gear[collection].append(target)
+
+    for entity_collection, source in all_entities:
+        if entity_collection != "rodReelCombos":
+            continue
+        source = deepcopy(source)
+        for collection, field in (("rods", "rodId"), ("reels", "reelId")):
+            source_id = str(source.get(field) or "")
+            if source_id in id_maps[collection]:
+                source[field] = id_maps[collection][source_id]
+        before = {str(item.get("id") or "") for item in local["rodReelCombos"]}
+        target = resolve("rodReelCombos", source, local["rodReelCombos"])
+        id_maps["rodReelCombos"][str(source["id"])] = str(target["id"])
+        if str(target["id"]) not in before:
+            imported_gear["rodReelCombos"].append(target)
+
+    for setup in trip.get("gearUsed", []):
+        for collection, field in _SETUP_GEAR:
+            source_id = str(setup.get(field) or "")
+            if source_id in id_maps[collection]:
+                setup[field] = id_maps[collection][source_id]
+    for group in ("catches", "lostFish"):
+        for record in trip.get(group, []):
+            for collection, field in _FISH_GEAR:
+                source_id = str(record.get(field) or "")
+                if source_id in id_maps[collection]:
+                    record[field] = id_maps[collection][source_id]
+
     trip, rewritten_media = _rewrite_imported_media(archive, local, trip, imported_gear)
 
     trip["id"] = replacement_trip_id if action == "replace" else _unique_id({str(item.get("id") or "") for item in local["trips"]}, source_trip_id)

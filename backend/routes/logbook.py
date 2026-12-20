@@ -180,11 +180,11 @@ def import_shared_trip_archive() -> tuple[Response, int] | Response:
         return jsonify({"error": "Choose a Shared Trip ZIP file."}), 400
     stores = storage()
     try:
-        person_mappings = json.loads(request.form.get("personMappings", "{}"))
-        if not isinstance(person_mappings, dict) or any(
-            not isinstance(key, str) or not isinstance(value, str) for key, value in person_mappings.items()
+        entity_mappings = json.loads(request.form.get("entityMappings", request.form.get("personMappings", "{}")))
+        if not isinstance(entity_mappings, dict) or any(
+            not isinstance(key, str) or not isinstance(value, str) for key, value in entity_mappings.items()
         ):
-            raise SharedTripArchiveError("Person mappings must be valid selections.")
+            raise SharedTripArchiveError("Shared item matches must be valid selections.")
         action = str(request.form.get("duplicateAction") or "")
         replacement_trip_id = str(request.form.get("replacementTripId") or "")
         archive = read_shared_archive(upload.stream)
@@ -192,7 +192,7 @@ def import_shared_trip_archive() -> tuple[Response, int] | Response:
         merged, discarded_media, trip_id = merge_shared_archive(
             archive,
             deepcopy(snapshot.document),
-            person_mappings,
+            entity_mappings,
             action,
             replacement_trip_id,
         )

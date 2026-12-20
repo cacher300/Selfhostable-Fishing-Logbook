@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
+from urllib.parse import quote
+
 from flask import Blueprint, Response, current_app, jsonify, request
 
 from ..sync_client import SyncRemoteError
@@ -26,6 +30,21 @@ def _text(payload: dict, key: str, limit: int = 64) -> str:
     return value.strip()[:limit] if isinstance(value, str) else ""
 
 
+def _account_api(method: str, path: str, body: bytes | None = None, content_type: str = "application/json", headers: dict[str, str] | None = None) -> Response:
+    status, response_headers, content = _service().account_api_request(method, path, body=body, content_type=content_type, extra_headers=headers)
+    mime = response_headers.get("content-type", "application/json").split(";", 1)[0]
+    output_headers = {}
+    if mime == "application/zip":
+        output_headers["Content-Disposition"] = 'attachment; filename="shared-trip.trip"'
+    return Response(content, status=status, mimetype=mime, headers=output_headers)
+
+
+def _safe_account_resource(resource_id: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", resource_id):
+        raise SyncError("That account sharing item is not available.", 404)
+    return quote(resource_id, safe="")
+
+
 @blueprint.errorhandler(SyncError)
 def sync_error(exception: SyncError) -> tuple[Response, int]:
     return jsonify({"error": str(exception)}), exception.status
@@ -44,11 +63,10 @@ def sync_remote_error(exception: SyncRemoteError) -> tuple[Response, int]:
         return jsonify({"error": str(exception)}), exception.status
     if exception.status == 401:
         return jsonify({
-            "error": "This computer's sync access was removed. Disconnect, then connect again with a new pairing code.",
+            "error": "This computer's sync access was removed. Disconnect, then sign in and connect again.",
             "needsReconnect": True,
         }), 409
-    # Website validation errors (bad pairing code, limits) are safe to show;
-    # anything else is reported as a gateway failure.
+    # Website validation errors are safe to show; other failures are a gateway error.
     status = 400 if 400 <= exception.status < 500 else 502
     return jsonify({"error": str(exception)}), status
 
@@ -61,6 +79,69 @@ def sync_status() -> Response:
 @blueprint.get("/api/sync/account")
 def account_status() -> Response:
     return jsonify(_service().account_status())
+
+
+@blueprint.get("/api/sync/account/friends")
+def account_friends() -> Response:
+    return _account_api("GET", "/api/v1/friends")
+
+
+@blueprint.post("/api/sync/account/friends/requests")
+def account_friend_request() -> Response:
+    payload = _body()
+    return _account_api("POST", "/api/v1/friends/requests", json.dumps(payload).encode("utf-8"))
+
+
+@blueprint.post("/api/sync/account/friends/requests/<request_id>/<decision>")
+def account_friend_request_decision(request_id: str, decision: str) -> Response:
+    if decision not in {"accept", "decline"}:
+        raise SyncError("That account sharing action is not available.", 404)
+    safe_id = _safe_account_resource(request_id)
+    return _account_api("POST", f"/api/v1/friends/requests/{safe_id}/{decision}")
+
+
+@blueprint.delete("/api/sync/account/friends/requests/<request_id>")
+def account_friend_request_cancel(request_id: str) -> Response:
+    safe_id = _safe_account_resource(request_id)
+    return _account_api("DELETE", f"/api/v1/friends/requests/{safe_id}")
+
+
+@blueprint.delete("/api/sync/account/friends/<username>")
+def account_friend_remove(username: str) -> Response:
+    safe_username = quote(username[:30], safe="")
+    return _account_api("DELETE", f"/api/v1/friends/{safe_username}")
+
+
+@blueprint.get("/api/sync/account/trip-shares/inbox")
+def account_trip_share_inbox() -> Response:
+    return _account_api("GET", "/api/v1/trip-shares/inbox")
+
+
+@blueprint.get("/api/sync/account/trip-shares/sent")
+def account_trip_share_sent() -> Response:
+    return _account_api("GET", "/api/v1/trip-shares/sent")
+
+
+@blueprint.post("/api/sync/account/trip-shares/send")
+def account_trip_share_send() -> Response:
+    request.max_content_length = 50 * 1024 * 1024
+    username = request.headers.get("X-Recipient-Username", "").strip()[:30]
+    if not username:
+        return jsonify({"error": "Choose a friend's username."}), 400
+    payload = request.get_data(cache=False)
+    return _account_api("POST", "/api/v1/trip-shares/send", payload, request.mimetype or "application/octet-stream", {"X-Recipient-Username": username})
+
+
+@blueprint.get("/api/sync/account/trip-shares/<share_id>/download")
+def account_trip_share_download(share_id: str) -> Response:
+    safe_id = _safe_account_resource(share_id)
+    return _account_api("GET", f"/api/v1/trip-shares/{safe_id}/download")
+
+
+@blueprint.delete("/api/sync/account/trip-shares/<share_id>")
+def account_trip_share_delete(share_id: str) -> Response:
+    safe_id = _safe_account_resource(share_id)
+    return _account_api("DELETE", f"/api/v1/trip-shares/{safe_id}")
 
 
 @blueprint.post("/api/sync/account/device-authorization")
@@ -83,7 +164,12 @@ def connect_account_device() -> tuple[Response, int]:
     strategy = _text(payload, "strategy", 16) or "merge"
     service = _service()
     result = service.connect_account_device(_text(payload, "deviceName"), strategy)
-    return jsonify({**service.start(app=current_app._get_current_object()), **result}), 202
+    return jsonify({**service.status(), **result}), 200
+
+
+@blueprint.post("/api/sync/account/preview")
+def preview_first_account_sync() -> Response:
+    return jsonify(_service().preview_first_sync())
 
 
 @blueprint.post("/api/sync/account/claim")
@@ -96,37 +182,10 @@ def sign_out_account() -> Response:
     return jsonify(_service().sign_out_account())
 
 
-@blueprint.post("/api/sync/create")
-def create_vault() -> tuple[Response, int]:
-    service = _service()
-    service.create_vault(_text(_body(), "deviceName"))
-    return jsonify(service.start(app=current_app._get_current_object())), 202
-
-
-@blueprint.post("/api/sync/pair")
-def pair() -> tuple[Response, int]:
-    payload = _body()
-    code = _text(payload, "code", 32)
-    if not code:
-        return jsonify({"error": "Enter the pairing code shown on your other device."}), 400
-    service = _service()
-    service.join_vault(code, _text(payload, "deviceName"), _text(payload, "strategy", 16) or "merge")
-    return jsonify(service.start(app=current_app._get_current_object())), 202
-
-
 @blueprint.post("/api/sync/run")
 def run_sync() -> tuple[Response, int]:
     strategy = _text(_body(), "strategy", 16) or None
     return jsonify(_service().start(strategy, app=current_app._get_current_object())), 202
-
-
-@blueprint.post("/api/sync/pairing-code")
-def pairing_code() -> tuple[Response, int]:
-    service = _service()
-    pairing = service.create_pairing_code()
-    # One sync now, while the code is open, leaves this computer's copy on the website for the joining device.
-    service.start(app=current_app._get_current_object(), for_pairing=True)
-    return jsonify(pairing), 201
 
 
 @blueprint.get("/api/sync/devices")
@@ -166,7 +225,4 @@ def resolve_conflict() -> tuple[Response, int] | Response:
     if not conflict_id:
         return jsonify({"error": "Choose a conflict to resolve."}), 400
     service = _service()
-    result = service.resolve_conflict(conflict_id)
-    if result.get("connected"):
-        result = {**service.start(app=current_app._get_current_object()), "localRevision": result.get("localRevision")}
-    return jsonify(result)
+    return jsonify(service.resolve_conflict(conflict_id))
