@@ -453,7 +453,7 @@ class LogbookSyncService:
         try:
             port = parsed.port
         except ValueError as error:
-            raise SyncError("Browser sign-in requires a local desktop address. Use device-code sign-in instead.", 400) from error
+            raise SyncError("Provider sign-in requires a local desktop address.", 400) from error
         if (
             parsed.scheme not in {"http", "https"}
             or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
@@ -465,7 +465,7 @@ class LogbookSyncService:
             or parsed.query
             or parsed.fragment
         ):
-            raise SyncError("Browser sign-in requires a local desktop address. Use device-code sign-in instead.", 400)
+            raise SyncError("Provider sign-in requires a local desktop address.", 400)
 
         state = secrets.token_urlsafe(32)
         verifier = secrets.token_urlsafe(64)

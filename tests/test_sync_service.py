@@ -6,7 +6,7 @@ import os
 import uuid
 from copy import deepcopy
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 from werkzeug.test import EnvironBuilder
@@ -1070,3 +1070,50 @@ def test_desktop_password_signin_keeps_credentials_and_account_token_server_side
     assert (service.directory / "account-token").read_text(encoding="utf-8") == "opaque-account-token"
     assert "private test password" not in json.dumps(service.status())
     assert "opaque-account-token" not in json.dumps(service.status())
+
+
+def test_desktop_identity_provider_signin_uses_pkce_and_keeps_account_token_server_side(tmp_path: Path) -> None:
+    calls: list[tuple[str, str, dict[str, str], bytes | None]] = []
+    callback_uri = "http://127.0.0.1:8080/api/sync/account/oauth/callback"
+
+    def account_transport(method: str, url: str, headers: dict[str, str], body: bytes | None):
+        path = urlsplit(url).path
+        calls.append((method, path, headers, body))
+        if path == "/oauth/token":
+            payload = parse_qs((body or b"").decode("ascii"))
+            assert method == "POST"
+            assert payload["grant_type"] == ["authorization_code"]
+            assert payload["client_id"] == ["fishing-logbook-desktop"]
+            assert payload["code"] == ["one-use-code"]
+            assert payload["redirect_uri"] == [callback_uri]
+            assert payload["code_verifier"] and headers["Content-Type"] == "application/x-www-form-urlencoded"
+            return _json(200, {"access_token": "provider-account-token", "token_type": "Bearer"})
+        if path == "/api/v1/account/me":
+            assert headers.get("Authorization") == "Bearer provider-account-token"
+            return _json(200, {"accountId": "google|angler", "username": "ProviderAngler", "needsUsername": False})
+        raise AssertionError(f"Unexpected account request: {method} {path}")
+
+    fish = make_app(tmp_path / "account-provider-desktop")
+    service = LogbookSyncService(
+        fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL, transport=account_transport,
+    )
+    fish.app.extensions["fish.sync"] = service
+
+    authorization_url = service.begin_account_oauth(callback_uri)
+    authorization = urlsplit(authorization_url)
+    params = parse_qs(authorization.query)
+    assert authorization.path == "/oauth/authorize"
+    assert params["client_id"] == ["fishing-logbook-desktop"]
+    assert params["redirect_uri"] == [callback_uri]
+    assert params["code_challenge_method"] == ["S256"]
+    assert params["code_challenge"] and params["state"]
+
+    result = service.complete_account_oauth(params["state"][0], "one-use-code")
+    assert result == {
+        "status": "authorized",
+        "account": {"accountId": "google|angler", "username": "ProviderAngler", "needsUsername": False},
+    }
+    assert calls[0][1] == "/oauth/token"
+    assert calls[1][1] == "/api/v1/account/me"
+    assert (service.directory / "account-token").read_text(encoding="utf-8") == "provider-account-token"
+    assert "provider-account-token" not in json.dumps(service.status())

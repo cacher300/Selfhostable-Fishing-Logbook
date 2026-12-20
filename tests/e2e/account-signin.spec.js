@@ -25,6 +25,7 @@ test("account sign-in opens an in-app username and password form", async ({ page
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Username or email")).toBeVisible();
   await expect(dialog.getByLabel("Password")).toBeVisible();
+  await expect(dialog.locator("#logbookAccountProviderSignInButton")).toBeVisible();
   await expect(page).toHaveURL(/\/settings$/);
 
   await dialog.getByLabel("Username or email").fill("TestUser");
@@ -34,5 +35,69 @@ test("account sign-in opens an in-app username and password form", async ({ page
   await expect(dialog).not.toBeVisible();
   await expect(page.locator("#logbookAccountStatus")).toContainText("Signed in as TestUser");
   expect(submittedCredentials).toEqual({ username: "TestUser", password: "example passphrase" });
+  expect(pageErrors).toEqual([]);
+});
+
+test("identity-provider sign-in returns to the app without a user code", async ({ page }) => {
+  let accountStatusRequests = 0;
+  await page.route("**/api/sync/account", async (route) => {
+    accountStatusRequests += 1;
+    const signedIn = accountStatusRequests > 2;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(signedIn
+        ? { signedIn: true, account: { accountId: "google|provider-user", username: "ProviderUser", needsUsername: false } }
+        : { signedIn: false }),
+    });
+  });
+  await page.context().route("**/api/sync/account/oauth/start", async (route) => {
+    await route.fulfill({ status: 200, contentType: "text/html", body: "<title>Provider sign-in</title>" });
+  });
+
+  await page.goto("/settings");
+  await page.locator('[data-settings-group-button="Data & backups"]').click();
+  await page.locator('[data-settings-tab="sync"]').click();
+  await page.locator("#logbookAccountSignInButton").click();
+
+  const dialog = page.locator("#logbookAccountSignInDialog");
+  const popupPromise = page.waitForEvent("popup");
+  await dialog.locator("#logbookAccountProviderSignInButton").click();
+  const popup = await popupPromise;
+
+  await expect(popup).toHaveURL(/\/api\/sync\/account\/oauth\/start$/);
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator("#logbookAccountStatus")).toContainText("Signed in as ProviderUser");
+  expect(popup.isClosed()).toBe(true);
+});
+
+test("connected sync card hides the service URL and clearly shows this device", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.route("**/api/sync", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        connected: true,
+        deviceName: "Desktop",
+        serverUrl: "https://greatlakestrolling.com",
+        lastSyncAt: "2026-12-20T12:00:00Z",
+        lastResult: { pushed: true, pulled: true },
+      }),
+    });
+  });
+
+  await page.goto("/settings");
+  await page.locator('[data-settings-group-button="Data & backups"]').click();
+  await page.locator('[data-settings-tab="sync"]').click();
+
+  const connected = page.locator("#logbookSyncConnected");
+  await expect(connected).toBeVisible();
+  await expect(connected).toContainText("Desktop");
+  await expect(connected).toContainText("Last synced");
+  await expect(connected).not.toContainText("greatlakestrolling.com");
+  await expect(connected.locator("#logbookSyncNowButton")).toBeVisible();
+  await expect(connected.locator("#logbookSyncDisconnectButton")).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

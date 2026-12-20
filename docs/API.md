@@ -102,7 +102,7 @@ These routes connect the local logbook to the account on the Great Lakes Trollin
 
 `POST /api/sync/account/connect` enrolls the signed-in device without starting a sync. `POST /api/sync/account/preview` previews a first account sync, recording the revisions reviewed. `POST /api/sync/run` requires a current preview for the first account sync and starts a background sync. A local or account revision change invalidates that preview. Sync is manual: each device runs it when the user chooses Sync now.
 
-The loopback OAuth endpoints remain available for older desktop builds. Their callback validates the pending state and exchanges the one-use code server-side; pending verifiers are short-lived private files under `<data_dir>/sync`. The current desktop sign-in screen does not open those endpoints or use device codes.
+Identity-provider sign-in uses the loopback OAuth endpoints in a separate browser popup. The local server starts an Authorization Code with PKCE flow, validates the callback state, exchanges the one-use code server-side, and stores the account token locally. Pending verifiers are short-lived private files under `<data_dir>/sync`. Username/password sign-in remains in the app and does not use a user-entered code. Mobile keeps its separate device-authorization flow.
 
 Errors are `{"error": "..."}`. `503` with `offline: true` means the website could not be reached. A `409` with `needsReconnect: true` means this computer's access was removed. Website validation failures are forwarded; unexpected website failures are `502`.
 

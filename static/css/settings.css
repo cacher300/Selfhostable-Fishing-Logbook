@@ -1533,6 +1533,15 @@ div.saved-setup-row {
   min-width: 0;
 }
 
+.logbook-sync-connected {
+  gap: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
 .logbook-sync-setup[hidden],
 .logbook-sync-connected[hidden] {
   display: none;
@@ -1548,7 +1557,6 @@ div.saved-setup-row {
 }
 
 .logbook-sync-choice > div:first-child,
-.logbook-sync-summary > div,
 .logbook-sync-conflict > div:first-child,
 .logbook-sync-conflicts-header,
 .logbook-sync-devices li > div {
@@ -1557,7 +1565,6 @@ div.saved-setup-row {
 }
 
 .logbook-sync-choice strong,
-.logbook-sync-summary strong,
 .logbook-sync-conflict strong,
 .logbook-sync-conflicts-header strong,
 .logbook-sync-devices strong {
@@ -1565,7 +1572,6 @@ div.saved-setup-row {
 }
 
 .logbook-sync-choice span,
-.logbook-sync-summary span,
 .logbook-sync-conflict span,
 .logbook-sync-conflicts-header span,
 .logbook-sync-devices span {
@@ -1575,7 +1581,84 @@ div.saved-setup-row {
 
 .logbook-sync-summary {
   display: grid;
-  gap: 8px;
+  gap: 12px;
+}
+
+.logbook-sync-device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.logbook-sync-device-mark {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--blue) 24%, var(--line));
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--blue) 10%, var(--panel));
+  color: var(--blue);
+}
+
+.logbook-sync-device-mark svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.logbook-sync-device-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.logbook-sync-device-copy > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.logbook-sync-device-copy > strong {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.logbook-sync-connected > #logbookSyncChanges:empty,
+.logbook-sync-connected > .logbook-sync-conflicts:empty {
+  display: none;
+}
+
+.logbook-sync-connected > :is(#logbookSyncChanges, .logbook-sync-conflicts, .logbook-sync-details) {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.logbook-sync-actions {
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  margin: 0;
+}
+
+.logbook-sync-actions #logbookSyncNowButton {
+  min-width: 126px;
+}
+
+.logbook-sync-actions #logbookSyncDisconnectButton {
+  min-width: 104px;
 }
 
 .logbook-sync-change-summary,
@@ -1610,16 +1693,72 @@ div.saved-setup-row {
   color: var(--danger);
 }
 
+.logbook-sync-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-soft);
+  color: var(--muted);
+}
+
+.logbook-sync-state::before {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin-top: .38em;
+  border-radius: 50%;
+  background: var(--blue);
+  content: "";
+}
+
+.logbook-sync .logbook-sync-state.logbook-sync-success {
+  border-color: color-mix(in srgb, var(--green) 28%, var(--line));
+  background: var(--active-bg);
+  color: var(--active-text);
+}
+
+.logbook-sync-state.logbook-sync-success::before {
+  background: var(--green);
+}
+
+.logbook-sync .logbook-sync-state.logbook-sync-error {
+  border-color: color-mix(in srgb, var(--danger) 25%, var(--line));
+  background: color-mix(in srgb, var(--danger) 7%, var(--panel));
+  color: var(--danger);
+}
+
+.logbook-sync-state.logbook-sync-error::before {
+  background: var(--danger);
+}
+
 .logbook-sync .logbook-sync-waiting {
-  padding: 8px 12px;
-  border-radius: 8px;
+  border-color: color-mix(in srgb, var(--amber) 35%, var(--line));
   background: var(--warning-bg);
   color: var(--warning-text);
+}
+
+.logbook-sync-state.logbook-sync-waiting::before {
+  background: var(--amber);
 }
 
 .account-signin-dialog form { display: grid; gap: 16px; }
 .account-signin-dialog .dialog-header { margin-bottom: 2px; }
 .account-signin-dialog .settings-control input { width: 100%; }
+.account-signin-divider {
+  display: grid;
+  grid-template-columns: minmax(20px, 1fr) auto minmax(20px, 1fr);
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.account-signin-divider::before,
+.account-signin-divider::after { border-top: 1px solid var(--line); content: ""; }
+.account-signin-provider-button { width: 100%; }
 .account-signin-error { margin: 0; color: var(--danger); }
 .account-signin-error[hidden] { display: none; }
 .account-signin-dialog .dialog-actions { justify-content: flex-end; margin-top: 4px; }
@@ -1661,13 +1800,43 @@ div.saved-setup-row {
 }
 
 .logbook-sync-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
   cursor: pointer;
   font-size: 14px;
   font-weight: 700;
 }
 
+.logbook-sync-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.logbook-sync-details summary::after {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  content: "";
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 140ms ease;
+}
+
 .logbook-sync-details[open] > summary {
   margin-bottom: 10px;
+}
+
+.logbook-sync-details[open] > summary::after {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+.logbook-sync-details > summary:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
 }
 
 .logbook-sync-details > p {

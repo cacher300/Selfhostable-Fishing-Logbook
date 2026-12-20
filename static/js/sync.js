@@ -38,6 +38,11 @@ let accountStatus = null;
 let accountMessage = "";
 let socialAccountState = null;
 let accountSigninInProgress = false;
+let providerSigninInProgress = false;
+let providerSigninPopup = null;
+let providerSigninTimer = 0;
+let providerSigninExpiresAt = 0;
+let providerSigninPollInProgress = false;
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -204,7 +209,7 @@ function syncMediaGroup(title, count, files) {
 function changeSummaryHtml(result) {
   if (!result) return "";
   const { sent = [], received = [] } = result.changeSummary || {};
-  return html`<details><summary><strong>${translate("Latest sync change summary")}</strong></summary>
+  return html`<details class="logbook-sync-details"><summary><strong>${translate("Latest sync change summary")}</strong></summary>
     <div class="logbook-sync-change-summary">
     ${result.waiting ? html`<p>${translate("Waiting for another device to share its latest copy. Any work completed before waiting is listed below.")}</p>` : !result.changeSummary ? html`<p>${translate("Detailed changes will appear after the next sync.")}</p>` : ""}
     ${syncMediaGroup("Photos/videos sent", Number(result.uploadedMedia || 0), result.uploadedFiles)}
@@ -241,24 +246,27 @@ export function conflictValueText(conflict, side) {
 }
 
 function summaryHtml(current) {
-  const rows = [html`<div><strong>${translate("Syncing as")} ${current.deviceName || translate("this computer")}</strong><span>${current.serverUrl || ""}</span></div>`];
+  const rows = [html`<div class="logbook-sync-device">
+    <span class="logbook-sync-device-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="4.5" width="17" height="12" rx="2"></rect><path d="M8 20h8M12 16.5V20"></path></svg></span>
+    <div class="logbook-sync-device-copy"><span>${translate("Syncing as")}</span><strong>${current.deviceName || translate("this computer")}</strong></div>
+  </div>`];
   if (current.running) {
-    rows.push(html`<p class="logbook-sync-progress">${syncPhaseText(current.activity)}</p>`);
+    rows.push(html`<p class="logbook-sync-state logbook-sync-progress">${syncPhaseText(current.activity)}</p>`);
   } else if (current.lastError) {
     const when = formatWhen(current.lastAttemptAt);
-    rows.push(html`<p class="logbook-sync-error">${when ? `${translate("Sync failed")} ${when}: ` : `${translate("Sync failed")}: `}${translate(current.lastError)}</p>`);
+    rows.push(html`<p class="logbook-sync-state logbook-sync-error">${when ? `${translate("Sync failed")} ${when}: ` : `${translate("Sync failed")}: `}${translate(current.lastError)}</p>`);
     if (current.needsReconnect) {
-      rows.push(html`<p class="logbook-sync-error">This computer was removed from the synced logbook. Disconnect, then sign in and connect again.</p>`);
+      rows.push(html`<p class="logbook-sync-state logbook-sync-error">This computer was removed from the synced logbook. Disconnect, then sign in and connect again.</p>`);
     }
   } else if (current.waitingFor?.length) {
-    rows.push(html`<p class="logbook-sync-waiting">${syncWaitingText(current.waitingFor)}</p>`);
+    rows.push(html`<p class="logbook-sync-state logbook-sync-waiting">${syncWaitingText(current.waitingFor)}</p>`);
     rows.push(html`<p>${translate("If that device is lost, export a backup before removing it under Devices.")}${current.lastSyncAt ? ` ${translate("Last synced")} ${formatWhen(current.lastSyncAt)}.` : ""}</p>`);
   } else if (current.localRevision && logbookRevision && current.localRevision !== logbookRevision) {
-    rows.push(html`<p class="logbook-sync-waiting">${translate("Changes saved here. Choose Sync now to send them.")}</p>`);
+    rows.push(html`<p class="logbook-sync-state logbook-sync-waiting">${translate("Changes saved here. Choose Sync now to send them.")}</p>`);
   } else if (current.lastSyncAt) {
-    rows.push(html`<p>${translate("Last synced")} ${formatWhen(current.lastSyncAt)}. ${syncResultText(current.lastResult)}</p>`);
+    rows.push(html`<p class="logbook-sync-state logbook-sync-success">${translate("Last synced")} ${formatWhen(current.lastSyncAt)}. ${syncResultText(current.lastResult)}</p>`);
   } else {
-    rows.push(html`<p>${translate("Not synced yet.")}</p>`);
+    rows.push(html`<p class="logbook-sync-state">${translate("Not synced yet.")}</p>`);
   }
   const messages = [...(current.warnings || []), ...(current.notes || [])];
   if (messages.length) {
@@ -419,9 +427,98 @@ function openAccountSignin() {
   syncEls.accountUsername?.focus();
 }
 
+function stopProviderSignin(closePopup = false) {
+  if (providerSigninTimer) window.clearInterval(providerSigninTimer);
+  providerSigninTimer = 0;
+  const popup = providerSigninPopup;
+  providerSigninPopup = null;
+  providerSigninInProgress = false;
+  providerSigninPollInProgress = false;
+  if (closePopup && popup && !popup.closed) popup.close();
+  if (syncEls.accountProviderSignInButton) {
+    syncEls.accountProviderSignInButton.disabled = false;
+    syncEls.accountProviderSignInButton.removeAttribute("aria-busy");
+  }
+  if (syncEls.accountSignInSubmit && !accountSigninInProgress) {
+    syncEls.accountSignInSubmit.disabled = false;
+    syncEls.accountSignInSubmit.removeAttribute("aria-busy");
+  }
+}
+
+function setAccountSigninError(text) {
+  if (!syncEls.accountSignInError) return;
+  syncEls.accountSignInError.textContent = translate(text);
+  syncEls.accountSignInError.hidden = false;
+}
+
+async function pollProviderSignin() {
+  const popup = providerSigninPopup;
+  if (!providerSigninInProgress || !popup || providerSigninPollInProgress) return;
+  providerSigninPollInProgress = true;
+  try {
+    const next = await syncRequest("/api/sync/account");
+    if (next.signedIn) {
+      accountStatus = next;
+      accountMessage = language() === "fr"
+        ? `Connecté${next.account?.username ? ` en tant que ${next.account.username}` : ""}. Aucune donnée du carnet local n’a été téléversée.`
+        : `Signed in${next.account?.username ? ` as ${next.account.username}` : ""}. No local logbook data was uploaded.`;
+      stopProviderSignin(true);
+      syncEls.accountSignInDialog?.close();
+      render();
+      return;
+    }
+    if (popup.closed) {
+      stopProviderSignin();
+      setAccountSigninError("Sign-in was cancelled.");
+    } else if (Date.now() >= providerSigninExpiresAt) {
+      stopProviderSignin(true);
+      setAccountSigninError("Provider sign-in timed out. Try again.");
+    }
+  } catch (error) {
+    if (popup.closed) {
+      stopProviderSignin();
+      setAccountSigninError("Sign-in was cancelled.");
+    } else if (Date.now() >= providerSigninExpiresAt) {
+      stopProviderSignin(true);
+      setAccountSigninError("Provider sign-in timed out. Try again.");
+    }
+  } finally {
+    providerSigninPollInProgress = false;
+  }
+}
+
+function startProviderSignin() {
+  if (providerSigninInProgress || accountSigninInProgress) return;
+  if (providerSigninPopup && !providerSigninPopup.closed) {
+    providerSigninPopup.focus();
+    return;
+  }
+  const popup = window.open(
+    "/api/sync/account/oauth/start",
+    "fishing-logbook-provider-signin",
+    "popup,width=520,height=700,resizable=yes,scrollbars=yes",
+  );
+  if (!popup) {
+    setAccountSigninError("Allow pop-ups to sign in with an identity provider.");
+    return;
+  }
+  providerSigninPopup = popup;
+  providerSigninInProgress = true;
+  providerSigninExpiresAt = Date.now() + 10 * 60 * 1000;
+  if (syncEls.accountProviderSignInButton) {
+    syncEls.accountProviderSignInButton.disabled = true;
+    syncEls.accountProviderSignInButton.setAttribute("aria-busy", "true");
+  }
+  if (syncEls.accountSignInSubmit) {
+    syncEls.accountSignInSubmit.disabled = true;
+    syncEls.accountSignInSubmit.setAttribute("aria-busy", "true");
+  }
+  providerSigninTimer = window.setInterval(pollProviderSignin, 1500);
+}
+
 async function submitAccountSignin(event) {
   event.preventDefault();
-  if (accountSigninInProgress) return;
+  if (accountSigninInProgress || providerSigninInProgress) return;
   const username = syncEls.accountUsername?.value.trim() || "";
   const password = syncEls.accountPassword?.value || "";
   const submit = syncEls.accountSignInSubmit;
@@ -663,11 +760,14 @@ export function setup() {
     accountPassword: document.querySelector("#logbookAccountPassword"),
     accountSignInError: document.querySelector("#logbookAccountSignInError"),
     accountSignInSubmit: document.querySelector("#logbookAccountSignInSubmit"),
+    accountProviderSignInButton: document.querySelector("#logbookAccountProviderSignInButton"),
   });
 
   syncEls.accountSignInButton?.addEventListener("click", openAccountSignin);
+  syncEls.accountProviderSignInButton?.addEventListener("click", startProviderSignin);
   syncEls.accountSignInForm?.addEventListener("submit", submitAccountSignin);
   syncEls.accountSignInDialog?.addEventListener("close", () => {
+    stopProviderSignin(true);
     syncEls.accountSignInForm?.reset();
     if (syncEls.accountSignInError) {
       syncEls.accountSignInError.textContent = "";

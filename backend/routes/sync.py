@@ -52,7 +52,7 @@ def _local_account_oauth_callback_uri() -> str:
         origin = urlsplit(f"{request.scheme}://{request.host}")
         port = origin.port if origin.port is not None else (443 if request.scheme == "https" else 80)
     except ValueError as error:
-        raise SyncError("Browser sign-in needs a local desktop connection. Use device-code sign-in instead.", 400) from error
+        raise SyncError("Provider sign-in needs a local desktop connection. Open Fishing Logbook on this computer and try again.", 400) from error
     if (
         not remote.is_loopback
         or request.scheme not in {"http", "https"}
@@ -61,7 +61,7 @@ def _local_account_oauth_callback_uri() -> str:
         or origin.password is not None
         or not 1 <= port <= 65535
     ):
-        raise SyncError("Browser sign-in needs a local desktop connection. Use device-code sign-in instead.", 400)
+        raise SyncError("Provider sign-in needs a local desktop connection. Open Fishing Logbook on this computer and try again.", 400)
     return f"{request.scheme}://127.0.0.1:{port}/api/sync/account/oauth/callback"
 
 

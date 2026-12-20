@@ -177,6 +177,8 @@
                       <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
                       <button class="button primary" id="logbookAccountSignInSubmit" type="submit" data-i18n="Sign in">Sign in</button>
                     </div>
+                    <div class="account-signin-divider" aria-hidden="true"><span data-i18n="or">or</span></div>
+                    <button class="button secondary account-signin-provider-button" id="logbookAccountProviderSignInButton" type="button" data-i18n="Sign in with Google or Apple">Sign in with Google or Apple</button>
                   </form>
                 </dialog>
                 <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
@@ -217,7 +219,7 @@
                   </div>
                   <div class="logbook-sync-connected" id="logbookSyncConnected" hidden>
                     <div class="logbook-sync-summary" id="logbookSyncSummary" aria-live="polite"></div>
-                    <div class="settings-row database-backup-actions">
+                    <div class="settings-row database-backup-actions logbook-sync-actions">
                       <button class="button primary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span data-i18n="Sync now">Sync now</span></button>
                       <button class="button secondary" id="logbookSyncDisconnectButton" type="button" data-i18n="Disconnect">Disconnect</button>
                     </div>
