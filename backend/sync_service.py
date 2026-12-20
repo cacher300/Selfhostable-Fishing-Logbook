@@ -34,9 +34,12 @@ workers. The device token never leaves this directory or enters the logbook.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import gzip
 import json
 import os
+import secrets
 import socket
 import tempfile
 import threading
@@ -47,6 +50,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
+from urllib.parse import urlencode, urlsplit
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 from .backend_config import DEFAULT_LOGBOOK, PREVIEW_DIRNAME
@@ -54,7 +58,15 @@ from .logbook_store import OBJECT_COLLECTION_KEYS, LogbookStorageError, canonica
 from .media_service import queued_reference, referenced_uploads, scrub_private_photo_metadata
 from .shared_trip_archive import ArchiveMedia, rewrite_media_references
 from .storage import RevisionConflict, Storage
-from .sync_client import StaleRevision, SyncClient, SyncRemoteError, Transport, json_bytes, urllib_transport
+from .sync_client import (
+    USER_AGENT,
+    StaleRevision,
+    SyncClient,
+    SyncRemoteError,
+    Transport,
+    json_bytes,
+    urllib_transport,
+)
 from .sync_patch import PatchError, apply_changes, diff, digest, summarize_changes
 from .sync_merge import (
     MAX_CONFLICTS,
@@ -353,6 +365,7 @@ class LogbookSyncService:
         self._base_path = self.directory / "base.json.gz"
         self._recovery_path = self.directory / "before-removal.zip"
         self._account_token_path = self.directory / "account-token"
+        self._account_oauth_path = self.directory / "account-oauth-flows.json"
         # Keep the local logbook's account binding even after signing out.
         self._account_owner_path = self.directory / "account-owner.json"
         self._sync_lock = _FileLock(self.directory / "sync.lock")
@@ -413,9 +426,137 @@ class LogbookSyncService:
         else:
             self._account_token_path.unlink(missing_ok=True)
 
+    def _read_account_oauth_flows(self) -> dict:
+        try:
+            value = json.loads(self._account_oauth_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            raise SyncError("The pending account sign-in cannot be read. Start again to sign in.", 409)
+        return value if isinstance(value, dict) else {}
+
+    def _update_account_oauth_flows(self, change: Callable[[dict], Any]) -> Any:
+        with self._state_thread_lock:
+            handle = self._state_lock.acquire(timeout=30)
+            if handle is None:
+                raise SyncError("Sync settings are busy. Try again.", 503)
+            try:
+                flows = self._read_account_oauth_flows()
+                result = change(flows)
+                _atomic_write(self._account_oauth_path, json.dumps(flows).encode("utf-8"))
+                return result
+            finally:
+                self._state_lock.release(handle)
+
+    def begin_account_oauth(self, redirect_uri: str) -> str:
+        parsed = urlsplit(redirect_uri)
+        try:
+            port = parsed.port
+        except ValueError as error:
+            raise SyncError("Browser sign-in requires a local desktop address. Use device-code sign-in instead.", 400) from error
+        if (
+            parsed.scheme not in {"http", "https"}
+            or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or port is None
+            or not 1 <= port <= 65535
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path != "/api/sync/account/oauth/callback"
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise SyncError("Browser sign-in requires a local desktop address. Use device-code sign-in instead.", 400)
+
+        state = secrets.token_urlsafe(32)
+        verifier = secrets.token_urlsafe(64)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+        expires_at = time.time() + 10 * 60
+
+        def add_flow(flows: dict) -> None:
+            now = time.time()
+            for key in list(flows):
+                value = flows[key]
+                expiry = value.get("expiresAt") if isinstance(value, dict) else None
+                if not isinstance(expiry, (int, float)) or expiry <= now:
+                    flows.pop(key, None)
+            while len(flows) >= 8:
+                flows.pop(next(iter(flows)))
+            flows[state] = {"codeVerifier": verifier, "redirectUri": redirect_uri, "expiresAt": expires_at}
+
+        self._update_account_oauth_flows(add_flow)
+        query = urlencode({
+            "client_id": "fishing-logbook-desktop",
+            "response_type": "code",
+            "redirect_uri": redirect_uri,
+            "scope": "logbook",
+            "state": state,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        })
+        return f"{self.server_url}/oauth/authorize?{query}"
+
+    def _take_account_oauth_flow(self, state: str) -> dict:
+        if not isinstance(state, str) or not 32 <= len(state) <= 128:
+            raise SyncError("The desktop account sign-in request is invalid or expired.", 400)
+
+        def take(flows: dict) -> dict | None:
+            return flows.pop(state, None)
+
+        flow = self._update_account_oauth_flows(take)
+        expiry = flow.get("expiresAt") if isinstance(flow, dict) else None
+        if not isinstance(expiry, (int, float)) or expiry <= time.time():
+            raise SyncError("The desktop account sign-in request is invalid or expired.", 400)
+        if not isinstance(flow.get("codeVerifier"), str) or not isinstance(flow.get("redirectUri"), str):
+            raise SyncError("The desktop account sign-in request is invalid or expired.", 400)
+        return flow
+
+    def cancel_account_oauth(self, state: str) -> None:
+        try:
+            self._take_account_oauth_flow(state)
+        except SyncError:
+            return
+
+    def complete_account_oauth(self, state: str, code: str) -> dict:
+        flow = self._take_account_oauth_flow(state)
+        if not isinstance(code, str) or not code or len(code) > 128:
+            raise SyncError("The desktop account sign-in request is invalid or expired.", 400)
+        body = urlencode({
+            "grant_type": "authorization_code",
+            "client_id": "fishing-logbook-desktop",
+            "code": code,
+            "redirect_uri": flow["redirectUri"],
+            "code_verifier": flow["codeVerifier"],
+        }).encode("ascii")
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        try:
+            status, _response_headers, content = self.transport(
+                "POST", f"{self.server_url}/oauth/token", headers, body
+            )
+        except SyncRemoteError:
+            raise
+        except Exception as error:  # noqa: BLE001 - transports may use different network exception types
+            raise SyncRemoteError(0, "Could not reach the account service. Check the internet connection and try again.") from error
+        try:
+            result = json.loads(content or b"{}")
+        except (ValueError, UnicodeDecodeError) as error:
+            raise SyncRemoteError(502, "The account service sent an unreadable response.") from error
+        if not isinstance(result, dict):
+            raise SyncRemoteError(502, "The account service sent an unreadable response.")
+        if status != 200:
+            message = str(result.get("error_description") or result.get("error") or f"The account service returned HTTP {status}.")
+            raise SyncRemoteError(status, message, result)
+        token = result.get("access_token")
+        if result.get("token_type") != "Bearer" or not isinstance(token, str) or not token:
+            raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
+        return self._finish_account_signin(token)
+
     def _bind_account_owner(self, token: str) -> None:
         """Prevent a retained local logbook from being uploaded to another account."""
-        self._account_request("GET", "/me", token=token)
+        profile = self._account_request("GET", "/me", token=token)
         account_id = profile.get("accountId")
         if not isinstance(account_id, str) or not account_id:
             raise SyncError("The account service did not identify this account.", 502)
@@ -440,7 +581,7 @@ class LogbookSyncService:
             self._state_lock.release(handle)
 
     def _account_request(self, method: str, path: str, *, token: str = "", body: dict | None = None) -> dict:
-        headers = {"Accept": "application/json"}
+        headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         payload = json_bytes(body) if body is not None else None
@@ -478,7 +619,11 @@ class LogbookSyncService:
         state = self._read_state()
         if state.get("accountOwned") and state.get("token"):
             self._bind_account_owner(token)
-        headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+            "Authorization": f"Bearer {token}",
+        }
         if body is not None:
             headers["Content-Type"] = content_type
         for key, value in (extra_headers or {}).items():
@@ -522,15 +667,7 @@ class LogbookSyncService:
     def begin_account_signin(self) -> dict:
         return self._account_request("POST", "/device-authorization", body={})
 
-    def poll_account_signin(self, device_code: str) -> dict:
-        result = self._account_request("POST", "/device-token", body={"deviceCode": device_code})
-        if result.get("status") != "authorized":
-            if result.get("status") == "access_denied":
-                raise SyncRemoteError(403, "Account sign-in was denied.")
-            return result
-        token = result.get("accessToken")
-        if not isinstance(token, str) or not token:
-            raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
+    def _finish_account_signin(self, token: str) -> dict:
         profile = self._account_request("GET", "/me", token=token)
         state = self._read_state()
         if state.get("accountOwned") and state.get("token"):
@@ -540,6 +677,17 @@ class LogbookSyncService:
             self._bind_account_owner(token)
         self._write_account_token(token)
         return {"status": "authorized", "account": profile}
+
+    def poll_account_signin(self, device_code: str) -> dict:
+        result = self._account_request("POST", "/device-token", body={"deviceCode": device_code})
+        if result.get("status") != "authorized":
+            if result.get("status") == "access_denied":
+                raise SyncRemoteError(403, "Account sign-in was denied.")
+            return result
+        token = result.get("accessToken")
+        if not isinstance(token, str) or not token:
+            raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
+        return self._finish_account_signin(token)
 
     def connect_account_device(self, device_name: str, strategy: str) -> dict:
         if strategy not in {"merge", "use-remote"}:

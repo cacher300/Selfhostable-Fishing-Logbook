@@ -44,9 +44,10 @@ and Mobile. Never copy a sync device token to another computer.
 
 Replacing the executable preserves the data directory. Existing self-hosted
 logbooks are not discovered, copied, or migrated automatically. Export/import
-explicitly to bring one over. No account feature is added by this distribution.
-Local fishing data works without a network; maps, weather, and sync retain their
-existing external-service requirements.
+explicitly to bring one over. Account-backed sync uses the same website account
+as self-hosted Desktop and returns browser authorization to the local loopback
+server with PKCE. Local fishing data works without a network; maps, weather, and
+sync retain their existing external-service requirements.
 
 Only one executable instance may use a data directory at a time. Closing the
 window asks for confirmation, stops the server, and releases the instance lock.

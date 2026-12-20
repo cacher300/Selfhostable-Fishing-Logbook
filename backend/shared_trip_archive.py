@@ -368,9 +368,14 @@ def _entity_exact(collection: str, source: dict, candidate: dict) -> bool:
     if collection == "rodReelCombos":
         source_name = normalized_name(source.get("shortName") or source.get("name"))
         candidate_name = normalized_name(candidate.get("shortName") or candidate.get("name"))
-        if source_name and source_name == candidate_name:
-            return True
-        return bool((source.get("rodId") or source.get("reelId")) and source.get("rodId") == candidate.get("rodId") and source.get("reelId") == candidate.get("reelId"))
+        same_components = (
+            str(source.get("rodId") or "") == str(candidate.get("rodId") or "")
+            and str(source.get("reelId") or "") == str(candidate.get("reelId") or "")
+        )
+        return same_components and (
+            bool(source.get("rodId") or source.get("reelId"))
+            or bool(source_name and source_name == candidate_name)
+        )
     fields = _MATCH_FIELDS.get(collection)
     if fields:
         return all(source.get(field) == candidate.get(field) for field in fields)
@@ -443,6 +448,36 @@ def _entity_score(collection: str, source: dict, candidate: dict) -> int:
             if source_value and source_value == normalized_name(candidate.get(field)):
                 score += 5
     return min(score, 99)
+
+
+def _combo_possible_score(source: dict, candidate: dict) -> int:
+    source_name = normalized_name(source.get("shortName") or source.get("name") or source.get("model"))
+    candidate_name = normalized_name(candidate.get("shortName") or candidate.get("name") or candidate.get("model"))
+    return int(SequenceMatcher(None, source_name, candidate_name).ratio() * 65) if source_name and candidate_name else 0
+
+
+def _preview_combo_source(source: dict, archive: dict, local: dict, saved: dict) -> dict | None:
+    def mapped_component(collection: str, source_id: object) -> str:
+        component_id = str(source_id or "").strip()
+        if not component_id:
+            return ""
+        remembered_id = str(saved.get(_entity_key(collection, component_id)) or "")
+        remembered = _record_by_id(local.get(collection, []), remembered_id) if remembered_id else None
+        if remembered:
+            return str(remembered.get("id") or "")
+        source_component = _record_by_id(archive.get(collection, []), component_id)
+        if not source_component:
+            return ""
+        exact = [item for item in local.get(collection, []) if _entity_exact(collection, source_component, item)]
+        return str(exact[0].get("id") or "") if len(exact) == 1 else ""
+
+    source_rod_id = str(source.get("rodId") or "").strip()
+    source_reel_id = str(source.get("reelId") or "").strip()
+    rod_id = mapped_component("rods", source_rod_id)
+    reel_id = mapped_component("reels", source_reel_id)
+    if (source_rod_id and not rod_id) or (source_reel_id and not reel_id):
+        return None
+    return {**source, "rodId": rod_id, "reelId": reel_id}
 
 
 def _source_entities(incoming: dict, trip: dict) -> list[tuple[str, dict]]:
@@ -545,12 +580,27 @@ def archive_preview(archive: SharedTripArchive, local_logbook: dict) -> dict:
                 if launch.get("id")
             ]
             targets = [launch for _, launch in launch_targets]
+        combo_source = _preview_combo_source(source, archive.logbook, local, saved) if collection == "rodReelCombos" else None
         remembered_id = str(saved.get(key) or "")
-        remembered = _record_by_id(targets, remembered_id) if remembered_id else None
-        scored = sorted(
-            (( _entity_score(collection, source, candidate), candidate) for candidate in targets if candidate.get("id")),
-            key=lambda pair: (-pair[0], _entity_name(collection, pair[1]).casefold(), str(pair[1].get("id"))),
-        )
+        remembered_candidate = _record_by_id(targets, remembered_id) if remembered_id else None
+        remembered_is_exact = bool(
+            combo_source
+            and remembered_candidate
+            and _entity_exact(collection, combo_source, remembered_candidate)
+        ) if collection == "rodReelCombos" else True
+        remembered = remembered_candidate if remembered_is_exact else None
+        score_source = combo_source or source
+        scored = []
+        for candidate in targets:
+            if not candidate.get("id"):
+                continue
+            score = (
+                _combo_possible_score(source, candidate)
+                if collection == "rodReelCombos" and combo_source is None
+                else _entity_score(collection, score_source, candidate)
+            )
+            scored.append((score, candidate))
+        scored.sort(key=lambda pair: (-pair[0], _entity_name(collection, pair[1]).casefold(), str(pair[1].get("id"))))
         candidate_parent = {
             str(launch.get("id") or ""): location
             for location, launch in launch_targets
@@ -576,7 +626,7 @@ def archive_preview(archive: SharedTripArchive, local_logbook: dict) -> dict:
                     "id": remembered_id,
                     "name": _entity_name(collection, remembered),
                     "match": "Remembered link",
-                    "score": _entity_score(collection, source, remembered),
+                    "score": _entity_score(collection, score_source, remembered),
                     **({"parentId": str(remembered_parent.get("id") or ""), "parentName": str(remembered_parent.get("name") or "")} if collection == "launches" and remembered_parent else {}),
                 })
         candidates = candidates[:6]
@@ -983,7 +1033,8 @@ def merge_shared_archive(
             selected_id = mapping[source_id]
         if not explicit:
             remembered_id = str(remembered.get(key) or "")
-            if remembered_id and _record_by_id(destination, remembered_id):
+            remembered_target = _record_by_id(destination, remembered_id) if remembered_id else None
+            if remembered_target and (collection != "rodReelCombos" or _entity_exact(collection, source, remembered_target)):
                 selected_id = remembered_id
             else:
                 exact = [candidate for candidate in destination if _entity_exact(collection, source, candidate)]

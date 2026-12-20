@@ -756,6 +756,11 @@ export function bindSettingsTabs() {
   categoryButtons.forEach(button => button.addEventListener("click", () => {
     activeGroup = button.dataset.settingsGroupButton;
     search.value = "";
+    const activeTab = tabs.find(tab => tab.classList.contains("is-active"));
+    if (activeTab?.dataset.group !== activeGroup) {
+      const firstTab = tabs.find(tab => tab.dataset.group === activeGroup);
+      if (firstTab) select(firstTab);
+    }
     syncCategoryButtons();
     filterTabs();
   }));

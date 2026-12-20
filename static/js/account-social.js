@@ -28,27 +28,51 @@ function status(message = "", type = "") {
   els.status.dataset.type = type;
 }
 
+function usernameInitial(username) {
+  return Array.from(String(username || "").trim())[0]?.toLocaleUpperCase() || "?";
+}
+
 function renderList(payload) {
   const incoming = payload.incoming || [];
   const outgoing = payload.outgoing || [];
   const friends = payload.friends || [];
   setHtml(els.requests, html`
-    ${incoming.length ? html`<h6>${translate("Incoming friend requests")}</h6>${joinHtml(incoming.map(item => html`
-      <div class="account-friend-row"><strong>${item.username}</strong><span>
-        <button type="button" class="button secondary" data-friend-action="accept" data-request-id="${item.requestId}">${translate("Accept")}</button>
-        <button type="button" class="button secondary" data-friend-action="decline" data-request-id="${item.requestId}">${translate("Decline")}</button>
-      </span></div>
-    `), "")}` : ""}
-    ${outgoing.length ? html`<h6>${translate("Outgoing friend requests")}</h6>${joinHtml(outgoing.map(item => html`
-      <div class="account-friend-row"><strong>${item.username}</strong><button type="button" class="button secondary" data-friend-action="cancel" data-request-id="${item.requestId}">${translate("Cancel request")}</button></div>
-    `), "")}` : ""}
+    ${incoming.length ? html`<section class="account-friend-group" aria-labelledby="accountIncomingRequestsHeading">
+      <h6 id="accountIncomingRequestsHeading">${translate("Incoming friend requests")} <span class="account-friend-count" aria-hidden="true">${incoming.length}</span></h6>
+      <ul class="account-friend-list-items">${joinHtml(incoming.map(item => html`
+        <li class="account-friend-row">
+          <span class="account-friend-avatar" aria-hidden="true">${usernameInitial(item.username)}</span>
+          <strong>${item.username}</strong>
+          <span class="account-friend-actions">
+            <button type="button" class="button primary" data-friend-action="accept" data-request-id="${item.requestId}">${translate("Accept")}</button>
+            <button type="button" class="button secondary" data-friend-action="decline" data-request-id="${item.requestId}">${translate("Decline")}</button>
+          </span>
+        </li>
+      `), "")}</ul>
+    </section>` : ""}
+    ${outgoing.length ? html`<section class="account-friend-group" aria-labelledby="accountOutgoingRequestsHeading">
+      <h6 id="accountOutgoingRequestsHeading">${translate("Outgoing friend requests")} <span class="account-friend-count" aria-hidden="true">${outgoing.length}</span></h6>
+      <ul class="account-friend-list-items">${joinHtml(outgoing.map(item => html`
+        <li class="account-friend-row">
+          <span class="account-friend-avatar account-friend-avatar--pending" aria-hidden="true">${usernameInitial(item.username)}</span>
+          <strong>${item.username}</strong>
+          <span class="account-friend-actions"><button type="button" class="button secondary" data-friend-action="cancel" data-request-id="${item.requestId}">${translate("Cancel request")}</button></span>
+        </li>
+      `), "")}</ul>
+    </section>` : ""}
     ${!incoming.length && !outgoing.length ? html`<p class="account-friend-empty">${translate("No pending friend requests.")}</p>` : ""}
   `);
   setHtml(els.friends, html`
-    <h6>${translate("Accepted friends")}</h6>
-    ${friends.length ? joinHtml(friends.map(item => html`
-      <div class="account-friend-row"><strong>${item.username}</strong><button type="button" class="button secondary" data-friend-action="remove" data-username="${item.username}">${translate("Remove friend")}</button></div>
-    `), "") : html`<p class="account-friend-empty">${translate("No accepted friends yet.")}</p>`}
+    <section class="account-friend-group" aria-labelledby="accountAcceptedFriendsHeading">
+      <h6 id="accountAcceptedFriendsHeading">${translate("Accepted friends")} <span class="account-friend-count" aria-hidden="true">${friends.length}</span></h6>
+      ${friends.length ? html`<ul class="account-friend-list-items">${joinHtml(friends.map(item => html`
+        <li class="account-friend-row">
+          <span class="account-friend-avatar" aria-hidden="true">${usernameInitial(item.username)}</span>
+          <strong>${item.username}</strong>
+          <span class="account-friend-actions"><button type="button" class="button secondary account-friend-remove" data-friend-action="remove" data-username="${item.username}" aria-label="${translate("Remove friend")}: ${item.username}">${translate("Remove friend")}</button></span>
+        </li>
+      `), "")}</ul>` : html`<p class="account-friend-empty">${translate("No accepted friends yet.")}</p>`}
+    </section>
   `);
 }
 

@@ -1020,6 +1020,10 @@ def test_account_device_authorization_keeps_the_access_token_server_side(tmp_pat
 
     assert service.connect_account_device("Office", "merge")["createdVault"] is True
     assert service.status()["accountOwned"] is True
+    assert json.loads(service._account_owner_path.read_text(encoding="utf-8")) == {
+        "serverUrl": SERVER_URL,
+        "accountId": "provider|angler",
+    }
     assert "opaque-account-token" not in json.dumps(service.status())
     assert (service.directory / "account-token").read_text(encoding="utf-8") == "opaque-account-token"
 

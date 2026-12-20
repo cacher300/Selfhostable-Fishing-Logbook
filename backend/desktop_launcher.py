@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+from ipaddress import ip_address
 import logging
 from logging.handlers import RotatingFileHandler
 import os
@@ -55,13 +56,30 @@ class DesktopSession:
             response.set_cookie(self.cookie_name, self.token, httponly=True, samesite="Strict")
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "no-referrer"
-        elif not secrets.compare_digest(request.cookies.get(self.cookie_name, "").encode(), self.token.encode()):
-            response = Response("Open Fishing Logbook from its desktop application.", status=403)
+        elif self._is_loopback_oauth_callback(request):
+            # The account service sends this top-level navigation from a
+            # separate browser window that may not have the WebView's cookie. The
+            # callback still validates a random one-time state and PKCE
+            # verifier before it can save an account token.
+            return self.app(environ, start_response)
         elif request.headers.get("Origin", self.origin) != self.origin:
             response = Response("Invalid desktop origin.", status=403)
+        elif not secrets.compare_digest(request.cookies.get(self.cookie_name, "").encode(), self.token.encode()):
+            response = Response("Open Fishing Logbook from its desktop application.", status=403)
         else:
             return self.app(environ, start_response)
         return response(environ, start_response)
+
+    @staticmethod
+    def _is_loopback_oauth_callback(request: Request) -> bool:
+        if request.method != "GET" or request.path != "/api/sync/account/oauth/callback":
+            return False
+        if not request.args.get("state") or not (request.args.get("code") or request.args.get("error")):
+            return False
+        try:
+            return ip_address(request.remote_addr or "").is_loopback
+        except ValueError:
+            return False
 
 
 class DesktopServer:

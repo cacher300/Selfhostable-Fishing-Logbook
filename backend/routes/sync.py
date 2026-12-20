@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import re
-from urllib.parse import quote
+from ipaddress import ip_address
+from urllib.parse import quote, urlsplit
 
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, redirect, request
 
 from ..sync_client import SyncRemoteError
 from ..sync_merge import SyncMergeError
@@ -45,6 +46,25 @@ def _safe_account_resource(resource_id: str) -> str:
     return quote(resource_id, safe="")
 
 
+def _local_account_oauth_callback_uri() -> str:
+    try:
+        remote = ip_address(request.remote_addr or "")
+        origin = urlsplit(f"{request.scheme}://{request.host}")
+        port = origin.port if origin.port is not None else (443 if request.scheme == "https" else 80)
+    except ValueError as error:
+        raise SyncError("Browser sign-in needs a local desktop connection. Use device-code sign-in instead.", 400) from error
+    if (
+        not remote.is_loopback
+        or request.scheme not in {"http", "https"}
+        or origin.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or origin.username is not None
+        or origin.password is not None
+        or not 1 <= port <= 65535
+    ):
+        raise SyncError("Browser sign-in needs a local desktop connection. Use device-code sign-in instead.", 400)
+    return f"{request.scheme}://127.0.0.1:{port}/api/sync/account/oauth/callback"
+
+
 @blueprint.errorhandler(SyncError)
 def sync_error(exception: SyncError) -> tuple[Response, int]:
     return jsonify({"error": str(exception)}), exception.status
@@ -79,6 +99,50 @@ def sync_status() -> Response:
 @blueprint.get("/api/sync/account")
 def account_status() -> Response:
     return jsonify(_service().account_status())
+
+
+def _account_oauth_result_page(result: str) -> Response:
+    messages = {
+        "complete": "Sign-in complete. Return to Fishing Logbook.",
+        "cancelled": "Sign-in was cancelled. Return to Fishing Logbook.",
+        "failed": "Sign-in could not be completed. Return to Fishing Logbook and try again.",
+    }
+    message = messages[result]
+    response = Response(
+        f"<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Fishing Logbook sign-in</title><main><h1>Fishing Logbook</h1><p>{message}</p></main></html>",
+        mimetype="text/html",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@blueprint.get("/api/sync/account/oauth/start")
+def begin_browser_account_signin() -> Response:
+    callback_uri = _local_account_oauth_callback_uri()
+    response = redirect(_service().begin_account_oauth(callback_uri))
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@blueprint.get("/api/sync/account/oauth/callback")
+def finish_browser_account_signin() -> Response:
+    state = request.args.get("state", "")
+    if request.args.get("error"):
+        _service().cancel_account_oauth(state)
+        return _account_oauth_result_page("cancelled")
+    code = request.args.get("code", "")
+    if not state or not code:
+        _service().cancel_account_oauth(state)
+        return _account_oauth_result_page("failed")
+    try:
+        _service().complete_account_oauth(state, code)
+    except (SyncError, SyncRemoteError):
+        return _account_oauth_result_page("failed")
+    return _account_oauth_result_page("complete")
 
 
 @blueprint.get("/api/sync/account/friends")

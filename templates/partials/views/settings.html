@@ -153,24 +153,32 @@
                 <div class="settings-row database-backup-actions">
                   <span id="logbookAccountStatus" role="status" aria-live="polite" data-i18n="Checking account…">Checking account…</span>
                   <button class="button secondary" id="logbookAccountSignInButton" type="button" data-i18n="Sign in">Sign in</button>
+                  <a class="button secondary" id="logbookAccountCreateLink" href="https://greatlakestrolling.com/account/register" target="_blank" rel="noopener noreferrer" data-i18n="Create account">Create account</a>
+                  <button class="button secondary" id="logbookAccountDeviceSignInButton" type="button" hidden data-i18n="Use device code">Use device code</button>
                   <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Connect account logbook">Connect account logbook</button>
                   <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
                   <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
                 </div>
                 <div class="logbook-account-verification" id="logbookAccountVerification" hidden></div>
                 <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
-                  <h5 id="accountFriendsHeading" data-i18n="Friends">Friends</h5>
+                  <div class="account-friends-heading">
+                    <h5 id="accountFriendsHeading" data-i18n="Friends">Friends</h5>
+                  </div>
                   <form id="accountFriendRequestForm" class="account-friends-add">
                     <label for="accountFriendUsername" data-i18n="Friend username">Friend username</label>
-                    <input id="accountFriendUsername" type="text" maxlength="30" autocomplete="off" />
-                    <button class="button secondary" type="submit" data-i18n="Send friend request">Send friend request</button>
+                    <div class="account-friends-add-controls">
+                      <input id="accountFriendUsername" type="text" maxlength="30" autocomplete="off" />
+                      <button class="button primary" type="submit" data-i18n="Send friend request">Send friend request</button>
+                    </div>
                   </form>
                   <div id="accountFriendsStatus" class="account-friends-status" role="status" aria-live="polite"></div>
-                  <div id="accountFriendRequests"></div>
-                  <div id="accountFriendList"></div>
+                  <div id="accountFriendRequests" class="account-friends-list-panel"></div>
+                  <div id="accountFriendList" class="account-friends-list-panel"></div>
                   <section class="account-shared-trips" id="accountSharedTrips" aria-labelledby="accountSharedTripsHeading">
-                    <h6 id="accountSharedTripsHeading" data-i18n="Trips from friends">Trips from friends</h6>
-                    <button class="button secondary" id="accountSharedTripsRefresh" type="button" data-i18n="Refresh received trips">Refresh received trips</button>
+                    <div class="account-shared-trips-heading">
+                      <h6 id="accountSharedTripsHeading" data-i18n="Trips from friends">Trips from friends</h6>
+                      <button class="button secondary" id="accountSharedTripsRefresh" type="button" data-i18n="Refresh received trips">Refresh received trips</button>
+                    </div>
                     <div id="accountSharedTripInbox"></div>
                   </section>
                 </section>

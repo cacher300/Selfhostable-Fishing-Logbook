@@ -39,6 +39,7 @@ let accountPollTimer = 0;
 let accountStatus = null;
 let accountMessage = "";
 let socialAccountState = null;
+let accountBrowserFlow = false;
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -364,6 +365,14 @@ function render() {
   syncEls.devices?.querySelectorAll("[data-sync-remove-device]").forEach(button => { button.disabled = actionsDisabled; });
 }
 
+function accountRegistrationUrl() {
+  try {
+    return new URL("/account/register", syncStatus?.serverUrl || "https://greatlakestrolling.com").href;
+  } catch {
+    return "https://greatlakestrolling.com/account/register";
+  }
+}
+
 function renderAccount() {
   const signedIn = Boolean(accountStatus?.signedIn);
   const connected = Boolean(syncStatus?.connected);
@@ -377,6 +386,11 @@ function renderAccount() {
         : translate(accountStatus?.message || "Not signed in. Your local logbook remains available.");
   }
   if (syncEls.accountSignInButton) syncEls.accountSignInButton.hidden = signedIn;
+  if (syncEls.accountDeviceSignInButton) syncEls.accountDeviceSignInButton.hidden = signedIn || !accountBrowserFlow;
+  if (syncEls.accountCreateLink) {
+    syncEls.accountCreateLink.hidden = signedIn;
+    syncEls.accountCreateLink.href = accountRegistrationUrl();
+  }
   if (syncEls.accountSignOutButton) syncEls.accountSignOutButton.hidden = !signedIn;
   if (syncEls.accountConnectButton) syncEls.accountConnectButton.hidden = !signedIn || connected;
   if (syncEls.accountClaimButton) syncEls.accountClaimButton.hidden = !signedIn || !connected || Boolean(syncStatus?.accountOwned);
@@ -385,6 +399,7 @@ function renderAccount() {
     if (accountFlow) {
       setHtml(syncEls.accountVerification, html`
         <p>Open the sign-in page and approve this computer.</p>
+        <p>${translate("Enter this verification code on the sign-in page:")} <code>${accountFlow.userCode}</code></p>
         <a href="${accountFlow.verificationUrl}" target="_blank" rel="noopener noreferrer">${translate("Open sign-in page")}</a>
       `);
     }
@@ -396,13 +411,28 @@ function renderAccount() {
   }
 }
 
-async function loadAccountStatus() {
+async function loadAccountStatus(authResult = "") {
   try {
     accountStatus = await syncRequest("/api/sync/account");
-    accountMessage = accountStatus.message || "";
+    if ((authResult === "complete" || accountBrowserFlow) && accountStatus.signedIn) {
+      accountMessage = "Signed in. No local logbook data was uploaded.";
+    } else if (authResult === "cancelled") {
+      accountMessage = "Account sign-in was cancelled.";
+    } else if (authResult === "failed") {
+      accountMessage = "Account sign-in did not complete. Try again or use device code.";
+    } else {
+      accountMessage = accountStatus.message || "";
+    }
+    if (accountBrowserFlow && accountStatus.signedIn) {
+      accountBrowserFlow = false;
+      clearTimeout(accountPollTimer);
+      accountFlow = null;
+    }
   } catch (error) {
     accountStatus = { signedIn: false };
-    accountMessage = language() === "fr" ? `État du compte indisponible : ${error.message}` : `Account status is unavailable: ${error.message}`;
+    accountMessage = authResult === "failed"
+      ? "Account sign-in did not complete. Try again or use device code."
+      : language() === "fr" ? `État du compte indisponible : ${error.message}` : `Account status is unavailable: ${error.message}`;
   }
   render();
 }
@@ -438,22 +468,56 @@ async function pollAccountSignin() {
   render();
 }
 
+async function beginDeviceAccountSignin() {
+  accountBrowserFlow = false;
+  const flow = await syncRequest("/api/sync/account/device-authorization", { method: "POST", body: {} });
+  const verification = new URL(flow.verificationUri, syncStatus?.serverUrl || location.origin);
+  verification.searchParams.set("user_code", flow.userCode);
+  accountFlow = {
+    deviceCode: flow.deviceCode,
+    userCode: flow.userCode,
+    verificationUrl: verification.toString(),
+    interval: Number(flow.interval) || 5,
+    expiresAt: Date.now() + Number(flow.expiresIn || 600) * 1000,
+  };
+  accountMessage = translate("Waiting for approval in the sign-in page.");
+  render();
+  accountPollTimer = setTimeout(pollAccountSignin, accountFlow.interval * 1000);
+}
+
+function isLoopbackPage() {
+  return ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname.toLowerCase());
+}
+
 async function startAccountSignin() {
   await runAction(async () => {
-    const flow = await syncRequest("/api/sync/account/device-authorization", { method: "POST", body: {} });
-    const verification = new URL(flow.verificationUri, syncStatus?.serverUrl || location.origin);
-    verification.searchParams.set("user_code", flow.userCode);
-    accountFlow = {
-      deviceCode: flow.deviceCode,
-      userCode: flow.userCode,
-      verificationUrl: verification.toString(),
-      interval: Number(flow.interval) || 5,
-      expiresAt: Date.now() + Number(flow.expiresIn || 600) * 1000,
-    };
-    accountMessage = translate("Waiting for approval in the sign-in page.");
-    render();
-    accountPollTimer = setTimeout(pollAccountSignin, accountFlow.interval * 1000);
+    clearTimeout(accountPollTimer);
+    accountFlow = null;
+    accountBrowserFlow = false;
+    if (isLoopbackPage()) {
+      const authWindow = window.open("/api/sync/account/oauth/start", "_blank");
+      if (authWindow) {
+        try {
+          authWindow.opener = null;
+        } catch {
+          // The sign-in page is isolated from the desktop window when supported.
+        }
+        accountBrowserFlow = true;
+        accountMessage = translate("Finish signing in in the browser window.");
+        render();
+        return;
+      }
+    }
+    await beginDeviceAccountSignin();
   }, syncEls.accountSignInButton);
+}
+
+async function startDeviceAccountSignin() {
+  await runAction(async () => {
+    clearTimeout(accountPollTimer);
+    accountFlow = null;
+    await beginDeviceAccountSignin();
+  }, syncEls.accountDeviceSignInButton);
 }
 
 async function connectAccountLogbook() {
@@ -640,6 +704,8 @@ export function setup() {
     status: document.querySelector("#logbookSyncStatus"),
     accountStatus: document.querySelector("#logbookAccountStatus"),
     accountSignInButton: document.querySelector("#logbookAccountSignInButton"),
+    accountDeviceSignInButton: document.querySelector("#logbookAccountDeviceSignInButton"),
+    accountCreateLink: document.querySelector("#logbookAccountCreateLink"),
     accountSignOutButton: document.querySelector("#logbookAccountSignOutButton"),
     accountConnectButton: document.querySelector("#logbookAccountConnectButton"),
     accountClaimButton: document.querySelector("#logbookAccountClaimButton"),
@@ -647,6 +713,7 @@ export function setup() {
   });
 
   syncEls.accountSignInButton?.addEventListener("click", startAccountSignin);
+  syncEls.accountDeviceSignInButton?.addEventListener("click", startDeviceAccountSignin);
   syncEls.accountSignOutButton?.addEventListener("click", signOutAccount);
   syncEls.accountConnectButton?.addEventListener("click", connectAccountLogbook);
   syncEls.accountClaimButton?.addEventListener("click", claimLegacyLogbook);
@@ -674,8 +741,20 @@ export function setup() {
   // Status only: shows the last sync and finishes reloading after one that
   // was still running when the page was opened or hidden. It never syncs.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && syncStatus?.connected) loadStatus();
+    if (document.visibilityState === "visible") {
+      if (syncStatus?.connected) loadStatus();
+      if (accountBrowserFlow) loadAccountStatus();
+    }
+  });
+  window.addEventListener("focus", () => {
+    if (accountBrowserFlow) loadAccountStatus();
   });
   loadStatus();
-  loadAccountStatus();
+  const authResultUrl = new URL(location.href);
+  const accountAuthResult = authResultUrl.searchParams.get("accountAuth") || "";
+  if (accountAuthResult) {
+    authResultUrl.searchParams.delete("accountAuth");
+    history.replaceState(history.state, "", `${authResultUrl.pathname}${authResultUrl.search}${authResultUrl.hash}`);
+  }
+  loadAccountStatus(accountAuthResult);
 }

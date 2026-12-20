@@ -100,6 +100,8 @@ These routes connect the local logbook to the account on the Great Lakes Trollin
 
 `POST /api/sync/account/connect` enrolls the signed-in device without starting a sync. A second device connects by signing in to the same website account; devices do not exchange sync codes. `POST /api/sync/account/preview` previews a first account sync, recording the revisions reviewed. `POST /api/sync/run` requires a current preview for the first account sync and starts a background sync. A local or account revision change invalidates that preview. Sync is manual: each device runs it when the user chooses Sync now.
 
+On a loopback desktop connection, `GET /api/sync/account/oauth/start` opens the Great Lakes Trolling browser authorization page using PKCE. The callback at `GET /api/sync/account/oauth/callback` validates the pending state and exchanges the one-use code server-side; the browser never receives the account bearer token. Pending verifiers are short-lived private files under `<data_dir>/sync`. When the app is opened from a remote host or the browser flow is unavailable, use the existing device-code sign-in.
+
 Errors are `{"error": "..."}`. `503` with `offline: true` means the website could not be reached. A `409` with `needsReconnect: true` means this computer's access was removed. Website validation failures are forwarded; unexpected website failures are `502`.
 
 ### Account friends and Shared Trip delivery

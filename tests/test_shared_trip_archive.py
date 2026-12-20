@@ -11,7 +11,7 @@ from PIL import Image
 
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.logbook_store import validate_logbook
-from backend.shared_trip_archive import SharedTripArchive, build_shared_logbook, merge_shared_archive, read_shared_archive
+from backend.shared_trip_archive import SharedTripArchive, archive_preview, build_shared_logbook, merge_shared_archive, read_shared_archive
 from conftest import make_app
 
 
@@ -191,6 +191,41 @@ def target_logbook(with_overlap: bool = False) -> dict:
         "flashers": [],
         "settings": {**deepcopy(DEFAULT_LOGBOOK["settings"]), "theme": "dark"},
     }
+
+
+def test_same_name_combo_is_exact_only_when_mapped_components_match():
+    source = shared_source()
+    source["trips"][0]["catches"][0]["photos"] = []
+    source["trips"][0]["notePhotos"] = []
+    local = target_logbook()
+    local["rods"] = [
+        {"id": "local-rod", "name": "Downrigger Rod"},
+        {"id": "other-rod", "name": "Other Rod"},
+    ]
+    local["reels"] = [
+        {"id": "local-reel", "name": "Downrigger Reel"},
+        {"id": "other-reel", "name": "Other Reel"},
+    ]
+    local["rodReelCombos"] = [
+        {"id": "wrong-combo", "name": "Downrigger", "shortName": "Downrigger", "rodId": "other-rod", "reelId": "other-reel"},
+        {"id": "right-combo", "name": "Different label", "shortName": "Different label", "rodId": "local-rod", "reelId": "local-reel"},
+    ]
+    local["settings"]["sharedTripLinks"] = {"rodReelCombos:combo-source": "wrong-combo"}
+    archive = SharedTripArchive(build_shared_logbook(source, "shared-source"), {})
+
+    preview = archive_preview(archive, local)
+    combo = next(item for item in preview["entities"] if item["collection"] == "rodReelCombos")
+    assert combo["suggestedLocalId"] == "right-combo"
+    assert next(item for item in combo["candidates"] if item["id"] == "wrong-combo")["match"] == "Possible match"
+    assert next(item for item in combo["candidates"] if item["id"] == "right-combo")["match"] == "Exact match"
+
+    mappings = {item["key"]: item["suggestedLocalId"] for item in preview["entities"]}
+    merged, _, imported_id = merge_shared_archive(archive, local, mappings, "add")
+    imported = next(item for item in merged["trips"] if item["id"] == imported_id)
+    assert imported["gearUsed"][0]["comboId"] == "right-combo"
+    automatically_merged, _, automatic_id = merge_shared_archive(archive, local, {}, "add")
+    automatic_trip = next(item for item in automatically_merged["trips"] if item["id"] == automatic_id)
+    assert automatic_trip["gearUsed"][0]["comboId"] == "right-combo"
 
 
 def csrf(client) -> dict[str, str]:
