@@ -445,7 +445,7 @@ const french = {
   "Sign-in is optional. Your local logbook remains on this computer unless you explicitly connect it to an account-owned synced logbook.": "La connexion est facultative. Votre carnet local reste sur cet ordinateur, sauf si vous le reliez explicitement à un carnet synchronisé associé à un compte.",
   "Checking account…": "Vérification du compte…",
   "Sign in": "Se connecter",
-  "Username or verified email": "Nom d’utilisateur ou adresse e-mail vérifiée",
+  "Username or email": "Nom d’utilisateur ou adresse e-mail",
   "Password": "Mot de passe",
   "Enter your username and password.": "Saisissez votre nom d’utilisateur et votre mot de passe.",
   "Create account": "Créer un compte",

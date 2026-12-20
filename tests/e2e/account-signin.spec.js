@@ -23,11 +23,11 @@ test("account sign-in opens an in-app username and password form", async ({ page
 
   const dialog = page.locator("#logbookAccountSignInDialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel("Username or verified email")).toBeVisible();
+  await expect(dialog.getByLabel("Username or email")).toBeVisible();
   await expect(dialog.getByLabel("Password")).toBeVisible();
   await expect(page).toHaveURL(/\/settings$/);
 
-  await dialog.getByLabel("Username or verified email").fill("TestUser");
+  await dialog.getByLabel("Username or email").fill("TestUser");
   await dialog.getByLabel("Password").fill("example passphrase");
   await dialog.locator("#logbookAccountSignInSubmit").click();
 
