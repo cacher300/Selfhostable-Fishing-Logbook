@@ -2830,6 +2830,10 @@ div.saved-setup-row {
   line-height: 1.3;
 }
 
+.account-profile-details h5 {
+  overflow-wrap: anywhere;
+}
+
 #logbookAccountStatus {
   color: var(--muted);
   font-size: 13px;
@@ -2989,6 +2993,10 @@ div.saved-setup-row {
 
 .account-friend-group {
   min-width: 0;
+}
+
+.account-friend-group > .account-friend-group {
+  margin-top: 14px;
 }
 
 .account-friend-group + .account-friend-group {

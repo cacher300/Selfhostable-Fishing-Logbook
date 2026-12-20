@@ -382,13 +382,15 @@ function accountRegistrationUrl() {
 function renderAccount() {
   const signedIn = Boolean(accountStatus?.signedIn);
   const connected = Boolean(syncStatus?.connected);
+  const username = String(accountStatus?.account?.username || "").trim();
+  if (syncEls.accountHeading) {
+    syncEls.accountHeading.textContent = signedIn && username ? username : translate("Account");
+  }
   if (syncEls.accountStatus) {
     syncEls.accountStatus.textContent = accountMessage
       ? translate(accountMessage)
       : signedIn
-        ? language() === "fr"
-          ? `Connecté${accountStatus.account?.username ? ` en tant que ${accountStatus.account.username}` : ""}.`
-          : `Signed in${accountStatus.account?.username ? ` as ${accountStatus.account.username}` : ""}.`
+        ? ""
         : translate(accountStatus?.message || "");
   }
   if (syncEls.accountSignInButton) syncEls.accountSignInButton.hidden = signedIn;
@@ -511,9 +513,7 @@ async function pollProviderSignin() {
     if (providerSigninFlow !== flow) return;
     if (next.signedIn) {
       accountStatus = next;
-      accountMessage = language() === "fr"
-        ? `Connecté${next.account?.username ? ` en tant que ${next.account.username}` : ""}. Aucune donnée du carnet local n’a été téléversée.`
-        : `Signed in${next.account?.username ? ` as ${next.account.username}` : ""}. No local logbook data was uploaded.`;
+      accountMessage = "";
       stopProviderSignin(true);
       syncEls.accountSignInDialog?.close();
       render();
@@ -608,9 +608,7 @@ async function submitAccountSignin(event) {
       body: { username, password },
     });
     accountStatus = { signedIn: true, account: result.account };
-    accountMessage = language() === "fr"
-      ? `Connecté${result.account?.username ? ` en tant que ${result.account.username}` : ""}. Aucune donnée du carnet local n’a été téléversée.`
-      : `Signed in${result.account?.username ? ` as ${result.account.username}` : ""}. No local logbook data was uploaded.`;
+    accountMessage = "";
     syncEls.accountSignInDialog?.close();
     render();
   } catch (error) {
@@ -821,6 +819,7 @@ export function setup() {
     accountSignInForm: document.querySelector("#logbookAccountSignInForm"),
     accountUsername: document.querySelector("#logbookAccountUsername"),
     accountPassword: document.querySelector("#logbookAccountPassword"),
+    accountHeading: document.querySelector("#accountProfileHeading"),
     accountSignInError: document.querySelector("#logbookAccountSignInError"),
     accountSignInStatus: document.querySelector("#logbookAccountSignInStatus"),
     accountSignInSubmit: document.querySelector("#logbookAccountSignInSubmit"),

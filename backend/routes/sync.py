@@ -186,6 +186,12 @@ def account_friends() -> Response:
 @blueprint.post("/api/sync/account/friends/requests")
 def account_friend_request() -> Response:
     payload = _body()
+    target_username = _text(payload, "username", 30).casefold()
+    if target_username:
+        account = _service().account_status().get("account")
+        own_username = account.get("username") if isinstance(account, dict) else None
+        if isinstance(own_username, str) and own_username.strip().casefold() == target_username:
+            raise SyncError("You cannot send a friend request to yourself.", 400)
     return _account_api("POST", "/api/v1/friends/requests", json.dumps(payload).encode("utf-8"))
 
 

@@ -151,6 +151,11 @@ export function setup() {
     event.preventDefault();
     const username = input.value.trim();
     if (!username) { status("Enter a username.", "error"); return; }
+    const currentUsername = document.querySelector("#accountProfileHeading")?.textContent.trim();
+    if (currentUsername && username.toLowerCase() === currentUsername.toLowerCase()) {
+      status("You cannot send a friend request to yourself.", "error");
+      return;
+    }
     perform(form.querySelector("button"), async () => {
       await request("/api/sync/account/friends/requests", { method: "POST", body: { username } });
       input.value = "";

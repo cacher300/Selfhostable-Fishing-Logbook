@@ -113,7 +113,7 @@ These CSRF-protected local routes proxy username-based account sharing to the Gr
 | Route | Purpose |
 | --- | --- |
 | `GET /api/sync/account/friends` | List incoming and outgoing requests and accepted friends. |
-| `POST /api/sync/account/friends/requests` | JSON `{username}`: request friendship. |
+| `POST /api/sync/account/friends/requests` | JSON `{username}`: request friendship. A request to the signed-in username is rejected with `400`, ignoring letter case. |
 | `POST /api/sync/account/friends/requests/<request_id>/<accept|decline>` | Answer an incoming request. |
 | `DELETE /api/sync/account/friends/requests/<request_id>` | Cancel an outgoing request. |
 | `DELETE /api/sync/account/friends/<username>` | Remove an accepted friend; deliveries between those accounts are deleted. |
