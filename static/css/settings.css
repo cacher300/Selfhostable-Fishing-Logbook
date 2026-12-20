@@ -1534,8 +1534,7 @@ div.saved-setup-row {
 }
 
 .logbook-sync-setup[hidden],
-.logbook-sync-connected[hidden],
-.logbook-account-verification[hidden] {
+.logbook-sync-connected[hidden] {
   display: none;
 }
 
@@ -1569,8 +1568,7 @@ div.saved-setup-row {
 .logbook-sync-summary span,
 .logbook-sync-conflict span,
 .logbook-sync-conflicts-header span,
-.logbook-sync-devices span,
-.logbook-account-verification span {
+.logbook-sync-devices span {
   color: var(--muted);
   font-size: 13px;
 }
@@ -1619,14 +1617,12 @@ div.saved-setup-row {
   color: var(--warning-text);
 }
 
-.logbook-account-verification {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel-soft);
-}
+.account-signin-dialog form { display: grid; gap: 16px; }
+.account-signin-dialog .dialog-header { margin-bottom: 2px; }
+.account-signin-dialog .settings-control input { width: 100%; }
+.account-signin-error { margin: 0; color: var(--danger); }
+.account-signin-error[hidden] { display: none; }
+.account-signin-dialog .dialog-actions { justify-content: flex-end; margin-top: 4px; }
 
 .logbook-sync-conflicts {
   display: grid;

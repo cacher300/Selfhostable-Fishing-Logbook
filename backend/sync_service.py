@@ -667,6 +667,17 @@ class LogbookSyncService:
     def begin_account_signin(self) -> dict:
         return self._account_request("POST", "/device-authorization", body={})
 
+    def sign_in_account(self, username: str, password: str) -> dict:
+        result = self._account_request("POST", "/password-token", body={
+            "clientId": "fishing-logbook-desktop",
+            "username": username,
+            "password": password,
+        })
+        token = result.get("accessToken")
+        if not isinstance(token, str) or not token:
+            raise SyncRemoteError(502, "The account service did not issue a sign-in token.")
+        return self._finish_account_signin(token)
+
     def _finish_account_signin(self, token: str) -> dict:
         profile = self._account_request("GET", "/me", token=token)
         state = self._read_state()

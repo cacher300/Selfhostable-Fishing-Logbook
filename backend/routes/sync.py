@@ -213,6 +213,16 @@ def begin_account_signin() -> tuple[Response, int]:
     return jsonify(_service().begin_account_signin()), 201
 
 
+@blueprint.post("/api/sync/account/password-signin")
+def password_account_signin() -> Response:
+    payload = _body()
+    username = _text(payload, "username", 254)
+    password = payload.get("password")
+    if not username or not isinstance(password, str) or not password or len(password) > 128:
+        return jsonify({"error": "Enter your username and password."}), 400
+    return jsonify(_service().sign_in_account(username, password))
+
+
 @blueprint.post("/api/sync/account/device-token")
 def poll_account_signin() -> Response:
     payload = _body()

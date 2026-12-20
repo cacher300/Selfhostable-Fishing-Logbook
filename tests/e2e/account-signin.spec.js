@@ -1,0 +1,38 @@
+const { expect, test } = require("@playwright/test");
+
+test("account sign-in opens an in-app username and password form", async ({ page }) => {
+  const pageErrors = [];
+  let submittedCredentials;
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.route("**/api/sync/account/password-signin", async (route) => {
+    submittedCredentials = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        status: "authorized",
+        account: { accountId: "local|test-user", username: "TestUser", needsUsername: false },
+      }),
+    });
+  });
+
+  await page.goto("/settings");
+  await page.locator('[data-settings-group-button="Data & backups"]').click();
+  await page.locator('[data-settings-tab="sync"]').click();
+  await page.locator("#logbookAccountSignInButton").click();
+
+  const dialog = page.locator("#logbookAccountSignInDialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Username or verified email")).toBeVisible();
+  await expect(dialog.getByLabel("Password")).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await dialog.getByLabel("Username or verified email").fill("TestUser");
+  await dialog.getByLabel("Password").fill("example passphrase");
+  await dialog.locator("#logbookAccountSignInSubmit").click();
+
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator("#logbookAccountStatus")).toContainText("Signed in as TestUser");
+  expect(submittedCredentials).toEqual({ username: "TestUser", password: "example passphrase" });
+  expect(pageErrors).toEqual([]);
+});

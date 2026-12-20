@@ -1031,3 +1031,42 @@ def test_account_device_authorization_keeps_the_access_token_server_side(tmp_pat
     assert service.status()["connected"] is False
     assert service.account_status()["signedIn"] is False
     assert not (service.directory / "account-token").exists()
+
+
+def test_desktop_password_signin_keeps_credentials_and_account_token_server_side(tmp_path: Path) -> None:
+    def account_transport(method: str, url: str, headers: dict[str, str], body: bytes | None):
+        path = urlsplit(url).path
+        payload = json.loads(body) if body else {}
+        if path == "/api/v1/account/password-token":
+            assert method == "POST"
+            assert payload == {
+                "clientId": "fishing-logbook-desktop",
+                "username": "LakeAngler",
+                "password": "private test password",
+            }
+            return _json(200, {"accessToken": "opaque-account-token", "expiresIn": 3600})
+        if path == "/api/v1/account/me":
+            assert headers.get("Authorization") == "Bearer opaque-account-token"
+            return _json(200, {"accountId": "local|angler", "username": "LakeAngler", "needsUsername": False})
+        raise AssertionError(f"Unexpected account request: {method} {path}")
+
+    fish = make_app(tmp_path / "account-password-desktop")
+    service = LogbookSyncService(
+        fish.config.data_dir, fish.app.extensions["fish.storage"], SERVER_URL, transport=account_transport,
+    )
+    fish.app.extensions["fish.sync"] = service
+
+    result = fish.client.post(
+        "/api/sync/account/password-signin",
+        json={"username": "LakeAngler", "password": "private test password"},
+        headers={"X-CSRF-Token": fish.csrf()},
+    )
+    assert result.status_code == 200
+    result = result.get_json()
+    assert result == {
+        "status": "authorized",
+        "account": {"accountId": "local|angler", "username": "LakeAngler", "needsUsername": False},
+    }
+    assert (service.directory / "account-token").read_text(encoding="utf-8") == "opaque-account-token"
+    assert "private test password" not in json.dumps(service.status())
+    assert "opaque-account-token" not in json.dumps(service.status())

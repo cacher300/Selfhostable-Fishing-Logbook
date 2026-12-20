@@ -154,12 +154,31 @@
                   <span id="logbookAccountStatus" role="status" aria-live="polite" data-i18n="Checking account…">Checking account…</span>
                   <button class="button secondary" id="logbookAccountSignInButton" type="button" data-i18n="Sign in">Sign in</button>
                   <a class="button secondary" id="logbookAccountCreateLink" href="https://greatlakestrolling.com/account/register" target="_blank" rel="noopener noreferrer" data-i18n="Create account">Create account</a>
-                  <button class="button secondary" id="logbookAccountDeviceSignInButton" type="button" hidden data-i18n="Use device code">Use device code</button>
                   <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Connect account logbook">Connect account logbook</button>
                   <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
                   <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
                 </div>
-                <div class="logbook-account-verification" id="logbookAccountVerification" hidden></div>
+                <dialog id="logbookAccountSignInDialog" class="dialog small-dialog account-signin-dialog" aria-labelledby="logbookAccountSignInTitle">
+                  <form id="logbookAccountSignInForm" novalidate>
+                    <div class="dialog-header">
+                      <h2 id="logbookAccountSignInTitle" data-i18n="Sign in">Sign in</h2>
+                      <button class="icon-button" type="button" data-close-dialog aria-label="Close" data-i18n-aria="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+                    </div>
+                    <label class="settings-control">
+                      <span data-i18n="Username or verified email">Username or verified email</span>
+                      <input id="logbookAccountUsername" name="username" type="text" maxlength="254" autocomplete="username" required autofocus />
+                    </label>
+                    <label class="settings-control">
+                      <span data-i18n="Password">Password</span>
+                      <input id="logbookAccountPassword" name="password" type="password" maxlength="128" autocomplete="current-password" required />
+                    </label>
+                    <p id="logbookAccountSignInError" class="account-signin-error" role="alert" hidden></p>
+                    <div class="dialog-actions">
+                      <button class="button secondary" type="button" data-close-dialog data-i18n="Cancel">Cancel</button>
+                      <button class="button primary" id="logbookAccountSignInSubmit" type="submit" data-i18n="Sign in">Sign in</button>
+                    </div>
+                  </form>
+                </dialog>
                 <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
                   <div class="account-friends-heading">
                     <h5 id="accountFriendsHeading" data-i18n="Friends">Friends</h5>

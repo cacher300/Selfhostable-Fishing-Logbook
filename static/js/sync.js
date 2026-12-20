@@ -34,12 +34,10 @@ let syncStatus = null;
 let seenRevision = null;
 let pollTimer = 0;
 let actionInProgress = false;
-let accountFlow = null;
-let accountPollTimer = 0;
 let accountStatus = null;
 let accountMessage = "";
 let socialAccountState = null;
-let accountBrowserFlow = false;
+let accountSigninInProgress = false;
 
 async function syncRequest(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -383,10 +381,9 @@ function renderAccount() {
         ? language() === "fr"
           ? `Connecté${accountStatus.account?.username ? ` en tant que ${accountStatus.account.username}` : ""}. ${translate("Local logbook data stays here until you connect it.")}`
           : `Signed in${accountStatus.account?.username ? ` as ${accountStatus.account.username}` : ""}. Local logbook data stays here until you connect it.`
-        : translate(accountStatus?.message || "Not signed in. Your local logbook remains available.");
+        : translate(accountStatus?.message || "");
   }
   if (syncEls.accountSignInButton) syncEls.accountSignInButton.hidden = signedIn;
-  if (syncEls.accountDeviceSignInButton) syncEls.accountDeviceSignInButton.hidden = signedIn || !accountBrowserFlow;
   if (syncEls.accountCreateLink) {
     syncEls.accountCreateLink.hidden = signedIn;
     syncEls.accountCreateLink.href = accountRegistrationUrl();
@@ -394,16 +391,6 @@ function renderAccount() {
   if (syncEls.accountSignOutButton) syncEls.accountSignOutButton.hidden = !signedIn;
   if (syncEls.accountConnectButton) syncEls.accountConnectButton.hidden = !signedIn || connected;
   if (syncEls.accountClaimButton) syncEls.accountClaimButton.hidden = !signedIn || !connected || Boolean(syncStatus?.accountOwned);
-  if (syncEls.accountVerification) {
-    syncEls.accountVerification.hidden = !accountFlow;
-    if (accountFlow) {
-      setHtml(syncEls.accountVerification, html`
-        <p>Open the sign-in page and approve this computer.</p>
-        <p>${translate("Enter this verification code on the sign-in page:")} <code>${accountFlow.userCode}</code></p>
-        <a href="${accountFlow.verificationUrl}" target="_blank" rel="noopener noreferrer">${translate("Open sign-in page")}</a>
-      `);
-    }
-  }
   const nextSocialState = signedIn ? String(accountStatus?.account?.accountId || accountStatus?.account?.username || "signed-in") : "signed-out";
   if (socialAccountState !== nextSocialState) {
     socialAccountState = nextSocialState;
@@ -411,113 +398,75 @@ function renderAccount() {
   }
 }
 
-async function loadAccountStatus(authResult = "") {
+async function loadAccountStatus() {
   try {
     accountStatus = await syncRequest("/api/sync/account");
-    if ((authResult === "complete" || accountBrowserFlow) && accountStatus.signedIn) {
-      accountMessage = "Signed in. No local logbook data was uploaded.";
-    } else if (authResult === "cancelled") {
-      accountMessage = "Account sign-in was cancelled.";
-    } else if (authResult === "failed") {
-      accountMessage = "Account sign-in did not complete. Try again or use device code.";
-    } else {
-      accountMessage = accountStatus.message || "";
-    }
-    if (accountBrowserFlow && accountStatus.signedIn) {
-      accountBrowserFlow = false;
-      clearTimeout(accountPollTimer);
-      accountFlow = null;
-    }
+    accountMessage = accountStatus.message || "";
   } catch (error) {
     accountStatus = { signedIn: false };
-    accountMessage = authResult === "failed"
-      ? "Account sign-in did not complete. Try again or use device code."
-      : language() === "fr" ? `État du compte indisponible : ${error.message}` : `Account status is unavailable: ${error.message}`;
+    accountMessage = language() === "fr" ? `État du compte indisponible : ${error.message}` : `Account status is unavailable: ${error.message}`;
   }
   render();
 }
 
-async function pollAccountSignin() {
-  if (!accountFlow) return;
-  if (Date.now() >= accountFlow.expiresAt) {
-    accountFlow = null;
-    accountMessage = translate("The sign-in request expired. Start again to sign in.");
-    render();
+function openAccountSignin() {
+  if (!syncEls.accountSignInDialog || syncEls.accountSignInDialog.open) return;
+  if (syncEls.accountSignInError) {
+    syncEls.accountSignInError.textContent = "";
+    syncEls.accountSignInError.hidden = true;
+  }
+  syncEls.accountSignInDialog.showModal();
+  syncEls.accountUsername?.focus();
+}
+
+async function submitAccountSignin(event) {
+  event.preventDefault();
+  if (accountSigninInProgress) return;
+  const username = syncEls.accountUsername?.value.trim() || "";
+  const password = syncEls.accountPassword?.value || "";
+  const submit = syncEls.accountSignInSubmit;
+  const message = syncEls.accountSignInError;
+  if (!username || !password) {
+    if (message) {
+      message.textContent = translate("Enter your username and password.");
+      message.hidden = false;
+    }
     return;
   }
+  accountSigninInProgress = true;
+  if (submit) {
+    submit.disabled = true;
+    submit.setAttribute("aria-busy", "true");
+  }
+  if (message) {
+    message.textContent = "";
+    message.hidden = true;
+  }
   try {
-    const result = await syncRequest("/api/sync/account/device-token", {
+    const result = await syncRequest("/api/sync/account/password-signin", {
       method: "POST",
-      body: { deviceCode: accountFlow.deviceCode },
+      body: { username, password },
     });
-    if (result.status === "authorization_pending") {
-      accountPollTimer = setTimeout(pollAccountSignin, accountFlow.interval * 1000);
-      return;
-    }
-    accountFlow = null;
-    clearTimeout(accountPollTimer);
     accountStatus = { signedIn: true, account: result.account };
     accountMessage = language() === "fr"
       ? `Connecté${result.account?.username ? ` en tant que ${result.account.username}` : ""}. Aucune donnée du carnet local n’a été téléversée.`
       : `Signed in${result.account?.username ? ` as ${result.account.username}` : ""}. No local logbook data was uploaded.`;
+    syncEls.accountSignInDialog?.close();
+    render();
   } catch (error) {
-    accountFlow = null;
-    clearTimeout(accountPollTimer);
-    accountMessage = error.message || "Account sign-in failed.";
-  }
-  render();
-}
-
-async function beginDeviceAccountSignin() {
-  accountBrowserFlow = false;
-  const flow = await syncRequest("/api/sync/account/device-authorization", { method: "POST", body: {} });
-  const verification = new URL(flow.verificationUri, syncStatus?.serverUrl || location.origin);
-  verification.searchParams.set("user_code", flow.userCode);
-  accountFlow = {
-    deviceCode: flow.deviceCode,
-    userCode: flow.userCode,
-    verificationUrl: verification.toString(),
-    interval: Number(flow.interval) || 5,
-    expiresAt: Date.now() + Number(flow.expiresIn || 600) * 1000,
-  };
-  accountMessage = translate("Waiting for approval in the sign-in page.");
-  render();
-  accountPollTimer = setTimeout(pollAccountSignin, accountFlow.interval * 1000);
-}
-
-function isLoopbackPage() {
-  return ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname.toLowerCase());
-}
-
-async function startAccountSignin() {
-  await runAction(async () => {
-    clearTimeout(accountPollTimer);
-    accountFlow = null;
-    accountBrowserFlow = false;
-    if (isLoopbackPage()) {
-      const authWindow = window.open("/api/sync/account/oauth/start", "_blank");
-      if (authWindow) {
-        try {
-          authWindow.opener = null;
-        } catch {
-          // The sign-in page is isolated from the desktop window when supported.
-        }
-        accountBrowserFlow = true;
-        accountMessage = translate("Finish signing in in the browser window.");
-        render();
-        return;
-      }
+    if (message) {
+      message.textContent = error.message || translate("Account sign-in failed.");
+      message.hidden = false;
     }
-    await beginDeviceAccountSignin();
-  }, syncEls.accountSignInButton);
-}
-
-async function startDeviceAccountSignin() {
-  await runAction(async () => {
-    clearTimeout(accountPollTimer);
-    accountFlow = null;
-    await beginDeviceAccountSignin();
-  }, syncEls.accountDeviceSignInButton);
+    if (syncEls.accountPassword) syncEls.accountPassword.value = "";
+    syncEls.accountPassword?.focus();
+  } finally {
+    accountSigninInProgress = false;
+    if (submit) {
+      submit.disabled = false;
+      submit.removeAttribute("aria-busy");
+    }
+  }
 }
 
 async function connectAccountLogbook() {
@@ -704,16 +653,27 @@ export function setup() {
     status: document.querySelector("#logbookSyncStatus"),
     accountStatus: document.querySelector("#logbookAccountStatus"),
     accountSignInButton: document.querySelector("#logbookAccountSignInButton"),
-    accountDeviceSignInButton: document.querySelector("#logbookAccountDeviceSignInButton"),
     accountCreateLink: document.querySelector("#logbookAccountCreateLink"),
     accountSignOutButton: document.querySelector("#logbookAccountSignOutButton"),
     accountConnectButton: document.querySelector("#logbookAccountConnectButton"),
     accountClaimButton: document.querySelector("#logbookAccountClaimButton"),
-    accountVerification: document.querySelector("#logbookAccountVerification"),
+    accountSignInDialog: document.querySelector("#logbookAccountSignInDialog"),
+    accountSignInForm: document.querySelector("#logbookAccountSignInForm"),
+    accountUsername: document.querySelector("#logbookAccountUsername"),
+    accountPassword: document.querySelector("#logbookAccountPassword"),
+    accountSignInError: document.querySelector("#logbookAccountSignInError"),
+    accountSignInSubmit: document.querySelector("#logbookAccountSignInSubmit"),
   });
 
-  syncEls.accountSignInButton?.addEventListener("click", startAccountSignin);
-  syncEls.accountDeviceSignInButton?.addEventListener("click", startDeviceAccountSignin);
+  syncEls.accountSignInButton?.addEventListener("click", openAccountSignin);
+  syncEls.accountSignInForm?.addEventListener("submit", submitAccountSignin);
+  syncEls.accountSignInDialog?.addEventListener("close", () => {
+    syncEls.accountSignInForm?.reset();
+    if (syncEls.accountSignInError) {
+      syncEls.accountSignInError.textContent = "";
+      syncEls.accountSignInError.hidden = true;
+    }
+  });
   syncEls.accountSignOutButton?.addEventListener("click", signOutAccount);
   syncEls.accountConnectButton?.addEventListener("click", connectAccountLogbook);
   syncEls.accountClaimButton?.addEventListener("click", claimLegacyLogbook);
@@ -741,20 +701,8 @@ export function setup() {
   // Status only: shows the last sync and finishes reloading after one that
   // was still running when the page was opened or hidden. It never syncs.
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      if (syncStatus?.connected) loadStatus();
-      if (accountBrowserFlow) loadAccountStatus();
-    }
-  });
-  window.addEventListener("focus", () => {
-    if (accountBrowserFlow) loadAccountStatus();
+    if (document.visibilityState === "visible" && syncStatus?.connected) loadStatus();
   });
   loadStatus();
-  const authResultUrl = new URL(location.href);
-  const accountAuthResult = authResultUrl.searchParams.get("accountAuth") || "";
-  if (accountAuthResult) {
-    authResultUrl.searchParams.delete("accountAuth");
-    history.replaceState(history.state, "", `${authResultUrl.pathname}${authResultUrl.search}${authResultUrl.hash}`);
-  }
-  loadAccountStatus(accountAuthResult);
+  loadAccountStatus();
 }
