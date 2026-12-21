@@ -96,13 +96,18 @@ function renderDevices() {
 
 function renderTrips() {
   const receivers = receiverDevices();
+  if (els.tripSection) els.tripSection.hidden = !receivers.length;
+  if (!receivers.length) {
+    setHtml(els.trips, "");
+    return;
+  }
   setHtml(els.trips, trips.length ? joinHtml(trips.map(trip => html`
-    <div class="trip-transfer-row${receivers.length ? "" : " trip-transfer-row--no-receivers"}">
+    <div class="trip-transfer-row">
       <label class="trip-transfer-trip-choice">
         <input type="checkbox" data-transfer-trip="${trip.localId}" />
         <span><strong>${trip.title || translate("Untitled trip")}</strong><small>${dateText(trip.date)}</small></span>
       </label>
-      ${receivers.length ? html`<div class="trip-transfer-status-grid">${tripStatusCells(trip, receivers)}</div>` : ""}
+      <div class="trip-transfer-status-grid">${tripStatusCells(trip, receivers)}</div>
     </div>
   `), "") : html`<p class="account-friend-empty">${translate("No trips to sync.")}</p>`);
 }
@@ -284,6 +289,7 @@ export function setup() {
   els.refresh = document.querySelector("#tripTransferRefresh");
   els.status = document.querySelector("#tripTransferStatus");
   els.devices = document.querySelector("#tripTransferDevices");
+  els.tripSection = document.querySelector("#tripTransferTripSection");
   els.trips = document.querySelector("#tripTransferTrips");
   els.inbox = document.querySelector("#tripTransferInbox");
   els.sent = document.querySelector("#tripTransferSent");

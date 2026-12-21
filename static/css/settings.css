@@ -2890,6 +2890,10 @@ div.saved-setup-row {
   min-width: 0;
 }
 
+.trip-transfer-trip-section[hidden] {
+  display: none;
+}
+
 .trip-transfer-device-section h6,
 .trip-transfer-trip-section h6,
 .trip-transfer-receipts-section h6 {
@@ -2978,10 +2982,6 @@ div.saved-setup-row {
   min-width: 0;
   padding: 11px 0;
   border-top: 1px solid var(--line);
-}
-
-.trip-transfer-row--no-receivers {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .trip-transfer-trip-choice {
