@@ -56,6 +56,9 @@ def _account_api(method: str, path: str, body: bytes | None = None,
     )
     mime = response_headers.get("content-type", "application/json").split(";", 1)[0]
     output_headers = {}
+    for header in ("cache-control", "x-content-type-options"):
+        if value := response_headers.get(header):
+            output_headers[header] = value
     if mime == "application/zip":
         output_headers["Content-Disposition"] = 'attachment; filename="shared-trip.trip"'
     return Response(content, status=status, mimetype=mime, headers=output_headers)

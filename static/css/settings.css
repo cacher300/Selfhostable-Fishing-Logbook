@@ -2534,9 +2534,17 @@ div.saved-setup-row {
 }
 
 .account-profile-avatar {
+  position: relative;
+  overflow: hidden;
   width: 48px;
   height: 48px;
+  grid-template: 1fr / 1fr;
   border-radius: 50%;
+}
+
+.account-profile-avatar > svg,
+.account-profile-avatar > img {
+  grid-area: 1 / 1;
 }
 
 .account-profile-avatar svg {
@@ -2550,13 +2558,16 @@ div.saved-setup-row {
 }
 
 .account-profile-avatar img {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
 }
 
-.account-profile-avatar img[hidden] {
+.account-profile-avatar [hidden] {
   display: none;
 }
 

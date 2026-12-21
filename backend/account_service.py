@@ -140,7 +140,12 @@ class AccountService:
         token = self._read_token()
         if not token:
             raise AccountError("Sign in to your Great Lakes Trolling account first.", 401)
-        headers = {"User-Agent": USER_AGENT, "Accept": "application/json", "Authorization": f"Bearer {token}"}
+        picture_read = account_profile_picture and method == "GET"
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "image/webp" if picture_read else "application/json",
+            "Authorization": f"Bearer {token}",
+        }
         if body is not None:
             headers["Content-Type"] = content_type
         for key, value in (extra_headers or {}).items():
