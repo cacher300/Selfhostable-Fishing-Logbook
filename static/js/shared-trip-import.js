@@ -7,11 +7,12 @@ import { els } from "./app-elements.js";
 import { cleanupDeletedMedia } from "./app-media.js";
 import { formatDate, renderAll } from "./dashboard.js";
 import { openTripSummary } from "./trip-timeline.js";
+import { closeTripDialog } from "./trip-editor.js";
 
 import { navigate } from "./router.js";
 import { translate } from "./language.js";
 
-export let sharedTripImportFile = null;
+let sharedTripImportSource = null;
 export let sharedTripImportPreviewData = null;
 let sharedTripEntityMappings = {};
 
@@ -109,7 +110,7 @@ export function sharedTripImportDuplicateHtml(candidates) {
     <div class="shared-trip-import-choices" role="radiogroup" aria-label="${translate("How to handle the overlapping trip")}">
       <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="add" checked /><span><strong>${translate("Keep both trips")}</strong><small>${translate("Add the shared trip alongside the local trip.")}</small></span></label>
       <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="replace" /><span><strong>${translate("Keep the imported trip")}</strong><small>${translate("Delete the selected local trip after the imported trip is saved.")}</small></span></label>
-      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="keep-local" /><span><strong>${translate("Keep my local trip")}</strong><small>${translate("Do not import this ZIP.")}</small></span></label>
+      <label class="shared-trip-import-choice"><input type="radio" name="sharedTripImportAction" value="keep-local" /><span><strong>${translate("Keep my local trip")}</strong><small>${translate("Skip importing this .trip file.")}</small></span></label>
     </div>
   `;
 }
@@ -129,7 +130,7 @@ export function renderSharedTripImportPreview(preview) {
 }
 
 export function resetSharedTripImportDialog() {
-  sharedTripImportFile = null;
+  sharedTripImportSource = null;
   sharedTripImportPreviewData = null;
   sharedTripEntityMappings = {};
   if (els.sharedTripImportInput) els.sharedTripImportInput.value = "";
@@ -143,43 +144,54 @@ export function resetSharedTripImportDialog() {
 
 export function openSharedTripImportDialog() {
   if (!els.sharedTripImportDialog) return;
+  if (els.tripDialog?.open && !closeTripDialog()) return;
   resetSharedTripImportDialog();
   els.sharedTripImportDialog.showModal();
   els.sharedTripImportInput?.click();
 }
 
-export function openSharedTripImportFile(file) {
-  if (!els.sharedTripImportDialog || !(file instanceof File)) return;
+export function openSharedTripImportReview(shareId, preview) {
+  if (!els.sharedTripImportDialog) return;
   resetSharedTripImportDialog();
+  sharedTripImportSource = shareId;
   els.sharedTripImportDialog.showModal();
-  void previewSharedTripImport(file);
+  renderSharedTripImportPreview(preview);
+}
+
+function appendSharedTripSource(formData, source) {
+  formData.append(typeof source === "string" ? "shareId" : "archive", source);
+}
+
+export async function requestSharedTripPreview(source) {
+  const formData = new FormData();
+  appendSharedTripSource(formData, source);
+  const response = await protectedFetch("/api/shared-trip-archive/preview", { method: "POST", body: formData });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || "Could not read the .trip file.");
+  return payload;
 }
 
 export async function previewSharedTripImport(file) {
   if (!file) return;
   if (location.protocol === "file:") {
-    sharedTripImportStatus("Shared Trip ZIP import needs the app server to be running.", "error");
+    sharedTripImportStatus("Start the app server to import .trip files.", "error");
     return;
   }
-  sharedTripImportFile = file;
+  sharedTripImportSource = file;
   sharedTripImportPreviewData = null;
   els.sharedTripImportPreview.hidden = true;
   els.sharedTripImportConfirmButton.disabled = true;
-  sharedTripImportStatus("Reading Shared Trip ZIP…");
+  sharedTripImportStatus("Reading .trip file…", "loading");
   try {
-    const formData = new FormData();
-    formData.append("archive", file);
-    const response = await protectedFetch("/api/shared-trip-archive/preview", { method: "POST", body: formData });
-    const payload = await response.json().catch(() => ({}));
-    if (sharedTripImportFile !== file || !els.sharedTripImportDialog.open) return;
-    if (!response.ok) throw new Error(payload.error || "Could not read the Shared Trip ZIP.");
+    const payload = await requestSharedTripPreview(file);
+    if (sharedTripImportSource !== file || !els.sharedTripImportDialog.open) return;
     renderSharedTripImportPreview(payload);
   } catch (error) {
-    if (sharedTripImportFile !== file || !els.sharedTripImportDialog.open) return;
+    if (sharedTripImportSource !== file || !els.sharedTripImportDialog.open) return;
     console.error("Shared trip preview failed", error);
-    sharedTripImportFile = null;
+    sharedTripImportSource = null;
     sharedTripImportPreviewData = null;
-    sharedTripImportStatus(error.message || "Could not read the Shared Trip ZIP.", "error");
+    sharedTripImportStatus(error.message || "Could not read the .trip file.", "error");
   }
 }
 
@@ -196,18 +208,22 @@ export function sharedTripEntityMappingsFromDialog() {
 }
 
 export async function confirmSharedTripImport() {
-  if (!sharedTripImportFile || !sharedTripImportPreviewData) return;
+  if (!sharedTripImportSource || !sharedTripImportPreviewData) return;
   const action = sharedTripImportAction();
+  if (action === "keep-local") {
+    sharedTripImportStatus("Kept your local trip. Nothing was imported.", "success");
+    return;
+  }
   const replacementTripId = document.querySelector("#sharedTripImportCandidateSelect")?.value || "";
   const button = els.sharedTripImportConfirmButton;
   const original = button.textContent;
   button.disabled = true;
   button.classList.add("is-loading");
   button.setAttribute("aria-busy", "true");
-  sharedTripImportStatus(action === "keep-local" ? "Keeping your local trip…" : "Importing shared trip…");
+  sharedTripImportStatus("Importing shared trip…");
   try {
     const formData = new FormData();
-    formData.append("archive", sharedTripImportFile);
+    appendSharedTripSource(formData, sharedTripImportSource);
     formData.append("entityMappings", JSON.stringify(sharedTripEntityMappingsFromDialog()));
     formData.append("duplicateAction", action);
     formData.append("replacementTripId", replacementTripId);

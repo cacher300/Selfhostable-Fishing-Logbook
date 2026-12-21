@@ -228,6 +228,42 @@ def test_same_name_combo_is_exact_only_when_mapped_components_match():
     assert automatic_trip["gearUsed"][0]["comboId"] == "right-combo"
 
 
+def test_combo_name_breaks_a_tie_between_matching_rod_and_reel_pairs():
+    source = shared_source()
+    source["trips"][0]["catches"][0]["photos"] = []
+    source["trips"][0]["notePhotos"] = []
+    source["rodReelCombos"][0]["shortName"] = "Good Rod 1"
+    archive = SharedTripArchive(build_shared_logbook(source, "shared-source"), {})
+    local = target_logbook()
+    local["rods"] = [{"id": "local-rod", "name": "Downrigger Rod"}]
+    local["reels"] = [{"id": "local-reel", "name": "Downrigger Reel"}]
+    pair = {"rodId": "local-rod", "reelId": "local-reel"}
+    local["rodReelCombos"] = [
+        {**pair, "id": f"other-combo-{index}", "shortName": f"Alternate combo {index}"}
+        for index in range(6)
+    ] + [{**pair, "id": "named-combo", "shortName": "good rod 1"}]
+    combo_key = "rodReelCombos:combo-source"
+
+    def preview_combo():
+        return next(item for item in archive_preview(archive, local)["entities"] if item["key"] == combo_key)
+
+    suggestion = preview_combo()
+    assert suggestion["suggestedLocalId"] == "named-combo"
+    assert suggestion["matchKind"] == "exact"
+    assert suggestion["candidates"][0]["id"] == "named-combo"
+    assert suggestion["candidates"][1]["match"] == "Exact match"
+
+    merged, _, trip_id = merge_shared_archive(archive, local, {}, "add")
+    trip = next(item for item in merged["trips"] if item["id"] == trip_id)
+    assert trip["gearUsed"][0]["comboId"] == "named-combo"
+    assert len(merged["rodReelCombos"]) == len(local["rodReelCombos"])
+
+    local["rodReelCombos"].append({**pair, "id": "same-name", "shortName": "Good Rod 1"})
+    assert preview_combo()["suggestedLocalId"] == ""
+    local["settings"]["sharedTripLinks"] = {combo_key: "other-combo-0"}
+    assert preview_combo()["suggestedLocalId"] == "other-combo-0"
+
+
 def csrf(client) -> dict[str, str]:
     return {"X-CSRF-Token": client.get("/api/csrf-token").get_json()["csrfToken"]}
 

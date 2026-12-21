@@ -1646,6 +1646,10 @@ div.saved-setup-row {
   border-top: 1px solid var(--line);
 }
 
+.logbook-sync-connected > .logbook-sync-details:not(:last-child) {
+  padding-bottom: 12px;
+}
+
 .logbook-sync-actions {
   align-items: center;
   gap: 10px;
@@ -3029,7 +3033,7 @@ div.saved-setup-row {
 
 .account-friend-list-items {
   display: grid;
-  margin: 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -3138,6 +3142,23 @@ div.saved-setup-row {
   color: var(--muted);
 }
 
+.account-shared-trip-row .account-shared-trip-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.account-shared-trip-error:empty {
+  position: absolute;
+}
+
+.account-shared-trip-row .button.is-loading {
+  cursor: wait;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-shared-trip-row .button.is-loading::before { animation: none; }
+}
+
 @media (max-width: 920px) {
   .account-settings-layout {
     grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.35fr);
@@ -3244,5 +3265,213 @@ div.saved-setup-row {
 
   .navigation-group__options {
     padding-inline: 12px;
+  }
+}
+
+#settings-panel-measurements .settings-section--chop-ranges {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+#settings-panel-measurements .settings-section--chop-ranges > .settings-section-copy {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+#settings-panel-measurements .settings-section--chop-ranges .settings-section-copy--action > div:first-child {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+
+#settings-panel-measurements .settings-section--chop-ranges h4 {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+
+#settings-panel-measurements .settings-section--chop-ranges .settings-section-copy p {
+  max-width: 60ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#settings-panel-measurements .settings-section--chop-ranges #chopRangeRows {
+  grid-column: 1;
+  min-width: 0;
+}
+
+#settings-panel-measurements .chop-range-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  max-width: none;
+}
+
+#settings-panel-measurements .chop-range-display-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 15px;
+  min-width: 0;
+  min-height: 132px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--green);
+  border-radius: 12px;
+  background: var(--panel-soft);
+}
+
+#settings-panel-measurements .chop-range-display-index {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--active-bg);
+  color: var(--active-text);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+
+#settings-panel-measurements .chop-range-display-row strong {
+  min-width: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#settings-panel-measurements .chop-range-display-limit {
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+#settings-panel-measurements .chop-range-display-row--open {
+  border-top-color: var(--blue);
+}
+
+#settings-panel-measurements .chop-range-display-row--open .chop-range-display-index {
+  background: color-mix(in srgb, var(--blue) 12%, var(--panel));
+  color: var(--blue);
+}
+
+#settings-panel-measurements .chop-range-editor {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--panel-soft);
+}
+
+#settings-panel-measurements .chop-range-editor th,
+#settings-panel-measurements .chop-range-editor td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+#settings-panel-measurements .chop-range-editor th {
+  background: var(--field-soft);
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+
+#settings-panel-measurements .chop-range-editor th:first-child {
+  width: 58%;
+}
+
+#settings-panel-measurements .chop-range-editor tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+#settings-panel-measurements .chop-range-editor input {
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+#settings-panel-measurements .chop-range-editor input:focus-visible {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+#settings-panel-measurements .chop-range-editor .unit-input {
+  gap: 10px;
+}
+
+#settings-panel-measurements .chop-range-editor .unit-input input {
+  max-width: 150px;
+}
+
+#settings-panel-measurements .chop-range-editor .range-overflow-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--chip-line);
+  border-radius: 9px;
+  background: var(--chip-bg);
+  color: var(--active-text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  #settings-panel-measurements .chop-range-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  #settings-panel-measurements .settings-section--chop-ranges {
+    padding: 18px;
+  }
+
+  #settings-panel-measurements .settings-section--chop-ranges > .settings-section-copy {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  #settings-panel-measurements .settings-section--chop-ranges .settings-inline-actions {
+    width: 100%;
+  }
+
+  #settings-panel-measurements .chop-range-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  #settings-panel-measurements .chop-range-display-row {
+    min-height: 124px;
+    padding: 13px;
+  }
+
+  #settings-panel-measurements .chop-range-editor th,
+  #settings-panel-measurements .chop-range-editor td {
+    padding: 10px;
   }
 }

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 from copy import deepcopy
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zipfile import ZipFile
@@ -17,14 +19,18 @@ from ..logbook_store import LogbookStorageError, validate_logbook
 from ..media_service import referenced_uploads, scrub_private_photo_metadata
 from ..shared_trip_archive import (
     ArchiveMedia,
+    SharedTripArchive,
     SharedTripArchiveError,
     archive_preview,
     create_shared_archive,
     merge_shared_archive,
     read_shared_archive,
+    validate_shared_trip_document,
 )
 from ..storage import MediaRequestError, RevisionConflict, Storage
 from ..storage.local import parse_revision_tag
+from ..sync_client import SyncRemoteError
+from ..sync_service import SyncError
 from . import app_config, read_document, storage
 
 
@@ -161,23 +167,46 @@ def export_shared_trip_archive(trip_id: str) -> tuple[Response, int] | Response:
         return jsonify({"error": str(error)}), 400
 
 
+def _read_shared_trip_request(*, include_media: bool) -> SharedTripArchive:
+    upload = request.files.get("archive")
+    share_id = request.form.get("shareId", "")
+    if upload is not None and not share_id:
+        return read_shared_archive(upload.stream, include_media=include_media)
+    if upload is not None or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", share_id):
+        raise SharedTripArchiveError("Choose a shared .trip file or a trip from your inbox.")
+
+    service = current_app.extensions["fish.sync"]
+    path = f"/api/v1/trip-shares/{share_id}"
+    if not include_media:
+        try:
+            _, _, content = service.account_api_request("GET", f"{path}/preview")
+        except SyncRemoteError as error:
+            if error.status != 405 and (error.status != 404 or error.payload):
+                raise
+        else:
+            try:
+                payload = json.loads(content)
+            except (ValueError, UnicodeDecodeError) as error:
+                raise SyncRemoteError(502, "The account service sent an unreadable trip preview.") from error
+            document = payload.get("logbook") if isinstance(payload, dict) else None
+            return SharedTripArchive(validate_shared_trip_document(document), {})
+    _, _, content = service.account_api_request("GET", f"{path}/download")
+    return read_shared_archive(BytesIO(content), include_media=include_media)
+
+
 @blueprint.post("/api/shared-trip-archive/preview")
 def preview_shared_trip_archive() -> tuple[Response, int] | Response:
-    upload = request.files.get("archive")
-    if upload is None:
-        return jsonify({"error": "Choose a Shared Trip ZIP file."}), 400
     try:
-        archive = read_shared_archive(upload.stream)
+        archive = _read_shared_trip_request(include_media=False)
         return jsonify(archive_preview(archive, read_document()))
     except SharedTripArchiveError as error:
         return jsonify({"error": str(error)}), 400
+    except (SyncError, SyncRemoteError) as error:
+        return jsonify({"error": str(error)}), error.status or 503
 
 
 @blueprint.post("/api/shared-trip-archive/import")
 def import_shared_trip_archive() -> tuple[Response, int] | Response:
-    upload = request.files.get("archive")
-    if upload is None:
-        return jsonify({"error": "Choose a Shared Trip ZIP file."}), 400
     stores = storage()
     try:
         entity_mappings = json.loads(request.form.get("entityMappings", request.form.get("personMappings", "{}")))
@@ -187,7 +216,7 @@ def import_shared_trip_archive() -> tuple[Response, int] | Response:
             raise SharedTripArchiveError("Shared item matches must be valid selections.")
         action = str(request.form.get("duplicateAction") or "")
         replacement_trip_id = str(request.form.get("replacementTripId") or "")
-        archive = read_shared_archive(upload.stream)
+        archive = _read_shared_trip_request(include_media=True)
         snapshot = stores.logbook.read()
         merged, discarded_media, trip_id = merge_shared_archive(
             archive,
@@ -212,5 +241,7 @@ def import_shared_trip_archive() -> tuple[Response, int] | Response:
         return _with_revision(response, revision)
     except SharedTripArchiveError as error:
         return jsonify({"error": str(error)}), 400
+    except (SyncError, SyncRemoteError) as error:
+        return jsonify({"error": str(error)}), error.status or 503
     except (TypeError, ValueError, json.JSONDecodeError):
         return jsonify({"error": "Shared trip import selections are invalid."}), 400

@@ -3,7 +3,7 @@ import { L } from "./vendor.js";
 import { createId } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
 import { findLaunchByIdOrName, normalizeCoordinates, slugId, tripWeatherCoordinates } from "./app-normalization.js";
-import { deleteLaunch, deleteLocation, locationDeletionMessage, reorderLocations, saveLocation, updateSettings } from "./actions.js";
+import { deleteLaunch, deleteLocation, locationDeletionMessage, reorderLocations, saveLocation } from "./actions.js";
 import { els } from "./app-elements.js";
 import { isUsableCoordinates } from "./app-media.js";
 import { refreshTripWaterConditions, scheduleTripWeatherPreview } from "./location-weather.js";
@@ -12,6 +12,7 @@ import { firstCatchCoordinates, fishCoordinatesFromRow, isCatchMetadataLocked } 
 import { refreshCatchSpotSelect, syncLastTripSetupImportButton, updateRowSummary } from "./trip-rows.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
+import { coordinateMarkerIcon } from "./map-icons.js";
 import { bindDialogFields, draftRecordForRow, updateTripField, updateTripRow } from "./draft-binding.js";
 import { markTripFormChanged, refreshTripEnvironmentalConditions } from "./trip-editor.js";
 import { checkGreatLakesHomePort, greatLakeNameAt, isPointInsideGreatLake } from "./great-lakes-boundaries.js";
@@ -20,7 +21,6 @@ import { translate } from "./language.js";
 
 
 export const LOCATION_FOCUS_ZOOM = 15;
-let homePortSavePending = false;
 let locationManagerResizeObserver = null;
 let locationManagerLastWidth = -1;
 let locationManagerSpanFrame = 0;
@@ -186,7 +186,7 @@ export function handleLocationManagerDragEnd() {
   draggedLocationManagerId = "";
 }
 
-export function renderLocationManager(homePort = state.settings?.homePort) {
+export function renderLocationManager() {
   if (!els.locationManagerList) return;
   if (!state.locations.length) {
     setHtml(els.locationManagerList, html`
@@ -229,12 +229,10 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
       ${launches.length ? html`
         <div class="location-manager-launches">
           ${joinHtml(launches.map((launch) => {
-            const isHomePort = homePort?.locationId === location.id && homePort?.launchId === launch.id;
             return html`
               <div class="location-manager-launch-row">
                 <span>${launch.name}</span>
                 <div class="location-manager-row-actions">
-                  <button class="location-manager-action" type="button" data-location-id="${location.id}" data-home-launch="${launch.id}" ${homePortSavePending ? "disabled" : ""}>${translate(isHomePort ? "Clear Home Port" : "Set as Home Port")}</button>
                   <button class="location-manager-action" type="button" data-location-id="${location.id}" data-edit-managed-launch="${launch.id}">${translate("Edit")}</button>
                 </div>
               </div>
@@ -248,33 +246,6 @@ export function renderLocationManager(homePort = state.settings?.homePort) {
   `;
   }), ""));
   observeLocationManagerCardSizes();
-}
-
-export async function toggleHomeLaunch(locationId, launchId) {
-  if (homePortSavePending) return;
-  const location = state.locations.find(item => item.id === locationId);
-  const launch = location?.launches?.find(item => item.id === launchId);
-  if (!launch) return;
-  const selected = state.settings?.homePort?.locationId === locationId && state.settings?.homePort?.launchId === launchId;
-  if (!selected && !checkGreatLakesHomePort(launch.coordinates)) {
-    alert(translate("The Home Port must be on a Great Lake at least 1 km offshore."));
-    return;
-  }
-  const nextHomePort = selected ? null : { locationId, launchId };
-  homePortSavePending = true;
-  renderLocationManager(nextHomePort);
-  try {
-    await updateSettings(settings => {
-      if (nextHomePort) settings.homePort = nextHomePort;
-      else delete settings.homePort;
-    });
-  } catch (error) {
-    homePortSavePending = false;
-    renderLocationManager();
-    throw error;
-  }
-  homePortSavePending = false;
-  renderLocationManager();
 }
 
 export function locationFormCoordinates() {
@@ -312,7 +283,7 @@ export function setLocationFormCoordinates(coordinates, options = {}) {
   if (!window.L || !ui.locationPickerMap || !isUsableCoordinates(coordinates)) return;
   const point = [coordinates.latitude, coordinates.longitude];
   if (!ui.locationPickerMarker) {
-    ui.locationPickerMarker = L.marker(point, { draggable: true }).addTo(ui.locationPickerMap);
+    ui.locationPickerMarker = L.marker(point, { icon: coordinateMarkerIcon, draggable: true }).addTo(ui.locationPickerMap);
     ui.locationPickerMarker.on("dragend", () => {
       const latLng = ui.locationPickerMarker.getLatLng();
       setLocationFormCoordinates({ latitude: latLng.lat, longitude: latLng.lng }, { preserveMapView: true });
@@ -480,7 +451,7 @@ export function setCatchLocationPickerCoordinates(coordinates, options = {}) {
   if (!window.L || !ui.catchLocationPickerMap || !isUsableCoordinates(coordinates)) return;
   const point = [coordinates.latitude, coordinates.longitude];
   if (!ui.catchLocationPickerMarker) {
-    ui.catchLocationPickerMarker = L.marker(point, { draggable: true }).addTo(ui.catchLocationPickerMap);
+    ui.catchLocationPickerMarker = L.marker(point, { icon: coordinateMarkerIcon, draggable: true }).addTo(ui.catchLocationPickerMap);
     ui.catchLocationPickerMarker.on("dragend", () => {
       const latLng = ui.catchLocationPickerMarker.getLatLng();
       setCatchLocationPickerCoordinates({ latitude: latLng.lat, longitude: latLng.lng }, { preserveMapView: true });
@@ -627,7 +598,7 @@ export async function saveLocationPin(event) {
       coordinates
     };
     if (state.settings?.homePort?.locationId === location.id && state.settings?.homePort?.launchId === launch.id && !checkGreatLakesHomePort(coordinates)) {
-      alert(translate("The Home Port must be on a Great Lake at least 1 km offshore. Clear its Home Port designation before moving it."));
+      alert(translate("This area is the Home Port. Change it in the mobile app before moving it."));
       return;
     }
     try {

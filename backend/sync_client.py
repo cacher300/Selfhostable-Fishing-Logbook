@@ -137,12 +137,6 @@ class SyncClient:
             "POST", "/accounts/devices", json_body={"deviceName": device_name, "platform": platform}, ok=(201,)
         )
 
-    def claim_legacy_vault(self, device_token: str) -> dict:
-        return self._json(
-            "POST", "/accounts/vault/claim", json_body={"confirm": True},
-            headers={"X-Sync-Device": device_token},
-        )
-
     def status(self) -> dict:
         return self._json("GET", "/status")
 

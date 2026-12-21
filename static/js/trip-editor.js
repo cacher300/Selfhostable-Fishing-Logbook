@@ -21,6 +21,7 @@ import { renderTripExperimentPicker } from "./experiment-trip.js";
 import { renderLiveTrollingSpread } from "./trolling-spread.js";
 import { tripConditionsTime } from "./trip-condition-time.js";
 import { addSeamlessTileLayer, catchMapRecordForTrip, seamlessMapOptions } from "./maps.js";
+import { coordinateMarkerIcon } from "./map-icons.js";
 import { clock } from "./stats-dimensions.js";
 import { isTrollingTrip, syncFishHawkVisibility, trimNumber } from "./form-utils.js";
 import { updateMethodVisibility } from "./app.js";
@@ -463,6 +464,7 @@ export function openTripDialog(trip = null) {
   els.tripDialog?.classList.toggle("is-running-trip", isRunningTrip(tripDraft));
   ui.newTripStartupSpreadApplied = false;
   ui.newTripSavedSetupAppliedMethods = new Set();
+  els.importSharedTripButton?.classList.toggle("hidden", Boolean(trip));
   els.deleteTripButton.classList.toggle("hidden", !trip);
   els.tripSaveBar?.classList.toggle("is-existing-trip", Boolean(trip));
   els.tripForm.reset();
@@ -753,7 +755,7 @@ export function setPendingProbeProfileImportCoordinates(coordinates, options = {
   if (!window.L || !ui.probeProfileLocationMap || !ui.pendingProbeProfileImportCoordinates) return;
   const point = [ui.pendingProbeProfileImportCoordinates.latitude, ui.pendingProbeProfileImportCoordinates.longitude];
   if (!ui.probeProfileLocationMarker) {
-    ui.probeProfileLocationMarker = L.marker(point, { draggable: true }).addTo(ui.probeProfileLocationMap);
+    ui.probeProfileLocationMarker = L.marker(point, { icon: coordinateMarkerIcon, draggable: true }).addTo(ui.probeProfileLocationMap);
     ui.probeProfileLocationMarker.on("dragend", () => {
       const latLng = ui.probeProfileLocationMarker.getLatLng();
       setPendingProbeProfileImportCoordinates({ latitude: latLng.lat, longitude: latLng.lng }, { preserveMapView: true });

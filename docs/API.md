@@ -87,7 +87,7 @@ Downloads a `.trip` file containing a versioned `fishing-logbook-shared-trip` ZI
 
 ### `POST /api/shared-trip-archive/preview`
 
-Accepts multipart field `archive` containing a `.trip` file (ZIP) and returns its trip summary, entity match suggestions for referenced people, waterbodies, launches, spots, drifts, and gear, plus likely local trip-overlap candidates. Exact matches and previously saved links are preselected. Similar candidates remain suggestions and the user can create a separate local item. It does not change the logbook.
+Accepts multipart field `archive` containing a `.trip` file (ZIP) and returns its trip summary, entity match suggestions for referenced people, waterbodies, launches, spots, drifts, and gear, plus likely local trip-overlap candidates. Unique exact matches and valid saved links are preselected. When several combos match the same mapped rod and reel, a unique matching name breaks the tie. Similar candidates remain suggestions and the user can create a separate local item. It does not change the logbook.
 
 ### `POST /api/shared-trip-archive/import`
 
@@ -96,11 +96,11 @@ Accepts multipart `archive` containing a `.trip` file (ZIP), JSON `entityMapping
 
 ## Logbook Sync
 
-These routes connect the local logbook to the account on the Great Lakes Trolling website (`GREAT_LAKES_API_URL`). Account-owned revisions and media are retained on the website subject to storage limits. Legacy anonymous vaults still use the temporary relay. Flask calls `/api/v1/sync` with a device token held in `<data_dir>/sync/state.json`; the browser does not receive it. Sync runs in a background thread; poll `GET /api/sync` until `running` is false. Mutating routes require `X-CSRF-Token`.
+These routes connect the local logbook to the account on the Great Lakes Trolling website (`GREAT_LAKES_API_URL`). Account-owned revisions and media are retained on the website subject to storage limits. Flask calls `/api/v1/sync` with a device token held in `<data_dir>/sync/state.json`; the browser does not receive it. Sync runs in a background thread; poll `GET /api/sync` until `running` is false. Mutating routes require `X-CSRF-Token`.
 
 `POST /api/sync/account/password-signin` accepts JSON `{username, password}` and signs in to a Great Lakes Trolling account. Flask forwards the credentials to the website over HTTPS, stores the resulting account token locally, and returns the account profile without exposing the token to the browser.
 
-`POST /api/sync/account/connect` enrolls the signed-in device without starting a sync. `POST /api/sync/account/preview` previews a first account sync, recording the revisions reviewed. `POST /api/sync/run` requires a current preview for the first account sync and starts a background sync. A local or account revision change invalidates that preview. Sync is manual: each device runs it when the user chooses Sync now.
+After sign-in, the desktop client automatically enrolls the device with `POST /api/sync/account/connect`. Account enrollment does not transfer logbook records. `POST /api/sync/account/preview` previews a first account sync, recording the revisions reviewed. `POST /api/sync/run` requires a current preview for the first account sync and starts a background sync. A local or account revision change invalidates that preview. Data sync is manual: each device runs it when the user chooses Sync now.
 
 For Google or Apple, `POST /api/sync/account/oauth/start/<provider>` returns a browser URL and a state identifier. The app opens the URL and calls `POST /api/sync/account/oauth/poll` with `{state}`. The poll returns `pending`, `denied`, or `expired` until sign-in completes with `{signedIn: true, account}`. The original tab resumes polling on return or reload. The local server exchanges the approval through the Great Lakes Trolling PKCE relay and stores the account token. Pending verifiers are short-lived private files under `<data_dir>/sync`. Password, Google, and Apple sign-in require no verification code from the user.
 
@@ -117,7 +117,7 @@ These CSRF-protected local routes proxy username-based account sharing to the Gr
 | `POST /api/sync/account/friends/requests/<request_id>/<accept|decline>` | Answer an incoming request. |
 | `DELETE /api/sync/account/friends/requests/<request_id>` | Cancel an outgoing request. |
 | `DELETE /api/sync/account/friends/<username>` | Remove an accepted friend; deliveries between those accounts are deleted. |
-| `GET /api/sync/account/trip-shares/inbox` and `/sent` | List non-expired trip deliveries. |
+| `GET /api/sync/account/trip-shares/inbox` and `/sent` | List non-expired deliveries with trip date and, when available, `durationMinutes`, `caught`, and `missed`. |
 | `POST /api/sync/account/trip-shares/send` | Raw ZIP body, `Content-Type: application/zip`, and `X-Recipient-Username`. Recipient must be an accepted friend; maximum upload is 50 MB. |
 | `GET /api/sync/account/trip-shares/<share_id>/download` | Download the `.trip` ZIP for review and import. |
 | `DELETE /api/sync/account/trip-shares/<share_id>` | Remove a delivery as either participant. |

@@ -319,11 +319,12 @@ export function renderChopRangeSettings() {
       ? translate("Over {height} ft").replace("{height}", trimNumber(lastBoundedRange.maxFeet))
       : translate("Above previous range");
     setHtml(els.chopRangeRows, html`
-      <div class="chop-range-list">
-        ${joinHtml(ranges.map((range) => html`
-          <div class="chop-range-display-row">
+      <div class="chop-range-list" role="list" aria-label="${translate("Chop Ranges")}">
+        ${joinHtml(ranges.map((range, index) => html`
+          <div class="chop-range-display-row${range.maxFeet === null ? " chop-range-display-row--open" : ""}" role="listitem">
+            <span class="chop-range-display-index" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>
             <strong>${range.label}</strong>
-            <span>${range.maxFeet === null ? overflowText : translate("Up to {height} ft").replace("{height}", trimNumber(range.maxFeet))}</span>
+            <span class="chop-range-display-limit">${range.maxFeet === null ? overflowText : translate("Up to {height} ft").replace("{height}", trimNumber(range.maxFeet))}</span>
           </div>
         `), "")}
       </div>
@@ -331,7 +332,7 @@ export function renderChopRangeSettings() {
     return;
   }
   setHtml(els.chopRangeRows, html`
-    <table data-settings-draft-root="chopRangesDraft">
+    <table class="chop-range-editor" data-settings-draft-root="chopRangesDraft">
       <thead>
         <tr>
           <th>${translate("Condition")}</th>

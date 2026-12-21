@@ -11,6 +11,7 @@ import { polygonArea, polygonSelfIntersects, polygonsOverlap } from "./drifts.js
 import { isPolygonSpot, spotAreasOverlap } from "./spot-geometry.js";
 import { detectWaterbody } from "./waterbody-detection.js";
 import { addSeamlessTileLayer, renderFishMap, seamlessMapOptions } from "./maps.js";
+import { coordinateMarkerIcon } from "./map-icons.js";
 import { language, translate } from "./language.js";
 import {
   fishingSpotRadiusDisplayValue, fishingSpotRadiusMeters, fishingSpotRadiusSliderConfig, fishingSpotRadiusText,
@@ -373,7 +374,7 @@ function draw() {
   if (kind === "home" || (kind === "spot" && !isPolygonSpot(draft))) {
     const center = [draft.coordinates.latitude, draft.coordinates.longitude];
     L.circle(center, { radius: draft.radiusMeters, color: "#188457", fillOpacity: 0.16, interactive: false }).addTo(layer);
-    L.marker(center, { draggable: true })
+    L.marker(center, { icon: coordinateMarkerIcon, draggable: true })
       .on("dragend", (event) => placePin(event.target.getLatLng()))
       .addTo(layer);
   } else {

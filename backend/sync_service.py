@@ -695,7 +695,6 @@ class LogbookSyncService:
         token = self._account_token()
         if not token:
             raise SyncError("Sign in to your Great Lakes Trolling account first.", 401)
-        profile = self._account_request("GET", "/me", token=token)
         state = self._read_state()
         if state.get("accountOwned") and state.get("token"):
             self._bind_account_owner(token)
@@ -788,16 +787,6 @@ class LogbookSyncService:
         created_vault = credentials.get("createdVault") is True
         self._save_credentials(credentials, account_owned=True)
         return {"createdVault": created_vault}
-
-    def claim_legacy_vault_to_account(self) -> dict:
-        state = self._connected_state()
-        token = self._account_token()
-        if not token:
-            raise SyncError("Sign in to your account before assigning this synced logbook.", 401)
-        self._bind_account_owner(token)
-        result = SyncClient(self.server_url, token, self.transport).claim_legacy_vault(str(state["token"]))
-        self._update_state(lambda current: {**current, "accountOwned": True})
-        return result
 
     def sign_out_account(self) -> dict:
         token = self._account_token()

@@ -3,6 +3,47 @@
   gap: 14px;
 }
 
+.leaflet-control-zoom a,
+.leaflet-control-zoom a:focus {
+  border-bottom-color: var(--line);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.leaflet-control-zoom a:hover,
+.leaflet-control-zoom a:focus-visible {
+  background: var(--panel-soft);
+  color: var(--text);
+}
+
+.leaflet-control-zoom a.leaflet-disabled {
+  background: var(--field-soft);
+  color: var(--muted);
+}
+
+.leaflet-control-attribution {
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.leaflet-marker-icon.coordinate-marker-icon {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.leaflet-marker-icon.coordinate-marker-icon::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .65);
+  content: "";
+}
+
 .map-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -271,11 +271,6 @@ def preview_first_account_sync() -> Response:
     return jsonify(_service().preview_first_sync())
 
 
-@blueprint.post("/api/sync/account/claim")
-def claim_legacy_vault_to_account() -> Response:
-    return jsonify(_service().claim_legacy_vault_to_account())
-
-
 @blueprint.post("/api/sync/account/logout")
 def sign_out_account() -> Response:
     return jsonify(_service().sign_out_account())

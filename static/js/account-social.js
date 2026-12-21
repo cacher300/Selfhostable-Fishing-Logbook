@@ -1,7 +1,8 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { protectedFetch } from "./app-config.js";
-import { translate } from "./language.js";
-import { openSharedTripImportFile } from "./shared-trip-import.js";
+import { locale, translate } from "./language.js";
+import { openSharedTripImportReview, requestSharedTripPreview } from "./shared-trip-import.js";
+import { calendarDate } from "./stats-calendar.js";
 
 const els = {};
 let busy = false;
@@ -17,15 +18,6 @@ async function request(url, options = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "Account sharing failed.");
   return payload;
-}
-
-async function binaryRequest(url) {
-  const response = await protectedFetch(url);
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    throw new Error(payload.error || "The shared trip is no longer available.");
-  }
-  return response.blob();
 }
 
 function status(message = "", type = "") {
@@ -88,14 +80,57 @@ function renderList(payload) {
 
 function renderTripShares(payload) {
   const shares = payload.shares || [];
+  const dateFormat = new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric" });
+  const numberFormat = new Intl.NumberFormat(locale());
   setHtml(els.inbox, shares.length ? joinHtml(shares.map(item => {
-    const hours = Math.max(0, Math.ceil((Number(item.expiresAt) * 1000 - Date.now()) / 3600000));
-    const detail = [translate("From @{username}").replace("{username}", item.username), item.date || translate("Date not logged"), translate("Expires in {hours} hours").replace("{hours}", String(hours))].join(" · ");
+    const date = calendarDate(item.date);
+    const detail = [
+      translate("From @{username}").replace("{username}", item.username),
+      date ? dateFormat.format(date) : translate("Date not logged"),
+    ];
+    if (Number.isFinite(item.durationMinutes)) {
+      const hours = Math.floor(item.durationMinutes / 60);
+      const minutes = item.durationMinutes % 60;
+      const duration = [];
+      if (hours) duration.push(`${numberFormat.format(hours)} h`);
+      if (minutes || !hours) duration.push(`${numberFormat.format(minutes)} min`);
+      detail.push(duration.join(" "));
+    }
+    if (Number.isFinite(item.caught)) detail.push(translate("{count} caught").replace("{count}", numberFormat.format(item.caught)));
+    if (Number.isFinite(item.missed)) detail.push(translate("{count} missed").replace("{count}", numberFormat.format(item.missed)));
     return html`<div class="account-shared-trip-row">
-      <span><strong>${item.title || translate("Shared trip")}</strong><small>${detail}</small></span>
+      <span>
+        <strong>${item.title || translate("Shared trip")}</strong><small>${detail.join(" · ")}</small>
+        <span class="account-shared-trip-error" data-trip-share-error role="alert"></span>
+      </span>
       <button type="button" class="button secondary" data-trip-share-id="${item.shareId}">${translate("Review trip")}</button>
     </div>`;
   }), "") : html`<p class="account-friend-empty">${translate("No trips from friends yet.")}</p>`);
+}
+
+async function reviewTrip(button) {
+  if (busy) return;
+  const errorMessage = button.closest(".account-shared-trip-row").querySelector("[data-trip-share-error]");
+  const label = button.textContent;
+  busy = true;
+  errorMessage.textContent = "";
+  button.disabled = true;
+  button.classList.add("is-loading");
+  button.setAttribute("aria-busy", "true");
+  button.textContent = translate("Loading…");
+  try {
+    const { tripShareId } = button.dataset;
+    const preview = await requestSharedTripPreview(tripShareId);
+    if (!els.root.hidden) openSharedTripImportReview(tripShareId, preview);
+  } catch (error) {
+    errorMessage.textContent = translate(error.message || "Could not open the shared trip.");
+  } finally {
+    busy = false;
+    button.disabled = false;
+    button.classList.remove("is-loading");
+    button.removeAttribute("aria-busy");
+    button.textContent = label;
+  }
 }
 
 async function refresh() {
@@ -105,11 +140,13 @@ async function refresh() {
       request("/api/sync/account/friends"),
       request("/api/sync/account/trip-shares/inbox"),
     ]);
+    if (busy) return;
     els.root.hidden = false;
     renderList(payload);
     els.shared.hidden = false;
     renderTripShares(shared);
   } catch (error) {
+    if (busy) return;
     els.root.hidden = true;
     els.shared.hidden = true;
     if (error.message && !/sign in|session|token/i.test(error.message)) status(error.message, "error");
@@ -173,13 +210,7 @@ export function setup() {
     const button = event.target.closest("[data-friend-action]");
     if (!button) {
       const shareButton = event.target.closest("[data-trip-share-id]");
-      if (!shareButton || busy) return;
-      busy = true;
-      shareButton.disabled = true;
-      void binaryRequest(`/api/sync/account/trip-shares/${encodeURIComponent(shareButton.dataset.tripShareId)}/download`)
-        .then(blob => openSharedTripImportFile(new File([blob], "shared-trip.trip", { type: "application/zip" })))
-        .catch(error => status(error.message || "Could not open the shared trip.", "error"))
-        .finally(() => { busy = false; shareButton.disabled = false; });
+      if (shareButton) void reviewTrip(shareButton);
       return;
     }
     const action = button.dataset.friendAction;

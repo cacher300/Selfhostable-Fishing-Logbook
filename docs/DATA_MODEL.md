@@ -75,7 +75,7 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 - `chopRanges[]`: `{ id, label, maxFeet }`; IDs are unique, labels are required, and `maxFeet` is a nonnegative number or `null` for an open end.
 - `checklists[]`: independent named preparation lists whose item completion remains saved until reset.
 - `privatePhotoLocations[]`: `{ id, name, coordinates, radiusMeters }`; IDs are unique, coordinates are required, and the privacy radius is 25–10,000 m. Names need not be unique because multiple private pins may share a label.
-- `homePort`: optional `{ locationId, launchId }` identifying a saved launch under a waterbody. Both clients let users designate the home launch; its pin must be on a Great Lake at least 1 km from shore. Mobile uses that launch's name and coordinates for Home conditions.
+- `homePort`: optional `{ locationId, launchId }` identifying a saved launch under a waterbody. Mobile lets users designate the home launch; its pin must be on a Great Lake at least 1 km from shore. Desktop preserves the shared value and protects its reference but has no controls to set or clear it. Mobile uses that launch's name and coordinates for Home conditions.
 - `bathymetryLakeCalibrationsFeet`: per-Great-Lake `{ shallowOffsetFeet, offshoreOffsetFeet }` calibration values.
 - `trollingSpreads[]`: named reusable trolling setup templates. Each item is `{ id, name, spread[] }`, where each spread row contains `comboId`, `side`, `presentation`, and the optional `dipseyDiverColor` for High Diver or Low Diver rows.
 - `defaultTrollingSpreadId`: optional ID of the saved trolling spread used to seed new trolling trips. The Settings label is `Trolling default`; it is not tied to target species.
@@ -281,6 +281,8 @@ Backend validation recursively checks JSON value types, requires schema version 
 ## Shared Trip ZIP
 
 Shared copies stop recording and cannot become a second live trip. Setup references include the owner, cheater lure, and both components of a rod/reel combo. Matching a spot requires the same boundary type and polygon as well as the same name, lake, centre and radius.
+
+When multiple exact combo candidates use the same mapped rod and reel, a unique matching name breaks the tie. A valid remembered combo link takes priority.
 
 A Shared Trip ZIP is a portable, single-trip snapshot rather than a database backup. Its manifest format is `fishing-logbook-shared-trip` version 2 and its `logbook.json` contains exactly one trip with only the people, location/launch, spots, drifts, used gear, and media references required to display it. Import creates a new local trip ID and reviews referenced people, waterbodies, launches, spots, drifts, lures, flashers, reels, rods, and rod/reel combos. A unique exact match can be preselected; a close match is shown for confirmation. A combo is exact only when its incoming rod and reel resolve to the same local components; a name match with a different pairing remains a possible match for confirmation. The recipient can link an incoming item to an existing local one or create a separate item. `settings.sharedTripLinks` remembers each source collection/ID to local ID choice, so later trips from that source reuse it. The link never overwrites details on the recipient's item. Unrelated settings, expedition history, and records are not imported.
 

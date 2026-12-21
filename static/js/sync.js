@@ -1,10 +1,9 @@
 // Logbook sync with the Great Lakes Trolling website.
 //
-// The server runs each sync in the background (backend/sync_service.py). This
-// module shows the Settings controls, starts a sync only when one of them is
-// used (connect, Sync now, or a conflict switch),
-// polls its progress, and reloads the logbook when a sync brought in
-// changes from another device. Nothing syncs on its own.
+// The server runs each data sync in the background (backend/sync_service.py).
+// This module enrolls signed-in devices automatically, starts data sync only
+// when Sync now or a conflict switch is used, polls progress, and reloads the
+// logbook when a sync brings in changes from another device.
 import { html, joinHtml, setHtml } from "./html.js";
 import { protectedFetch } from "./app-config.js";
 import { logbookRevision } from "./app-state.js";
@@ -36,6 +35,9 @@ let pollTimer = 0;
 let actionInProgress = false;
 let accountStatus = null;
 let accountMessage = "";
+let accountAutoConnectAttempted = false;
+let accountAutoConnectInProgress = false;
+let accountAutoConnectFailed = false;
 let socialAccountState = null;
 let accountSigninInProgress = false;
 let providerSigninInProgress = false;
@@ -256,7 +258,7 @@ function summaryHtml(current) {
     const when = formatWhen(current.lastAttemptAt);
     rows.push(html`<p class="logbook-sync-state logbook-sync-error">${when ? `${translate("Sync failed")} ${when}: ` : `${translate("Sync failed")}: `}${translate(current.lastError)}</p>`);
     if (current.needsReconnect) {
-      rows.push(html`<p class="logbook-sync-state logbook-sync-error">This computer was removed from the synced logbook. Disconnect, then sign in and connect again.</p>`);
+      rows.push(html`<p class="logbook-sync-state logbook-sync-error">${translate("This computer was removed from the synced logbook. Sign in again to add it back.")}</p>`);
     }
   } else if (current.waitingFor?.length) {
     rows.push(html`<p class="logbook-sync-state logbook-sync-waiting">${syncWaitingText(current.waitingFor)}</p>`);
@@ -399,8 +401,25 @@ function renderAccount() {
     syncEls.accountCreateLink.href = accountRegistrationUrl();
   }
   if (syncEls.accountSignOutButton) syncEls.accountSignOutButton.hidden = !signedIn;
-  if (syncEls.accountConnectButton) syncEls.accountConnectButton.hidden = !signedIn || connected;
-  if (syncEls.accountClaimButton) syncEls.accountClaimButton.hidden = !signedIn || !connected || Boolean(syncStatus?.accountOwned);
+  if (syncEls.accountConnectButton) syncEls.accountConnectButton.hidden = !signedIn || !accountAutoConnectFailed;
+  if (syncEls.accountLocalDescription) {
+    const description = signedIn
+      ? connected
+        ? syncStatus?.accountOwned
+          ? "This device is in account sync. Choose Sync now to sync changes."
+          : accountAutoConnectFailed
+            ? "This device could not be added to account sync. Try again."
+            : "This device is connected to a synced logbook."
+        : accountAutoConnectInProgress
+          ? "Adding this device to account sync…"
+          : accountAutoConnectFailed
+            ? "This device could not be added to account sync. Try again."
+            : "Signing in adds this device to account sync."
+      : connected
+        ? "This device is connected to a synced logbook."
+        : "Sign in to add this device to logbook sync.";
+    syncEls.accountLocalDescription.textContent = translate(description);
+  }
   const nextSocialState = signedIn ? String(accountStatus?.account?.accountId || accountStatus?.account?.username || "signed-in") : "signed-out";
   if (socialAccountState !== nextSocialState) {
     socialAccountState = nextSocialState;
@@ -415,12 +434,17 @@ async function loadAccountStatus() {
     if (accountStatus !== previous) return;
     accountStatus = next;
     accountMessage = accountStatus.message || "";
+    if (!accountStatus.signedIn) {
+      accountAutoConnectAttempted = false;
+      accountAutoConnectFailed = false;
+    }
   } catch (error) {
     if (accountStatus !== previous) return;
     accountStatus = { signedIn: false };
     accountMessage = language() === "fr" ? `État du compte indisponible : ${error.message}` : `Account status is unavailable: ${error.message}`;
   }
   render();
+  void maybeAutoConnectAccountLogbook();
 }
 
 function openAccountSignin() {
@@ -472,7 +496,6 @@ function setProviderSigninStatus(text) {
 function trackProviderSignin(flow) {
   providerSigninFlow = flow;
   providerSigninInProgress = true;
-  setProviderSigninStatus("Finish sign-in in your browser, then return here.");
   for (const button of [...syncEls.accountProviderSignInButtons, syncEls.accountSignInSubmit].filter(Boolean)) {
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
@@ -517,6 +540,7 @@ async function pollProviderSignin() {
       stopProviderSignin(true);
       syncEls.accountSignInDialog?.close();
       render();
+      void maybeAutoConnectAccountLogbook();
       return;
     }
     if (next.status === "denied") {
@@ -526,7 +550,7 @@ async function pollProviderSignin() {
       stopProviderSignin(true);
       setAccountSigninError("Provider sign-in timed out. Try again.");
     } else {
-      setProviderSigninStatus("Finish sign-in in your browser, then return here.");
+      setProviderSigninStatus("");
     }
   } catch (error) {
     if (providerSigninFlow !== flow) return;
@@ -611,6 +635,7 @@ async function submitAccountSignin(event) {
     accountMessage = "";
     syncEls.accountSignInDialog?.close();
     render();
+    void maybeAutoConnectAccountLogbook();
   } catch (error) {
     if (message) {
       message.textContent = error.message || translate("Account sign-in failed.");
@@ -628,24 +653,38 @@ async function submitAccountSignin(event) {
 }
 
 async function connectAccountLogbook() {
-  if (!confirm("Connect this computer's local logbook to the signed-in account? Records and photos may be uploaded or merged.")) return;
-  await runAction(async () => {
-    const result = await syncRequest("/api/sync/account/connect", {
-      method: "POST",
-      body: { deviceName: deviceName(), strategy: "merge" },
-    });
-    accountMessage = "Connected. Choose Sync now to review the first sync.";
-    await applyStatus(result);
-  }, syncEls.accountConnectButton);
+  if (!accountStatus?.signedIn || accountAutoConnectInProgress || actionInProgress) return;
+  accountAutoConnectAttempted = true;
+  accountAutoConnectFailed = false;
+  accountAutoConnectInProgress = true;
+  accountMessage = "";
+  render();
+  actionInProgress = true;
+  render();
+  try {
+    if (!syncStatus?.accountOwned) {
+      const result = await syncRequest("/api/sync/account/connect", {
+        method: "POST",
+        body: { deviceName: deviceName(), strategy: "merge" },
+      });
+      await applyStatus(result);
+    }
+    accountMessage = "This device is in account sync. Choose Sync now to sync changes.";
+  } catch (error) {
+    accountAutoConnectFailed = true;
+    accountMessage = "This device could not be added to account sync. Try again.";
+    setSyncMessage(error.message || "Logbook sync failed.", "error");
+  } finally {
+    accountAutoConnectInProgress = false;
+    actionInProgress = false;
+    render();
+  }
 }
 
-async function claimLegacyLogbook() {
-  if (!confirm(translate("Assign this existing synced logbook to your account? This is permanent. Its revision and local data remain intact."))) return;
-  await runAction(async () => {
-    await syncRequest("/api/sync/account/claim", { method: "POST", body: {} });
-    accountMessage = translate("This synced logbook is now owned by your account.");
-    await loadStatus();
-  }, syncEls.accountClaimButton);
+async function maybeAutoConnectAccountLogbook() {
+  if (!accountStatus?.signedIn || !syncStatus || syncStatus.accountOwned || accountAutoConnectAttempted || accountAutoConnectInProgress || actionInProgress) return;
+  accountAutoConnectAttempted = true;
+  await connectAccountLogbook();
 }
 
 async function signOutAccount() {
@@ -653,6 +692,8 @@ async function signOutAccount() {
   await runAction(async () => {
     const result = await syncRequest("/api/sync/account/logout", { method: "POST", body: {} });
     accountStatus = { signedIn: false };
+    accountAutoConnectAttempted = false;
+    accountAutoConnectFailed = false;
     accountMessage = result.warning ? translate(result.warning) : "";
     await loadStatus();
     render();
@@ -692,6 +733,7 @@ async function applyStatus(next) {
 async function loadStatus() {
   try {
     await applyStatus(await syncRequest("/api/sync"));
+    void maybeAutoConnectAccountLogbook();
   } catch (error) {
     console.warn("Logbook sync status is unavailable.", error);
   }
@@ -810,11 +852,11 @@ export function setup() {
     recoverPreviousButton: document.querySelector("#logbookSyncRecoverPreviousButton"),
     status: document.querySelector("#logbookSyncStatus"),
     accountStatus: document.querySelector("#logbookAccountStatus"),
+    accountLocalDescription: document.querySelector("#logbookAccountLocalDescription"),
     accountSignInButton: document.querySelector("#logbookAccountSignInButton"),
     accountCreateLink: document.querySelector("#logbookAccountCreateLink"),
     accountSignOutButton: document.querySelector("#logbookAccountSignOutButton"),
     accountConnectButton: document.querySelector("#logbookAccountConnectButton"),
-    accountClaimButton: document.querySelector("#logbookAccountClaimButton"),
     accountSignInDialog: document.querySelector("#logbookAccountSignInDialog"),
     accountSignInForm: document.querySelector("#logbookAccountSignInForm"),
     accountUsername: document.querySelector("#logbookAccountUsername"),
@@ -839,7 +881,6 @@ export function setup() {
   });
   syncEls.accountSignOutButton?.addEventListener("click", signOutAccount);
   syncEls.accountConnectButton?.addEventListener("click", connectAccountLogbook);
-  syncEls.accountClaimButton?.addEventListener("click", claimLegacyLogbook);
   syncEls.syncNowButton?.addEventListener("click", () => runAction(() => startSync()));
   document.addEventListener("logbook-revision-changed", () => {
     if (syncStatus?.connected) setHtml(syncEls.summary, summaryHtml(syncStatus));
@@ -861,8 +902,8 @@ export function setup() {
     return undefined;
   });
 
-  // Status only: shows the last sync and finishes reloading after one that
-  // was still running when the page was opened or hidden. It never syncs.
+  // Status polling never transfers logbook data. It shows the last sync and
+  // finishes reloading after one that was still running when the page opened.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     if (syncStatus?.connected) loadStatus();

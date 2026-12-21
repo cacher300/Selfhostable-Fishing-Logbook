@@ -222,7 +222,19 @@ def _archive_media_path(name: str) -> tuple[str, str, bool] | None:
     return category, filename, filename.endswith(".json")
 
 
-def read_shared_archive(stream) -> SharedTripArchive:
+def validate_shared_trip_document(payload: object) -> dict:
+    if isinstance(payload, dict):
+        payload.pop("experiments", None)
+        if isinstance(payload.get("trips"), list):
+            for trip in payload["trips"]:
+                _detach_shared_trip(trip)
+    normalized = _checked_logbook(payload)
+    if len(normalized.get("trips", [])) != 1:
+        raise SharedTripArchiveError("A shared trip archive must contain exactly one trip.")
+    return normalized
+
+
+def read_shared_archive(stream, *, include_media: bool = True) -> SharedTripArchive:
     try:
         with ZipFile(stream) as bundle:
             names = bundle.namelist()
@@ -232,20 +244,13 @@ def read_shared_archive(stream) -> SharedTripArchive:
                 raise SharedTripArchiveError("Shared trip archive is missing its manifest or logbook.")
             manifest = json.loads(bundle.read("manifest.json"))
             if (
-                manifest.get("format") != SHARED_ARCHIVE_FORMAT
+                not isinstance(manifest, dict)
+                or manifest.get("format") != SHARED_ARCHIVE_FORMAT
                 or manifest.get("sharedTripArchiveVersion") != SHARED_ARCHIVE_VERSION
                 or manifest.get("schemaVersion") != 2
             ):
                 raise SharedTripArchiveError("This is not a supported shared trip archive.")
-            payload = json.loads(bundle.read("logbook.json"))
-            if isinstance(payload, dict):
-                payload.pop("experiments", None)
-                if isinstance(payload.get("trips"), list):
-                    for trip in payload["trips"]:
-                        _detach_shared_trip(trip)
-            normalized = _checked_logbook(payload)
-            if len(normalized.get("trips", [])) != 1:
-                raise SharedTripArchiveError("A shared trip archive must contain exactly one trip.")
+            normalized = validate_shared_trip_document(json.loads(bundle.read("logbook.json")))
 
             media_content: dict[tuple[str, str], bytes] = {}
             metadata: dict[tuple[str, str], dict] = {}
@@ -256,8 +261,11 @@ def read_shared_archive(stream) -> SharedTripArchive:
                     continue
                 category, filename, is_preview = media_path
                 if is_preview and Path(name).parts[-2] == PREVIEW_DIRNAME:
-                    previews[(category, filename)] = bundle.read(name)
+                    if include_media:
+                        previews[(category, filename)] = bundle.read(name)
                 elif filename.endswith(".json"):
+                    if not include_media:
+                        continue
                     target = (category, filename.removesuffix(".json"))
                     try:
                         decoded = json.loads(bundle.read(name))
@@ -265,13 +273,15 @@ def read_shared_archive(stream) -> SharedTripArchive:
                         raise SharedTripArchiveError("Archive contains invalid media metadata.") from error
                     metadata[target] = decoded if isinstance(decoded, dict) else {}
                 else:
-                    media_content[(category, filename)] = bundle.read(name)
+                    media_content[(category, filename)] = bundle.read(name) if include_media else b""
 
             required_media = referenced_uploads(normalized)
             missing = sorted(required_media - set(media_content))
             if missing:
                 category, filename = missing[0]
                 raise SharedTripArchiveError(f"Shared trip media is missing: {category}/{filename}")
+            if not include_media:
+                return SharedTripArchive(normalized, {})
             media: dict[tuple[str, str], ArchiveMedia] = {}
             for key in required_media:
                 content = media_content[key]
@@ -380,6 +390,20 @@ def _entity_exact(collection: str, source: dict, candidate: dict) -> bool:
     if fields:
         return all(source.get(field) == candidate.get(field) for field in fields)
     return False
+
+
+def _preferred_exact_match(collection: str, source: dict, matches: list[dict]) -> dict | None:
+    if len(matches) == 1:
+        return matches[0]
+    if collection != "rodReelCombos" or not matches:
+        return None
+
+    def combo_name(record: dict) -> str:
+        return normalized_name(record.get("name") or record.get("shortName") or record.get("model"))
+
+    source_name = combo_name(source)
+    matching_names = [item for item in matches if source_name and combo_name(item) == source_name]
+    return matching_names[0] if len(matching_names) == 1 else None
 
 
 def _distance_meters(first: object, second: object) -> float | None:
@@ -615,24 +639,23 @@ def archive_preview(archive: SharedTripArchive, local_logbook: dict) -> dict:
             }
             for score, candidate in scored if score >= 45
         ]
-        if remembered:
-            remembered_id = str(remembered.get("id") or "")
-            remembered_index = next((index for index, item in enumerate(candidates) if item["id"] == remembered_id), None)
-            if remembered_index is not None:
-                candidates.insert(0, candidates.pop(remembered_index))
+        preferred = remembered or _preferred_exact_match(collection, source, [candidate for score, candidate in scored if score == 100])
+        preferred_id = str((preferred or {}).get("id") or "")
+        if preferred:
+            preferred_index = next((index for index, item in enumerate(candidates) if item["id"] == preferred_id), None)
+            if preferred_index is not None:
+                candidates.insert(0, candidates.pop(preferred_index))
             else:
-                remembered_parent = candidate_parent.get(remembered_id)
+                preferred_parent = candidate_parent.get(preferred_id)
                 candidates.insert(0, {
-                    "id": remembered_id,
-                    "name": _entity_name(collection, remembered),
+                    "id": preferred_id,
+                    "name": _entity_name(collection, preferred),
                     "match": "Remembered link",
-                    "score": _entity_score(collection, score_source, remembered),
-                    **({"parentId": str(remembered_parent.get("id") or ""), "parentName": str(remembered_parent.get("name") or "")} if collection == "launches" and remembered_parent else {}),
+                    "score": _entity_score(collection, score_source, preferred),
+                    **({"parentId": str(preferred_parent.get("id") or ""), "parentName": str(preferred_parent.get("name") or "")} if collection == "launches" and preferred_parent else {}),
                 })
         candidates = candidates[:6]
-        exact = [item for item in candidates if item["score"] == 100]
-        remembered_candidate = next((item for item in candidates if remembered and item["id"] == str(remembered.get("id") or "")), None)
-        suggested = remembered_candidate or (exact[0] if len(exact) == 1 else None)
+        suggested = next((item for item in candidates if item["id"] == preferred_id), None)
         if collection == "launches" and suggested:
             location_source = next((item for kind, item in _source_entities(archive.logbook, trip) if kind == "locations"), None)
             location_choice = str(saved.get(_entity_key("locations", (location_source or {}).get("id"))) or "")
@@ -648,7 +671,7 @@ def archive_preview(archive: SharedTripArchive, local_logbook: dict) -> dict:
             "name": _entity_name(collection, source),
             "suggestedLocalId": str((suggested or {}).get("id") or ""),
             "suggestedLocalName": _entity_name(collection, suggested) if suggested else "",
-            "matchKind": "remembered" if remembered_candidate and suggested else "exact" if suggested else "possible" if candidates else "none",
+            "matchKind": "remembered" if remembered and suggested else "exact" if suggested else "possible" if candidates else "none",
             "candidates": candidates,
         })
     entities.sort(key=lambda item: (item["collection"], item["name"].casefold(), item["sourceId"]))
@@ -1038,8 +1061,8 @@ def merge_shared_archive(
                 selected_id = remembered_id
             else:
                 exact = [candidate for candidate in destination if _entity_exact(collection, source, candidate)]
-                if len(exact) == 1:
-                    selected_id = str(exact[0].get("id") or "")
+                preferred = _preferred_exact_match(collection, source, exact)
+                selected_id = str((preferred or {}).get("id") or "")
         target = _record_by_id(destination, selected_id) if selected_id else None
         if selected_id and not target:
             raise SharedTripArchiveError(f"The selected {collection} item is no longer available in this logbook.")

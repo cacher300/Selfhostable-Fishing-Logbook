@@ -238,6 +238,26 @@
 .shared-trip-import-status[data-type="error"] { color: var(--danger); }
 .shared-trip-import-status[data-type="success"] { color: var(--green); }
 
+.shared-trip-import-status[data-type="loading"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shared-trip-import-status[data-type="loading"]::before {
+  content: "";
+  flex: 0 0 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: buttonSpinner 0.75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shared-trip-import-status[data-type="loading"]::before { animation: none; }
+}
+
 @media (max-width: 640px) {
   .shared-trip-import-start,
   .shared-trip-person-map {

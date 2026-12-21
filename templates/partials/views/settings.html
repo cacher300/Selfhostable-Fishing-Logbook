@@ -24,7 +24,6 @@
               <button class="settings-tab" type="button" role="tab" id="settings-tab-photo-queue" aria-controls="settings-panel-photo-queue" data-settings-tab="photo-queue" data-group="Photos &amp; media" data-i18n="Photos &amp; media">Photos &amp; media</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-archive" aria-controls="settings-panel-archive" data-settings-tab="archive" data-group="Data &amp; backups" data-i18n="Database Archive">Database Archive</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-sync" aria-controls="settings-panel-sync" data-settings-tab="sync" data-group="Data &amp; backups" data-i18n="Logbook Sync">Logbook Sync</button>
-              <button class="settings-tab" type="button" role="tab" id="settings-tab-shared-trips" aria-controls="settings-panel-shared-trips" data-settings-tab="shared-trips" data-group="Data &amp; backups" data-i18n="Shared Trips">Shared Trips</button>
             </div>
             <button class="icon-button" id="settingsNext" type="button" aria-label="Next tabs" data-i18n-aria="Next tabs">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
@@ -219,10 +218,9 @@
                           <span class="account-local-tag" data-i18n="On this device">On this device</span>
                         </div>
                       </div>
-                      <p data-i18n="Your fishing data stays here until you connect a logbook.">Your fishing data stays here until you connect a logbook.</p>
+                      <p id="logbookAccountLocalDescription" role="status" aria-live="polite" data-i18n="Sign in to add this device to logbook sync.">Sign in to add this device to logbook sync.</p>
                       <div class="account-storage-actions">
-                        <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Connect account logbook">Connect account logbook</button>
-                        <button class="button secondary" id="logbookAccountClaimButton" type="button" hidden data-i18n="Assign synced logbook to account">Assign synced logbook to account</button>
+                        <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Retry account sync">Retry account sync</button>
                       </div>
                     </section>
                   </div>
@@ -286,17 +284,6 @@
                     </details>
                   </div>
                   <span class="database-backup-status" id="logbookSyncStatus" role="status" aria-live="polite"></span>
-                </div>
-              </section>
-            </div>
-            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-shared-trips" aria-labelledby="settings-tab-shared-trips" data-settings-panel="shared-trips" hidden>
-              <section class="settings-section" aria-labelledby="sharedTripSettingsHeading">
-                <div class="settings-section-copy">
-                  <h4 id="sharedTripSettingsHeading" data-i18n="Shared Trips">Shared Trips</h4>
-                  <p data-i18n="Import a .trip ZIP shared by another logbook without replacing your database.">Import a .trip ZIP shared by another logbook without replacing your database.</p>
-                </div>
-                <div class="settings-row database-backup-actions">
-                  <button class="button secondary" id="importSharedTripButton" type="button" data-i18n="Import .trip">Import .trip</button>
                 </div>
               </section>
             </div>
@@ -374,7 +361,7 @@
                 </div>
                 <div class="unit-settings-grid" id="unitSettingsFields"></div>
               </section>
-              <section class="settings-section" aria-labelledby="chopRangeSettingsHeading">
+              <section class="settings-section settings-section--chop-ranges" aria-labelledby="chopRangeSettingsHeading">
                 <div class="settings-section-copy settings-section-copy--action">
                   <div>
                     <h4 id="chopRangeSettingsHeading" data-i18n="Chop Ranges">Chop Ranges</h4>

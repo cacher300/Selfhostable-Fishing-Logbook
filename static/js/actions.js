@@ -127,7 +127,9 @@ export function saveLocation(location, { launch, mode = "location", existingId }
 export function locationDeletionMessage(logbook, location, launch) {
   const home = logbook.settings?.homePort;
   if (home?.locationId === location.id && (!launch || home.launchId === launch.id)) {
-    return translate(launch ? "Clear or change the Home Port before deleting this area." : "Clear or change the Home Port before deleting this waterbody.");
+    return translate(launch
+      ? "This area is the Home Port. Change or clear it in the mobile app before deleting this area."
+      : "This waterbody contains the Home Port. Change or clear it in the mobile app before deleting this waterbody.");
   }
   const count = logbook.trips.filter(trip => launch ? tripUsesLaunch(trip, location, launch) : tripUsesLocation(trip, location)).length;
   if (!count) return "";

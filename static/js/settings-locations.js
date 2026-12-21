@@ -8,6 +8,7 @@ import { isUsableCoordinates } from "./app-media.js";
 import { selectedTripLocationCoordinates } from "./locations.js";
 import { runSettingsSave, settingsUi } from "./settings-core.js";
 import { addSeamlessTileLayer, seamlessMapOptions } from "./maps.js";
+import { coordinateMarkerIcon } from "./map-icons.js";
 import { trimNumber } from "./form-utils.js";
 import { translate } from "./language.js";
 
@@ -229,7 +230,7 @@ export function renderFishingSpotMap() {
       fillColor: "#2fb875",
       fillOpacity: active ? 0.18 : 0.08
     }).addTo(ui.fishingSpotLayer);
-    const marker = L.marker(point, { draggable: true }).addTo(ui.fishingSpotLayer);
+    const marker = L.marker(point, { icon: coordinateMarkerIcon, draggable: true }).addTo(ui.fishingSpotLayer);
     marker.on("click", () => {
       ui.activeFishingSpotId = spot.id;
       if (ui.editingFishingSpotId !== ui.activeFishingSpotId) ui.editingFishingSpotId = "";
