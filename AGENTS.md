@@ -178,9 +178,8 @@ npm test
 npm run build:web
 ```
 
-Before writing mobile code, read the exact Expo SDK 57 documentation linked in
-`..\Mobile\AGENTS.md`. Native camera, GPS, maps, filesystem, and SQLite changes
-need a development-build or physical-device check; a web export is not enough.
+Native camera, GPS, maps, filesystem, and SQLite changes need a
+development-build or physical-device check; a web export is not enough.
 
 ## Backend and API changes
 
