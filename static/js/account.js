@@ -5,6 +5,7 @@ const els = {};
 let account = null;
 let providerTimer = 0;
 let providerBusy = false;
+let profilePictureBusy = false;
 const PROVIDER_SIGNIN_KEY = "logbook-pending-provider-signin";
 
 async function request(url, { method = "GET", body } = {}) {
@@ -35,8 +36,81 @@ function updateView(next, message = "") {
   if (els.signIn) els.signIn.hidden = signedIn;
   if (els.create) els.create.hidden = signedIn;
   if (els.signOut) els.signOut.hidden = !signedIn;
+  const hasProfilePicture = Boolean(account?.account?.hasProfilePicture);
+  if (els.profilePictureButton) els.profilePictureButton.hidden = !signedIn;
+  if (els.removePictureButton) els.removePictureButton.hidden = !signedIn || !hasProfilePicture;
+  if (els.avatarImage && els.avatarFallback) {
+    if (signedIn && hasProfilePicture) {
+      els.avatarImage.src = `/api/account/profile-picture?version=${Date.now()}`;
+      els.avatarImage.hidden = false;
+      els.avatarFallback.hidden = true;
+    } else {
+      els.avatarImage.removeAttribute("src");
+      els.avatarImage.hidden = true;
+      els.avatarFallback.hidden = false;
+    }
+  }
   if (wasSignedIn !== signedIn || message) {
     window.dispatchEvent(new CustomEvent("fishing-account-status-changed", { detail: { signedIn, account: account?.account || null } }));
+  }
+}
+
+function setProfilePictureStatus(message = "", error = false) {
+  if (!els.profilePictureStatus) return;
+  els.profilePictureStatus.textContent = message ? translate(message) : "";
+  els.profilePictureStatus.hidden = !message;
+  els.profilePictureStatus.dataset.type = error ? "error" : "";
+}
+
+function setProfilePictureBusy(busy) {
+  profilePictureBusy = busy;
+  [els.profilePictureButton, els.removePictureButton].forEach(button => {
+    if (!button) return;
+    button.disabled = busy;
+    if (busy) button.setAttribute("aria-busy", "true");
+    else button.removeAttribute("aria-busy");
+  });
+}
+
+async function uploadProfilePicture(event) {
+  const file = event.currentTarget?.files?.[0];
+  event.currentTarget.value = "";
+  if (!file || profilePictureBusy) return;
+  if (file.size > 5 * 1024 * 1024) {
+    setProfilePictureStatus("Choose an image that is 5 MB or smaller.", true);
+    return;
+  }
+  setProfilePictureBusy(true);
+  setProfilePictureStatus("Uploading profile picture…");
+  try {
+    const response = await protectedFetch("/api/account/profile-picture", {
+      method: "PUT",
+      headers: { Accept: "application/json", "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Could not upload the profile picture.");
+    updateView(await request("/api/account"));
+    setProfilePictureStatus("Profile picture updated.");
+  } catch (error) {
+    setProfilePictureStatus(error.message || "Could not upload the profile picture.", true);
+  } finally {
+    setProfilePictureBusy(false);
+  }
+}
+
+async function removeProfilePicture() {
+  if (profilePictureBusy) return;
+  setProfilePictureBusy(true);
+  setProfilePictureStatus("Removing profile picture…");
+  try {
+    await request("/api/account/profile-picture", { method: "DELETE", body: {} });
+    updateView(await request("/api/account"));
+    setProfilePictureStatus("Profile picture removed.");
+  } catch (error) {
+    setProfilePictureStatus(error.message || "Could not remove the profile picture.", true);
+  } finally {
+    setProfilePictureBusy(false);
   }
 }
 
@@ -175,9 +249,15 @@ async function signOut() {
 export function setup() {
   els.heading = document.querySelector("#accountProfileHeading");
   els.status = document.querySelector("#logbookAccountStatus");
+  els.avatarImage = document.querySelector("#logbookAccountAvatarImage");
+  els.avatarFallback = document.querySelector("#logbookAccountAvatarFallback");
   els.signIn = document.querySelector("#logbookAccountSignInButton");
   els.create = document.querySelector("#logbookAccountCreateLink");
   els.signOut = document.querySelector("#logbookAccountSignOutButton");
+  els.profilePictureInput = document.querySelector("#logbookAccountProfilePictureInput");
+  els.profilePictureButton = document.querySelector("#logbookAccountProfilePictureButton");
+  els.removePictureButton = document.querySelector("#logbookAccountRemovePictureButton");
+  els.profilePictureStatus = document.querySelector("#logbookAccountProfilePictureStatus");
   els.dialog = document.querySelector("#logbookAccountSignInDialog");
   els.form = document.querySelector("#logbookAccountSignInForm");
   els.username = document.querySelector("#logbookAccountUsername");
@@ -189,6 +269,13 @@ export function setup() {
   if (!els.heading) return;
   els.signIn?.addEventListener("click", openSignin);
   els.signOut?.addEventListener("click", signOut);
+  els.profilePictureButton?.addEventListener("click", () => els.profilePictureInput?.click());
+  els.profilePictureInput?.addEventListener("change", uploadProfilePicture);
+  els.removePictureButton?.addEventListener("click", removeProfilePicture);
+  els.avatarImage?.addEventListener("error", () => {
+    els.avatarImage.hidden = true;
+    if (els.avatarFallback) els.avatarFallback.hidden = false;
+  });
   els.form?.addEventListener("submit", submitSignin);
   els.providerButtons.forEach(button => button.addEventListener("click", startProviderSignin));
   els.dialog?.addEventListener("close", () => {

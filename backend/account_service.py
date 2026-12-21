@@ -131,7 +131,11 @@ class AccountService:
 
     def account_api_request(self, method: str, path: str, *, body: bytes | None = None,
                             content_type: str = "application/json", extra_headers: dict[str, str] | None = None):
-        if method not in {"GET", "POST", "DELETE"} or not path.startswith(("/api/v1/friends", "/api/v1/trip-shares")):
+        account_profile_picture = path == "/api/v1/account/profile-picture"
+        shared_account_feature = path.startswith(("/api/v1/friends", "/api/v1/trip-shares"))
+        picture_method = account_profile_picture and method in {"GET", "PUT", "DELETE"}
+        sharing_method = shared_account_feature and method in {"GET", "POST", "DELETE"}
+        if not (picture_method or sharing_method):
             raise AccountError("That account feature request is not supported.", 400)
         token = self._read_token()
         if not token:

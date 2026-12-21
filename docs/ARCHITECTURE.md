@@ -136,7 +136,7 @@ The trip editor also fills an empty water-temperature field from a Great Lakes s
 
 ### Account and manual trip transfer
 
-Desktop account sign-in remains optional and keeps its bearer token private to Flask. Friend sharing retains its accepted-friend flow and uses the account API routes. Signing in does not connect or transfer the local logbook.
+Desktop account sign-in remains optional and keeps its bearer token private to Flask. Friend sharing retains its accepted-friend flow and uses the account API routes. The account profile picture is stored by the Great Lakes Trolling account service and is available from desktop and mobile without entering the logbook document or its archives. Signing in does not connect or transfer the local logbook.
 
 Manual device transfers use one `.trip` archive for each selected trip. On an explicit refresh, the desktop publishes the current device inventory and reads named devices, their inventory timestamps and trip versions, plus pending inbox and sent receipts. Inventories older than 24 hours are shown as unknown. Missing versions can be sent together; a different version requires a user review. The browser does not poll the relay in the background.
 

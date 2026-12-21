@@ -2549,6 +2549,28 @@ div.saved-setup-row {
   stroke-linejoin: round;
 }
 
+.account-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.account-profile-avatar img[hidden] {
+  display: none;
+}
+
+.account-profile-picture-status {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.account-profile-picture-status[data-type="error"] {
+  color: var(--danger);
+}
+
 .account-profile-details {
   display: grid;
   gap: 4px;
@@ -2894,13 +2916,16 @@ div.saved-setup-row {
 
 .trip-transfer-device input,
 .trip-transfer-trip-choice input {
-  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   margin-top: 3px;
   accent-color: var(--green);
 }
 
 .trip-transfer-device > span,
 .trip-transfer-trip-choice > span {
+  flex: 1 1 auto;
   display: grid;
   min-width: 0;
   gap: 3px;
@@ -2955,6 +2980,10 @@ div.saved-setup-row {
   border-top: 1px solid var(--line);
 }
 
+.trip-transfer-row--no-receivers {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .trip-transfer-trip-choice {
   display: flex;
   align-items: flex-start;
@@ -2967,6 +2996,7 @@ div.saved-setup-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 
 .trip-transfer-state {

@@ -102,6 +102,9 @@ Account sign-in and friend sharing use CSRF-protected local routes. Flask forwar
 | --- | --- |
 | `GET /api/account` | Read the signed-in account profile. |
 | `POST /api/account/password-signin` | JSON `{username, password}`; signs in and returns the account profile only. |
+| `GET /api/account/profile-picture` | Read the signed-in account's profile picture as WebP. The local server forwards its private bearer token. |
+| `PUT /api/account/profile-picture` | Upload raw JPEG, PNG, or WebP bytes (up to 5 MB); CSRF protected in the browser. |
+| `DELETE /api/account/profile-picture` | Remove the signed-in account's profile picture; CSRF protected in the browser. |
 | `POST /api/account/oauth/start/<google|apple>` | Start provider sign-in and return `{url, state}`. |
 | `POST /api/account/oauth/poll` | JSON `{state}`; returns `pending`, `denied`, `expired`, or `{signedIn: true, account}`. |
 | `GET /api/account/oauth/callback` | Complete the loopback OAuth/PKCE redirect. |

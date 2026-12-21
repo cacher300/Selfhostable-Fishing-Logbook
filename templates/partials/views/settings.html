@@ -154,7 +154,8 @@
                     <section class="account-card account-profile-card" aria-labelledby="accountProfileHeading">
                       <div class="account-profile-summary">
                         <span class="account-profile-avatar" aria-hidden="true">
-                          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>
+                          <svg id="logbookAccountAvatarFallback" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>
+                          <img id="logbookAccountAvatarImage" alt="" hidden />
                         </span>
                         <div class="account-profile-details">
                           <h5 id="accountProfileHeading" data-i18n="Account">Account</h5>
@@ -166,7 +167,11 @@
                         <a class="button secondary" id="logbookAccountCreateLink" href="https://greatlakestrolling.com/account/register" target="_blank" rel="noopener noreferrer" data-i18n="Create account">Create account</a>
                         <a class="button secondary" href="https://greatlakestrolling.com/account" target="_blank" rel="noopener noreferrer" data-i18n="Manage account">Manage account</a>
                         <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
+                        <input id="logbookAccountProfilePictureInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+                        <button class="button secondary" id="logbookAccountProfilePictureButton" type="button" hidden data-i18n="Upload profile picture">Upload profile picture</button>
+                        <button class="button secondary" id="logbookAccountRemovePictureButton" type="button" hidden data-i18n="Remove picture">Remove picture</button>
                       </div>
+                      <p id="logbookAccountProfilePictureStatus" class="account-profile-picture-status" role="status" aria-live="polite" hidden></p>
                       <dialog id="logbookAccountSignInDialog" class="dialog small-dialog account-signin-dialog" aria-labelledby="logbookAccountSignInTitle">
                         <form id="logbookAccountSignInForm" novalidate>
                           <div class="dialog-header">

@@ -16,6 +16,7 @@ from ..account_service import AccountError, AccountRemoteError
 
 blueprint = Blueprint("account", __name__)
 TRIP_UPLOAD_REQUEST_BYTES = 85_000_000
+PROFILE_PICTURE_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 def _service():
@@ -38,6 +39,14 @@ def _trip_upload_body() -> bytes:
         return request.get_data(cache=False)
     except RequestEntityTooLarge as error:
         raise AccountError("Each trip upload request must be 85 MB or smaller.", 413) from error
+
+
+def _profile_picture_upload_body() -> bytes:
+    request.max_content_length = PROFILE_PICTURE_UPLOAD_BYTES
+    try:
+        return request.get_data(cache=False)
+    except RequestEntityTooLarge as error:
+        raise AccountError("Choose an image that is 5 MB or smaller.", 413) from error
 
 
 def _account_api(method: str, path: str, body: bytes | None = None,
@@ -172,6 +181,24 @@ def password_signin():
 @blueprint.post("/api/account/logout")
 def logout():
     return jsonify(_service().sign_out_account())
+
+
+@blueprint.get("/api/account/profile-picture")
+def profile_picture():
+    return _account_api("GET", "/api/v1/account/profile-picture")
+
+
+@blueprint.put("/api/account/profile-picture")
+def update_profile_picture():
+    return _account_api(
+        "PUT", "/api/v1/account/profile-picture", _profile_picture_upload_body(),
+        request.mimetype or "application/octet-stream",
+    )
+
+
+@blueprint.delete("/api/account/profile-picture")
+def remove_profile_picture():
+    return _account_api("DELETE", "/api/v1/account/profile-picture")
 
 
 @blueprint.get("/api/account/friends")

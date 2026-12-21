@@ -77,9 +77,7 @@ function selectedDeviceIds() {
   return [...(els.devices?.querySelectorAll("[data-transfer-device]:checked") || [])].map(input => input.dataset.transferDevice);
 }
 
-function tripStatusCells(trip) {
-  const receivers = receiverDevices();
-  if (!receivers.length) return html`<span class="trip-transfer-empty">${translate("No other devices are registered.")}</span>`;
+function tripStatusCells(trip, receivers) {
   return joinHtml(receivers.map(device => {
     const state = inventoryStatus(device, trip);
     return html`<span class="trip-transfer-state trip-transfer-state--${state.kind}" title="${ageLabel(device.inventoryUpdatedAt)}"><strong>${device.name || device.platform || translate("Device")}</strong><small>${translate(state.label)}</small></span>`;
@@ -97,13 +95,14 @@ function renderDevices() {
 }
 
 function renderTrips() {
+  const receivers = receiverDevices();
   setHtml(els.trips, trips.length ? joinHtml(trips.map(trip => html`
-    <div class="trip-transfer-row">
+    <div class="trip-transfer-row${receivers.length ? "" : " trip-transfer-row--no-receivers"}">
       <label class="trip-transfer-trip-choice">
         <input type="checkbox" data-transfer-trip="${trip.localId}" />
         <span><strong>${trip.title || translate("Untitled trip")}</strong><small>${dateText(trip.date)}</small></span>
       </label>
-      <div class="trip-transfer-status-grid">${tripStatusCells(trip)}</div>
+      ${receivers.length ? html`<div class="trip-transfer-status-grid">${tripStatusCells(trip, receivers)}</div>` : ""}
     </div>
   `), "") : html`<p class="account-friend-empty">${translate("No trips to transfer.")}</p>`);
 }
