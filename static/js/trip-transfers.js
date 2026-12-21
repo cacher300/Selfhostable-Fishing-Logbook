@@ -22,7 +22,7 @@ async function request(url, { method = "GET", body } = {}) {
   }
   const response = await protectedFetch(url, options);
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(payload.error || "Trip transfer failed."), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(payload.error || "Trip sync failed."), { status: response.status });
   return payload;
 }
 
@@ -104,7 +104,7 @@ function renderTrips() {
       </label>
       ${receivers.length ? html`<div class="trip-transfer-status-grid">${tripStatusCells(trip, receivers)}</div>` : ""}
     </div>
-  `), "") : html`<p class="account-friend-empty">${translate("No trips to transfer.")}</p>`);
+  `), "") : html`<p class="account-friend-empty">${translate("No trips to sync.")}</p>`);
 }
 
 function renderIncoming() {
@@ -116,7 +116,7 @@ function renderIncoming() {
         ${item.status === "pending" ? html`<button class="button secondary" type="button" data-transfer-review="${item.id}">${translate("Review trip")}</button>` : ""}
       </span>
     </div>
-  `), "") : html`<p class="account-friend-empty">${translate("No incoming device transfers.")}</p>`);
+  `), "") : html`<p class="account-friend-empty">${translate("No incoming trips.")}</p>`);
 }
 
 function renderSent() {
@@ -171,7 +171,7 @@ async function refresh() {
     }
     status("Device inventories and receipts updated.", "success");
   } catch (error) {
-    status(error.message || "Could not refresh trip transfers.", "error");
+    status(error.message || "Could not refresh trip sync.", "error");
   } finally {
     busy = false;
     if (els.refresh) { els.refresh.disabled = false; els.refresh.removeAttribute("aria-busy"); }
@@ -230,7 +230,7 @@ async function sendTrips({ allMissing = false } = {}) {
     status(translate("Sent {count} trip archive(s). {unknown} device inventory(s) were unknown.").replace("{count}", String(jobs.length)).replace("{unknown}", String(unknownCount.value)), "success");
     await refreshAfterSend();
   } catch (error) {
-    status(error.message || "Trip transfer failed.", "error");
+    status(error.message || "Trip sync failed.", "error");
   } finally {
     busy = false;
     for (const button of [els.sendSelected, els.sendAll]) if (button) button.disabled = false;
