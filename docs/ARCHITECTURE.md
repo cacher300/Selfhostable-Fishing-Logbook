@@ -10,7 +10,7 @@ flowchart LR
   Browser -->|"upload/list/claim/delete"| Flask
   Browser -->|"weather/marine/astronomy query"| Flask
   Browser -->|"Great Lakes `/api/v1` conditions"| SiteAPI["Great Lakes Trolling API"]
-  Flask -->|"logbook sync `/api/v1/sync`"| SiteAPI
+  Flask -->|"account and manual trip transfer"| SiteAPI
   Flask --> SQLite["data/logbook.sqlite3"]
   Flask --> Media["data/uploads/*"]
   Flask --> OM["Open-Meteo APIs"]
@@ -52,7 +52,7 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 
 `server.py` is only the entry point: it builds an `AppConfig` from the environment once (`backend/config.py`) and calls `create_app(config)` in `backend/app_factory.py`. Tests and tools pass their own `AppConfig` instead of patching module globals.
 
-- `backend/routes/`: Flask blueprints for the SPA shell, logbook, logbook sync, media, and weather, astronomy, and bathymetry endpoints. Great Lakes conditions come from the public API directly.
+- `backend/routes/`: Flask blueprints for the SPA shell, logbook and `.trip` archives, account/sharing, explicit trip transfers, media, and environmental endpoints. Great Lakes conditions come from the public API directly.
 - `backend/storage/`: the `LogbookStore` and `MediaStore` interfaces (`base.py`), chosen once by `create_storage(config)`. `local.py` is SQLite plus the on-disk uploads tree; `cloud.py` holds the unchanged Cloudflare Worker behaviour and is only selected when `FISH_STORAGE_BACKEND=cloud` and `FISH_CLOUD_API_URL` are set. `media_transaction.py` stages, promotes, and rolls back file operations for archive import, Shared Trip import, and photo-queue claim/copy.
 - `logbook_store.py`: v2 validation ? the shared JSON Schema (`schema/logbook.schema.json`) plus semantic rules JSON Schema cannot express.
 - `logbook_repository.py`: SQLite I/O and revisions.
@@ -60,8 +60,10 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 - `media_service.py`: `UploadLibrary` (paths, sidecars, previews for one uploads tree) and pure media helpers (references, captions, EXIF, HEIF conversion, private-location scrubbing).
 - `weather_service.py` and `bathymetry_service.py`: server-side weather and depth lookups. Great Lakes forecast layers, history, point readings, stations, and animation data are requested by the browser from the configured Great Lakes API host.
 - `request_security.py`: session-backed CSRF protection for mutating requests.
-- `sync_service.py`, `sync_merge.py`, `sync_patch.py`, `sync_client.py`: logbook sync with the Great Lakes Trolling website (see [Logbook sync](#logbook-sync)).
+- `account_service.py`: account token storage, password sign-in, OAuth/PKCE, and private friend-sharing API calls. `trip_transfer_service.py`: named-device registration, trip inventory, resumable `.trip` delivery, and receipt relay calls.
 - `backend_config.py`: static constants, loaded from `schema/constants.json` and `schema/default-logbook.json` where shared with the browser and mobile app. `frontend_assets.py` resolves the built bundle URLs.
+
+Shared Trip review reads the trip document before validating attachment contents. Friend inbox items can use the account service preview; device transfers use the downloaded `.trip` file. Flask matches the preview against the local logbook, and confirmation submits the reviewed archive through the regular import route.
 
 The optional [MCP server](MCP.md) runs as a separate stdio process. It uses the
 same repository and validation code to read committed SQLite snapshots without
@@ -132,16 +134,15 @@ The trip editor also fills an empty water-temperature field from a Great Lakes s
 4. The returned reference is embedded in the logbook document.
 5. Queue claim moves the file to a final category. Orphan detection compares disk items with recursive logbook references.
 
-### Logbook sync
+### Account and manual trip transfer
 
-Account-owned logbooks use the Great Lakes Trolling website as durable shared storage. Each account owns one vault. Devices connect with the same website account and keep a local v2 document, media and the last agreed revision. The site retains account-owned full copies, subsequent patches and uploaded media, including when all devices sign out. Storage limits still apply, and a separate exported archive is required for versioned backup.
+Desktop account sign-in remains optional and keeps its bearer token private to Flask. Friend sharing retains its accepted-friend flow and uses the account API routes. Signing in does not connect or transfer the local logbook.
 
-Sync starts only when the user chooses **Sync now**. Account enrollment connects the device without transferring the logbook. On its first sync, the client previews the upload or merge and requires confirmation. A changed local or account revision invalidates that preview. Each device downloads the latest shared revision, merges against its last agreed copy by stable record IDs, and uploads its changes with a revision check. Independent edits are kept; conflicting edits are listed for review. Choosing a conflict value saves locally; the next manual sync publishes it. Explicit trip deletion markers distinguish deletion from a trip a device has not yet received; concurrent edits are preserved.
+Manual device transfers use one `.trip` archive for each selected trip. On an explicit refresh, the desktop publishes the current device inventory and reads named devices, their inventory timestamps and trip versions, plus pending inbox and sent receipts. Inventories older than 24 hours are shown as unknown. Missing versions can be sent together; a different version requires a user review. The browser does not poll the relay in the background.
 
-Account devices upload referenced local media missing from the website, including when only one device is connected. Missing media are downloaded from the account store. Oversize or failed transfers are reported and retried; the logbook and media have separate size limits.
+The relay authenticates each call with the account bearer token and a per-installation `X-Transfer-Device` secret stored separately from the public device ID. Chunk uploads resume from the relay's byte count. The exact archive and request ID persist locally until the upload completes, including when the completion response is lost. The relay keeps deliveries for its advertised expiration window and exposes pending/imported/expired receipt states.
 
-Desktop sign-in asks for a Great Lakes Trolling username and password in Settings. Its local Flask server forwards the credentials over HTTPS, stores the resulting account token, and returns only the account profile to the browser. Mobile keeps device authorization as an intentional native-client flow. Signing in automatically enrolls the device in the account's single vault without transferring logbook data. The first Sync now previews the merge and requires confirmation. Desktop keeps an account binding in sync/account-owner.json; mobile stores an equivalent binding on the device. Signing out retains the local logbook and its last agreed revision for the same vault. A different account is refused on that local logbook. Existing connections created before the binding was introduced are not retroactively protected until reconnected; complete local profile isolation remains future work.
-
+Incoming archives use the existing Shared Trip preview, match, duplicate and import flow. When local entities are remapped, the saved trip carries additive `tripTransfer` metadata containing the stable origin trip ID, snapshot version, receipt ID and local fingerprint. The sender strips that metadata from exported `.trip` files. The receipt is written in the same serialized local logbook/media transaction as the imported trip; only then does the client acknowledge the relay. Repeating an acknowledgement or importing an unchanged delivery is safe. An edited local copy remains available for the user to review.
 ### Great Lakes conditions API
 
 The desktop and mobile apps use the same public Great Lakes Trolling `/api/v1` service. `static/js/noaa-api.js` maps the desktop UI's layer, point, station, river, animation, model-point, and history requests to that API. The manifest supplies update versions; image and frame URLs from responses are resolved against `GREAT_LAKES_API_URL`, which defaults to `https://greatlakestrolling.com`.

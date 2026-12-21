@@ -9,7 +9,7 @@ and typed rigging details. Deleting a field retains saved answers.
 
 Audit date: 2026-09-23. This inventory was checked against the running local application and the executable templates, frontend scripts, backend routes, configuration, and tests in this repository. The exercised UI surfaces were Trips, New Trip, Trip Summary, Share Trip, Expeditions, Stats, Personal Bests, Leaderboard, Map, Gear, Gallery, Photo Queue, Checklists, Wiki, and Settings.
 
-The local application has one effective role: **trusted logbook operator**. The website account is used for cross-device sync; it does not add local application roles or access control.
+The local application has one effective role: **trusted logbook operator**. Website sign-in supports friend sharing and explicit trip transfers; it does not add local application roles or access control.
 
 Status vocabulary:
 
@@ -159,9 +159,9 @@ archive/restore actions, and the companion mobile workflow are unchanged.
 ## User Features and Preferences
 
 Desktop Settings opens on General. Use the horizontal tabs, arrow keys, or
-search button to switch sections. Database Archive and Logbook Sync have their
-own tabs, with Account under Logbook Sync. Opening a tab does not run an import,
-export, or sync.
+search button to switch sections. Database Archive and Account & transfers have
+their own tabs. Opening a tab does not run an import or export; device inventory
+updates only when the user refreshes it.
 
 Under Logbook Fields > Rigging, search by rig name or detail field, toggle
 which rigs appear in pickers, or edit a rig's name and input fields.
@@ -173,7 +173,7 @@ which rigs appear in pickers, or edit a rig's name and input fields.
 | U03 | Predefined fields | Manage species, methods, rigging options, structures, water clarity, weather, lure/flasher/reel/rod/line types, lure blade/spoon sizes, soft-plastic styles, trolling locations/directions, and setup-line sides. | Implemented | Settings > Categories | Existing saved text remains valid | `settings.js`, `logbook_store.py` | Top-level option arrays | PUT `/api/logbook` | Settings/forms |
 | U04 | Chop-range preferences | Configure wave-height thresholds and labels for calm, light chop, moderate, very choppy, and rough conditions. | Implemented | Settings > Chop Ranges | Internally normalized to feet | `settings.js`, `location-weather.js` | `settings.chopRanges` | PUT `/api/logbook` | Settings, Trip/Summary |
 | U05 | Direct-file local fallback | Opening `index.html` redirects to generated `standalone.html`, which loads/saves localStorage when Flask is unavailable. Uploads, server weather, gallery, and server API behavior do not work in this mode. | Partial | Open local HTML file | Browser localStorage | `index.html`, `standalone.html`, `app-state.js`, `scripts/build-standalone.py` | None | None | Same SPA UI |
-| U06 | Accounts | Create a Great Lakes Trolling website account and sign in from Settings; signed-in devices join the account's single logbook automatically. The local installation remains one trusted-operator logbook. | Partial; account creation is external | Settings > Logbook Sync | Website account and automatic device enrollment; one local account binding | `sync.js`, `sync_service.py` | Local sync metadata | `/api/sync/account/*` | Settings |
+| U06 | Accounts | Create a Great Lakes Trolling website account and sign in from Settings for friend sharing and explicit trip transfer. Sign-in does not transfer a logbook. | Partial; account creation is external | Settings > Account & transfers | Account token stays in the local private data directory | `account.js`, `account_service.py` | Private account token | `/api/account/*` | Settings |
 | U07 | Profiles | No per-person application profiles; fishing people are attribution records only. | Not implemented | None | — | — | — | — | — |
 | U08 | Permissions/roles | No authorization checks or role model. | Not implemented | None | — | — | — | — | — |
 | U09 | Notifications | No in-app, email, push, SMS, or scheduled notifications. | Not implemented | None | — | — | — | — | — |
@@ -194,8 +194,8 @@ which rigs appear in pickers, or edit a rig's name and input fields.
 | D04 | Gear referential cleanup | Deleting gear clears references from combos/trips/catches where coded. | Implemented | Gear delete actions | Client-side cascading updates | `gear-dialogs.js` | Gear and nested IDs | PUT `/api/logbook` | Gear |
 | D05 | Moderation tools | No shared content, reports, bans, review queue, or moderation role. | Not implemented | None | — | — | — | — | — |
 | D06 | Administrative console | No admin-only screen or privileged API. Settings and cleanup are available to every visitor. | Not implemented | None | — | — | — | — | — |
-| D07 | Logbook sync | Sign in to the same account on each device to enroll automatically. Review the first merge, then choose Sync now to exchange changes. Account-owned revisions and media are retained by the website subject to limits. Three-way merge preserves independent edits and reports conflicts. | Implemented; external verification required | Settings > Logbook Sync | Great Lakes Trolling `/api/v1/sync`; per-device token in `<data_dir>/sync/`; not end-to-end encrypted | `sync.js`, `sync_service.py`, `sync_merge.py`, `sync_client.py`, `routes/sync.py` | Entire logbook and referenced media | `/api/sync/*` | Settings |
-| D08 | Friend trip sharing | Manage username-based friend requests and send or receive private `.trip` archives with accepted friends. Inbox items expire after 48 hours; imports match exact or similar people, waterbodies, launches, spots, drifts, and gear, and remember resolved links. | Implemented; external verification required | Settings > Logbook Sync; Share Trip | Great Lakes Trolling account service; 50 MB per archive | `account-social.js`, `trip-sharing.js`, `shared-trip-import.js`, `backend/shared_trip_archive.py` | `settings.sharedTripLinks`; cloud trip archives for 48 hours | `/api/sync/account/friends/*`, `/api/sync/account/trip-shares/*`, `/api/shared-trip-archive/*` | Settings, Share Trip |
+| D07 | Manual device trip transfer | Refresh named device inventories, select trips and recipients, send missing `.trip` archives, and review incoming archives before import. Stale or absent inventories show Unknown; differing versions require review. Pending/imported/expired receipts remain visible. | Implemented; external verification required | Settings > Account & transfers; Share Trip | Great Lakes Trolling trip-transfer relay; one selected trip archive per send; delivery expiration applies | `trip-transfers.js`, `trip_transfer_service.py`, `trip_transfer_identity.py`, `shared-trip-import.js` | Additive local `tripTransfer` receipt metadata; private upload retry archive | `/api/trip-transfers/*`, `/api/shared-trip-archive/*` | Settings, Share Trip |
+| D08 | Friend trip sharing | Manage username-based friend requests and send or receive private `.trip` archives with accepted friends. Inbox items expire after 48 hours; imports match exact or similar people, waterbodies, launches, spots, drifts, and gear, and remember resolved links. | Implemented; external verification required | Settings > Account & transfers; Share Trip | Great Lakes Trolling account service, one selected trip per archive and less than 5 GB per archive | `account-social.js`, `trip-sharing.js`, `shared-trip-import.js`, `backend/shared_trip_archive.py` | `settings.sharedTripLinks`; cloud friend-trip archives | `/api/account/friends/*`, `/api/account/trip-shares/*`, `/api/shared-trip-archive/*` | Settings, Share Trip |
 
 ## Technical Features, Integrations, and Hidden Capabilities
 

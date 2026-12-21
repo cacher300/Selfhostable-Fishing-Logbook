@@ -179,6 +179,17 @@ export function setup() {
       const gallery = catchGalleryThumb.closest("[data-catch-media-gallery]");
       if (gallery) refreshCatchMediaGallery(gallery, Number(catchGalleryThumb.dataset.photoIndex));
     }
+
+    const catchPhotoLightboxButton = event.target.closest("[data-catch-photo-lightbox]");
+    if (catchPhotoLightboxButton) {
+      const gallery = catchPhotoLightboxButton.closest("[data-catch-media-gallery]");
+      const trip = state.trips.find((item) => item.id === ui.activeSummaryTripId);
+      const collection = gallery?.dataset.catchType === "lost" ? "lostFish" : "catches";
+      const catchItem = trip?.[collection]?.[Number(gallery?.dataset.catchIndex)];
+      const photo = catchItem?.photos?.[Number(gallery?.dataset.selectedIndex)];
+      if (photo) openTripReportPhotoLightbox(photo, catchPhotoLightboxButton);
+      return;
+    }
   
     const catchGalleryOpen = event.target.closest("[data-catch-gallery-open]");
     if (catchGalleryOpen) {

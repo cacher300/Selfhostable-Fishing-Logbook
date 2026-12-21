@@ -68,7 +68,6 @@ export function summaryPhotoGrid(photos = []) {
           ${isVideoMedia(photo) ? mediaMarkup(photo, "summary-photo-asset") : html`
             <button class="summary-photo-open" type="button" data-report-photo-index="${index}" aria-label="${translate("Enlarge {name}").replace("{name}", displayPhotoTitle(photo))}">
               ${mediaMarkup(photo, "summary-photo-asset")}
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
             </button>`}
           ${photo.caption ? html`<figcaption>${displayPhotoTitle(photo)}</figcaption>` : ""}
         </figure>
@@ -130,6 +129,15 @@ export function renderCatchMediaGallery(photos = [], speciesOrTitle = "", option
         aria-label="${translate("Open {name} in gallery").replace("{name}", catchMediaAltText(speciesOrTitle, selectedIndex, { video: isVideoMedia(selectedPhoto) }))}"
       ></button>
     `
+    : options.context === "detail" && !isVideoMedia(selectedPhoto)
+      ? html`
+        <button
+          class="featured-image-button catch-detail-photo-open"
+          type="button"
+          data-catch-photo-lightbox
+          aria-label="${translate("Enlarge {name}").replace("{name}", catchMediaAltText(speciesOrTitle, selectedIndex))}"
+        ></button>
+      `
     : "";
   return html`
     <section

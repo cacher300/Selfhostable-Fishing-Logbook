@@ -73,15 +73,18 @@ production this should be outside the checkout. It contains:
 ```text
 data/logbook.sqlite3
 data/uploads/
-data/sync/
+data/sync/account-token
+data/sync/account-oauth-flows.json
+data/trip-transfers/
 ```
 
-`data/sync/` exists once Logbook Sync is connected. It holds this computer's
-sync token and the last synced copy of the logbook. Treat it as a secret. Do not
-copy it to a second computer; sign in to the same account on that computer to
-enroll it separately. Account-owned copies and media are retained on the Great
-Lakes service subject to its storage limits. Protect and back up its persistent
-data volume as well as this computer's data directory.
+The private account token and short-lived OAuth state remain under
+`data/sync/`. `data/trip-transfers/` stores this installation's transfer secret,
+request IDs, and exact `.trip` bytes while an upload is unfinished. Treat these
+as private runtime data. Each installation generates its own transfer secret;
+sign in on another device to register it separately. These files are not a
+whole-logbook backup. Protect and back up the local data directory with the
+SQLite database and uploads.
 
 `data/uploads/` is intentionally ignored by Git. The database stores references
 to those files, but not the binary photo data. Restore the photo files from a
@@ -89,7 +92,7 @@ backup into the deployment directory before expecting existing photos to load.
 
 A shared drive such as MEGA or Google Drive is acceptable as a temporary backup
 destination, preferably as a dated archive of both the database and uploads.
-It should not be the live `/uploads` filesystem: sync delays, permissions, and
+It should not be the live `/uploads` filesystem: propagation delays, permissions, and
 unstable file URLs can cause broken images. For a longer-term setup, use object
 storage such as S3-compatible storage, Cloudflare R2, or Backblaze B2.
 
@@ -97,7 +100,7 @@ storage such as S3-compatible storage, Cloudflare R2, or Backblaze B2.
 
 The desktop browser uses the public Great Lakes Trolling API directly, as the mobile app does. `GREAT_LAKES_API_URL` defaults to `https://greatlakestrolling.com`; an alternate host must allow browser cross-origin requests. The desktop server keeps only a local cache for bundled depth-contour indexes. It does not download or refresh Great Lakes forecast layers.
 
-Logbook Sync is the exception: the Flask server itself calls `GREAT_LAKES_API_URL` + `/api/v1/sync`, so the container needs outbound HTTPS access to that host for syncing.
+The Flask server also calls the account and manual trip-transfer relay endpoints on `GREAT_LAKES_API_URL`; the container needs outbound HTTPS access for sign-in, friend sharing, and transfers.
 ## Cloudflare D1 and R2 foundation
 
 The production cloud API is maintained under `cloud/worker/` and deployed by

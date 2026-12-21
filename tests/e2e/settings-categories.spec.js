@@ -69,7 +69,7 @@ test("the tab strip stays on one line and exposes just the selected settings pan
     await expect(page.getByRole("tabpanel", { name: "Shared Trips" })).toBeVisible();
     await expect(active).toBeInViewport({ ratio: .99 });
     await active.press("ArrowLeft");
-    await expect(page.getByRole("tabpanel", { name: "Logbook Sync" })).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "Account & transfers" })).toBeVisible();
     await expect(page.locator("#accountSettingsHeading")).toBeVisible();
     await active.press("Home");
     await expect(active).toHaveText("General");

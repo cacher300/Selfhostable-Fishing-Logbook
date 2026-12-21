@@ -900,13 +900,35 @@ export async function shareTripToFriend() {
     const payload = await archiveResponse.json().catch(() => ({}));
     throw new Error(payload.error || "Could not prepare the Shared Trip ZIP.");
   }
-  const response = await protectedFetch("/api/sync/account/trip-shares/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/zip", "X-Recipient-Username": username },
-    body: await archiveResponse.blob(),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Could not send the trip.");
+  const archive = await archiveResponse.blob();
+  if (archive.size >= 5_000_000_000) throw new Error("Shared trip archives must be smaller than 5 GB.");
+  const base = "/api/account/trip-shares";
+  async function post(path, body, headers) {
+    const response = await protectedFetch(base + path, { method: "POST", body, headers });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Could not send the trip.");
+    return payload;
+  }
+  let payload;
+  if (archive.size <= 85_000_000) {
+    payload = await post("/send", archive, { "Content-Type": "application/zip", "X-Recipient-Username": username });
+  } else {
+    const { uploadId, maxChunkBytes } = await post("/uploads", JSON.stringify({ username, byteSize: archive.size }), { "Content-Type": "application/json" });
+    if (!uploadId || !Number.isSafeInteger(maxChunkBytes) || maxChunkBytes <= 0) throw new Error("Could not start the trip upload.");
+    const path = `/uploads/${encodeURIComponent(uploadId)}`;
+    const chunkSize = Math.min(maxChunkBytes, 8 * 1024 * 1024);
+    try {
+      for (let offset = 0; offset < archive.size; offset += chunkSize) {
+        const end = Math.min(offset + chunkSize, archive.size);
+        const { receivedBytes } = await post(`${path}/${offset}`, archive.slice(offset, end), { "Content-Type": "application/octet-stream" });
+        if (receivedBytes !== end) throw new Error("The trip upload could not be confirmed.");
+      }
+      payload = await post(`${path}/complete`);
+    } catch (error) {
+      await protectedFetch(base + path, { method: "DELETE" }).catch(() => {});
+      throw error;
+    }
+  }
   return translate("Trip sent to {username}. It expires in 48 hours.").replace("{username}", payload.username || username);
 }
 

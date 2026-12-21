@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import re
@@ -267,24 +266,6 @@ class LocalMediaStore:
         items.sort(key=lambda item: item["modified"], reverse=True)
         return items
 
-    def sync_inventory(self, references: set[tuple[str, str]], previous: dict) -> dict[tuple[str, str], dict]:
-        versions = {}
-        queued = {("queue", path.name) for path in self.library.category_path("queue").iterdir()
-                  if path.suffix != ".json" and path.is_file()}
-        for category, filename in references | queued:
-            path = self.library.category_path(category) / filename
-            if not path.is_file():
-                continue
-            info = path.stat()
-            stamp = f"{info.st_ino}:{info.st_mtime_ns}:{info.st_size}"
-            cached = previous.get(f"{category}/{filename}", {})
-            if cached.get("stamp") == stamp:
-                versions[category, filename] = cached
-            else:
-                with path.open("rb") as source:
-                    versions[category, filename] = {"stamp": stamp, "digest": hashlib.file_digest(source, "sha256").hexdigest()}
-        return versions
-
     def list_gallery(self, categories: Iterable[str], single_category: str | None) -> list[dict]:
         items: list[dict] = []
         for category in categories:
@@ -400,7 +381,7 @@ class LocalMediaStore:
             transaction.promote()
             install_logbook()
 
-    def shared_archive_item(self, category: str, filename: str) -> ArchiveMedia | None:
+    def shared_archive_item(self, category: str, filename: str, *, prefer_path: bool = False) -> ArchiveMedia | None:
         source = self.library.category_path(category) / filename
         if not source.is_file():
             return None
@@ -411,7 +392,7 @@ class LocalMediaStore:
             preview_path = self.library.category_path(category) / PREVIEW_DIRNAME / preview_name
             if preview_path.is_file():
                 preview = preview_path.read_bytes()
-        return ArchiveMedia(category, filename, source.read_bytes(), metadata, preview)
+        return ArchiveMedia(category, filename, source if prefer_path else source.read_bytes(), metadata, preview)
 
     def import_shared_media(self, media: list[ArchiveMedia], commit_logbook: Callable[[], str]) -> str:
         collision = "A generated imported-media filename already exists. Please import the ZIP again."
@@ -420,7 +401,11 @@ class LocalMediaStore:
                 target = self.library.category_path(item.category) / item.filename
                 if target.exists():
                     raise SharedTripArchiveError(collision)
-                transaction.stage_bytes(target, item.content)
+                if isinstance(item.content, Path):
+                    with item.content.open("rb") as stream:
+                        transaction.stage_stream(target, stream)
+                else:
+                    transaction.stage_bytes(target, item.content)
                 transaction.stage_bytes(
                     self.library.metadata_path(item.category, item.filename),
                     json.dumps(item.metadata, allow_nan=False).encode("utf-8"),

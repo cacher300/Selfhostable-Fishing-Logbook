@@ -178,13 +178,15 @@ export function optionChoices(key) {
   ));
 }
 
-export function optionLabels(key) {
+export function optionLabels(key, { includeEmpty = false } = {}) {
   const values = Array.isArray(state[key]) ? state[key] : ["lureBeadSizes", "meatRigTypes", "softPlasticTypes"].includes(key) ? defaults[key] : [];
+  let options = values;
   // Older books predate these choices. Once customized, respect removals just as Mobile does.
   if (key === "lureTypes" && !state.beadLureTypeSeeded && values.length) return lureTypeChoices(values);
   if (key === "methods" && !state.floatMethodSeeded && values.length &&
-    !values.some(method => method.trim().toLowerCase() === FLOAT_METHOD.toLowerCase())) return [...values, FLOAT_METHOD];
-  return values.map((item) => typeof item === "object" ? item?.label || item?.value : item);
+    !values.some(method => method.trim().toLowerCase() === FLOAT_METHOD.toLowerCase())) options = [...values, FLOAT_METHOD];
+  const labels = options.map((item) => typeof item === "object" ? item?.label || item?.value : item);
+  return key === "methods" && !includeEmpty ? labels.filter(value => String(value ?? "").trim()) : labels;
 }
 
 export function choiceLabel(key, value) {

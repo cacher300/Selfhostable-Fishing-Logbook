@@ -104,12 +104,6 @@ class CloudMediaStore:
         items.sort(key=lambda item: item["modified"], reverse=True)
         return items
 
-    def sync_inventory(self, references: set[tuple[str, str]], previous: dict) -> dict[tuple[str, str], dict]:
-        return {
-            (item["category"], item["filename"]): {"digest": item.get("etag") or f"{item.get('uploaded_at')}:{item.get('byte_size')}"}
-            for item in cloud_storage.list_media()
-        }
-
     def list_gallery(self, categories: Iterable[str], single_category: str | None) -> list[dict]:
         inventory = cloud_storage.list_media(single_category)
         return [cloud_storage.payload_from_inventory(item) for item in inventory]
@@ -303,7 +297,7 @@ class CloudMediaStore:
                 metadata,
             )
 
-    def shared_archive_item(self, category: str, filename: str) -> ArchiveMedia | None:
+    def shared_archive_item(self, category: str, filename: str, *, prefer_path: bool = False) -> ArchiveMedia | None:
         item = cloud_storage.inventory_item(category, filename)
         if not item:
             return None
@@ -325,7 +319,7 @@ class CloudMediaStore:
             cloud_storage.put_media(
                 item.category,
                 item.filename,
-                item.content,
+                item.content.read_bytes() if isinstance(item.content, Path) else item.content,
                 content_type,
                 str(item.metadata.get("name") or item.filename),
                 item.metadata,

@@ -482,8 +482,10 @@
   display: none;
   position: static;
   z-index: auto;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   margin: 22px 0 0;
   padding: 16px 0 0;

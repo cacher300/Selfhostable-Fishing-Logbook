@@ -945,7 +945,7 @@ div.saved-setup-row {
   flex-wrap: wrap;
 }
 
-#settings-panel-sync .database-backup-actions .button[hidden] {
+#settings-panel-account .database-backup-actions .button[hidden] {
   display: none;
 }
 
@@ -1480,6 +1480,61 @@ div.saved-setup-row {
   background: var(--panel);
 }
 
+.predefined-field-group[data-predefined-key="methods"] .predefined-option-row {
+  gap: 6px;
+}
+
+.predefined-field-group[data-predefined-key="methods"] .predefined-option-label {
+  min-height: 42px;
+  padding-inline: 11px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.predefined-field-group[data-predefined-key="methods"] .profile-option {
+  min-width: 0;
+  min-height: 38px;
+  margin-block: 0;
+  margin-inline-start: 12px;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--blue);
+  border-radius: 8px;
+  background: var(--panel-soft);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.predefined-field-group[data-predefined-key="methods"] .profile-option:hover {
+  background: var(--hover);
+}
+
+.predefined-field-group[data-predefined-key="methods"] .profile-option:has(input:checked) {
+  border-color: var(--chip-line);
+  border-left-color: var(--green);
+  background: var(--active-bg);
+  color: var(--active-text);
+}
+
+.predefined-field-group[data-predefined-key="methods"] .profile-option:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.predefined-field-group[data-predefined-key="methods"] .profile-option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.predefined-field-group.is-delete-mode[data-predefined-key="methods"] .profile-option {
+  grid-column: 2;
+}
+
 .category-search-empty {
   margin: 0;
   color: var(--muted);
@@ -1518,234 +1573,6 @@ div.saved-setup-row {
   .predefined-field-group {
     transition: none;
   }
-}
-
-.logbook-sync {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-
-.logbook-sync-setup,
-.logbook-sync-connected {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-
-.logbook-sync-connected {
-  gap: 0;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.logbook-sync-setup[hidden],
-.logbook-sync-connected[hidden] {
-  display: none;
-}
-
-.logbook-sync-choice {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel-soft);
-}
-
-.logbook-sync-choice > div:first-child,
-.logbook-sync-conflict > div:first-child,
-.logbook-sync-conflicts-header,
-.logbook-sync-devices li > div {
-  display: grid;
-  gap: 4px;
-}
-
-.logbook-sync-choice strong,
-.logbook-sync-conflict strong,
-.logbook-sync-conflicts-header strong,
-.logbook-sync-devices strong {
-  font-size: 14px;
-}
-
-.logbook-sync-choice span,
-.logbook-sync-conflict span,
-.logbook-sync-conflicts-header span,
-.logbook-sync-devices span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.logbook-sync-summary {
-  display: grid;
-  gap: 12px;
-}
-
-.logbook-sync-device {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.logbook-sync-device-mark {
-  display: grid;
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--blue) 24%, var(--line));
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--blue) 10%, var(--panel));
-  color: var(--blue);
-}
-
-.logbook-sync-device-mark svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
-.logbook-sync-device-copy {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.logbook-sync-device-copy > span {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-.logbook-sync-device-copy > strong {
-  overflow-wrap: anywhere;
-  color: var(--text);
-  font-size: 16px;
-  line-height: 1.3;
-}
-
-.logbook-sync-connected > #logbookSyncChanges:empty,
-.logbook-sync-connected > .logbook-sync-conflicts:empty {
-  display: none;
-}
-
-.logbook-sync-connected > :is(#logbookSyncChanges, .logbook-sync-conflicts, .logbook-sync-details) {
-  padding-top: 13px;
-  border-top: 1px solid var(--line);
-}
-
-.logbook-sync-connected > .logbook-sync-details:not(:last-child) {
-  padding-bottom: 12px;
-}
-
-.logbook-sync-actions {
-  align-items: center;
-  gap: 10px;
-  padding: 14px 0;
-  margin: 0;
-}
-
-.logbook-sync-actions #logbookSyncNowButton {
-  min-width: 126px;
-}
-
-.logbook-sync-actions #logbookSyncDisconnectButton {
-  min-width: 104px;
-}
-
-.logbook-sync-change-summary,
-.logbook-sync-change-summary > div {
-  display: grid;
-  gap: 6px;
-}
-
-.logbook-sync-change-list {
-  margin: 0;
-  padding-left: 18px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.logbook-sync p,
-.logbook-sync-messages {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.logbook-sync-messages {
-  padding-left: 18px;
-}
-
-.logbook-sync .logbook-sync-error,
-.logbook-sync-status[data-type="error"],
-#logbookSyncStatus[data-type="error"] {
-  color: var(--danger);
-}
-
-.logbook-sync-state {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--panel-soft);
-  color: var(--muted);
-}
-
-.logbook-sync-state::before {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 8px;
-  margin-top: .38em;
-  border-radius: 50%;
-  background: var(--blue);
-  content: "";
-}
-
-.logbook-sync .logbook-sync-state.logbook-sync-success {
-  border-color: color-mix(in srgb, var(--green) 28%, var(--line));
-  background: var(--active-bg);
-  color: var(--active-text);
-}
-
-.logbook-sync-state.logbook-sync-success::before {
-  background: var(--green);
-}
-
-.logbook-sync .logbook-sync-state.logbook-sync-error {
-  border-color: color-mix(in srgb, var(--danger) 25%, var(--line));
-  background: color-mix(in srgb, var(--danger) 7%, var(--panel));
-  color: var(--danger);
-}
-
-.logbook-sync-state.logbook-sync-error::before {
-  background: var(--danger);
-}
-
-.logbook-sync .logbook-sync-waiting {
-  border-color: color-mix(in srgb, var(--amber) 35%, var(--line));
-  background: var(--warning-bg);
-  color: var(--warning-text);
-}
-
-.logbook-sync-state.logbook-sync-waiting::before {
-  background: var(--amber);
 }
 
 .account-signin-dialog form { display: grid; gap: 16px; }
@@ -1792,103 +1619,6 @@ div.saved-setup-row {
 .account-signin-error[hidden],
 .account-signin-status[hidden] { display: none; }
 .account-signin-dialog .dialog-actions { justify-content: flex-end; margin-top: 4px; }
-
-.logbook-sync-conflicts {
-  display: grid;
-  gap: 12px;
-}
-
-.logbook-sync-conflicts:empty {
-  display: none;
-}
-
-.logbook-sync-conflict {
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.logbook-sync-conflict dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-
-.logbook-sync-conflict dt {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.logbook-sync-conflict dd {
-  margin: 2px 0 0;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-}
-
-.logbook-sync-details summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  list-style: none;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.logbook-sync-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.logbook-sync-details summary::after {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 8px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  content: "";
-  transform: rotate(45deg) translateY(-2px);
-  transition: transform 140ms ease;
-}
-
-.logbook-sync-details[open] > summary {
-  margin-bottom: 10px;
-}
-
-.logbook-sync-details[open] > summary::after {
-  transform: rotate(225deg) translateY(-2px);
-}
-
-.logbook-sync-details > summary:focus-visible {
-  border-radius: 3px;
-  outline: 2px solid var(--blue);
-  outline-offset: 4px;
-}
-
-.logbook-sync-details > p {
-  margin-bottom: 10px;
-}
-
-.logbook-sync-devices ul {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
-}
-
-.logbook-sync-devices li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-}
 
 #logbookFieldSettings,
 #logbookFieldSettings .settings-section,
@@ -3103,6 +2833,200 @@ div.saved-setup-row {
   line-height: 1.5;
 }
 
+.trip-transfer-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.trip-transfer-settings[hidden] {
+  display: none;
+}
+
+.trip-transfer-toolbar {
+  display: grid;
+  grid-template-columns: minmax(180px, .65fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.trip-transfer-toolbar .settings-control {
+  display: grid;
+  gap: 6px;
+}
+
+.trip-transfer-toolbar input {
+  width: 100%;
+}
+
+.trip-transfer-device-section,
+.trip-transfer-trip-section,
+.trip-transfer-receipts-section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.trip-transfer-device-section h6,
+.trip-transfer-trip-section h6,
+.trip-transfer-receipts-section h6 {
+  margin: 0;
+}
+
+.trip-transfer-devices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 8px;
+}
+
+.trip-transfer-device {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-soft);
+  cursor: pointer;
+}
+
+.trip-transfer-device input,
+.trip-transfer-trip-choice input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  accent-color: var(--green);
+}
+
+.trip-transfer-device > span,
+.trip-transfer-trip-choice > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.trip-transfer-device strong,
+.trip-transfer-trip-choice strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.trip-transfer-device small,
+.trip-transfer-trip-choice small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trip-transfer-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trip-transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.trip-transfer-actions .button {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.trip-transfer-trips,
+.trip-transfer-receipts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trip-transfer-row {
+  display: grid;
+  grid-template-columns: minmax(180px, .7fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.trip-transfer-trip-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.trip-transfer-status-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trip-transfer-state {
+  display: grid;
+  gap: 1px;
+  min-width: 104px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-soft);
+}
+
+.trip-transfer-state strong {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.trip-transfer-state small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.trip-transfer-state--same small { color: var(--green); }
+.trip-transfer-state--missing small { color: var(--blue); }
+.trip-transfer-state--unknown small,
+.trip-transfer-state--conflict small { color: var(--warning-text); }
+
+.trip-transfer-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trip-transfer-delivery-list {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 4px 12px !important;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trip-transfer-delivery-list > span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .trip-transfer-toolbar,
+  .trip-transfer-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trip-transfer-heading-row {
+    flex-direction: column;
+  }
+
+  .trip-transfer-actions {
+    justify-content: flex-start;
+  }
+}
+
 .account-shared-trips-heading {
   display: flex;
   align-items: center;
@@ -3145,6 +3069,13 @@ div.saved-setup-row {
 .account-shared-trip-row .account-shared-trip-error {
   color: var(--danger);
   font-size: 13px;
+}
+
+.account-shared-trip-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .account-shared-trip-error:empty {

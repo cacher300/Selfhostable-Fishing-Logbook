@@ -11,7 +11,9 @@ from PIL import Image
 
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.logbook_store import validate_logbook
-from backend.shared_trip_archive import SharedTripArchive, archive_preview, build_shared_logbook, merge_shared_archive, read_shared_archive
+from backend.shared_trip_archive import ArchiveMedia, SharedTripArchive, archive_preview, build_shared_logbook, create_shared_archive, merge_shared_archive, read_shared_archive
+from backend.account_service import AccountRemoteError
+from backend.trip_transfer_identity import record_trip_transfer, trip_transfer_identity
 from conftest import make_app
 
 
@@ -276,6 +278,80 @@ def archive_for(client) -> bytes:
     return response.data
 
 
+def test_shared_trip_preview_defers_reading_and_downloading_media(tmp_path, monkeypatch):
+    photo = io.BytesIO()
+    Image.new("RGB", (16, 12), "blue").save(photo, "JPEG")
+    contents = photo.getvalue()
+    source = shared_source()
+    archive = create_shared_archive(source, "shared-source", lambda category, name: ArchiveMedia(category, name, contents, {})).getvalue()
+    document = build_shared_logbook(source, "shared-source")
+    fish = make_app(tmp_path, SECRET_KEY="shared-trip-preview")
+    fish.logbook.write(target_logbook(), None)
+    client = fish.client
+    headers = csrf(client)
+    requests = []
+    legacy_service = False
+
+    def account_request(method, path):
+        assert method == "GET"
+        requests.append(path)
+        if path.endswith("/preview"):
+            if legacy_service:
+                raise AccountRemoteError(404, "Not found")
+            return 200, {}, json.dumps({"logbook": document}).encode()
+        return 200, {}, archive
+
+    reads = []
+    read = zipfile.ZipFile.read
+    open_entry = zipfile.ZipFile.open
+
+    def record_read(bundle, name, *args):
+        reads.append(name)
+        return read(bundle, name, *args)
+
+    opened = []
+
+    def record_open(bundle, name, *args, **kwargs):
+        opened.append(name)
+        return open_entry(bundle, name, *args, **kwargs)
+
+    def open_download(share_id):
+        requests.append(f"/api/v1/trip-shares/{share_id}/download")
+        return io.BytesIO(archive), str(len(archive))
+
+    monkeypatch.setattr(fish.app.extensions["fish.account"], "account_api_request", account_request)
+    monkeypatch.setattr(fish.app.extensions["fish.account"], "open_trip_share_download", open_download)
+    monkeypatch.setattr(zipfile.ZipFile, "read", record_read)
+    monkeypatch.setattr(zipfile.ZipFile, "open", record_open)
+
+    preview_url = "/api/shared-trip-archive/preview"
+    share_path = "/api/v1/trip-shares/test-share"
+    review = client.post(preview_url, data={"shareId": "test-share"}, headers=headers)
+    assert review.status_code == 200
+    assert requests == [f"{share_path}/preview"]
+    assert reads == []
+
+    legacy_service = True
+    fallback = client.post(preview_url, data={"shareId": "test-share"}, headers=headers)
+    assert fallback.status_code == 501
+    assert requests == [f"{share_path}/preview"] * 2
+    assert reads == []
+
+    local_preview = client.post(preview_url, data={"archive": (io.BytesIO(archive), "shared.trip")}, headers=headers)
+    assert local_preview.get_json() == review.get_json()
+    assert reads == ["manifest.json", "logbook.json"]
+
+    reads.clear()
+    imported = client.post("/api/shared-trip-archive/import", data={"shareId": "test-share", "duplicateAction": "add"}, headers=headers)
+    assert imported.status_code == 200
+    assert requests[-1] == f"{share_path}/download"
+    assert "media/catch-photos/source-fish.jpg" in opened
+    trip_id = imported.get_json()["tripId"]
+    saved = next(trip for trip in fish.logbook.read().document["trips"] if trip["id"] == trip_id)
+    photo_name = saved["catches"][0]["photos"][0]["filename"]
+    assert (tmp_path / "uploads" / "catch-photos" / photo_name).read_bytes() == contents
+
+
 def test_shared_trip_export_and_import_preserve_only_required_records() -> None:
     def jpeg(size: tuple[int, int]) -> bytes:
         output = io.BytesIO()
@@ -328,7 +404,7 @@ def test_shared_trip_export_and_import_preserve_only_required_records() -> None:
             content_type="multipart/form-data",
         )
         assert preview.status_code == 200
-        assert preview.get_json()["people"][0]["suggestedPersonId"] == "local-jose"
+        assert preview.get_json()["people"][0]["suggestedLocalId"] == "local-jose"
 
         imported = client.post(
             "/api/shared-trip-archive/import",
@@ -473,3 +549,122 @@ def test_shared_trip_preview_rejects_unsafe_media_paths_without_mutating_logbook
         assert response.status_code == 400
         assert "invalid media path" in response.get_json()["error"]
         assert fish.logbook.read().document["trips"][0]["id"] == "local-history"
+
+
+class TransferReceiptStub:
+    def __init__(self, metadata, archive, guard_active=None):
+        self.metadata = {"tripId": metadata.get("tripId", metadata.get("id")), "version": metadata["version"]}
+        self.archive = archive
+        self.guard_active = guard_active
+        self.acknowledged = []
+
+    def transfer_metadata(self, delivery_id):
+        assert delivery_id
+        return self.metadata
+
+    def download(self, delivery_id):
+        assert delivery_id
+        return self.archive, "application/zip"
+
+    def acknowledge(self, delivery_id):
+        if self.guard_active is not None:
+            assert self.guard_active(), "transfer receipt must be acknowledged inside the serialized local write guard"
+        self.acknowledged.append(delivery_id)
+
+
+def _transfer_fixture(source):
+    source = deepcopy(source)
+    trip = source["trips"][0]
+    trip["notePhotos"] = []
+    for catch in trip.get("catches", []):
+        catch["photos"] = []
+    archive = create_shared_archive(source, trip["id"], lambda _category, _filename: None).getvalue()
+    identity = trip_transfer_identity(trip)
+    return source, archive, identity
+
+
+def test_transfer_duplicate_from_existing_trip_is_acked_inside_write_guard(tmp_path, monkeypatch):
+    source, archive, identity = _transfer_fixture(shared_source())
+    fish = make_app(tmp_path, SECRET_KEY="transfer-old-sync-duplicate")
+    fish.logbook.write(source, None)
+    guard = {"active": False}
+    original = fish.logbook.serialize_writes
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def tracked_guard():
+        with original():
+            guard["active"] = True
+            try:
+                yield
+            finally:
+                guard["active"] = False
+
+    monkeypatch.setattr(fish.logbook, "serialize_writes", tracked_guard)
+    relay = TransferReceiptStub(identity, archive, lambda: guard["active"])
+    fish.app.extensions["fish.trip_transfers"] = relay
+
+    response = fish.client.post(
+        "/api/shared-trip-archive/import",
+        data={"transferId": "new-delivery", "duplicateAction": "add"},
+        headers=csrf(fish.client),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["duplicate"] is True
+    assert response.get_json()["tripId"] == identity["id"]
+    assert relay.acknowledged == ["new-delivery"]
+    assert len(fish.logbook.read().document["trips"]) == len(source["trips"])
+
+
+def test_transfer_does_not_suppress_changed_trip_by_old_receipt_version(tmp_path):
+    source, archive, identity = _transfer_fixture(shared_source())
+    local = deepcopy(source)
+    existing = local["trips"][0]
+    record_trip_transfer(existing, origin_id=identity["id"], version=identity["version"], delivery_id="old-delivery")
+    existing["title"] = "Edited local copy"
+    fish = make_app(tmp_path, SECRET_KEY="transfer-changed-copy")
+    fish.logbook.write(local, None)
+    relay = TransferReceiptStub(identity, archive)
+    fish.app.extensions["fish.trip_transfers"] = relay
+
+    response = fish.client.post(
+        "/api/shared-trip-archive/import",
+        data={"transferId": "new-delivery", "duplicateAction": "add"},
+        headers=csrf(fish.client),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert response.get_json().get("duplicate") is not True
+    assert response.get_json()["tripId"] != existing["id"]
+    assert relay.acknowledged == ["new-delivery"]
+    assert len(fish.logbook.read().document["trips"]) == len(source["trips"]) + 1
+
+
+def test_transfer_retry_matches_receipt_history_even_after_local_edit(tmp_path):
+    source, archive, identity = _transfer_fixture(shared_source())
+    local = deepcopy(source)
+    existing = local["trips"][0]
+    record_trip_transfer(existing, origin_id=identity["id"], version=identity["version"], delivery_id="first-delivery")
+    record_trip_transfer(existing, origin_id=identity["id"], version=identity["version"], delivery_id="second-delivery")
+    existing["title"] = "Edited after receipt"
+    fish = make_app(tmp_path, SECRET_KEY="transfer-retry-history")
+    fish.logbook.write(local, None)
+    relay = TransferReceiptStub(identity, archive)
+    fish.app.extensions["fish.trip_transfers"] = relay
+
+    response = fish.client.post(
+        "/api/shared-trip-archive/import",
+        data={"transferId": "first-delivery", "duplicateAction": "add"},
+        headers=csrf(fish.client),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["duplicate"] is True
+    assert response.get_json()["tripId"] == existing["id"]
+    assert relay.acknowledged == ["first-delivery"]
+    assert len(fish.logbook.read().document["trips"]) == len(source["trips"])

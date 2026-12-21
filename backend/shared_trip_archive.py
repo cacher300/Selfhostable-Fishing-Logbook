@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import shutil
 import unicodedata
 import uuid
 from copy import deepcopy
@@ -10,7 +11,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from io import BytesIO
 from pathlib import Path
-from typing import Callable
+from typing import BinaryIO, Callable
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 from .backend_config import ALLOWED_IMAGE_EXTENSIONS, DEFAULT_LOGBOOK, PREVIEW_DIRNAME, UPLOAD_CATEGORIES
@@ -39,6 +40,10 @@ _SETUP_GEAR = (*_FISH_GEAR, ("lures", "cheaterLureId"), ("reels", "reelId"), ("r
 
 def _detach_shared_trip(trip):
     if isinstance(trip, dict):
+        # Device-transfer lineage belongs in the authenticated transfer
+        # envelope and is recorded locally after review, never embedded in a
+        # portable .trip file sent to a friend or another device.
+        trip.pop("tripTransfer", None)
         if isinstance(trip.get("track"), dict):
             trip["track"]["recording"] = False
         if trip.get("liveStatus") in ("active", "paused") or any(
@@ -62,7 +67,7 @@ class SharedTripArchiveError(ValueError):
 class ArchiveMedia:
     category: str
     filename: str
-    content: bytes
+    content: bytes | Path
     metadata: dict
     preview: bytes | None = None
 
@@ -179,10 +184,11 @@ def create_shared_archive(
     logbook: dict,
     trip_id: str,
     read_media: Callable[[str, str], ArchiveMedia | None],
-) -> BytesIO:
+    output: BinaryIO | None = None,
+) -> BinaryIO:
     shared = build_shared_logbook(logbook, trip_id)
     requested_media = referenced_uploads(shared)
-    archive = BytesIO()
+    archive = output if output is not None else BytesIO()
     with ZipFile(archive, "w", ZIP_STORED) as bundle:
         bundle.writestr("manifest.json", json.dumps({
             "format": SHARED_ARCHIVE_FORMAT,
@@ -194,7 +200,11 @@ def create_shared_archive(
             item = read_media(category, filename)
             if not item:
                 raise SharedTripArchiveError(f"Shared trip media is missing: {category}/{filename}")
-            bundle.writestr(f"media/{category}/{filename}", item.content)
+            name = f"media/{category}/{filename}"
+            if isinstance(item.content, Path):
+                bundle.write(item.content, name)
+            else:
+                bundle.writestr(name, item.content)
             bundle.writestr(f"media/{category}/{filename}.json", json.dumps(item.metadata, allow_nan=False, separators=(",", ":")))
             if item.preview:
                 preview_name = str(item.metadata.get("previewFilename") or f"{Path(filename).stem}.jpg")
@@ -234,14 +244,18 @@ def validate_shared_trip_document(payload: object) -> dict:
     return normalized
 
 
-def read_shared_archive(stream, *, include_media: bool = True) -> SharedTripArchive:
+def read_shared_archive(stream, *, include_media: bool = True, staging_dir: Path | None = None) -> SharedTripArchive:
     try:
         with ZipFile(stream) as bundle:
             names = bundle.namelist()
             if len(names) != len(set(names)):
                 raise SharedTripArchiveError("Archive contains duplicate file paths.")
+            if sum(entry.file_size for entry in bundle.infolist()) >= 5_000_000_000:
+                raise SharedTripArchiveError("The extracted trip must be smaller than 5 GB.")
             if "manifest.json" not in names or "logbook.json" not in names:
                 raise SharedTripArchiveError("Shared trip archive is missing its manifest or logbook.")
+            if bundle.getinfo("manifest.json").file_size > 64 * 1024 or bundle.getinfo("logbook.json").file_size > 25 * 1024 * 1024:
+                raise SharedTripArchiveError("Shared trip archive metadata is too large.")
             manifest = json.loads(bundle.read("manifest.json"))
             if (
                 not isinstance(manifest, dict)
@@ -252,7 +266,7 @@ def read_shared_archive(stream, *, include_media: bool = True) -> SharedTripArch
                 raise SharedTripArchiveError("This is not a supported shared trip archive.")
             normalized = validate_shared_trip_document(json.loads(bundle.read("logbook.json")))
 
-            media_content: dict[tuple[str, str], bytes] = {}
+            media_content: dict[tuple[str, str], bytes | Path] = {}
             metadata: dict[tuple[str, str], dict] = {}
             previews: dict[tuple[str, str], bytes] = {}
             for name in names:
@@ -262,16 +276,25 @@ def read_shared_archive(stream, *, include_media: bool = True) -> SharedTripArch
                 category, filename, is_preview = media_path
                 if is_preview and Path(name).parts[-2] == PREVIEW_DIRNAME:
                     if include_media:
+                        if bundle.getinfo(name).file_size > 16 * 1024 * 1024:
+                            raise SharedTripArchiveError("A shared trip media preview is too large.")
                         previews[(category, filename)] = bundle.read(name)
                 elif filename.endswith(".json"):
                     if not include_media:
                         continue
+                    if bundle.getinfo(name).file_size > 256 * 1024:
+                        raise SharedTripArchiveError("Shared trip media metadata is too large.")
                     target = (category, filename.removesuffix(".json"))
                     try:
                         decoded = json.loads(bundle.read(name))
                     except json.JSONDecodeError as error:
                         raise SharedTripArchiveError("Archive contains invalid media metadata.") from error
                     metadata[target] = decoded if isinstance(decoded, dict) else {}
+                elif include_media and staging_dir is not None:
+                    staged = staging_dir / uuid.uuid4().hex
+                    with bundle.open(name) as source, staged.open("xb") as target:
+                        shutil.copyfileobj(source, target, 1024 * 1024)
+                    media_content[(category, filename)] = staged
                 else:
                     media_content[(category, filename)] = bundle.read(name) if include_media else b""
 
@@ -992,7 +1015,10 @@ def _rewrite_imported_media(
         extension = Path(filename).suffix.lower()
         replacement = f"{uuid.uuid4().hex}{extension or '.bin'}"
         metadata = deepcopy(item.metadata)
-        preview = shared_image_preview(item.content, filename, item.preview) if extension in ALLOWED_IMAGE_EXTENSIONS else item.preview
+        preview = item.preview
+        if extension in ALLOWED_IMAGE_EXTENSIONS and (isinstance(item.content, bytes) or item.content.stat().st_size <= 85_000_000):
+            content = item.content.read_bytes() if isinstance(item.content, Path) else item.content
+            preview = shared_image_preview(content, filename, preview)
         if preview:
             metadata["previewFilename"] = f"{Path(replacement).stem}.jpg"
         else:

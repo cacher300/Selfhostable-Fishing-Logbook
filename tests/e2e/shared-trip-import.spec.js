@@ -33,67 +33,85 @@ async function openImport(page, localTrips) {
   return archive;
 }
 
-test("reviewing an inbox trip shows progress and can retry a failed download", async ({ page }) => {
+test("reviewing an inbox trip predownloads the file and reuses it for import", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const archive = await createArchive(page, []);
-  await page.route("**/api/sync", route => route.fulfill({ json: { connected: true, accountOwned: true } }));
-  await page.route("**/api/sync/account", route => route.fulfill({ json: {
+  await page.route("**/api/account", route => route.fulfill({ json: {
     signedIn: true, account: { accountId: "local|recipient", username: "Recipient" },
   } }));
-  await page.route("**/api/sync/account/friends", route => route.fulfill({ json: {} }));
-  await page.route("**/api/sync/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [{
+  await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+  await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { supportsPreview: true, shares: [{
     shareId: "test-share", username: "Sender", title: incoming.title, date: incoming.date,
   }] } }));
 
-  let finishDownload;
-  const downloading = new Promise(resolve => { finishDownload = resolve; });
   let finishPreview;
   const reading = new Promise(resolve => { finishPreview = resolve; });
-  const downloadUrl = "**/api/sync/account/trip-shares/test-share/download";
-  await page.route(downloadUrl, route => route.fulfill({ status: 503, json: { error: "Test download interruption" } }), { times: 1 });
-  await page.route("**/api/shared-trip-archive/preview", async route => {
-    await reading;
-    await route.continue();
-  });
+  const previewUrl = "**/api/shared-trip-archive/preview";
+  await page.route(previewUrl, route => route.fulfill({ status: 503, json: { error: "Test preview interruption" } }), { times: 1 });
+  const downloadUrl = "**/api/account/trip-shares/test-share/download";
+  await page.route(downloadUrl, route => route.abort());
 
   await page.goto("/settings");
   await page.locator('[data-settings-group-button="Data & backups"]').click();
-  await page.locator('[data-settings-tab="sync"]').click();
+  await page.locator('[data-settings-tab="account"]').click();
   const row = page.locator(".account-shared-trip-row");
-  const review = row.getByRole("button");
+  const review = row.locator("[data-trip-share-id]");
   const alert = row.getByRole("alert");
   await review.click();
-  await expect(alert).toHaveText("Test download interruption");
+  await expect(alert).toHaveText("Test preview interruption");
   await expect(review).toBeEnabled();
 
+  let finishDownload;
+  const downloading = new Promise(resolve => { finishDownload = resolve; });
+  let downloadRequests = 0;
   await page.route(downloadUrl, async route => {
+    downloadRequests++;
     await downloading;
     await route.fulfill({ contentType: archive.mimeType, body: archive.buffer });
   });
+  await page.route(previewUrl, async route => {
+    expect(route.request().postData()).toMatch(/name="shareId"\r\n\r\ntest-share/);
+    expect(route.request().postData()).not.toContain('name="archive"');
+    await reading;
+    await route.fulfill({ json: { trip: incoming, entities: [], candidates: [] } });
+  });
   const dialog = page.locator("#sharedTripImportDialog");
+  const confirm = dialog.locator("#sharedTripImportConfirmButton");
+  const importUrl = "**/api/shared-trip-archive/import";
+  let importRequests = 0;
+  await page.route(importUrl, route => {
+    importRequests++;
+    return route.fulfill({ json: { ok: true, cancelled: true } });
+  });
   try {
+    const startedDownload = page.waitForRequest(downloadUrl);
     await review.click();
+    await startedDownload;
     await expect(review).toBeDisabled();
     await expect(review).toHaveAttribute("aria-busy", "true");
     expect(await review.evaluate(button => getComputedStyle(button, "::before").animationName)).toBe("buttonSpinner");
     await expect(alert).toBeEmpty();
 
-    finishDownload();
-    await expect(dialog).toBeVisible();
-    const status = dialog.getByRole("status");
-    await expect(status).toHaveAttribute("data-type", "loading");
-    await expect(status).toHaveText("Reading .trip file…");
-    expect(await status.evaluate(message => getComputedStyle(message, "::before").animationName)).toBe("buttonSpinner");
-    await expect(dialog.locator("#sharedTripImportConfirmButton")).toBeDisabled();
-  } finally {
-    finishDownload();
+    await expect(dialog).not.toBeVisible();
     finishPreview();
-  }
+    await expect(dialog.locator("#sharedTripImportSummary")).toContainText(incoming.title);
+    await expect(confirm).toBeEnabled();
+    await expect(review).not.toHaveAttribute("aria-busy", "true");
 
-  await expect(dialog.locator("#sharedTripImportSummary")).toContainText(incoming.title);
-  await expect(dialog.getByRole("status")).toBeEmpty();
-  await expect(dialog.locator("#sharedTripImportConfirmButton")).toBeEnabled();
-  await expect(review).not.toHaveAttribute("aria-busy", "true");
+    await confirm.click();
+    await expect(confirm).toHaveAttribute("aria-busy", "true");
+    expect(importRequests).toBe(0);
+    const confirmRequest = page.waitForRequest(importUrl);
+    finishDownload();
+    const importBody = (await confirmRequest).postData();
+    expect(importBody).toContain('name="archive"; filename="shared-trip.trip"');
+    expect(importBody).not.toContain('name="shareId"');
+    await expect(confirm).toBeEnabled();
+    expect(downloadRequests).toBe(1);
+  } finally {
+    finishPreview();
+    finishDownload();
+  }
 });
 
 test("the Shared Trip preview identifies the selected local overlap and clears the reading status", async ({ page }) => {

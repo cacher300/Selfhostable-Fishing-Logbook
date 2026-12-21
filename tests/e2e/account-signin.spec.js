@@ -1,20 +1,43 @@
 const { expect, test } = require("@playwright/test");
 
+async function mockTripTransfers(page, { stale = false } = {}) {
+  let deviceReads = 0;
+  await page.route("**/api/trip-transfers/inventory*", route => route.fulfill({ json: { ok: true } }));
+  await page.route("**/api/trip-transfers/devices*", route => {
+    deviceReads += 1;
+    const updatedAt = stale && deviceReads === 1 ? "2020-01-01T00:00:00Z" : new Date().toISOString();
+    return route.fulfill({ json: { deviceId: "desktop", devices: [
+      { id: "desktop", name: "Desktop", platform: "desktop", inventoryUpdatedAt: new Date().toISOString(), inventory: [] },
+      { id: "phone", name: "Dock phone", platform: "mobile", inventoryUpdatedAt: updatedAt, inventory: [] },
+    ] } });
+  });
+  await page.route("**/api/trip-transfers/local", route => route.fulfill({ json: { trips: [
+    { localId: "local-trip", id: "origin-trip", version: "sha256:local", title: "Night trip", date: "2026-10-11" },
+  ] } }));
+  await page.route("**/api/trip-transfers/inbox", route => route.fulfill({ json: { transfers: [] } }));
+  await page.route("**/api/trip-transfers/sent", route => route.fulfill({ json: { transfers: [] } }));
+  return () => deviceReads;
+}
+
+async function openAccountTab(page) {
+  await page.goto("/settings");
+  await page.locator('[data-settings-group-button="Data & backups"]').click();
+  await page.locator('[data-settings-tab="account"]').click();
+}
+
 test("the shared trip inbox shows a short date, fishing time, and fish totals", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route("**/api/sync", route => route.fulfill({ json: { connected: true, accountOwned: true } }));
-  await page.route("**/api/sync/account", route => route.fulfill({ json: {
+  await page.route("**/api/account", route => route.fulfill({ json: {
     signedIn: true, account: { accountId: "local|recipient", username: "Recipient" },
   } }));
-  await page.route("**/api/sync/account/friends", route => route.fulfill({ json: {} }));
-  await page.route("**/api/sync/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [{
+  await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+  await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [{
     shareId: "test-share", username: "me", title: "Night trip", date: "2026-10-11",
     durationMinutes: 165, caught: 4, missed: 0, expiresAt: Date.now() / 1000 + 172800,
   }] } }));
+  await mockTripTransfers(page);
 
-  await page.goto("/settings");
-  await page.locator('[data-settings-group-button="Data & backups"]').click();
-  await page.locator('[data-settings-tab="sync"]').click();
+  await openAccountTab(page);
   const inbox = page.locator("#accountSharedTripInbox");
   await expect(inbox.locator("small")).toBeVisible();
   await expect(inbox.locator("small")).toHaveText("From @me · Oct 11 · 2 h 45 min · 4 caught · 0 missed");
@@ -23,24 +46,20 @@ test("the shared trip inbox shows a short date, fishing time, and fish totals", 
 test("account sign-in opens an in-app username and password form", async ({ page }) => {
   const pageErrors = [];
   let submittedCredentials;
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.route("**/api/sync/account/password-signin", async (route) => {
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.route("**/api/account", route => route.fulfill({ json: { signedIn: false } }));
+  await page.route("**/api/account/password-signin", async route => {
     submittedCredentials = route.request().postDataJSON();
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        status: "authorized",
-        account: { accountId: "local|test-user", username: "TestUser", needsUsername: false },
-      }),
-    });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      status: "authorized", account: { accountId: "local|test-user", username: "TestUser" },
+    }) });
   });
+  await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+  await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [] } }));
+  await mockTripTransfers(page);
 
-  await page.goto("/settings");
-  await page.locator('[data-settings-group-button="Data & backups"]').click();
-  await page.locator('[data-settings-tab="sync"]').click();
+  await openAccountTab(page);
   await page.locator("#logbookAccountSignInButton").click();
-
   const dialog = page.locator("#logbookAccountSignInDialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Username or email")).toBeVisible();
@@ -48,103 +67,102 @@ test("account sign-in opens an in-app username and password form", async ({ page
   await expect(dialog.locator("#logbookAccountGoogleSignInButton")).toBeVisible();
   await expect(dialog.locator("#logbookAccountAppleSignInButton")).toBeVisible();
   await expect(page).toHaveURL(/\/settings$/);
-
   await dialog.getByLabel("Username or email").fill("TestUser");
   await dialog.getByLabel("Password").fill("example passphrase");
   await dialog.locator("#logbookAccountSignInSubmit").click();
-
   await expect(dialog).not.toBeVisible();
-  await expect(page.locator("#logbookAccountStatus")).toContainText("Signed in as TestUser");
+  await expect(page.locator("#accountProfileHeading")).toHaveText("TestUser");
+  await expect(page.locator("#tripTransferPanel")).toBeVisible();
   expect(submittedCredentials).toEqual({ username: "TestUser", password: "example passphrase" });
   expect(pageErrors).toEqual([]);
 });
 
 for (const provider of ["google", "apple"]) {
   test(`${provider} sign-in returns to the app without a user code`, async ({ page }) => {
-    let accountStatusRequests = 0;
+    let pollCount = 0;
     const state = "s".repeat(43);
     let approved = false;
-    await page.route("**/api/sync/account/oauth/poll", async (route) => {
+    await page.route("**/api/account", route => route.fulfill({ json: { signedIn: false } }));
+    await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+    await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [] } }));
+    await mockTripTransfers(page);
+    await page.route("**/api/account/oauth/poll", async route => {
       expect(route.request().postDataJSON()).toEqual({ state });
-      accountStatusRequests += 1;
-      if (provider === "google" && accountStatusRequests === 1) {
+      pollCount += 1;
+      if (provider === "google" && pollCount === 1) {
         await route.fulfill({ status: 503, json: { error: "Test service interruption" } });
         return;
       }
-      const signedIn = approved;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(signedIn
-          ? { signedIn: true, account: { accountId: `${provider}|provider-user`, username: "ProviderUser", needsUsername: false } }
-          : { signedIn: false }),
-      });
+      await route.fulfill({ json: approved
+        ? { signedIn: true, account: { accountId: `${provider}|provider-user`, username: "ProviderUser" } }
+        : { signedIn: false, status: "pending" } });
     });
-    await page.route(`**/api/sync/account/oauth/start/${provider}`, async (route) => {
+    await page.route(`**/api/account/oauth/start/${provider}`, async route => {
       expect(route.request().method()).toBe("POST");
       const url = new URL(`/mock-provider/${provider}`, route.request().url()).href;
       await route.fulfill({ json: { url, state } });
     });
-    await page.context().route(`**/mock-provider/${provider}`, async (route) => {
-      await route.fulfill({ status: 200, contentType: "text/html", body: "<title>Provider sign-in</title>" });
-    });
+    await page.context().route(`**/mock-provider/${provider}`, route => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Provider sign-in</title><script>setTimeout(() => window.close(), 100)</script>" }));
 
-    await page.goto("/settings");
-    await page.locator('[data-settings-group-button="Data & backups"]').click();
-    await page.locator('[data-settings-tab="sync"]').click();
+    await openAccountTab(page);
     await page.locator("#logbookAccountSignInButton").click();
-
     const dialog = page.locator("#logbookAccountSignInDialog");
     const popupPromise = page.waitForEvent("popup");
     await dialog.locator(`[data-account-provider-signin="${provider}"]`).click();
     const popup = await popupPromise;
-
     await expect(popup).toHaveURL(new RegExp(`/mock-provider/${provider}$`));
     if (provider === "google") {
-      await expect(dialog.locator("#logbookAccountSignInStatus")).toContainText("Still connecting");
+      await expect(dialog.locator("#logbookAccountSignInStatus")).toContainText("Test service interruption");
       approved = true;
     } else {
-      // The provider remains open while the main Logbook tab is reloaded.
       await page.reload();
       await page.locator('[data-settings-group-button="Data & backups"]').click();
-      await page.locator('[data-settings-tab="sync"]').click();
+      await page.locator('[data-settings-tab="account"]').click();
       approved = true;
     }
     await page.bringToFront();
     await expect(dialog).not.toBeVisible({ timeout: 12000 });
-    await expect(page.locator("#logbookAccountStatus")).toContainText("Signed in as ProviderUser");
+    await expect(page.locator("#accountProfileHeading")).toHaveText("ProviderUser");
     if (provider === "google") expect(popup.isClosed()).toBe(true);
     else await popup.close();
   });
 }
 
-test("connected sync card hides the service URL and clearly shows this device", async ({ page }) => {
-  const pageErrors = [];
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.route("**/api/sync", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        connected: true,
-        deviceName: "Desktop",
-        serverUrl: "https://greatlakestrolling.com",
-        lastSyncAt: "2026-12-20T12:00:00Z",
-        lastResult: { pushed: true, pulled: true },
-      }),
-    });
+test("trip transfer review marks stale inventories unknown and sends only confirmed missing trips", async ({ page }) => {
+  let stale = true;
+  let deviceReads = 0;
+  let sentBody;
+  await page.route("**/api/account", route => route.fulfill({ json: {
+    signedIn: true, account: { accountId: "local|recipient", username: "Recipient" },
+  } }));
+  await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+  await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [] } }));
+  await page.route("**/api/trip-transfers/inventory*", route => route.fulfill({ json: { ok: true } }));
+  await page.route("**/api/trip-transfers/devices*", route => {
+    deviceReads += 1;
+    const updatedAt = stale ? "2020-01-01T00:00:00Z" : new Date().toISOString();
+    return route.fulfill({ json: { deviceId: "desktop", devices: [
+      { id: "desktop", name: "Desktop", platform: "desktop", inventoryUpdatedAt: new Date().toISOString(), inventory: [] },
+      { id: "phone", name: "Dock phone", platform: "mobile", inventoryUpdatedAt: updatedAt, inventory: [] },
+    ] } });
   });
-
-  await page.goto("/settings");
-  await page.locator('[data-settings-group-button="Data & backups"]').click();
-  await page.locator('[data-settings-tab="sync"]').click();
-
-  const connected = page.locator("#logbookSyncConnected");
-  await expect(connected).toBeVisible();
-  await expect(connected).toContainText("Desktop");
-  await expect(connected).toContainText("Last synced");
-  await expect(connected).not.toContainText("greatlakestrolling.com");
-  await expect(connected.locator("#logbookSyncNowButton")).toBeVisible();
-  await expect(connected.locator("#logbookSyncDisconnectButton")).toBeVisible();
-  expect(pageErrors).toEqual([]);
+  await page.route("**/api/trip-transfers/local", route => route.fulfill({ json: { trips: [
+    { localId: "local-trip", id: "origin-trip", version: "sha256:local", title: "Night trip", date: "2026-10-11" },
+  ] } }));
+  await page.route("**/api/trip-transfers/inbox", route => route.fulfill({ json: { transfers: [] } }));
+  await page.route("**/api/trip-transfers/sent", route => route.fulfill({ json: { transfers: [] } }));
+  await page.route("**/api/trip-transfers/send", async route => {
+    sentBody = route.request().postDataJSON();
+    await route.fulfill({ json: { id: "transfer-1", tripId: "origin-trip", deliveries: [{ deviceId: "phone", status: "pending" }] } });
+  });
+  await openAccountTab(page);
+  const row = page.locator(".trip-transfer-row");
+  await expect(row.locator(".trip-transfer-state--unknown")).toContainText("Unknown");
+  await page.locator("#tripTransferDevices input[data-transfer-device='phone']").check();
+  stale = false;
+  await page.locator("#tripTransferRefresh").click();
+  await expect(row.locator(".trip-transfer-state--missing")).toContainText("Missing");
+  await page.locator("#tripTransferSendAllMissing").click();
+  await expect.poll(() => sentBody).toEqual({ tripId: "local-trip", recipientIds: ["phone"] });
+  expect(deviceReads).toBeGreaterThanOrEqual(2);
 });

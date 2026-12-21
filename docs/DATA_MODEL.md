@@ -40,7 +40,7 @@ The desktop SQLite file and the mobile native SQLite file are different implemen
 | Mobile local storage | Native SQLite and web IndexedDB are projections of the canonical document; do not copy the desktop SQLite file or depend on mobile table names. |
 | Shared Trip | Downloaded as `.trip`; the file remains a ZIP with `format: "fishing-logbook-shared-trip"`, version 2, containing one trip and only the required people, location/launch, spots, drifts, gear, and media. It is not a backup or whole-logbook replacement. |
 
-Mobile archive import currently validates the version and referenced media, then replaces local data only after an explicit user-confirmed operation. The clients do not have continuous synchronization. The desktop whole-document `PUT /api/logbook` is a compatibility/bootstrap path, not a safe offline multi-device sync protocol.
+Mobile archive import validates the version and referenced media, then replaces local data only after an explicit user-confirmed operation. Desktop and mobile do not continuously synchronize whole logbooks. Manual device transfers carry one reviewed `.trip` archive at a time; `.logbook` remains the complete backup and client handoff boundary.
 
 Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeFormat`, `chopRanges`, `savedSetups`, `defaultSavedSetupIds`, `privatePhotoLocations`, and bathymetry calibrations; trip live state and events; setup-line person/timing and gear references; catch/lost setup resolution, quantity, spot/location/photo/depth/weather context; and complete reel `lineHistory`. When changing any of these fields or an overlapping mobile workflow, update the adjacent mobile types, validator, archive/shared-trip code, tests, and parity documentation as part of the same change.
 
@@ -84,11 +84,12 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 - `savedSetups[]`: named reusable non-trolling setup templates. Each item is `{ id, name, method, rows[] }`, where each row contains only `comboId`. Multiple setups may belong to the same method.
 - `defaultSavedSetupIds`: object mapping a non-trolling method name to the optional saved setup ID used to seed new trips for that method.
 - `shareAppearancePresets[]`: saved trip-report appearance presets (desktop-managed; preserved by mobile).
-- `sharedTripLinks`: optional map from `<collection>:<sourceId>` to a local person, waterbody, launch, spot, drift, lure, flasher, reel, rod, or combo ID. Shared Trip imports use it to remember item matches from the same sender across later trips and account syncs.
+- `sharedTripLinks`: optional map from `<collection>:<sourceId>` to a local person, waterbody, launch, spot, drift, lure, flasher, reel, rod, or combo ID. Shared Trip imports use it to remember item matches from the same sender across later trips and friend shares.
+- `tripTransfer`: optional additive metadata on a locally imported trip. It records its stable origin trip ID, normalized snapshot version, delivery receipt ID, and local snapshot fingerprint. Exported `.trip` files omit this private local receipt metadata.
 
 These are the canonical settings used by both clients.
 
-Logbook Fields adds optional v2 settings shared with Mobile. `settings.customFields` stores trip, fishing line and fish definitions. `settings.recordFields` stores gear (including combos and line history), waterbodies, launches, spots, drifts, home locations, anglers, expeditions, experiments and variants, saved setups, trolling spreads, checklists and checklist items. Moving a definition between these maps preserves its `field-…` ID. The owning record stores `customFieldValues[id] = {label, value}`. Text, number and choice inputs all store strings. Editors preserve old choices. A rename uses the current definition for display, and a Shared Trip ZIP can display the stored label without importing the sender’s settings.
+Logbook Fields adds optional v2 settings shared with Mobile. `settings.customFields` stores trip, fishing line and fish definitions. `settings.recordFields` stores gear (including combos and line history), waterbodies, launches, spots, drifts, home locations, anglers, expeditions, experiments and variants, saved setups, and trolling spreads. Checklist and checklist item custom fields are no longer supported; existing definitions and answers remain stored for compatibility. Moving a definition between these maps preserves its `field-…` ID. The owning record stores `customFieldValues[id] = {label, value}`. Text, number and choice inputs all store strings. Editors preserve old choices. A rename uses the current definition for display, and a Shared Trip ZIP can display the stored label without importing the sender’s settings.
 
 Optional `methods`, `gearTypes` and fish `outcome` (`catch` or `missed`) narrow where inputs appear without removing answers. Gear can specify `customFieldMethod`; an absent method allows Fly Fishing inference, while `""` overrides it. Angler answers belong to the reusable person, not a trip reference. Individual saved setup and trolling spread rows use fishing line fields and copy answers when applied to a trip.
 
@@ -255,7 +256,7 @@ Upload categories are `catch-photos`, `trip-photos`, `lures`, `flashers`, `reels
 
 Full backups build `mediaInbox` from queued originals included in the ZIP, retaining matching Mobile IDs and annotations. Sidecars and previews are not queue items. During cloud restore, overwritten originals and previews are backed up until the new document is installed.
 
-Sync compares the base and both edited copies in the merged measurement units. Changing a unit conflict also converts the stored measurements. Numeric input supports a leading sign and decimal comma; a legacy fish `quantity` such as `1,000` uses thousands grouping.
+Import converts typed measurements into the receiving logbook's selected units. Numeric input supports a leading sign and decimal comma; a legacy fish `quantity` such as `1,000` uses thousands grouping.
 
 ## Weather Data
 

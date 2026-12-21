@@ -47,7 +47,7 @@ const sourceLabels = new WeakMap();
 
 export function predefinedFieldItems(group) {
   if (gearOptions[group.key]) return state.settings.gearOptions?.[group.key] ?? gearOptions[group.key];
-  return group.choice ? optionChoices(group.key) : optionLabels(group.key);
+  return group.choice ? optionChoices(group.key) : optionLabels(group.key, { includeEmpty: group.key === "methods" });
 }
 
 function missingOptions(key, items) {

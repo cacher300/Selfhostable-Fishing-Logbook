@@ -37,7 +37,7 @@ assert.deepEqual(reportLiveEvents(mobileTrip).map((event) => event.id), ["e1", "
 
 const markup = String(renderReportLiveLog(mobileTrip));
 assert.match(markup, /Live trip log/);
-assert.match(markup, /Recording completed/);
+assert.doesNotMatch(markup, /Recording completed/);
 assert.match(markup, /Lake Trout landed/);
 assert.match(markup, />Paused</);
 assert.equal(markup.match(/43\.25000, -79\.10000/g).length, 2, "location events do not repeat coordinates already in their detail");
@@ -78,7 +78,7 @@ assert.deepEqual(trip, before, "sorting never changes the imported document");
 const overnightMarkup = String(renderReportLiveLog(trip));
 assert.ok(overnightMarkup.indexOf("Trip started") < overnightMarkup.indexOf("Trout landed"));
 assert.ok(overnightMarkup.indexOf("Trout landed") < overnightMarkup.indexOf("Trip ended"));
-assert.match(overnightMarkup, /Recording completed/);
+assert.doesNotMatch(overnightMarkup, /Recording completed/);
 assert.deepEqual(reportLiveEvents({ launchTime: "22:00", liveEvents: trip.liveEvents.filter(e => e.id !== "start") }).map(e => e.id), ["fish", "same", "end", "unknown"]);
 assert.deepEqual(reportLiveEvents({ liveEvents: [{ kind: "catch", time: "09:00" }, { kind: "note", time: "08:00" }] }).map(e => e.time), ["08:00", "09:00"]);
 assert.equal(String(renderReportLiveLog({})), "");

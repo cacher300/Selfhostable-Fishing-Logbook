@@ -5,7 +5,7 @@ export const fieldGroups = {
   Gear: { lures: "Lures", flashers: "Flashers", rods: "Rods", reels: "Reels", rodReelCombos: "Combos", lineHistory: "Line tracker" },
   Places: { locations: "Waterbodies", launches: "Launches", spots: "Fishing spots", drifts: "Drifts", homeLocations: "Home locations" },
   "Other sections": { people: "Anglers", expeditions: "Expeditions", experiments: "Experiments", variants: "Experiment variants",
-    savedSetups: "Saved setups", trollingSpreads: "Trolling spreads", checklists: "Checklists", checklistItems: "Checklist items" }
+    savedSetups: "Saved setups", trollingSpreads: "Trolling spreads" }
 };
 export const fieldSections = Object.assign({}, ...Object.values(fieldGroups));
 export const gearLists = { lures: "lureTypes", flashers: "flasherTypes", rods: "rodTypes", reels: "reelStyles", lineHistory: "lineTypes" };
@@ -56,13 +56,14 @@ export function gearFieldContext(book, scope, item, availableMethods = book.meth
 export function saveField(settings, id, draft) {
   const fields = allFields(settings);
   const field = defineCustomField(fields[id], draft);
+  const selectedMethods = draft.methods?.map(value => String(value ?? "").trim()).filter(Boolean);
   if (!Object.hasOwn(fieldSections, field.scope)) throw new Error("Choose a record type.");
   if (!field.label) throw new Error("Enter a field name.");
   if (field.kind === "choice" && !field.choices.length) throw new Error("Enter at least one choice.");
   for (const filter of ["methods", "gearTypes", "outcome"]) delete field[filter];
   if (usesMethods(field.scope) && draft.methods) {
-    if (!draft.methods.length) throw new Error("Select at least one fishing method.");
-    field.methods = draft.methods;
+    if (!selectedMethods?.length) throw new Error("Select at least one fishing method.");
+    field.methods = selectedMethods;
   }
   if (gearLists[field.scope] && draft.gearTypes) {
     if (!draft.gearTypes.length) throw new Error("Select at least one gear type.");

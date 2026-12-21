@@ -33,7 +33,8 @@ User data is under `%LOCALAPPDATA%\Fishing Logbook`:
 
 - `logbook.sqlite3`: existing v2 database format.
 - `uploads\`: photos and videos.
-- `sync\`: private device credentials and merge base, if connected.
+- `sync\`: private account token and short-lived OAuth state.
+- `trip-transfers\`: this installation's transfer secret and any unfinished upload archive.
 - `webview\`: persistent browser profile and cached browser data.
 - `cache\`: disposable environmental cache.
 - `desktop.log`: rotating local diagnostics.
@@ -44,10 +45,11 @@ and Mobile. Never copy a sync device token to another computer.
 
 Replacing the executable preserves the data directory. Existing self-hosted
 logbooks are not discovered, copied, or migrated automatically. Export/import
-explicitly to bring one over. Account-backed sync uses the same website account
-as self-hosted Desktop and returns browser authorization to the local loopback
-server with PKCE. Local fishing data works without a network; maps, weather, and
-sync retain their existing external-service requirements.
+explicitly to bring one over. Account sign-in uses the same website account as
+self-hosted Desktop and returns browser authorization to the local loopback
+server with PKCE. Signed-in devices can exchange selected `.trip` archives
+through manual transfer. Local fishing data works without a network; maps,
+weather, friend sharing, and trip transfer use external services.
 
 Only one executable instance may use a data directory at a time. Closing the
 window asks for confirmation, stops the server, and releases the instance lock.

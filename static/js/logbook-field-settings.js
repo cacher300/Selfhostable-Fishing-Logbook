@@ -71,17 +71,22 @@ function filterRigging(target) {
 }
 
 function rulesMarkup(scope, field = {}) {
-  const filter = (name, label, all, options, selected) => html`
-    <fieldset class="field-filter">
-      <legend>${translate(label)}</legend>
-      <label class="checkbox-label"><input type="checkbox" data-limit="${name}" ${selected?.length ? "checked" : ""}>
-        <span>${translate(all)}</span></label>
-      <div class="field-options" ${selected?.length ? "" : "hidden"}>
-        ${joinHtml([...new Set([...(options || []), ...(selected || [])])].map(value => html`
-          <label class="checkbox-label"><input type="checkbox" name="${name}" value="${value}" ${selected?.includes(value) ? "checked" : ""}>
-            <span>${translate(value)}</span></label>`))}
-      </div>
-    </fieldset>`;
+  const filter = (name, label, all, options, selected) => {
+    const visible = values => name === "methods" ? values.filter(value => String(value ?? "").trim()) : values;
+    const selectedValues = visible(selected || []);
+    const choices = [...new Set([...visible(options || []), ...selectedValues])];
+    return html`
+      <fieldset class="field-filter">
+        <legend>${translate(label)}</legend>
+        <label class="checkbox-label"><input type="checkbox" data-limit="${name}" ${selectedValues.length ? "checked" : ""}>
+          <span>${translate(all)}</span></label>
+        <div class="field-options" ${selectedValues.length ? "" : "hidden"}>
+          ${joinHtml(choices.map(value => html`
+            <label class="checkbox-label"><input type="checkbox" name="${name}" value="${value}" ${selectedValues.includes(value) ? "checked" : ""}>
+              <span>${translate(value)}</span></label>`))}
+        </div>
+      </fieldset>`;
+  };
   const methods = optionLabels("methods").filter(method => scope !== "savedSetups" || method.toLowerCase() !== "trolling");
   return html`
     ${scope === "fish" ? html`<label><span>${translate("Fish records")}</span><select name="outcome">
@@ -176,7 +181,7 @@ export function renderLogbookFieldSettings({ force = false } = {}) {
       <div class="field-catalog">
         ${joinHtml(Object.entries(fieldSections).map(([scope, title]) => {
           const entries = fields.filter(([, field]) => field.scope === scope);
-          if (!entries.length && !Object.hasOwn(fieldGroups["Trip log"], scope)) return "";
+          if (!entries.length) return "";
           return html`<section class="settings-section field-section">
             <div class="logbook-field-setting-actions"><h4>${translate(title)}</h4>${add(scope, title)}</div>
             ${joinHtml(entries.map(([id, field]) => {

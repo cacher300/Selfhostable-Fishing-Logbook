@@ -103,9 +103,34 @@ function renderTripShares(payload) {
         <strong>${item.title || translate("Shared trip")}</strong><small>${detail.join(" · ")}</small>
         <span class="account-shared-trip-error" data-trip-share-error role="alert"></span>
       </span>
-      <button type="button" class="button secondary" data-trip-share-id="${item.shareId}">${translate("Review trip")}</button>
+      <span class="account-shared-trip-actions">
+        <button type="button" class="button secondary" data-trip-share-id="${item.shareId}" data-trip-share-preview="${payload.supportsPreview === true}">${translate("Review trip")}</button>
+        <button type="button" class="button secondary" data-trip-share-decline="${item.shareId}">${translate("Decline trip")}</button>
+      </span>
     </div>`;
   }), "") : html`<p class="account-friend-empty">${translate("No trips from friends yet.")}</p>`);
+}
+
+function predownloadTripShare(shareId) {
+  const controller = new AbortController();
+  const url = `/api/account/trip-shares/${encodeURIComponent(shareId)}/download`;
+  let pending;
+  const load = () => {
+    pending ||= protectedFetch(url, { signal: controller.signal }).then(async response => {
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || "The shared trip is no longer available.");
+      }
+      return new File([await response.blob()], "shared-trip.trip", { type: "application/zip" });
+    }).catch(error => {
+      pending = undefined;
+      throw error;
+    });
+    return pending;
+  };
+  // Review can open before the file arrives. Import surfaces any download error.
+  void load().catch(() => {});
+  return { load, cancel: () => controller.abort() };
 }
 
 async function reviewTrip(button) {
@@ -118,13 +143,22 @@ async function reviewTrip(button) {
   button.classList.add("is-loading");
   button.setAttribute("aria-busy", "true");
   button.textContent = translate("Loading…");
+  const { tripShareId, tripSharePreview } = button.dataset;
+  const previewRequest = tripSharePreview === "true" ? requestSharedTripPreview(tripShareId) : null;
+  const download = predownloadTripShare(tripShareId);
+  let opened = false;
   try {
-    const { tripShareId } = button.dataset;
-    const preview = await requestSharedTripPreview(tripShareId);
-    if (!els.root.hidden) openSharedTripImportReview(tripShareId, preview);
+    let source = tripShareId;
+    let preview = await previewRequest;
+    if (!preview) {
+      source = await download.load();
+      preview = await requestSharedTripPreview(source);
+    }
+    if (!els.root.hidden) opened = openSharedTripImportReview(source, preview, download);
   } catch (error) {
     errorMessage.textContent = translate(error.message || "Could not open the shared trip.");
   } finally {
+    if (!opened) download.cancel();
     busy = false;
     button.disabled = false;
     button.classList.remove("is-loading");
@@ -137,8 +171,8 @@ async function refresh() {
   if (busy || !els.root) return;
   try {
     const [payload, shared] = await Promise.all([
-      request("/api/sync/account/friends"),
-      request("/api/sync/account/trip-shares/inbox"),
+      request("/api/account/friends"),
+      request("/api/account/trip-shares/inbox"),
     ]);
     if (busy) return;
     els.root.hidden = false;
@@ -194,7 +228,7 @@ export function setup() {
       return;
     }
     perform(form.querySelector("button"), async () => {
-      await request("/api/sync/account/friends/requests", { method: "POST", body: { username } });
+      await request("/api/account/friends/requests", { method: "POST", body: { username } });
       input.value = "";
     }, "Friend request sent.");
   });
@@ -202,11 +236,17 @@ export function setup() {
     if (busy) return;
     busy = true;
     els.refreshShares.disabled = true;
-    try { renderTripShares(await request("/api/sync/account/trip-shares/inbox")); }
+    try { renderTripShares(await request("/api/account/trip-shares/inbox")); }
     catch (error) { status(error.message || "Account sharing failed.", "error"); }
     finally { busy = false; els.refreshShares.disabled = false; }
   });
   els.root.addEventListener("click", event => {
+    const declineButton = event.target.closest("[data-trip-share-decline]");
+    if (declineButton) {
+      if (busy || !window.confirm(translate("Decline this shared trip? It will also be removed from the sender's sent trips."))) return;
+      perform(declineButton, () => request(`/api/account/trip-shares/${encodeURIComponent(declineButton.dataset.tripShareDecline)}`, { method: "DELETE" }), "Shared trip declined.");
+      return;
+    }
     const button = event.target.closest("[data-friend-action]");
     if (!button) {
       const shareButton = event.target.closest("[data-trip-share-id]");
@@ -214,16 +254,16 @@ export function setup() {
       return;
     }
     const action = button.dataset.friendAction;
-    if (action === "remove" && !window.confirm(translate("Remove this friend? Shared trips between you will be deleted."))) return;
+    if (action === "remove" && !window.confirm(translate("Remove this friend? Previously shared trips will remain available until they expire."))) return;
     if (action === "accept" || action === "decline") {
-      perform(button, () => request(`/api/sync/account/friends/requests/${encodeURIComponent(button.dataset.requestId)}/${action}`, { method: "POST", body: {} }), action === "accept" ? "Friend request accepted." : "Friend request declined.");
+      perform(button, () => request(`/api/account/friends/requests/${encodeURIComponent(button.dataset.requestId)}/${action}`, { method: "POST", body: {} }), action === "accept" ? "Friend request accepted." : "Friend request declined.");
     } else if (action === "cancel") {
-      perform(button, () => request(`/api/sync/account/friends/requests/${encodeURIComponent(button.dataset.requestId)}`, { method: "DELETE" }), "Friend request cancelled.");
+      perform(button, () => request(`/api/account/friends/requests/${encodeURIComponent(button.dataset.requestId)}`, { method: "DELETE" }), "Friend request cancelled.");
     } else if (action === "remove") {
-      perform(button, () => request(`/api/sync/account/friends/${encodeURIComponent(button.dataset.username)}`, { method: "DELETE" }), "Friend removed.");
+      perform(button, () => request(`/api/account/friends/${encodeURIComponent(button.dataset.username)}`, { method: "DELETE" }), "Friend removed.");
     }
   });
-  document.querySelectorAll('[data-settings-tab="sync"]').forEach(tab => tab.addEventListener("click", refresh));
+  document.querySelectorAll('[data-settings-tab="account"]').forEach(tab => tab.addEventListener("click", refresh));
   window.addEventListener("fishing-account-status-changed", event => {
     if (event.detail?.signedIn) void refresh();
     else { els.root.hidden = true; els.shared.hidden = true; }

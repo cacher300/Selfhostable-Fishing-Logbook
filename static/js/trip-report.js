@@ -337,7 +337,7 @@ export function reportLiveEvents(trip) {
 export function renderReportLiveLog(trip) {
   const events = reportLiveEvents(trip);
   if (!events.length) return "";
-  const status = translate(({ active: "Recording in progress", paused: "Recording paused", completed: "Recording completed" }[trip.liveStatus]) || "");
+  const status = translate(({ active: "Recording in progress", paused: "Recording paused" }[trip.liveStatus]) || "");
   return html`<section class="report-live-log-section">
     <div class="report-section-title"><h3>${translate("Live trip log")}</h3>${status ? html`<p class="report-live-log-status">${status}</p>` : ""}</div>
     <ol class="report-live-log" aria-label="${translate("Events recorded during the live trip")}">${joinHtml(events.map((event) => {
@@ -362,6 +362,7 @@ export function renderTripReport(trip) {
   const statCards = [[translate("Landed"), landed], [translate("Missed / lost"), lost], [translate("Biggest fish"), biggestFish ? displayStoredMeasurement(biggestFish.value, biggestFish.unit) : ""], [translate("Fish / hr"), fishPerHour], [translate("Hours"), trimNumber(hours)], [translate("Species"), species.count]]
     .filter(([, value]) => value !== "" && value !== null && value !== undefined);
   const tripPhotos = trip.notePhotos || [];
+  const hasTripNotes = String(trip.notes ?? "").trim().length > 0;
   const catchPhotos = catchPhotosByPriority(trip);
   const hero = [...tripPhotos, ...catchPhotos].find((photo) => !isVideoMedia(photo) && previewImage(photo));
   const start = trip.launchTime ? formatTimelineDisplayTime(trip.launchTime) : "";
@@ -374,7 +375,7 @@ export function renderTripReport(trip) {
   return html`<article class="trip-report">
     <header class="report-header${hero ? " has-hero" : ""}">${hero ? html`<div class="report-header-media" aria-hidden="true">${mediaMarkup(hero, "report-hero-asset", { download: false })}</div>` : ""}<div class="report-header-copy"><p class="report-date">${reportMeta}</p><h3>${displayTitleText(title)}</h3><p class="report-subtitle">${[trip.targetSpecies, trip.method].filter(Boolean).map(displayTitleText).join(" · ") || translate("Fishing trip report")}</p><div class="report-actions"><button class="button primary" type="button" data-report-action="edit">${editLabel}</button><button class="button secondary" type="button" data-report-action="share">${translate("Share trip")}</button></div></div></header>
     <section class="report-stat-strip">${joinHtml(statCards.map(([label, value]) => html`<div><span>${label}</span><strong>${String(value)}</strong></div>`), "")}</section>
-    <section class="report-notes"><h3>${translate("Trip notes")}</h3><p>${trip.notes || translate("Not logged")}</p></section>
+    ${hasTripNotes ? html`<section class="report-notes"><h3>${translate("Trip notes")}</h3><p>${trip.notes}</p></section>` : ""}
     ${renderReportOverview(trip)}
     ${hasFishHawk() && probeTemperatureReadings(trip.probeTemperatureProfile).length > 0 ? html`<section class="report-fact-section report-probe-section"><h3>${translate("Probe temperature profile")}</h3>${renderProbeTemperatureProfileReport(trip.probeTemperatureProfile, trip.catches)}</section>` : ""}
     ${isTrollingTripRecord(trip) ? html`<section class="report-spread"><div class="report-section-title"><h3>${translate("Trolling spread")}</h3></div>${renderTrollingSpread(trip)}</section>` : ""}
@@ -402,7 +403,7 @@ export function openTripReportPhotoLightbox(photo, trigger) {
   reportPhotoTrigger = trigger;
   document.querySelector(".report-photo-lightbox")?.remove();
   const lightboxHost = els.tripSummaryDialog?.open ? els.tripSummaryDialog : document.body;
-  insertHtml(lightboxHost, "beforeend", html`<div class="report-photo-lightbox" role="dialog" aria-modal="true" aria-label="${translate("Trip photo")}">
+  insertHtml(lightboxHost, "beforeend", html`<div class="report-photo-lightbox" role="dialog" aria-modal="true" aria-label="${translate("Photo")}">
     <button type="button" class="report-photo-lightbox-close" data-close-report-photo aria-label="${translate("Close photo")}">×</button>
     <figure>
       <img src="${source}" alt="${displayPhotoTitle(photo)}">

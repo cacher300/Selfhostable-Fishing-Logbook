@@ -73,7 +73,7 @@ class DesktopSession:
 
     @staticmethod
     def _is_loopback_oauth_callback(request: Request) -> bool:
-        if request.method != "GET" or request.path != "/api/sync/account/oauth/callback":
+        if request.method != "GET" or request.path != "/api/account/oauth/callback":
             return False
         if not request.args.get("state") or not (request.args.get("code") or request.args.get("error")):
             return False

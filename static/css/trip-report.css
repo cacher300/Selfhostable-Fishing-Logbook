@@ -195,18 +195,6 @@ dialog.recorded-track-dialog[open] {
   background: transparent;
   cursor: zoom-in;
 }
-.summary-photo-open svg {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 32px;
-  height: 32px;
-  padding: 7px;
-  border-radius: 50%;
-  color: white;
-  background: rgb(5 14 24 / 60%);
-}
-.summary-photo-open:is(:hover, :focus-visible) svg { background: rgb(5 14 24 / 90%); }
 .summary-photo-card:has(:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
 .summary-photo-card figcaption {
   padding: 10px 14px;

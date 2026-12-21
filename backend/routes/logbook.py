@@ -7,10 +7,10 @@ import re
 from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory, TemporaryFile
 from zipfile import ZipFile
 
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
 from ..archive_service import ArchiveImportError, read_import_bundle, write_archive
@@ -29,12 +29,26 @@ from ..shared_trip_archive import (
 )
 from ..storage import MediaRequestError, RevisionConflict, Storage
 from ..storage.local import parse_revision_tag
-from ..sync_client import SyncRemoteError
-from ..sync_service import SyncError
+from ..account_service import AccountError, AccountRemoteError
+from ..trip_transfer_identity import record_trip_transfer, trip_transfer_identity
 from . import app_config, read_document, storage
 
 
 blueprint = Blueprint("logbook", __name__)
+
+
+def _duplicate_transfer_trip(trips: list, incoming_identity: dict[str, str], delivery_id: str) -> dict | None:
+    for trip in trips:
+        receipt = trip.get("tripTransfer")
+        if isinstance(receipt, dict):
+            delivery_ids = receipt.get("deliveryIds")
+            if receipt.get("deliveryId") == delivery_id or (
+                isinstance(delivery_ids, list) and delivery_id in delivery_ids
+            ):
+                return trip
+        if trip_transfer_identity(trip) == incoming_identity:
+            return trip
+    return None
 
 
 def _with_revision(response: Response, revision: str) -> Response:
@@ -151,47 +165,75 @@ def import_archive() -> tuple[Response, int] | Response:
 
 @blueprint.get("/api/trips/<trip_id>/shared-archive")
 def export_shared_trip_archive(trip_id: str) -> tuple[Response, int] | Response:
+    archive = TemporaryFile()
     try:
         document = read_document()
-        archive = create_shared_archive(document, trip_id, storage().media.shared_archive_item)
+        media = storage().media
+        create_shared_archive(document, trip_id, lambda category, filename: media.shared_archive_item(
+            category, filename, prefer_path=True,
+        ), output=archive)
         trip = next((item for item in document.get("trips", []) if str(item.get("id") or "") == trip_id), None)
         title = secure_filename(str((trip or {}).get("title") or "trip")) or "trip"
         date = secure_filename(str((trip or {}).get("date") or ""))
         suffix = f"-{date}" if date else ""
-        return Response(
-            archive.getvalue(),
-            mimetype="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="shared-trip{suffix}-{title}.trip"'},
-        )
+        response = send_file(archive, mimetype="application/zip", as_attachment=True,
+                             download_name=f"shared-trip{suffix}-{title}.trip", conditional=False)
+        response.headers["Content-Disposition"] = f'attachment; filename="shared-trip{suffix}-{title}.trip"'
+        response.content_length = archive.seek(0, 2)
+        archive.seek(0)
+        return response
     except SharedTripArchiveError as error:
+        archive.close()
         return jsonify({"error": str(error)}), 400
+    except BaseException:
+        archive.close()
+        raise
 
 
-def _read_shared_trip_request(*, include_media: bool) -> SharedTripArchive:
+def _read_shared_trip_request(*, include_media: bool, staging_dir: Path | None = None) -> SharedTripArchive:
     upload = request.files.get("archive")
     share_id = request.form.get("shareId", "")
+    transfer_id = request.form.get("transferId", "")
     if upload is not None and not share_id:
-        return read_shared_archive(upload.stream, include_media=include_media)
+        return read_shared_archive(upload.stream, include_media=include_media, staging_dir=staging_dir)
+    if transfer_id:
+        if upload is not None or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", transfer_id):
+            raise SharedTripArchiveError("Choose a valid incoming trip transfer.")
+        transfers = current_app.extensions["fish.trip_transfers"]
+        content, _content_type = transfers.download(transfer_id)
+        if len(content) >= 5_000_000_000:
+            raise SharedTripArchiveError("Trip transfer archives must be smaller than 5 GB.")
+        return read_shared_archive(BytesIO(content), include_media=include_media, staging_dir=staging_dir)
     if upload is not None or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", share_id):
         raise SharedTripArchiveError("Choose a shared .trip file or a trip from your inbox.")
 
-    service = current_app.extensions["fish.sync"]
+    service = current_app.extensions["fish.account"]
     path = f"/api/v1/trip-shares/{share_id}"
     if not include_media:
         try:
             _, _, content = service.account_api_request("GET", f"{path}/preview")
-        except SyncRemoteError as error:
-            if error.status != 405 and (error.status != 404 or error.payload):
+        except AccountRemoteError as error:
+            if error.status not in {404, 405}:
                 raise
+            raise AccountError("This account server requires the .trip file for review.", 501) from error
         else:
             try:
                 payload = json.loads(content)
             except (ValueError, UnicodeDecodeError) as error:
-                raise SyncRemoteError(502, "The account service sent an unreadable trip preview.") from error
+                raise AccountRemoteError(502, "The account service sent an unreadable trip preview.") from error
             document = payload.get("logbook") if isinstance(payload, dict) else None
             return SharedTripArchive(validate_shared_trip_document(document), {})
-    _, _, content = service.account_api_request("GET", f"{path}/download")
-    return read_shared_archive(BytesIO(content), include_media=include_media)
+    stream, size = service.open_trip_share_download(share_id)
+    with stream, TemporaryFile() as archive:
+        received = 0
+        while chunk := stream.read(1024 * 1024):
+            received += len(chunk)
+            if received >= 5_000_000_000:
+                raise SharedTripArchiveError("Shared trip archives must be smaller than 5 GB.")
+            archive.write(chunk)
+        if size is not None and int(size) != received:
+            raise SharedTripArchiveError("The shared trip download is incomplete.")
+        return read_shared_archive(archive, staging_dir=staging_dir)
 
 
 @blueprint.post("/api/shared-trip-archive/preview")
@@ -201,13 +243,20 @@ def preview_shared_trip_archive() -> tuple[Response, int] | Response:
         return jsonify(archive_preview(archive, read_document()))
     except SharedTripArchiveError as error:
         return jsonify({"error": str(error)}), 400
-    except (SyncError, SyncRemoteError) as error:
+    except (AccountError, AccountRemoteError) as error:
         return jsonify({"error": str(error)}), error.status or 503
 
 
 @blueprint.post("/api/shared-trip-archive/import")
 def import_shared_trip_archive() -> tuple[Response, int] | Response:
+    with TemporaryDirectory(prefix="shared-trip-") as staging:
+        return _import_shared_trip_archive(Path(staging))
+
+
+def _import_shared_trip_archive(staging_dir: Path) -> tuple[Response, int] | Response:
     stores = storage()
+    transfer_id = request.form.get("transferId", "")
+    transfer = None
     try:
         entity_mappings = json.loads(request.form.get("entityMappings", request.form.get("personMappings", "{}")))
         if not isinstance(entity_mappings, dict) or any(
@@ -216,7 +265,12 @@ def import_shared_trip_archive() -> tuple[Response, int] | Response:
             raise SharedTripArchiveError("Shared item matches must be valid selections.")
         action = str(request.form.get("duplicateAction") or "")
         replacement_trip_id = str(request.form.get("replacementTripId") or "")
-        archive = _read_shared_trip_request(include_media=True)
+        if transfer_id:
+            transfer = current_app.extensions["fish.trip_transfers"].transfer_metadata(transfer_id)
+            if not isinstance(transfer.get("tripId"), str) or not transfer["tripId"] or not isinstance(transfer.get("version"), str) or not transfer["version"]:
+                raise AccountRemoteError(502, "The transfer service sent invalid trip identity metadata.")
+
+        archive = _read_shared_trip_request(include_media=True, staging_dir=staging_dir)
         snapshot = stores.logbook.read()
         merged, discarded_media, trip_id = merge_shared_archive(
             archive,
@@ -227,21 +281,46 @@ def import_shared_trip_archive() -> tuple[Response, int] | Response:
         )
         if action == "keep-local":
             return jsonify({"ok": True, "cancelled": True})
+        if transfer is not None:
+            imported = next((trip for trip in merged.get("trips", []) if trip.get("id") == trip_id), None)
+            if imported is None:
+                raise SharedTripArchiveError("The imported trip could not be found after matching.")
+            record_trip_transfer(imported, origin_id=transfer["tripId"], version=transfer["version"], delivery_id=transfer_id)
         prepared = [
             ArchiveMedia(item.category, item.filename, item.content, scrub_private_photo_metadata(dict(item.metadata), merged), item.preview)
             for item in archive.media.values()
         ]
         expected_revision = request.headers.get("If-Match") or snapshot.revision
         with stores.logbook.serialize_writes():
+            latest = stores.logbook.read()
+            if latest.revision != expected_revision:
+                raise RevisionConflict(latest.revision)
+            if transfer is not None:
+                incoming_identity = {"id": transfer["tripId"], "version": transfer["version"]}
+                duplicate = _duplicate_transfer_trip(latest.document.get("trips", []), incoming_identity, transfer_id)
+                if duplicate is not None:
+                    try:
+                        current_app.extensions["fish.trip_transfers"].acknowledge(transfer_id)
+                        receipt_pending = False
+                    except (AccountError, AccountRemoteError):
+                        receipt_pending = True
+                    return jsonify({"ok": True, "duplicate": True, "tripId": duplicate["id"], "receiptPending": receipt_pending})
             revision = stores.media.import_shared_media(
                 prepared,
                 lambda: stores.logbook.write(merged, expected_revision),
             )
-        response = jsonify({"ok": True, "tripId": trip_id, "discardedMedia": discarded_media})
+        receipt_pending = False
+        if transfer is not None:
+            try:
+                current_app.extensions["fish.trip_transfers"].acknowledge(transfer_id)
+            except (AccountError, AccountRemoteError):
+                receipt_pending = True
+        response = jsonify({"ok": True, "tripId": trip_id, "discardedMedia": discarded_media,
+                            **({"receiptPending": receipt_pending} if transfer is not None else {})})
         return _with_revision(response, revision)
     except SharedTripArchiveError as error:
         return jsonify({"error": str(error)}), 400
-    except (SyncError, SyncRemoteError) as error:
+    except (AccountError, AccountRemoteError) as error:
         return jsonify({"error": str(error)}), error.status or 503
     except (TypeError, ValueError, json.JSONDecodeError):
         return jsonify({"error": "Shared trip import selections are invalid."}), 400

@@ -87,65 +87,56 @@ Downloads a `.trip` file containing a versioned `fishing-logbook-shared-trip` ZI
 
 ### `POST /api/shared-trip-archive/preview`
 
-Accepts multipart field `archive` containing a `.trip` file (ZIP) and returns its trip summary, entity match suggestions for referenced people, waterbodies, launches, spots, drifts, and gear, plus likely local trip-overlap candidates. Unique exact matches and valid saved links are preselected. When several combos match the same mapped rod and reel, a unique matching name breaks the tie. Similar candidates remain suggestions and the user can create a separate local item. It does not change the logbook.
+Accepts a multipart `archive` containing a `.trip` file or a `shareId` for an account inbox trip. Returns the trip summary, entity match suggestions, and likely local trip-overlap candidates from the trip document. File previews check attachment paths and presence. Inbox previews fetch the trip document, or return `501` when an older account server requires the client to download and submit the file. Attachment contents are validated at import. Unique exact matches and valid saved links are preselected. A unique matching name breaks a tie between combos with the same rod and reel. Preview leaves the logbook untouched.
 
 ### `POST /api/shared-trip-archive/import`
 
-Accepts multipart `archive` containing a `.trip` file (ZIP), JSON `entityMappings` (`<collection>:<sourceId>` to an existing local entity ID, or an empty string to create a new local entity), `duplicateAction` (`add`, `replace`, or `keep-local`), and `replacementTripId` for `replace`. It remaps the trip references without replacing unrelated logbook data. Selected links are remembered in `settings.sharedTripLinks` so later trips from the same source IDs reuse them. Imported media is copied under collision-free filenames only for records created locally. `replace` is allowed only for a candidate returned by preview. The former `personMappings` request field remains accepted for compatibility.
+Accepts a multipart `.trip` file in `archive` or an inbox `shareId`, JSON `entityMappings` (`<collection>:<sourceId>` to an existing local entity ID, or an empty string to create a new local entity), `duplicateAction` (`add`, `replace`, or `keep-local`), and `replacementTripId` for `replace`. The app server downloads inbox archives and validates their attachments at this step. It remaps trip references and remembers selected links in `settings.sharedTripLinks`. Imported media is copied under collision-free filenames only for records created locally. `replace` is allowed only for a candidate returned by preview. The former `personMappings` request field remains accepted for compatibility.
 
 
-## Logbook Sync
+## Account and friend trip sharing
 
-These routes connect the local logbook to the account on the Great Lakes Trolling website (`GREAT_LAKES_API_URL`). Account-owned revisions and media are retained on the website subject to storage limits. Flask calls `/api/v1/sync` with a device token held in `<data_dir>/sync/state.json`; the browser does not receive it. Sync runs in a background thread; poll `GET /api/sync` until `running` is false. Mutating routes require `X-CSRF-Token`.
-
-`POST /api/sync/account/password-signin` accepts JSON `{username, password}` and signs in to a Great Lakes Trolling account. Flask forwards the credentials to the website over HTTPS, stores the resulting account token locally, and returns the account profile without exposing the token to the browser.
-
-After sign-in, the desktop client automatically enrolls the device with `POST /api/sync/account/connect`. Account enrollment does not transfer logbook records. `POST /api/sync/account/preview` previews a first account sync, recording the revisions reviewed. `POST /api/sync/run` requires a current preview for the first account sync and starts a background sync. A local or account revision change invalidates that preview. Data sync is manual: each device runs it when the user chooses Sync now.
-
-For Google or Apple, `POST /api/sync/account/oauth/start/<provider>` returns a browser URL and a state identifier. The app opens the URL and calls `POST /api/sync/account/oauth/poll` with `{state}`. The poll returns `pending`, `denied`, or `expired` until sign-in completes with `{signedIn: true, account}`. The original tab resumes polling on return or reload. The local server exchanges the approval through the Great Lakes Trolling PKCE relay and stores the account token. Pending verifiers are short-lived private files under `<data_dir>/sync`. Password, Google, and Apple sign-in require no verification code from the user.
-
-Errors are `{"error": "..."}`. `503` with `offline: true` means the website could not be reached. A `409` with `needsReconnect: true` means this computer's access was removed. Website validation failures are forwarded; unexpected website failures are `502`.
-
-### Account friends and Shared Trip delivery
-
-These CSRF-protected local routes proxy username-based account sharing to the Great Lakes Trolling account service. The browser never receives the account bearer token. Friend requests use accepted account usernames. Shared Trip ZIPs are private and expire after 48 hours.
+Account sign-in and friend sharing use CSRF-protected local routes. Flask forwards account credentials over HTTPS and stores the bearer token under `<data_dir>/sync/account-token`; the browser does not receive it. Password sign-in and Google/Apple PKCE flows remain optional. Provider verifiers are short-lived private files under `<data_dir>/sync`.
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/sync/account/friends` | List incoming and outgoing requests and accepted friends. |
-| `POST /api/sync/account/friends/requests` | JSON `{username}`: request friendship. A request to the signed-in username is rejected with `400`, ignoring letter case. |
-| `POST /api/sync/account/friends/requests/<request_id>/<accept|decline>` | Answer an incoming request. |
-| `DELETE /api/sync/account/friends/requests/<request_id>` | Cancel an outgoing request. |
-| `DELETE /api/sync/account/friends/<username>` | Remove an accepted friend; deliveries between those accounts are deleted. |
-| `GET /api/sync/account/trip-shares/inbox` and `/sent` | List non-expired deliveries with trip date and, when available, `durationMinutes`, `caught`, and `missed`. |
-| `POST /api/sync/account/trip-shares/send` | Raw ZIP body, `Content-Type: application/zip`, and `X-Recipient-Username`. Recipient must be an accepted friend; maximum upload is 50 MB. |
-| `GET /api/sync/account/trip-shares/<share_id>/download` | Download the `.trip` ZIP for review and import. |
-| `DELETE /api/sync/account/trip-shares/<share_id>` | Remove a delivery as either participant. |
+| `GET /api/account` | Read the signed-in account profile. |
+| `POST /api/account/password-signin` | JSON `{username, password}`; signs in and returns the account profile only. |
+| `POST /api/account/oauth/start/<google|apple>` | Start provider sign-in and return `{url, state}`. |
+| `POST /api/account/oauth/poll` | JSON `{state}`; returns `pending`, `denied`, `expired`, or `{signedIn: true, account}`. |
+| `GET /api/account/oauth/callback` | Complete the loopback OAuth/PKCE redirect. |
+| `POST /api/account/logout` | Revoke the account session and remove the local bearer token. |
+| `GET /api/account/friends` | List requests and accepted friends. |
+| `POST /api/account/friends/requests` | JSON `{username}`; send a friend request. Self requests are rejected case-insensitively. |
+| `POST /api/account/friends/requests/<request_id>/<accept|decline>` | Answer an incoming request. |
+| `DELETE /api/account/friends/requests/<request_id>` | Cancel an outgoing request. |
+| `DELETE /api/account/friends/<username>` | Remove an accepted friend. |
+| `GET /api/account/trip-shares/inbox` and `/sent` | List private friend `.trip` deliveries. |
+| `POST /api/account/trip-shares/send` | Send a raw ZIP with `Content-Type: application/zip` and `X-Recipient-Username`; the friend must be accepted. |
+| `POST /api/account/trip-shares/uploads` | Start a friend-trip upload. |
+| `POST /api/account/trip-shares/uploads/<upload_id>/<offset>` | Upload an ordered raw archive chunk. |
+| `POST /api/account/trip-shares/uploads/<upload_id>/complete` | Validate and publish the finished friend-trip archive. |
+| `DELETE /api/account/trip-shares/uploads/<upload_id>` | Cancel an unfinished friend-trip upload. |
+| `GET /api/account/trip-shares/<share_id>/download` | Download a friend `.trip` file. |
+| `DELETE /api/account/trip-shares/<share_id>` | Remove a friend delivery. |
 
-### `GET /api/sync`
+## Manual trip transfers
 
-Returns `connected`, `running`, `activity` (`phase`, `done`, `total`), `serverUrl`, `defaultDeviceName`, `vaultId`, `deviceId`, `deviceName`, `baseRevision`, `lastSyncAt`, `lastAttemptAt`, `lastError`, `needsReconnect`, `lastResult` (`pushed`, `pulled`, `changed`, `uploadedMedia`, `downloadedMedia`, `uploadedFiles`, `downloadedFiles`, `conflicts`, `strategy`, `waiting`, `waitingFor`, `pendingTransfers`, `changeSummary`), `localRevision`, `conflicts`, `notes`, `warnings`, and `waitingFor`. `changeSummary.sent` lists the records and fields sent to the shared logbook; `changeSummary.received` lists the records and fields applied to this computer. `uploadedFiles` and `downloadedFiles` list the media paths transferred by this sync. `waitingFor` lists the devices that have newer changes the website no longer holds; this computer's edits are kept and merged once one of them syncs. `pendingTransfers` means another sync should follow soon, for example because photos are still being exchanged.
+These routes create and accept explicit `.trip` deliveries between named devices on the same signed-in account. They do not exchange whole logbooks or photos outside the selected trip. The relay calls use the account bearer token plus a locally generated `X-Transfer-Device` secret. The secret is stored separately from the public device ID under `<data_dir>/trip-transfers/`.
 
-### `POST /api/sync/run`
+| Route | Purpose |
+| --- | --- |
+| `GET /api/trip-transfers/devices?name=<name>&platform=desktop` | Register this installation if needed and list named devices with `inventoryUpdatedAt` and trip `{id, version}` entries. The name can be changed here. |
+| `PUT /api/trip-transfers/inventory?name=<name>&platform=desktop` | Publish this device's current trip inventory. The browser invokes this only during an explicit refresh. |
+| `GET /api/trip-transfers/local` | Read local `{localId, id, version, title, date}` trip entries used by the bulk transfer UI. |
+| `POST /api/trip-transfers/send` | JSON `{tripId, recipientIds}`; builds one `.trip` archive for one local trip and sends it to selected device IDs. Ordered chunks resume from the relay's `receivedBytes`. The exact archive and request ID stay private on disk until completion. |
+| `GET /api/trip-transfers/inbox` and `/sent` | List transfers as `{transfers: [...]}` with `{id, tripId, version, title, date, expiresAt, deliveries}` metadata. Delivery status is `pending`, `imported`, or `expired`. |
+| `GET /api/trip-transfers/<id>/download` | Stream the incoming `.trip` archive. |
+| `POST /api/trip-transfers/<id>/ack` | Acknowledge receipt after the reviewed archive and local receipt metadata commit atomically. Repeated acknowledgements are safe. |
 
-Body `{}`. Starts a sync (`202`). Sync always merges; legacy `use-local` and `use-remote` requests cannot overwrite either copy. Empty devices receive the populated logbook. The merge uses the last agreed revision, keeps independent changes, and lists conflicting edits for review. A missing trip is restored unless a fresh `deletedTripIds` entry records an explicit deletion of that shared trip. Concurrent edits win over deletion.
+The desktop shows `Unknown` when an inventory is absent or older than 24 hours. It sends missing versions through **Send all missing**. A different version is shown for review and requires explicit confirmation from **Send selected trips**. Incoming transfers open the existing `.trip` review flow. The local `tripTransfer` record preserves the origin trip ID and snapshot version when trip/entity IDs are remapped; that metadata is not embedded in friend or device `.trip` archives. A duplicate receipt with an unchanged local snapshot is skipped safely, while an edited local copy remains available for review.
 
-### `POST /api/sync/recover`
-
-Body `{source: "base"}` for the last agreed copy or `{source: "previous"}` for the last pre-removal copy (`hasRecovery` in status). Adds missing records locally, preferring current edits. Returns sync status without uploading or advancing the shared revision. Review the result before syncing.
-
-### `GET /api/sync/devices` and `DELETE /api/sync/devices/<device_id>`
-
-Lists the connected devices, or removes one. Removing this computer disconnects it.
-
-### `POST /api/sync/disconnect`
-
-Revokes this computer's access when the website is reachable and forgets the local sync state. The logbook and media on this computer are not changed.
-
-### `POST /api/sync/conflicts/dismiss` and `POST /api/sync/conflicts/resolve`
-
-Body `{id}`, or `{all: true}` to dismiss every listed conflict. Dismiss keeps the merged value. Resolve switches the field to the other device's value and saves locally (the response includes the new `localRevision`). Choose Sync now to publish the choice.
-
+All mutating local routes require `X-CSRF-Token`. Relay validation errors preserve their HTTP status; network failures return `503` with `offline: true`.
 ## Environmental Proxies
 
 These routes accept only allowlisted query keys and use a 20-second upstream timeout.

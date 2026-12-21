@@ -7,8 +7,8 @@ Open the Desktop app and save data first. After that, the app does not need to b
 open for MCP to read it. Only committed saves are visible.
 
 The server opens the local SQLite database read-only. It cannot edit, delete,
-import, export, or sync records. It returns selected trip, catch, and lure
-fields, not coordinates, notes, photos, full archives, or sync credentials.
+import, or export records. It returns selected trip, catch, and lure fields,
+not coordinates, notes, photos, full archives, or account credentials.
 Trip titles, waterbody names, and other returned fields can still be private.
 Only enable this server in a trusted client: a client that uses a hosted AI
 model may send tool results to its provider. Test with a disposable logbook

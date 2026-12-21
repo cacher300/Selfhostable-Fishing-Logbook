@@ -122,8 +122,9 @@ The browser saves the whole document (`PUT /api/logbook`) with the revision it l
 ## Cross-Client Changes
 
 The adjacent `..\Mobile` repository is a companion Expo SDK 57 client. It does
-not share the desktop SQLite tables or continuously synchronize with the server;
-the validated v2 JSON/archive format is the compatibility boundary. When a
+not share the desktop SQLite tables. Explicit device transfer sends one `.trip`
+archive at a time; `.logbook` archives and the validated v2 JSON document remain
+the complete interchange boundary. When a
 change touches schema fields, archive/media paths, or a workflow also present on
 mobile, update the mobile types/validator, archive or shared-trip code, tests,
 and parity documentation together. Preserve unknown/additive properties and
@@ -188,18 +189,14 @@ Application (read once by `AppConfig.from_env()`): `HOST` (default `127.0.0.1`),
 `FISH_DATA_DIR` overrides the local runtime data directory. Browser tests set it
 to a disposable temporary directory so they cannot touch personal logbook data.
 
-Great Lakes conditions: the desktop browser calls the same public `/api/v1` API as mobile. `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`) selects the compatible API host and must allow cross-origin requests when it differs from the desktop origin. Logbook Sync calls the same host's `/api/v1/sync` from the Flask server. To try it against a local website, run the great-lakes app and set `GREAT_LAKES_API_URL=http://127.0.0.1:<port>`. `GREAT_LAKES_CACHE_DIR` controls the local cache for depth contour indexes; it is disposable and is never part of a backup.
+Great Lakes conditions: the desktop browser calls the same public `/api/v1` API as mobile. `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`) selects the compatible API host and must allow cross-origin requests when it differs from the desktop origin. Flask sends account and explicit trip-transfer relay requests to the same host. To try it against a local website, run the great-lakes app and set `GREAT_LAKES_API_URL=http://127.0.0.1:<port>`. `GREAT_LAKES_CACHE_DIR` controls the local cache for depth contour indexes; it is disposable and is never part of a backup.
 
 The Account controls in Settings use the Great Lakes password and provider sign-in endpoints;
-the provider secret stays on that server. Desktop stores its short-lived
-account token in its local sync data directory. Each installation still has one
-local logbook, so do not enable account sign-in for real users until local
-account-profile isolation is implemented and tested.
-Connecting an account now records its account ID and service URL in
-`data/sync/account-owner.json`, which is retained after sign-out. Later account
-connections from this installation must use the same account and service. This
-guard does not isolate local profiles, and existing connections created before
-the guard are not retroactively bound until they reconnect.
+the provider secret stays on that server. Desktop stores the account token and
+short-lived OAuth verifier files under `data/sync/`. Manual transfer identity
+secrets and retry archives live under `data/trip-transfers/`; these are private
+runtime data, not logbook backups or deployment assets. Each installation keeps
+its own secret, separate from the relay's public device ID.
 Launcher: `APP_URL`, `CONTAINER_NAME`, and `LEGACY_CONTAINER_NAME`.
 
 Browser tests use Node.js 22+ and Playwright for Chromium. Run `npm ci`,

@@ -1,4 +1,4 @@
-"""Convert stored measurements on working copies for .trip import and sync."""
+"""Convert stored measurements on working copies for .trip import and export."""
 
 import math
 import re

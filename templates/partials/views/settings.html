@@ -22,8 +22,8 @@
               <button class="settings-tab" type="button" role="tab" id="settings-tab-waterbodies" aria-controls="settings-panel-waterbodies" data-settings-tab="waterbodies" data-group="Places &amp; maps" data-i18n="Waterbodies">Waterbodies</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-map-pins" aria-controls="settings-panel-map-pins" data-settings-tab="map-pins" data-group="Places &amp; maps" data-i18n="Map Pins">Map Pins</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-photo-queue" aria-controls="settings-panel-photo-queue" data-settings-tab="photo-queue" data-group="Photos &amp; media" data-i18n="Photos &amp; media">Photos &amp; media</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-account" aria-controls="settings-panel-account" data-settings-tab="account" data-group="Data &amp; backups" data-i18n="Account &amp; transfers">Account &amp; transfers</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-archive" aria-controls="settings-panel-archive" data-settings-tab="archive" data-group="Data &amp; backups" data-i18n="Database Archive">Database Archive</button>
-              <button class="settings-tab" type="button" role="tab" id="settings-tab-sync" aria-controls="settings-panel-sync" data-settings-tab="sync" data-group="Data &amp; backups" data-i18n="Logbook Sync">Logbook Sync</button>
             </div>
             <button class="icon-button" id="settingsNext" type="button" aria-label="Next tabs" data-i18n-aria="Next tabs">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
@@ -143,7 +143,7 @@
                 </div>
               </section>
             </div>
-            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-sync" aria-labelledby="settings-tab-sync" data-settings-panel="sync" hidden>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-account" aria-labelledby="settings-tab-account" data-settings-panel="account" hidden>
               <section class="settings-section account-settings-section" aria-labelledby="accountSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="accountSettingsHeading" data-i18n="Account & sharing">Account &amp; sharing</h4>
@@ -218,10 +218,7 @@
                           <span class="account-local-tag" data-i18n="On this device">On this device</span>
                         </div>
                       </div>
-                      <p id="logbookAccountLocalDescription" role="status" aria-live="polite" data-i18n="Sign in to add this device to logbook sync.">Sign in to add this device to logbook sync.</p>
-                      <div class="account-storage-actions">
-                        <button class="button secondary" id="logbookAccountConnectButton" type="button" hidden data-i18n="Retry account sync">Retry account sync</button>
-                      </div>
+                      <p data-i18n="Your logbook stays on this device. Choose the trips you want to transfer.">Your logbook stays on this device. Choose the trips you want to transfer.</p>
                     </section>
                   </div>
                   <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
@@ -247,43 +244,46 @@
                       </div>
                       <div id="accountSharedTripInbox"></div>
                     </section>
-                  </section>
-                </div>
-              </section>
-              <section class="settings-section logbook-sync-section" aria-labelledby="logbookSyncSettingsHeading">
-                <div class="settings-section-copy">
-                  <h4 id="logbookSyncSettingsHeading" data-i18n="Logbook Sync">Logbook Sync</h4>
-                  <p data-i18n="Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now on the device where you made it, then on each device that should receive it.">Share this logbook, photos, and videos between devices. Changes do not sync automatically. To share a change, click Sync now on the device where you made it, then on each device that should receive it.</p>
-                </div>
-                <div class="logbook-sync">
-                  <div class="logbook-sync-setup" id="logbookSyncSetup" hidden>
-                    <label class="settings-control">
-                      <span data-i18n="Name for this computer">Name for this computer</span>
-                      <input id="logbookSyncDeviceName" type="text" maxlength="64" autocomplete="off" />
-                    </label>
-                  </div>
-                  <div class="logbook-sync-connected" id="logbookSyncConnected" hidden>
-                    <div class="logbook-sync-summary" id="logbookSyncSummary" aria-live="polite"></div>
-                    <div class="settings-row database-backup-actions logbook-sync-actions">
-                      <button class="button primary" id="logbookSyncNowButton" type="button"><span class="button-loading-icon" aria-hidden="true"></span><span data-i18n="Sync now">Sync now</span></button>
-                      <button class="button secondary" id="logbookSyncDisconnectButton" type="button" data-i18n="Disconnect">Disconnect</button>
-                    </div>
-                    <div id="logbookSyncChanges"></div>
-                    <div class="logbook-sync-conflicts" id="logbookSyncConflicts"></div>
-                    <details class="logbook-sync-details" id="logbookSyncDevicesDetails">
-                      <summary data-i18n="Devices">Devices</summary>
-                      <div class="logbook-sync-devices" id="logbookSyncDevices"></div>
-                    </details>
-                    <details class="logbook-sync-details">
-                      <summary data-i18n="Fix a sync problem">Fix a sync problem</summary>
-                      <p data-i18n="Recovery adds missing records here without syncing. It is not a full photo backup. Export a .logbook before disconnecting.">Recovery adds missing records here without syncing. It is not a full photo backup. Export a .logbook before disconnecting.</p>
-                      <div class="settings-row database-backup-actions">
-                        <button class="button secondary" id="logbookSyncRecoverBaseButton" type="button" hidden data-i18n="Recover from last sync">Recover from last sync</button>
-                        <button class="button secondary" id="logbookSyncRecoverPreviousButton" type="button" hidden data-i18n="Recover from before removal">Recover from before removal</button>
+                    <section class="account-card trip-transfer-settings" id="tripTransferPanel" aria-labelledby="tripTransferHeading">
+                      <div class="account-friends-heading">
+                        <div>
+                          <h5 id="tripTransferHeading" data-i18n="Trip transfers">Trip transfers</h5>
+                          <p data-i18n="Choose named devices and trips. Transfers happen only when you send or refresh.">Choose named devices and trips. Transfers happen only when you send or refresh.</p>
+                        </div>
+                        <button class="button secondary account-refresh-button" id="tripTransferRefresh" type="button" data-i18n="Refresh devices and receipts">Refresh devices and receipts</button>
                       </div>
-                    </details>
-                  </div>
-                  <span class="database-backup-status" id="logbookSyncStatus" role="status" aria-live="polite"></span>
+                      <div class="trip-transfer-toolbar">
+                        <label class="settings-control">
+                          <span data-i18n="This device name">This device name</span>
+                          <input id="tripTransferDeviceName" type="text" maxlength="80" autocomplete="off" />
+                        </label>
+                        <span id="tripTransferStatus" class="account-friends-status" role="status" aria-live="polite"></span>
+                      </div>
+                      <section class="trip-transfer-device-section" aria-labelledby="tripTransferDevicesHeading">
+                        <h6 id="tripTransferDevicesHeading" data-i18n="Choose receiving devices">Choose receiving devices</h6>
+                        <div id="tripTransferDevices" class="trip-transfer-devices"></div>
+                      </section>
+                      <section class="trip-transfer-trip-section" aria-labelledby="tripTransferTripsHeading">
+                        <div class="trip-transfer-heading-row">
+                          <h6 id="tripTransferTripsHeading" data-i18n="Trips on this device">Trips on this device</h6>
+                          <div class="trip-transfer-actions">
+                            <button class="button secondary" id="tripTransferSelectAllMissing" type="button" data-i18n="Select all missing">Select all missing</button>
+                            <button class="button secondary" id="tripTransferSendSelected" type="button" data-i18n="Send selected trips">Send selected trips</button>
+                            <button class="button primary" id="tripTransferSendAllMissing" type="button" data-i18n="Send all missing">Send all missing</button>
+                          </div>
+                        </div>
+                        <div id="tripTransferTrips" class="trip-transfer-trips"></div>
+                      </section>
+                      <section class="trip-transfer-receipts-section" aria-labelledby="tripTransferInboxHeading">
+                        <h6 id="tripTransferInboxHeading" data-i18n="Incoming device transfers">Incoming device transfers</h6>
+                        <div id="tripTransferInbox" class="trip-transfer-receipts"></div>
+                      </section>
+                      <section class="trip-transfer-receipts-section" aria-labelledby="tripTransferSentHeading">
+                        <h6 id="tripTransferSentHeading" data-i18n="Sent device transfers">Sent device transfers</h6>
+                        <div id="tripTransferSent" class="trip-transfer-receipts"></div>
+                      </section>
+                    </section>
+                  </section>
                 </div>
               </section>
             </div>

@@ -130,6 +130,7 @@ export function renderSharedTripImportPreview(preview) {
 }
 
 export function resetSharedTripImportDialog() {
+  sharedTripImportSource?.download?.cancel();
   sharedTripImportSource = null;
   sharedTripImportPreviewData = null;
   sharedTripEntityMappings = {};
@@ -138,7 +139,11 @@ export function resetSharedTripImportDialog() {
   if (els.sharedTripImportPeople) setHtml(els.sharedTripImportPeople, html``);
   if (els.sharedTripImportDuplicate) setHtml(els.sharedTripImportDuplicate, html``);
   if (els.sharedTripImportDuplicateHeading) els.sharedTripImportDuplicateHeading.textContent = translate("Possible overlapping trip");
-  if (els.sharedTripImportConfirmButton) els.sharedTripImportConfirmButton.disabled = true;
+  if (els.sharedTripImportConfirmButton) {
+    els.sharedTripImportConfirmButton.disabled = true;
+    els.sharedTripImportConfirmButton.classList.remove("is-loading");
+    els.sharedTripImportConfirmButton.removeAttribute("aria-busy");
+  }
   sharedTripImportStatus("");
 }
 
@@ -150,12 +155,13 @@ export function openSharedTripImportDialog() {
   els.sharedTripImportInput?.click();
 }
 
-export function openSharedTripImportReview(shareId, preview) {
-  if (!els.sharedTripImportDialog) return;
+export function openSharedTripImportReview(input, preview, download, transferId = "") {
+  if (!els.sharedTripImportDialog) return false;
   resetSharedTripImportDialog();
-  sharedTripImportSource = shareId;
+  sharedTripImportSource = { input, download, transferId };
   els.sharedTripImportDialog.showModal();
   renderSharedTripImportPreview(preview);
+  return true;
 }
 
 function appendSharedTripSource(formData, source) {
@@ -166,8 +172,9 @@ export async function requestSharedTripPreview(source) {
   const formData = new FormData();
   appendSharedTripSource(formData, source);
   const response = await protectedFetch("/api/shared-trip-archive/preview", { method: "POST", body: formData });
+  if (typeof source === "string" && response.status === 501) return null;
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Could not read the .trip file.");
+  if (!response.ok || !payload?.trip) throw new Error(payload?.error || "Could not read the .trip file.");
   return payload;
 }
 
@@ -177,17 +184,16 @@ export async function previewSharedTripImport(file) {
     sharedTripImportStatus("Start the app server to import .trip files.", "error");
     return;
   }
-  sharedTripImportSource = file;
-  sharedTripImportPreviewData = null;
-  els.sharedTripImportPreview.hidden = true;
-  els.sharedTripImportConfirmButton.disabled = true;
+  resetSharedTripImportDialog();
+  const source = { input: file };
+  sharedTripImportSource = source;
   sharedTripImportStatus("Reading .trip file…", "loading");
   try {
     const payload = await requestSharedTripPreview(file);
-    if (sharedTripImportSource !== file || !els.sharedTripImportDialog.open) return;
+    if (sharedTripImportSource !== source || !els.sharedTripImportDialog.open) return;
     renderSharedTripImportPreview(payload);
   } catch (error) {
-    if (sharedTripImportSource !== file || !els.sharedTripImportDialog.open) return;
+    if (sharedTripImportSource !== source || !els.sharedTripImportDialog.open) return;
     console.error("Shared trip preview failed", error);
     sharedTripImportSource = null;
     sharedTripImportPreviewData = null;
@@ -208,7 +214,8 @@ export function sharedTripEntityMappingsFromDialog() {
 }
 
 export async function confirmSharedTripImport() {
-  if (!sharedTripImportSource || !sharedTripImportPreviewData) return;
+  const source = sharedTripImportSource;
+  if (!source || !sharedTripImportPreviewData) return;
   const action = sharedTripImportAction();
   if (action === "keep-local") {
     sharedTripImportStatus("Kept your local trip. Nothing was imported.", "success");
@@ -216,18 +223,20 @@ export async function confirmSharedTripImport() {
   }
   const replacementTripId = document.querySelector("#sharedTripImportCandidateSelect")?.value || "";
   const button = els.sharedTripImportConfirmButton;
-  const original = button.textContent;
   button.disabled = true;
   button.classList.add("is-loading");
   button.setAttribute("aria-busy", "true");
   sharedTripImportStatus("Importing shared trip…");
   try {
     const formData = new FormData();
-    appendSharedTripSource(formData, sharedTripImportSource);
     formData.append("entityMappings", JSON.stringify(sharedTripEntityMappingsFromDialog()));
     formData.append("duplicateAction", action);
     formData.append("replacementTripId", replacementTripId);
+    if (source.transferId) formData.append("transferId", source.transferId);
     const headers = logbookRevision ? { "If-Match": logbookRevision } : {};
+    const file = source.download ? await source.download.load() : source.input;
+    if (sharedTripImportSource !== source || !els.sharedTripImportDialog.open) return;
+    appendSharedTripSource(formData, file);
     const response = await protectedFetch("/api/shared-trip-archive/import", { method: "POST", headers, body: formData });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "Could not import the shared trip.");
@@ -246,13 +255,16 @@ export async function confirmSharedTripImport() {
     navigate("trips");
     if (importedTrip) openTripSummary(importedTrip);
   } catch (error) {
-    console.error("Shared trip import failed", error);
-    sharedTripImportStatus(error.message || "Could not import the shared trip.", "error");
+    if (sharedTripImportSource === source && els.sharedTripImportDialog.open) {
+      console.error("Shared trip import failed", error);
+      sharedTripImportStatus(error.message || "Could not import the shared trip.", "error");
+    }
   } finally {
-    button.disabled = !sharedTripImportPreviewData;
-    button.classList.remove("is-loading");
-    button.setAttribute("aria-busy", "false");
-    button.textContent = original;
+    if (sharedTripImportSource === source) {
+      button.disabled = !sharedTripImportPreviewData;
+      button.classList.remove("is-loading");
+      button.removeAttribute("aria-busy");
+    }
   }
 }
 

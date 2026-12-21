@@ -394,7 +394,7 @@ def _validate_expedition_dates(payload: dict) -> tuple[bool, str | None]:
 
 
 def canonical_trip_times(document: dict) -> dict:
-    """Read the old v2 trip clock without mutating the stored or synced document."""
+    """Read the old v2 trip clock without mutating the stored document."""
     trips = document.get("trips")
     if not isinstance(trips, list):
         return document

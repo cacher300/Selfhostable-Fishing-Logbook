@@ -9,7 +9,7 @@ Audit date: 2026-09-23. Findings are source-verified against the canonical code 
 | “Baits” is a lure library only. | Gear tab is labeled Baits but data/UI use `lures` and lure-specific fields. | Natural/live bait cannot be represented cleanly. | Rename the tab to Lures or add a bait entity and method-specific fields. |
 | Desktop has no catch `quantity` control. | Analytics honors the field and trip editing now preserves existing values. | Desktop-created catches default to one; mobile/imported multi-fish records remain intact. | Decide whether to expose a desktop quantity control. |
 | Seasonal analysis is month aggregation only. | Month Patterns exists; no season/year comparison engine. | Historical trend questions require manual filtering. | Add year/season comparison after measurement normalization. |
-| Local-file fallback is not offline feature parity. | localStorage works on `file:`, but upload/weather/gallery APIs do not. | Users may mistake it for a complete offline mode. | Label it fallback mode or implement a service worker and deferred sync. |
+| Local-file fallback is not offline feature parity. | localStorage works on `file:`, but upload/weather/gallery APIs do not. | Users may mistake it for a complete offline mode. | Label it fallback mode or implement a service worker and queued offline writes. |
 | External environmental integrations are code-complete but environment-dependent. | Open-Meteo, SunriseSunset.io, NOAA, and tile calls require network/provider behavior (Leaflet and fonts are bundled). | Weather/maps may fail outside tested networks or provider limits. | Add integration smoke tests and graceful-status monitoring. Verification Required. |
 
 ## Referenced but Not Implemented
@@ -20,7 +20,7 @@ Audit date: 2026-09-23. Findings are source-verified against the canonical code 
 | Accounts, profiles, roles, permissions | No auth dependencies, routes, session logic, or data entities. | Not implemented. |
 | Notifications | No browser Notification API, email/SMS integration, notification entity, or scheduler. | Not implemented. |
 | Moderation/admin console | No role boundary or privileged views/routes. | Not implemented. |
-| Full PWA/offline sync | No manifest, service worker, cache, or IndexedDB. Logbook sync with mobile through the Great Lakes Trolling website exists, but the browser itself cannot work offline. | Partially implemented. |
+| Full PWA/offline support | No manifest, service worker, cache, or IndexedDB. Manual trip archives can move between signed-in devices, but the browser itself cannot work offline. | Partially implemented. |
 | Feature flags | No flag store or conditional configuration framework. | Not implemented. |
 
 ## Data Fields Not Exposed or Not Fully Exposed in UI
@@ -49,8 +49,7 @@ No unused public API route was found; the current archive, media, weather, bathy
 - No Flask `MAX_CONTENT_LENGTH`; upload size is unbounded in application code.
 - File acceptance relies primarily on extension, with MIME used only as a fallback classifier; content is not malware-scanned.
 - Recursive logbook validation, uniqueness checks, and coordinate/reference checks exist; array/text size limits and some field-level constraints remain limited.
-- SQLite writes are atomic within a transaction and revision-checked: a browser save based on an outdated revision is refused with `412` instead of overwriting newer data. Browser tabs still have no automatic merge; the user reloads and repeats the edit. Logbook sync with other devices uses a three-way merge (see `ARCHITECTURE.md`).
-- Logbook sync is not end-to-end encrypted. The Great Lakes Trolling website retains account-owned logbook revisions and media readably, protected by per-device bearer tokens. The token file `<data_dir>/sync/state.json` grants access to the shared logbook, so protect and back it up like the database.
+- SQLite writes are atomic within a transaction and revision-checked: a browser save based on an outdated revision is refused with `412` instead of overwriting newer data. Browser tabs have no automatic merge; the user reloads and repeats the edit. Cross-device transfer sends one reviewed trip archive at a time.
 - Account-owned storage retains historical patches and media until account deletion, including unreferenced media, and has no compaction. Those bytes count against the quota. Local profile isolation and cross-client rollout verification remain incomplete.
 - Missing or empty SQLite storage falls back to defaults; invalid stored data raises an error rather than silently resetting it.
 - Browser state and localStorage are updated only after successful persistence. A startup fallback without a valid server revision is read-only until reload, preventing stale cached data from replacing the server document.

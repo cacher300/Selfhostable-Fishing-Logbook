@@ -85,7 +85,7 @@ async function persist(document) {
 
 /**
  * Run `task` after queued commits finish and before later ones start, so it
- * can replace the state (for example after a sync) without racing a save.
+ * can replace the state without racing a save.
  */
 export function exclusive(task) {
   const result = queue.then(task, task);

@@ -11,9 +11,10 @@ from .frontend_assets import asset_url
 from .logbook_store import LogbookStorageError
 from .media_service import MediaNotFound
 from .request_security import configure_request_security
-from .routes import environment, logbook, media, pages, sync
+from .routes import account, environment, logbook, media, pages, trip_transfers
 from .storage import InvalidRevision, MediaInventoryIncomplete, MediaRequestError, RevisionConflict, Storage, create_storage
-from .sync_service import LogbookSyncService
+from .account_service import AccountService
+from .trip_transfer_service import TripTransferService
 
 
 SELF_CACHED_ENDPOINTS = {"pages.static_files"}
@@ -34,8 +35,9 @@ def create_app(config: AppConfig | None = None, *, storage: Storage | None = Non
     )
     app.extensions["fish.config"] = config
     app.extensions["fish.storage"] = storage or create_storage(config)
-    app.extensions["fish.sync"] = LogbookSyncService(
-        config.data_dir, app.extensions["fish.storage"], config.great_lakes_api_url
+    app.extensions["fish.account"] = AccountService(config.data_dir, config.great_lakes_api_url)
+    app.extensions["fish.trip_transfers"] = TripTransferService(
+        config.data_dir, app.extensions["fish.storage"], app.extensions["fish.account"], config.great_lakes_api_url
     )
     app.jinja_env.globals["asset_url"] = asset_url
     configure_request_security(app)
@@ -53,7 +55,7 @@ def create_app(config: AppConfig | None = None, *, storage: Storage | None = Non
             response.headers["Cache-Control"] = "no-store"
         return response
 
-    for module in (pages, logbook, media, environment, sync):
+    for module in (pages, logbook, media, environment, account, trip_transfers):
         app.register_blueprint(module.blueprint)
     great_lakes_cache.configure(config.great_lakes_cache_dir or None)
     return app
