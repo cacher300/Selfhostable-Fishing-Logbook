@@ -3133,7 +3133,7 @@ div.saved-setup-row {
   background: var(--muted);
 }
 
-.trip-transfer-status--same .trip-transfer-status-dot {
+.trip-transfer-status--present .trip-transfer-status-dot {
   background: var(--green);
 }
 
@@ -3141,12 +3141,11 @@ div.saved-setup-row {
   background: var(--blue);
 }
 
-.trip-transfer-status--conflict .trip-transfer-status-dot,
 .trip-transfer-status--unknown .trip-transfer-status-dot {
   background: var(--warning-text);
 }
 
-.trip-transfer-status--same {
+.trip-transfer-status--present {
   color: var(--green);
 }
 
@@ -3154,54 +3153,8 @@ div.saved-setup-row {
   color: var(--blue);
 }
 
-.trip-transfer-status--conflict,
 .trip-transfer-status--unknown {
   color: var(--warning-text);
-}
-
-.trip-transfer-field-diff summary {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.trip-transfer-field-diff summary::-webkit-details-marker {
-  display: none;
-}
-
-.trip-transfer-field-diff summary::before {
-  width: 0;
-  height: 0;
-  flex: 0 0 auto;
-  border-block: 5px solid transparent;
-  border-inline-start: 6px solid currentColor;
-  content: "";
-  transition: transform 120ms ease;
-}
-
-.trip-transfer-field-diff[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.trip-transfer-field-diff-content {
-  min-width: 150px;
-  max-width: 260px;
-  padding: 7px 4px 2px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
-  white-space: normal;
-}
-
-.trip-transfer-field-diff-content p {
-  margin: 0;
-}
-
-.trip-transfer-field-diff-content ul {
-  margin: 4px 0 0;
-  padding-inline-start: 16px;
 }
 
 .trip-transfer-action-bar {

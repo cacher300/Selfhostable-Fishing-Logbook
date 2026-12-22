@@ -141,8 +141,18 @@ let targetDepthBounds = null;
 let targetSurfaceTemperatureBounds = null;
 let targetSurfaceTemperatureRangeState = "loading";
 
+function targetTemperatureInputBounds() {
+  if (!targetSurfaceTemperatureBounds) return null;
+  const minC = Math.max(0, targetSurfaceTemperatureBounds.minC);
+  const maxC = Math.min(30, targetSurfaceTemperatureBounds.maxC);
+  return minC <= maxC ? { minC, maxC } : null;
+}
+
 export function setTargetTemperature(value) {
-  if (Number.isFinite(value) && value >= 0 && value <= 30) targetTemperatureC = value;
+  if (Number.isFinite(value) && value >= 0 && value <= 30) {
+    const bounds = targetTemperatureInputBounds();
+    targetTemperatureC = bounds ? Math.max(bounds.minC, Math.min(bounds.maxC, value)) : value;
+  }
   syncTargetTemperatureUnits();
 }
 
@@ -150,9 +160,14 @@ export function syncTargetTemperatureUnits() {
   const input = document.querySelector("[data-gl-target-temperature]");
   if (!input) return;
   const fahrenheit = !state || unitPreference("waterTemperature") === "F";
-  input.min = fahrenheit ? "32" : "0";
-  input.max = fahrenheit ? "86" : "30";
+  const bounds = targetTemperatureInputBounds();
+  const minC = bounds?.minC ?? 0;
+  const maxC = bounds?.maxC ?? 30;
+  input.min = String(Number((fahrenheit ? minC * 1.8 + 32 : minC).toFixed(6)));
+  input.max = String(Number((fahrenheit ? maxC * 1.8 + 32 : maxC).toFixed(6)));
   input.step = "any";
+  input.disabled = !bounds;
+  if (bounds) targetTemperatureC = Math.max(minC, Math.min(maxC, targetTemperatureC));
   input.value = String(Number((fahrenheit ? targetTemperatureC * 1.8 + 32 : targetTemperatureC).toFixed(2)));
   document.querySelector("[data-gl-target-unit]").textContent = fahrenheit ? "°F" : "°C";
   setTargetTemperatureLegendRange(targetDepthBounds);
@@ -1034,6 +1049,7 @@ function renderTargetTemperatureSurfaceRange() {
 }
 
 export function setTargetTemperatureSurfaceRange(metadata = null, state = "ready") {
+  const previousTargetC = targetTemperatureC;
   const low = Number(metadata?.minSurfaceTemperatureC);
   const high = Number(metadata?.maxSurfaceTemperatureC);
   targetSurfaceTemperatureBounds = metadata?.minSurfaceTemperatureC != null
@@ -1042,7 +1058,8 @@ export function setTargetTemperatureSurfaceRange(metadata = null, state = "ready
     ? { minC: low, maxC: high }
     : null;
   targetSurfaceTemperatureRangeState = targetSurfaceTemperatureBounds ? "ready" : state;
-  renderTargetTemperatureSurfaceRange();
+  syncTargetTemperatureUnits();
+  return targetTemperatureC !== previousTargetC;
 }
 
 export function setTemperatureLegendRange(metadata = {}) {
@@ -2161,7 +2178,10 @@ export async function loadGreatLakesConditions(map) {
       if (!payload) throw new Error("Forecast unavailable");
       if (layer === "target-temperature") {
         setTargetTemperatureLegendRange(payload.metadata);
-        setTargetTemperatureSurfaceRange(payload.metadata);
+        if (setTargetTemperatureSurfaceRange(payload.metadata)) {
+          document.querySelector("[data-gl-target-temperature]")?.dispatchEvent(new Event("change", { bubbles: true }));
+          return;
+        }
         for (const raster of payload.rasters || []) L.imageOverlay(raster.imageUrl, raster.bounds, { opacity: 0.8, interactive: false }).addTo(greatLakesConditionsLayer);
         refreshWind();
       }

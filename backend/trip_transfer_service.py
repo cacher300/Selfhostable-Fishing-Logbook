@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 
 from .account_service import AccountError, AccountRemoteError, USER_AGENT, urllib_transport
 from .shared_trip_archive import create_shared_archive
-from .trip_transfer_identity import trip_transfer_field_versions, trip_transfer_identity
+from .trip_transfer_identity import trip_transfer_identity
 
 
 class TripTransferService:
@@ -190,20 +190,18 @@ class TripTransferService:
         for trip in document.get("trips", []):
             if not isinstance(trip, dict):
                 continue
-            identity = {**trip_transfer_identity(trip), "fieldVersions": trip_transfer_field_versions(trip)}
+            identity = trip_transfer_identity(trip)
             existing = by_origin.get(identity["id"])
             if existing is None:
                 by_origin[identity["id"]] = identity
             elif existing["version"] != identity["version"]:
                 existing["version"] = "multiple-versions"
-                existing.pop("fieldVersions", None)
         return list(by_origin.values())
 
     @staticmethod
     def local_inventory(document: dict) -> dict:
         return {"trips": [{"localId": trip.get("id"), **trip_transfer_identity(trip),
-                           "title": str(trip.get("title") or ""), "date": str(trip.get("date") or ""),
-                           "fieldVersions": trip_transfer_field_versions(trip)}
+                           "title": str(trip.get("title") or ""), "date": str(trip.get("date") or "")}
                           for trip in document.get("trips", []) if isinstance(trip, dict)]}
 
     def local_trips(self) -> dict:

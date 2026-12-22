@@ -52,12 +52,13 @@ function respondingFetch({ devices = baseDevices, trips = [baseTrip], transfers 
   const handler = async (url, options = {}) => {
     const path = String(url);
     const method = String(options.method || "GET").toUpperCase();
-    calls.push({ path, method });
+    calls.push({ path, method, body: options.body });
     if (path === "/api/csrf-token") return jsonResponse({ csrfToken: "csrf" });
     if (path.startsWith("/api/trip-transfers/inventory")) return jsonResponse({ ok: true });
     if (path.startsWith("/api/trip-transfers/devices")) return jsonResponse({ deviceId: "desktop-1", devices });
     if (path === "/api/trip-transfers/local") return jsonResponse({ trips });
     if (path === "/api/trip-transfers/inbox") return jsonResponse({ transfers });
+    if (path === "/api/trip-transfers/send" && method === "POST") return jsonResponse({ id: "sent-transfer" });
     if (path === "/api/shared-trip-archive/import") return jsonResponse({ imported: true });
     if (path === "/api/logbook") return jsonResponse({ schemaVersion: 2 }, 200);
     return jsonResponse({ error: `Unexpected request: ${method} ${path}` }, 404);
@@ -78,6 +79,51 @@ test("successful refresh completes the status, clears busy state, and preserves 
   assert.equal(document.querySelector('[data-transfer-device="phone-1"]').checked, true);
   assert.equal(mock.calls.filter(call => call.path.startsWith("/api/trip-transfers/inventory")).length, 2);
   assert.equal(mock.calls.some(call => call.path === "/api/trip-transfers/local"), true);
+});
+
+test("a matching trip ID is shown as on device and selected trips send without a version review", async () => {
+  const devices = [
+    ...baseDevices.slice(0, 1),
+    { ...baseDevices[1], inventoryUpdatedAt: new Date().toISOString(), inventory: [{ id: "origin-1", version: "different-snapshot-version" }] },
+  ];
+  const mock = respondingFetch({ devices });
+  const { status } = await harness(mock.handler, "send-present-trip");
+  await waitFor(() => status.dataset.type === "success", "refresh did not finish");
+
+  const device = document.querySelector('[data-transfer-device="phone-1"]');
+  device.checked = true;
+  device.dispatchEvent(new Event("change", { bubbles: true }));
+  const trip = document.querySelector('[data-transfer-trip="local-1"]');
+  trip.checked = true;
+  trip.dispatchEvent(new Event("change", { bubbles: true }));
+
+  assert.equal(document.querySelector(".trip-transfer-status--present").textContent.trim(), "On device");
+  assert.equal(document.querySelector(".trip-transfer-field-diff"), null);
+  const sendButton = document.querySelector("#tripTransferSendSelected");
+  assert.equal(sendButton.disabled, false);
+  sendButton.click();
+
+  await waitFor(() => mock.calls.some(call => call.path === "/api/trip-transfers/send"), "selected trip was not sent");
+  const sent = mock.calls.find(call => call.path === "/api/trip-transfers/send");
+  assert.equal(sent.method, "POST");
+  assert.deepEqual(JSON.parse(sent.body), { tripId: "local-1", recipientIds: ["phone-1"] });
+});
+
+test("the refresh message stays pending only while a request is pending, then changes when it settles", async () => {
+  let releaseInbox;
+  const gate = new Promise(resolve => { releaseInbox = resolve; });
+  const mock = respondingFetch();
+  const { button, status } = await harness(async (url, options) => {
+    if (String(url) === "/api/trip-transfers/inbox") await gate;
+    return mock.handler(url, options);
+  }, "delayed-inbox");
+
+  await waitFor(() => button.disabled && status.textContent === "Refreshing device inventories and receipts…", "refresh did not enter its pending state");
+  assert.equal(button.getAttribute("aria-busy"), "true");
+  releaseInbox();
+  await waitFor(() => status.dataset.type === "success" && !button.disabled, "refresh did not leave its pending state");
+  assert.equal(status.textContent, "Device inventories and receipts refreshed.");
+  assert.equal(button.hasAttribute("aria-busy"), false);
 });
 
 test("each failed refresh request reports its error and restores the refresh control", async t => {
@@ -111,6 +157,18 @@ test("malformed successful API responses show a clear error and restore the refr
   const { button, status } = await harness(handler, "malformed-success");
   await waitFor(() => status.dataset.type === "error" && !button.disabled, "malformed response did not settle");
   assert.equal(status.textContent, "Trip sync returned an invalid response.");
+  assert.equal(button.hasAttribute("aria-busy"), false);
+});
+
+test("an unexpected non-Error rejection replaces the stale loading message and restores the control", async () => {
+  const mock = respondingFetch();
+  const handler = async (url, options) => {
+    if (String(url).startsWith("/api/trip-transfers/devices")) throw undefined;
+    return mock.handler(url, options);
+  };
+  const { button, status } = await harness(handler, "undefined-rejection");
+  await waitFor(() => status.dataset.type === "error" && !button.disabled, "unexpected rejection left refresh pending");
+  assert.equal(status.textContent, "Could not refresh trip sync.");
   assert.equal(button.hasAttribute("aria-busy"), false);
 });
 

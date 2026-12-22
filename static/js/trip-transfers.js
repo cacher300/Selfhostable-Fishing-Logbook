@@ -34,6 +34,12 @@ function status(message = "", type = "") {
   els.status.dataset.type = type;
 }
 
+function errorMessage(error, fallback) {
+  if (error instanceof Error && error.message.trim()) return error.message;
+  if (typeof error === "string" && error.trim()) return error;
+  return fallback;
+}
+
 function showTransferProgress(trip, recipientIds, current, total) {
   if (!els.progress) return;
   els.progress.hidden = false;
@@ -94,8 +100,7 @@ function inventoryStatus(device, trip) {
   }
   const existing = device.inventory.find(item => item?.id === trip.id);
   if (!existing) return { kind: "missing", label: "Missing" };
-  if (existing.version === trip.version) return { kind: "same", label: "Up to date" };
-  return { kind: "conflict", label: "Different version · review" };
+  return { kind: "present", label: "On device" };
 }
 
 function receiverDevices() {
@@ -106,48 +111,11 @@ function selectedDeviceIds() {
   return [...(els.devices?.querySelectorAll("[data-transfer-device]:checked") || [])].map(input => input.dataset.transferDevice);
 }
 
-const tripFieldLabels = {
-  title: "Trip title", date: "Date", location: "Location", locationId: "Waterbody", launch: "Launch", launchId: "Launch",
-  launchTime: "Start time", linesPulledTime: "Lines pulled time", hours: "Duration", targetSpecies: "Target species",
-  method: "Method", intent: "Trip intent", tripRating: "Trip rating", waterTemp: "Water temperature",
-  thermoclineDepth: "Thermocline depth", thermoclineStatus: "Thermocline status", thermoclineStatusContext: "Thermocline status details",
-  waterClarity: "Water clarity", flyHatch: "Fly hatch", waterLevel: "Water level", weather: "Weather", weatherFront: "Weather front",
-  weatherFrontSource: "Weather front source", waveHeight: "Wave height", waveHeightSource: "Wave height source", waveChop: "Wave chop",
-  wind: "Wind", structure: "Structure", structureType: "Structure type", notes: "Notes", coordinates: "Coordinates", people: "People",
-  coverPhotoId: "Cover photo", gearUsed: "Fishing setups", catches: "Catches", lostFish: "Lost fish", notePhotos: "Trip photos",
-  weatherData: "Weather record", probeTemperatureProfile: "Temperature profile", probeTemperatureProfileSource: "Temperature profile source",
-  probeTemperatureModelLocation: "Profile model location", liveEvents: "Trip events", liveStatus: "Trip status", track: "Trip track",
-  expeditionId: "Expedition", experimentIds: "Experiments", idleHours: "Idle time", pausedAt: "Pause time", reviewPending: "Review status",
-  customFieldValues: "Custom fields",
-};
-
-function tripFieldLabel(field) {
-  const label = tripFieldLabels[field] || field.replace(/([A-Z])/g, " $1").replace(/^./, character => character.toUpperCase());
-  return translate(label);
-}
-
-function changedTripFields(trip, device) {
-  const remote = device.inventory?.find(item => item?.id === trip.id)?.fieldVersions;
-  const local = trip.fieldVersions;
-  if (!local || !remote || !Object.keys(remote).length) return null;
-  return [...new Set([...Object.keys(local), ...Object.keys(remote)])]
-    .filter(field => local[field] !== remote[field])
-    .sort((first, second) => tripFieldLabel(first).localeCompare(tripFieldLabel(second), locale()));
-}
-
-function tripFieldDiffMarkup(trip, device) {
-  const fields = changedTripFields(trip, device);
-  if (fields === null) return html`<p>${translate("This device has not published field fingerprints. Update its Trip sync app and refresh inventory on that device.")}</p>`;
-  if (!fields.length) return html`<p>${translate("No field-level differences found.")}</p>`;
-  return html`<div><strong>${translate("Fields that differ")}</strong><ul>${joinHtml(fields.map(field => html`<li>${tripFieldLabel(field)}</li>`), "")}</ul></div>`;
-}
-
 function tripStatusCells(trip, receivers) {
   return joinHtml(receivers.map(device => {
     const state = inventoryStatus(device, trip);
     const status = html`<span class="trip-transfer-status trip-transfer-status--${state.kind}" title="${ageLabel(device.inventoryUpdatedAt)}"><span class="trip-transfer-status-dot" aria-hidden="true"></span><span>${translate(state.label)}</span></span>`;
-    if (state.kind !== "conflict") return html`<td>${status}</td>`;
-    return html`<td><details class="trip-transfer-field-diff"><summary>${status}</summary><div class="trip-transfer-field-diff-content">${tripFieldDiffMarkup(trip, device)}</div></details></td>`;
+    return html`<td>${status}</td>`;
   }), "");
 }
 
@@ -240,10 +208,7 @@ function updateActionBar() {
   const selectedDevices = selectedDeviceIds().map(id => devices.find(device => device.id === id)).filter(Boolean);
   const selectedTrips = selectedTripIds();
   const selectedTripSet = new Set(selectedTrips);
-  const sendableTrips = trips.filter(trip => selectedTripSet.has(trip.localId) && selectedDevices.some(device => {
-    const kind = inventoryStatus(device, trip).kind;
-    return kind === "missing" || kind === "conflict";
-  })).length;
+  const sendableTrips = selectedDevices.length ? trips.filter(trip => selectedTripSet.has(trip.localId)).length : 0;
   const missingTrips = trips.filter(trip => selectedDevices.some(device => inventoryStatus(device, trip).kind === "missing")).length;
   const deviceNames = selectedDevices.map(device => device.name || device.platform || translate("Device"));
 
@@ -316,7 +281,7 @@ async function refresh() {
         handledCount += 1;
         if (!payload.duplicate) receivedCount += 1;
       } catch (error) {
-        receiveErrors.push(error.message || "Could not add the incoming trip.");
+        receiveErrors.push(errorMessage(error, "Could not add the incoming trip."));
       }
     }
     if (handledCount) {
@@ -339,7 +304,7 @@ async function refresh() {
     else if (handledCount) status(translate("Incoming trips are already up to date."), "success");
     else status("Device inventories and receipts refreshed.", "success");
   } catch (error) {
-    status(error.message || "Could not refresh trip sync.", "error");
+    status(errorMessage(error, "Could not refresh trip sync."), "error");
   } finally {
     busy = false;
     if (els.refresh) { els.refresh.disabled = false; els.refresh.removeAttribute("aria-busy"); }
@@ -352,12 +317,13 @@ function selectedTripIds() {
 }
 
 function analysis(trip) {
-  const result = { missing: [], conflict: [], unknown: [], same: [] };
+  const result = { missing: [], unknown: [] };
   for (const id of selectedDeviceIds()) {
     const device = devices.find(item => item.id === id);
     if (!device) { result.unknown.push(id); continue; }
     const state = inventoryStatus(device, trip);
-    result[state.kind].push(id);
+    if (state.kind === "missing") result.missing.push(id);
+    else if (state.kind === "unknown") result.unknown.push(id);
   }
   return result;
 }
@@ -369,7 +335,6 @@ async function sendTrips({ allMissing = false } = {}) {
   const chosen = allMissing ? trips : trips.filter(item => selectedTripIds().includes(item.localId));
   if (!chosen.length) { status("Choose one or more trips.", "error"); return; }
   const jobs = [];
-  const conflicts = [];
   const unknownCount = { value: 0 };
   for (const trip of chosen) {
     const info = analysis(trip);
@@ -377,17 +342,14 @@ async function sendTrips({ allMissing = false } = {}) {
       if (info.missing.length) jobs.push({ trip, recipientIds: info.missing });
       unknownCount.value += info.unknown.length;
     } else {
-      const explicitRecipients = [...info.missing, ...info.conflict];
-      if (explicitRecipients.length) jobs.push({ trip, recipientIds: explicitRecipients });
-      if (info.conflict.length) conflicts.push(trip.title || translate("Untitled trip"));
+      jobs.push({ trip, recipientIds: recipients });
       unknownCount.value += info.unknown.length;
     }
   }
   if (!jobs.length) {
-    status(allMissing ? "No trips are confirmed missing on the selected devices." : "No trips can be sent. Check unknown inventories and existing versions.", "error");
+    status("No selected trips are missing from the selected devices.", "error");
     return;
   }
-  if (conflicts.length && !window.confirm(translate("Some devices have a different trip version: {trips}. Review these versions before sending an updated copy?").replace("{trips}", conflicts.join(", ")))) return;
   busy = true;
   updateActionBar();
   try {
@@ -400,7 +362,7 @@ async function sendTrips({ allMissing = false } = {}) {
     status(translate("Sent {count} trip archive(s). {unknown} device inventory(s) were unknown.").replace("{count}", String(jobs.length)).replace("{unknown}", String(unknownCount.value)), "success");
     await refreshAfterSend();
   } catch (error) {
-    status(error.message || "Trip sync failed.", "error");
+    status(errorMessage(error, "Trip sync failed."), "error");
   } finally {
     clearTransferProgress();
     busy = false;

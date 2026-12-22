@@ -129,7 +129,7 @@ for (const provider of ["google", "apple"]) {
   });
 }
 
-test("trip transfer review marks stale inventories unknown and sends only confirmed missing trips", async ({ page }) => {
+test("trip transfer marks stale inventories unknown and sends only missing trips", async ({ page }) => {
   let stale = true;
   let deviceReads = 0;
   let sentBody;
@@ -209,9 +209,8 @@ test("trip transfer refresh imports one pending delivery and completes with a re
   expect(inboxReads).toBe(2);
 });
 
-test("trip transfer conflict fields appear after the receiving device publishes field fingerprints", async ({ page }) => {
-  let hasFieldVersions = false;
-  const localFields = { title: "1111111111111111", catches: "2222222222222222" };
+test("trip transfers do not compare versions before sending a selected trip", async ({ page }) => {
+  let sendBody;
   await page.route("**/api/account", route => route.fulfill({ json: {
     signedIn: true, account: { accountId: "local|recipient", username: "Recipient" },
   } }));
@@ -220,23 +219,27 @@ test("trip transfer conflict fields appear after the receiving device publishes 
   await page.route("**/api/trip-transfers/inventory*", route => route.fulfill({ json: { ok: true } }));
   await page.route("**/api/trip-transfers/devices*", route => route.fulfill({ json: { deviceId: "desktop", devices: [
     { id: "desktop", name: "Desktop", platform: "desktop", inventoryUpdatedAt: new Date().toISOString(), inventory: [] },
-    { id: "phone", name: "Dock phone", platform: "mobile", inventoryUpdatedAt: new Date().toISOString(), inventory: [{
-      id: "origin-trip", version: "sha256:phone-copy", ...(hasFieldVersions ? { fieldVersions: { title: "3333333333333333", catches: localFields.catches } } : {}),
-    }] },
+    { id: "phone", name: "Dock phone", platform: "mobile", inventoryUpdatedAt: new Date().toISOString(), inventory: [
+      { id: "origin-trip", version: "sha256:phone-copy" },
+    ] },
   ] } }));
   await page.route("**/api/trip-transfers/local", route => route.fulfill({ json: { trips: [{
-    localId: "local-trip", id: "origin-trip", version: "sha256:desktop-copy", title: "Evening trip", date: "2026-10-11", fieldVersions: localFields,
+    localId: "local-trip", id: "origin-trip", version: "sha256:desktop-copy", title: "Evening trip", date: "2026-10-11",
   }] } }));
   await page.route("**/api/trip-transfers/inbox", route => route.fulfill({ json: { transfers: [] } }));
+  await page.route("**/api/trip-transfers/send", async route => {
+    sendBody = route.request().postDataJSON();
+    await route.fulfill({ json: { id: "sent-transfer" } });
+  });
 
   await openAccountTab(page);
-  const conflict = page.locator(".trip-transfer-field-diff");
-  await expect(conflict).toBeVisible();
-  await expect(conflict.locator(".trip-transfer-field-diff-content p")).toHaveCount(1);
-  hasFieldVersions = true;
-  await page.locator("#tripTransferRefresh").click();
-  await expect(conflict.locator(".trip-transfer-field-diff-content p")).toHaveCount(0);
-  await expect(conflict.locator("li")).toHaveText(["Trip title"]);
+  await expect(page.locator(".trip-transfer-status--present")).toContainText("On device");
+  await expect(page.locator(".trip-transfer-field-diff")).toHaveCount(0);
+  await page.locator('[data-transfer-device="phone"]').check();
+  await page.locator('[data-transfer-trip="local-trip"]').check();
+  await expect(page.locator("#tripTransferSendSelected")).toBeEnabled();
+  await page.locator("#tripTransferSendSelected").click();
+  await expect.poll(() => sendBody).toEqual({ tripId: "local-trip", recipientIds: ["phone"] });
 });
 
 test("a trip transfer row opens its trip without toggling the selection checkbox", async ({ page }) => {

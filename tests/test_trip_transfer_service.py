@@ -68,8 +68,9 @@ def test_trip_transfer_registration_inventory_and_archive_retry_are_private_and_
     inventory = fish.client.put("/api/trip-transfers/inventory?name=Kitchen%20Desktop", json={}, headers=csrf)
     assert inventory.status_code == 200
     assert observed["inventory"] and observed["inventory"][0]["id"] == "local-trip"
-    assert observed["inventory"][0]["fieldVersions"]["title"]
-    assert inventory.get_json()["localInventory"]["trips"][0]["fieldVersions"] == observed["inventory"][0]["fieldVersions"]
+    assert set(observed["inventory"][0]) == {"id", "version"}
+    local_trip = inventory.get_json()["localInventory"]["trips"][0]
+    assert set(local_trip) == {"localId", "id", "version", "title", "date"}
 
     failed = fish.client.post("/api/trip-transfers/send", json={"tripId": "local-trip", "recipientIds": ["phone-id"]}, headers=csrf)
     assert failed.status_code == 503
