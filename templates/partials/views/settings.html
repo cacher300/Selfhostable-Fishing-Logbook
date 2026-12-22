@@ -250,35 +250,43 @@
                       <div id="accountSharedTripInbox"></div>
                     </section>
                     <section class="account-card trip-transfer-settings" id="tripTransferPanel" aria-labelledby="tripTransferHeading">
-                      <div class="account-friends-heading">
-                        <div>
-                          <h5 id="tripTransferHeading" data-i18n="Trip sync">Trip sync</h5>
-                          <p data-i18n="Keep multiple devices up to date with different trips.">Keep multiple devices up to date with different trips.</p>
+                      <header class="trip-transfer-header">
+                        <div class="trip-transfer-title-block">
+                          <h5 id="tripTransferHeading" data-i18n="Trip transfers">Trip transfers</h5>
+                          <p data-i18n="Transfers happen only when you send or refresh.">Transfers happen only when you send or refresh.</p>
+                          <span id="tripTransferStatus" class="account-friends-status trip-transfer-live-status" role="status" aria-live="polite"></span>
                         </div>
                         <button class="button secondary account-refresh-button" id="tripTransferRefresh" type="button" data-i18n="Refresh devices and receipts">Refresh devices and receipts</button>
-                      </div>
-                      <div class="trip-transfer-toolbar">
-                        <label class="settings-control">
-                          <span data-i18n="This device name">This device name</span>
-                          <input id="tripTransferDeviceName" type="text" maxlength="80" autocomplete="off" />
-                        </label>
-                        <span id="tripTransferStatus" class="account-friends-status" role="status" aria-live="polite"></span>
-                      </div>
-                      <section class="trip-transfer-device-section" aria-labelledby="tripTransferDevicesHeading">
-                        <h6 id="tripTransferDevicesHeading" data-i18n="Choose receiving devices">Choose receiving devices</h6>
-                        <div id="tripTransferDevices" class="trip-transfer-devices"></div>
-                      </section>
-                      <section id="tripTransferTripSection" class="trip-transfer-trip-section" aria-labelledby="tripTransferTripsHeading" hidden>
-                        <div class="trip-transfer-heading-row">
-                          <h6 id="tripTransferTripsHeading" data-i18n="Trips on this device">Trips on this device</h6>
-                          <div class="trip-transfer-actions">
+                      </header>
+                      <div class="trip-transfer-workspace">
+                        <aside class="trip-transfer-sidebar">
+                          <label class="settings-control trip-transfer-name-control">
+                            <span data-i18n="This device name">This device name</span>
+                            <input id="tripTransferDeviceName" type="text" maxlength="80" autocomplete="off" />
+                          </label>
+                          <section class="trip-transfer-device-section" aria-labelledby="tripTransferDevicesHeading">
+                            <h6 id="tripTransferDevicesHeading" data-i18n="Receiving devices">Receiving devices</h6>
+                            <div id="tripTransferDevices" class="trip-transfer-devices"></div>
+                          </section>
+                        </aside>
+                        <section id="tripTransferTripSection" class="trip-transfer-trip-section" aria-labelledby="tripTransferTripsHeading" hidden>
+                          <div class="trip-transfer-heading-row">
+                            <h6 id="tripTransferTripsHeading">Trips on this device</h6>
                             <button class="button secondary" id="tripTransferSelectAllMissing" type="button" data-i18n="Select all missing">Select all missing</button>
-                            <button class="button secondary" id="tripTransferSendSelected" type="button" data-i18n="Send selected trips">Send selected trips</button>
-                            <button class="button primary" id="tripTransferSendAllMissing" type="button" data-i18n="Send all missing">Send all missing</button>
+                          </div>
+                          <div id="tripTransferTrips" class="trip-transfer-trips"></div>
+                        </section>
+                        <div class="trip-transfer-action-bar" id="tripTransferActionBar" hidden>
+                          <div class="trip-transfer-selection-summary">
+                            <strong id="tripTransferSelectedCount">0 trips selected</strong>
+                            <span id="tripTransferRecipientSummary">Choose one or more receiving devices.</span>
+                          </div>
+                          <div class="trip-transfer-actions">
+                            <button class="button secondary" id="tripTransferSendAllMissing" type="button">Send all missing</button>
+                            <button class="button primary" id="tripTransferSendSelected" type="button">Send selected trips</button>
                           </div>
                         </div>
-                        <div id="tripTransferTrips" class="trip-transfer-trips"></div>
-                      </section>
+                      </div>
                       <section class="trip-transfer-receipts-section" aria-labelledby="tripTransferInboxHeading">
                         <h6 id="tripTransferInboxHeading" data-i18n="Incoming trips">Incoming trips</h6>
                         <div id="tripTransferInbox" class="trip-transfer-receipts"></div>

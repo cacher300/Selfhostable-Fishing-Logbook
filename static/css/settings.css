@@ -2868,29 +2868,60 @@ div.saved-setup-row {
 
 .trip-transfer-settings {
   grid-column: 1 / -1;
-  display: grid;
-  gap: 16px;
+  display: block;
   min-width: 0;
+  overflow: hidden;
+  padding: 0;
 }
 
 .trip-transfer-settings[hidden] {
   display: none;
 }
 
-.trip-transfer-toolbar {
-  display: grid;
-  grid-template-columns: minmax(180px, .65fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 12px;
+.trip-transfer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px 18px;
+  border-bottom: 1px solid var(--line);
 }
 
-.trip-transfer-toolbar .settings-control {
+.trip-transfer-title-block {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.trip-transfer-toolbar input {
-  width: 100%;
+.trip-transfer-header h5 {
+  margin: 0;
+  color: var(--text);
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.trip-transfer-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.trip-transfer-header .account-refresh-button {
+  flex: 0 0 auto;
+  min-height: 38px;
+  margin-top: 1px;
+  font-size: 13px;
+}
+
+.trip-transfer-live-status {
+  margin-top: 3px;
+}
+
+.trip-transfer-workspace {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.34fr) minmax(0, 1fr);
+  min-width: 0;
 }
 
 .trip-transfer-device-section,
@@ -2905,139 +2936,313 @@ div.saved-setup-row {
   display: none;
 }
 
+.trip-transfer-sidebar {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+  min-width: 0;
+  padding: 22px 20px 24px 24px;
+  border-right: 1px solid var(--line);
+}
+
+.trip-transfer-name-control {
+  display: grid;
+  gap: 7px;
+}
+
+.trip-transfer-name-control input {
+  width: 100%;
+  min-height: 42px;
+}
+
 .trip-transfer-device-section h6,
 .trip-transfer-trip-section h6,
 .trip-transfer-receipts-section h6 {
   margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.trip-transfer-device-section h6,
+.trip-transfer-trip-section h6 {
+  font-weight: 750;
 }
 
 .trip-transfer-devices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
 }
 
 .trip-transfer-device {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 11px 12px;
+  padding: 11px 10px;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--panel-soft);
+  border-radius: 8px;
+  background: var(--panel);
   cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.trip-transfer-device:has(input:checked) {
+  border-color: color-mix(in srgb, var(--green) 45%, var(--line));
+  background: color-mix(in srgb, var(--green) 7%, var(--panel));
 }
 
 .trip-transfer-device input,
-.trip-transfer-trip-choice input {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  margin-top: 3px;
+.trip-transfer-table input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
   accent-color: var(--green);
 }
 
-.trip-transfer-device > span,
-.trip-transfer-trip-choice > span {
-  flex: 1 1 auto;
+.trip-transfer-device-details {
   display: grid;
   min-width: 0;
-  gap: 3px;
+  gap: 2px;
 }
 
-.trip-transfer-device strong,
-.trip-transfer-trip-choice strong {
+.trip-transfer-device-details strong {
   overflow-wrap: anywhere;
-  font-size: 13px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.3;
 }
 
-.trip-transfer-device small,
-.trip-transfer-trip-choice small {
+.trip-transfer-device-details small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.trip-transfer-device-inventory {
+  margin-top: 3px;
 }
 
 .trip-transfer-heading-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.trip-transfer-trip-section {
+  align-content: start;
   gap: 12px;
+  padding: 22px 24px 24px;
+}
+
+.trip-transfer-heading-row .button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 5px 10px;
+  color: var(--blue);
+  font-size: 12px;
+}
+
+.trip-transfer-heading-row .button:disabled {
+  color: var(--muted);
 }
 
 .trip-transfer-actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 7px;
+  gap: 8px;
 }
 
-.trip-transfer-actions .button {
-  min-height: 34px;
-  padding: 5px 10px;
+.trip-transfer-trips {
+  min-width: 0;
+}
+
+.trip-transfer-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.trip-transfer-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  color: var(--text);
+  text-align: left;
+}
+
+.trip-transfer-table th,
+.trip-transfer-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.trip-transfer-table thead th {
+  padding-top: 7px;
+  padding-bottom: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.trip-transfer-table tbody th,
+.trip-transfer-table tbody td {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.trip-transfer-table tbody th {
+  min-width: 155px;
+  color: var(--text);
+  font-weight: 700;
+  text-align: left;
+}
+
+.trip-transfer-checkbox-column {
+  width: 37px;
+  padding-right: 3px !important;
+  padding-left: 2px !important;
+  text-align: center;
+}
+
+.trip-transfer-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.trip-transfer-table tbody tr:hover {
+  background: color-mix(in srgb, var(--blue) 5%, var(--panel));
+}
+
+.trip-transfer-table tbody tr:has(input:checked) {
+  background: color-mix(in srgb, var(--blue) 8%, var(--panel));
+}
+
+.trip-transfer-table tbody tr:has(input:checked):hover {
+  background: color-mix(in srgb, var(--blue) 11%, var(--panel));
+}
+
+.trip-transfer-table input[type="checkbox"] {
+  display: block;
+  margin-inline: auto;
+  cursor: pointer;
+}
+
+.trip-transfer-trip-title {
+  display: block;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+
+.trip-transfer-date {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.trip-transfer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.trip-transfer-status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.trip-transfer-status--same .trip-transfer-status-dot {
+  background: var(--green);
+}
+
+.trip-transfer-status--missing .trip-transfer-status-dot {
+  background: var(--blue);
+}
+
+.trip-transfer-status--conflict .trip-transfer-status-dot,
+.trip-transfer-status--unknown .trip-transfer-status-dot {
+  background: var(--warning-text);
+}
+
+.trip-transfer-status--same {
+  color: var(--green);
+}
+
+.trip-transfer-status--missing {
+  color: var(--blue);
+}
+
+.trip-transfer-status--conflict,
+.trip-transfer-status--unknown {
+  color: var(--warning-text);
+}
+
+.trip-transfer-action-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+  padding: 15px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.trip-transfer-action-bar[hidden] {
+  display: none;
+}
+
+.trip-transfer-selection-summary {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.trip-transfer-selection-summary strong {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.trip-transfer-selection-summary span {
+  overflow-wrap: anywhere;
+  color: var(--muted);
   font-size: 12px;
 }
 
-.trip-transfer-trips,
+.trip-transfer-action-bar .button {
+  min-height: 40px;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+
+.trip-transfer-receipts-section {
+  padding: 17px 24px 19px;
+  border-top: 1px solid var(--line);
+}
+
 .trip-transfer-receipts {
   display: grid;
   gap: 8px;
   min-width: 0;
 }
 
-.trip-transfer-row {
-  display: grid;
-  grid-template-columns: minmax(180px, .7fr) minmax(0, 1.3fr);
-  align-items: start;
-  gap: 12px;
-  min-width: 0;
-  padding: 11px 0;
-  border-top: 1px solid var(--line);
-}
-
-.trip-transfer-trip-choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-  cursor: pointer;
-}
-
-.trip-transfer-status-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-
-.trip-transfer-state {
-  display: grid;
-  gap: 1px;
-  min-width: 104px;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--panel-soft);
-}
-
-.trip-transfer-state strong {
-  overflow-wrap: anywhere;
-  font-size: 11px;
-}
-
-.trip-transfer-state small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.trip-transfer-state--same small { color: var(--green); }
-.trip-transfer-state--missing small { color: var(--blue); }
-.trip-transfer-state--unknown small,
-.trip-transfer-state--conflict small { color: var(--warning-text); }
-
-.trip-transfer-empty {
-  color: var(--muted);
-  font-size: 12px;
+.trip-transfer-receipt:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .trip-transfer-delivery-list {
@@ -3053,21 +3258,72 @@ div.saved-setup-row {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 640px) {
-  .trip-transfer-toolbar,
-  .trip-transfer-row {
+@media (max-width: 820px) {
+  .trip-transfer-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .trip-transfer-heading-row {
-    flex-direction: column;
+  .trip-transfer-sidebar {
+    grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 18px;
+    padding: 18px 20px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 
-  .trip-transfer-actions {
-    justify-content: flex-start;
+  .trip-transfer-trip-section {
+    padding: 18px 20px 20px;
   }
 }
 
+@media (max-width: 560px) {
+  .trip-transfer-header {
+    flex-direction: column;
+    gap: 12px;
+    padding: 17px 16px;
+  }
+
+  .trip-transfer-header .account-refresh-button {
+    width: 100%;
+  }
+
+  .trip-transfer-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .trip-transfer-trip-section {
+    padding: 16px;
+  }
+
+  .trip-transfer-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .trip-transfer-action-bar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .trip-transfer-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trip-transfer-action-bar .button {
+    width: 100%;
+  }
+
+  .trip-transfer-receipts-section {
+    padding: 15px 16px 17px;
+  }
+}
 .account-shared-trips-heading {
   display: flex;
   align-items: center;

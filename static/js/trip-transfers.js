@@ -80,7 +80,7 @@ function selectedDeviceIds() {
 function tripStatusCells(trip, receivers) {
   return joinHtml(receivers.map(device => {
     const state = inventoryStatus(device, trip);
-    return html`<span class="trip-transfer-state trip-transfer-state--${state.kind}" title="${ageLabel(device.inventoryUpdatedAt)}"><strong>${device.name || device.platform || translate("Device")}</strong><small>${translate(state.label)}</small></span>`;
+    return html`<td><span class="trip-transfer-status trip-transfer-status--${state.kind}" title="${ageLabel(device.inventoryUpdatedAt)}"><span class="trip-transfer-status-dot" aria-hidden="true"></span><span>${translate(state.label)}</span></span></td>`;
   }), "");
 }
 
@@ -89,27 +89,42 @@ function renderDevices() {
   setHtml(els.devices, receivers.length ? joinHtml(receivers.map(device => html`
     <label class="trip-transfer-device">
       <input type="checkbox" data-transfer-device="${device.id}" />
-      <span><strong>${device.name || translate("Unnamed device")}</strong><small>${device.platform || translate("Device")} · ${ageLabel(device.inventoryUpdatedAt)}</small></span>
+      <span class="trip-transfer-device-details"><strong>${device.name || translate("Unnamed device")}</strong><small>${device.platform || translate("Device")}</small><small class="trip-transfer-device-inventory">${ageLabel(device.inventoryUpdatedAt)}</small></span>
     </label>
   `), "") : html`<p class="account-friend-empty">${translate("No other devices are registered. Sign in on another device, then refresh here.")}</p>`);
 }
 
 function renderTrips() {
   const receivers = receiverDevices();
+  if (els.tripHeading) els.tripHeading.textContent = translate("Trips on {device}").replace("{device}", deviceName());
   if (els.tripSection) els.tripSection.hidden = !receivers.length;
   if (!receivers.length) {
     setHtml(els.trips, "");
     return;
   }
-  setHtml(els.trips, trips.length ? joinHtml(trips.map(trip => html`
-    <div class="trip-transfer-row">
-      <label class="trip-transfer-trip-choice">
-        <input type="checkbox" data-transfer-trip="${trip.localId}" />
-        <span><strong>${trip.title || translate("Untitled trip")}</strong><small>${dateText(trip.date)}</small></span>
-      </label>
-      <div class="trip-transfer-status-grid">${tripStatusCells(trip, receivers)}</div>
+  const deviceHeadings = joinHtml(receivers.map(device => html`<th scope="col">${translate("{device} status").replace("{device}", device.name || device.platform || translate("Device"))}</th>`), "");
+  setHtml(els.trips, trips.length ? html`
+    <div class="trip-transfer-table-scroll" tabindex="0" role="region" aria-label="${translate("Trips on {device}").replace("{device}", deviceName())}">
+      <table class="trip-transfer-table" aria-labelledby="tripTransferTripsHeading">
+        <thead>
+          <tr>
+            <th class="trip-transfer-checkbox-column" scope="col"><span class="visually-hidden">${translate("Select trips")}</span></th>
+            <th scope="col">${translate("Trip")}</th>
+            <th scope="col">${translate("Date")}</th>
+            ${deviceHeadings}
+          </tr>
+        </thead>
+        <tbody>${joinHtml(trips.map(trip => html`
+          <tr>
+            <td class="trip-transfer-checkbox-column"><input type="checkbox" data-transfer-trip="${trip.localId}" aria-label="${translate("Select trip {trip}").replace("{trip}", trip.title || translate("Untitled trip"))}" /></td>
+            <th scope="row"><span class="trip-transfer-trip-title">${trip.title || translate("Untitled trip")}</span></th>
+            <td class="trip-transfer-date">${dateText(trip.date)}</td>
+            ${tripStatusCells(trip, receivers)}
+          </tr>
+        `), "")}</tbody>
+      </table>
     </div>
-  `), "") : html`<p class="account-friend-empty">${translate("No trips to sync.")}</p>`);
+  ` : html`<p class="account-friend-empty">${translate("No trips to sync.")}</p>`);
 }
 
 function renderIncoming() {
@@ -142,6 +157,40 @@ function render() {
   renderTrips();
   renderIncoming();
   renderSent();
+  updateActionBar();
+}
+
+function updateActionBar() {
+  const selectedDevices = selectedDeviceIds().map(id => devices.find(device => device.id === id)).filter(Boolean);
+  const selectedTrips = selectedTripIds();
+  const selectedTripSet = new Set(selectedTrips);
+  const sendableTrips = trips.filter(trip => selectedTripSet.has(trip.localId) && selectedDevices.some(device => {
+    const kind = inventoryStatus(device, trip).kind;
+    return kind === "missing" || kind === "conflict";
+  })).length;
+  const missingTrips = trips.filter(trip => selectedDevices.some(device => inventoryStatus(device, trip).kind === "missing")).length;
+  const deviceNames = selectedDevices.map(device => device.name || device.platform || translate("Device"));
+
+  if (els.actionBar) els.actionBar.hidden = !receiverDevices().length || !trips.length;
+  if (els.selectedCount) {
+    els.selectedCount.textContent = selectedTrips.length === 1
+      ? translate("1 trip selected")
+      : translate("{count} trips selected").replace("{count}", String(selectedTrips.length));
+  }
+  if (els.recipientSummary) {
+    els.recipientSummary.textContent = deviceNames.length
+      ? translate("To {devices}").replace("{devices}", deviceNames.join(", "))
+      : translate("Choose one or more receiving devices.");
+  }
+  if (els.sendSelected) {
+    els.sendSelected.textContent = translate("Send {count} selected").replace("{count}", String(selectedTrips.length));
+    els.sendSelected.disabled = busy || selectedDevices.length === 0 || sendableTrips === 0;
+  }
+  if (els.sendAll) {
+    els.sendAll.textContent = translate("Send all {count} missing").replace("{count}", String(missingTrips));
+    els.sendAll.disabled = busy || selectedDevices.length === 0 || missingTrips === 0;
+  }
+  if (els.selectAll) els.selectAll.disabled = busy || selectedDevices.length === 0 || trips.length === 0;
 }
 
 function deviceName() {
@@ -152,6 +201,7 @@ async function refresh() {
   if (busy || !els.panel || !signedIn) return;
   const previousSelection = new Set(selectedDeviceIds());
   busy = true;
+  updateActionBar();
   if (els.refresh) { els.refresh.disabled = true; els.refresh.setAttribute("aria-busy", "true"); }
   status("Refreshing device inventories and receipts…");
   try {
@@ -174,12 +224,14 @@ async function refresh() {
     for (const input of els.devices.querySelectorAll("[data-transfer-device]")) {
       input.checked = previousSelection.has(input.dataset.transferDevice);
     }
+    updateActionBar();
     status("Device inventories and receipts updated.", "success");
   } catch (error) {
     status(error.message || "Could not refresh trip sync.", "error");
   } finally {
     busy = false;
     if (els.refresh) { els.refresh.disabled = false; els.refresh.removeAttribute("aria-busy"); }
+    updateActionBar();
   }
 }
 
@@ -225,7 +277,7 @@ async function sendTrips({ allMissing = false } = {}) {
   }
   if (conflicts.length && !window.confirm(translate("Some devices have a different trip version: {trips}. Review these versions before sending an updated copy?").replace("{trips}", conflicts.join(", ")))) return;
   busy = true;
-  for (const button of [els.sendSelected, els.sendAll]) if (button) button.disabled = true;
+  updateActionBar();
   try {
     for (let index = 0; index < jobs.length; index += 1) {
       const { trip, recipientIds } = jobs[index];
@@ -238,7 +290,7 @@ async function sendTrips({ allMissing = false } = {}) {
     status(error.message || "Trip sync failed.", "error");
   } finally {
     busy = false;
-    for (const button of [els.sendSelected, els.sendAll]) if (button) button.disabled = false;
+    updateActionBar();
   }
 }
 
@@ -255,6 +307,7 @@ function selectAllMissing() {
     const trip = trips.find(item => item.localId === input.dataset.transferTrip);
     input.checked = Boolean(trip && recipients.some(id => devices.some(device => device.id === id && inventoryStatus(device, trip).kind === "missing")));
   }
+  updateActionBar();
 }
 
 async function reviewTransfer(button) {
@@ -290,7 +343,11 @@ export function setup() {
   els.status = document.querySelector("#tripTransferStatus");
   els.devices = document.querySelector("#tripTransferDevices");
   els.tripSection = document.querySelector("#tripTransferTripSection");
+  els.tripHeading = document.querySelector("#tripTransferTripsHeading");
   els.trips = document.querySelector("#tripTransferTrips");
+  els.actionBar = document.querySelector("#tripTransferActionBar");
+  els.selectedCount = document.querySelector("#tripTransferSelectedCount");
+  els.recipientSummary = document.querySelector("#tripTransferRecipientSummary");
   els.inbox = document.querySelector("#tripTransferInbox");
   els.sent = document.querySelector("#tripTransferSent");
   els.selectAll = document.querySelector("#tripTransferSelectAllMissing");
@@ -300,6 +357,8 @@ export function setup() {
   els.selectAll?.addEventListener("click", selectAllMissing);
   els.sendSelected?.addEventListener("click", () => sendTrips());
   els.sendAll?.addEventListener("click", () => sendTrips({ allMissing: true }));
+  els.devices?.addEventListener("change", updateActionBar);
+  els.trips?.addEventListener("change", updateActionBar);
   els.inbox?.addEventListener("click", event => {
     const button = event.target.closest("[data-transfer-review]");
     if (button) void reviewTransfer(button);
