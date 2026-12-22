@@ -277,11 +277,20 @@
                           <div id="tripTransferTrips" class="trip-transfer-trips"></div>
                         </section>
                         <div class="trip-transfer-action-bar" id="tripTransferActionBar" hidden>
-                          <div class="trip-transfer-selection-summary">
+                          <div class="trip-transfer-progress" id="tripTransferProgress" hidden role="status" aria-live="polite">
+                            <div class="trip-transfer-progress-copy">
+                              <strong id="tripTransferProgressLabel">Sending trip 1/3</strong>
+                              <span id="tripTransferProgressTitle"></span>
+                              <div class="trip-transfer-progress-track" role="progressbar" aria-label="Trip transfer progress" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+                                <span id="tripTransferProgressFill" class="trip-transfer-progress-fill"></span>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="trip-transfer-selection-summary" id="tripTransferSelectionSummary">
                             <strong id="tripTransferSelectedCount">0 trips selected</strong>
                             <span id="tripTransferRecipientSummary">Choose one or more receiving devices.</span>
                           </div>
-                          <div class="trip-transfer-actions">
+                          <div class="trip-transfer-actions" id="tripTransferActions">
                             <button class="button secondary" id="tripTransferSendAllMissing" type="button">Send all missing</button>
                             <button class="button primary" id="tripTransferSendSelected" type="button">Send selected trips</button>
                           </div>

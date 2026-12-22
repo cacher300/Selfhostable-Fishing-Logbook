@@ -3190,6 +3190,9 @@ div.saved-setup-row {
 }
 
 .trip-transfer-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -3203,6 +3206,56 @@ div.saved-setup-row {
 
 .trip-transfer-action-bar[hidden] {
   display: none;
+}
+
+.trip-transfer-progress {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 260px;
+  align-items: center;
+}
+
+.trip-transfer-progress[hidden],
+.trip-transfer-selection-summary[hidden],
+.trip-transfer-actions[hidden] {
+  display: none;
+}
+
+.trip-transfer-progress-copy {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 3px;
+}
+
+.trip-transfer-progress-copy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-transfer-progress-copy > span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trip-transfer-progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.trip-transfer-progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+  transition: width 180ms ease;
 }
 
 .trip-transfer-selection-summary {
@@ -3309,6 +3362,10 @@ div.saved-setup-row {
     flex-direction: column;
     gap: 12px;
     padding: 14px 16px;
+  }
+
+  .trip-transfer-progress {
+    flex: 0 0 auto;
   }
 
   .trip-transfer-actions {

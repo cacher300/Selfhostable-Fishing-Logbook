@@ -32,6 +32,29 @@ function status(message = "", type = "") {
   els.status.dataset.type = type;
 }
 
+function showTransferProgress(trip, current, total) {
+  if (!els.progress) return;
+  els.progress.hidden = false;
+  if (els.selectionSummary) els.selectionSummary.hidden = true;
+  if (els.actions) els.actions.hidden = true;
+  if (els.progressLabel) {
+    els.progressLabel.textContent = translate("Sending trip {current}/{total}")
+      .replace("{current}", String(current)).replace("{total}", String(total));
+  }
+  if (els.progressTitle) els.progressTitle.textContent = trip.title || translate("Untitled trip");
+  if (els.progressTrack) {
+    els.progressTrack.setAttribute("aria-valuemax", String(total));
+    els.progressTrack.setAttribute("aria-valuenow", String(current));
+  }
+  if (els.progressFill) els.progressFill.style.width = `${Math.round(current / total * 100)}%`;
+}
+
+function clearTransferProgress() {
+  if (els.progress) els.progress.hidden = true;
+  if (els.selectionSummary) els.selectionSummary.hidden = false;
+  if (els.actions) els.actions.hidden = false;
+}
+
 function dateText(value) {
   const date = calendarDate(value);
   const time = timestampMillis(value);
@@ -281,6 +304,7 @@ async function sendTrips({ allMissing = false } = {}) {
   try {
     for (let index = 0; index < jobs.length; index += 1) {
       const { trip, recipientIds } = jobs[index];
+      showTransferProgress(trip, index + 1, jobs.length);
       status(translate("Sending {trip} ({current} of {total})…").replace("{trip}", trip.title || translate("Untitled trip")).replace("{current}", String(index + 1)).replace("{total}", String(jobs.length)));
       await request("/api/trip-transfers/send", { method: "POST", body: { tripId: trip.localId, recipientIds } });
     }
@@ -289,6 +313,7 @@ async function sendTrips({ allMissing = false } = {}) {
   } catch (error) {
     status(error.message || "Trip sync failed.", "error");
   } finally {
+    clearTransferProgress();
     busy = false;
     updateActionBar();
   }
@@ -353,6 +378,13 @@ export function setup() {
   els.selectAll = document.querySelector("#tripTransferSelectAllMissing");
   els.sendSelected = document.querySelector("#tripTransferSendSelected");
   els.sendAll = document.querySelector("#tripTransferSendAllMissing");
+  els.progress = document.querySelector("#tripTransferProgress");
+  els.progressLabel = document.querySelector("#tripTransferProgressLabel");
+  els.progressTitle = document.querySelector("#tripTransferProgressTitle");
+  els.progressTrack = els.progress?.querySelector("[role='progressbar']");
+  els.progressFill = document.querySelector("#tripTransferProgressFill");
+  els.selectionSummary = document.querySelector("#tripTransferSelectionSummary");
+  els.actions = document.querySelector("#tripTransferActions");
   els.refresh?.addEventListener("click", refresh);
   els.selectAll?.addEventListener("click", selectAllMissing);
   els.sendSelected?.addEventListener("click", () => sendTrips());
