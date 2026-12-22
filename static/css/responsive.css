@@ -694,7 +694,7 @@
     z-index: 1201;
     top: 0;
     left: 12px;
-    width: min(376px, calc(100vw - 19px));
+    width: min(364px, calc(100vw - 24px));
     min-height: 34px;
     padding-top: 6px;
     padding-bottom: 6px;
@@ -705,17 +705,17 @@
     position: fixed;
     z-index: 1200;
     top: 34px;
-    bottom: 0;
+    bottom: 12px;
     left: 12px;
-    width: min(376px, calc(100vw - 19px));
+    width: min(364px, calc(100vw - 24px));
     max-width: none;
-    max-height: calc(100vh - 34px);
-    max-height: calc(100dvh - 34px);
+    max-height: none;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     border-top-right-radius: 0;
     border-top-left-radius: 0;
   }
+  .map-layers-menu-panel .gl-forecast-choice span { min-height: 36px; }
   .map-layers-menu-panel .great-lakes-control > label:first-child { margin-top: 0; }
   .map-layers-menu-panel .great-lakes-control .gl-forecast-slider { gap: 0; }
   .map-layers-menu-panel .great-lakes-control .gl-forecast-slider input[type="range"] { margin-top: 0; }

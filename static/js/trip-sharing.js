@@ -901,7 +901,7 @@ export async function shareTripToFriend() {
     throw new Error(payload.error || "Could not prepare the Shared Trip ZIP.");
   }
   const archive = await archiveResponse.blob();
-  if (archive.size >= 5_000_000_000) throw new Error("Shared trip archives must be smaller than 5 GB.");
+  if (archive.size >= 10_000_000_000) throw new Error("Shared trip archives must be smaller than 10 GB.");
   const base = "/api/account/trip-shares";
   async function post(path, body, headers) {
     const response = await protectedFetch(base + path, { method: "POST", body, headers });

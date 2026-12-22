@@ -200,10 +200,18 @@ def _read_shared_trip_request(*, include_media: bool, staging_dir: Path | None =
         if upload is not None or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", transfer_id):
             raise SharedTripArchiveError("Choose a valid incoming trip transfer.")
         transfers = current_app.extensions["fish.trip_transfers"]
-        content, _content_type = transfers.download(transfer_id)
-        if len(content) >= 5_000_000_000:
-            raise SharedTripArchiveError("Trip transfer archives must be smaller than 5 GB.")
-        return read_shared_archive(BytesIO(content), include_media=include_media, staging_dir=staging_dir)
+        stream, content_length, _content_type = transfers.open_download(transfer_id)
+        with stream, TemporaryFile() as archive:
+            received = 0
+            while chunk := stream.read(1024 * 1024):
+                received += len(chunk)
+                if received >= 10_000_000_000:
+                    raise SharedTripArchiveError("Trip transfer archives must be smaller than 10 GB.")
+                archive.write(chunk)
+            if content_length is not None and int(content_length) != received:
+                raise SharedTripArchiveError("The incoming trip download is incomplete.")
+            archive.seek(0)
+            return read_shared_archive(archive, include_media=include_media, staging_dir=staging_dir)
     if upload is not None or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", share_id):
         raise SharedTripArchiveError("Choose a shared .trip file or a trip from your inbox.")
 
@@ -228,8 +236,8 @@ def _read_shared_trip_request(*, include_media: bool, staging_dir: Path | None =
         received = 0
         while chunk := stream.read(1024 * 1024):
             received += len(chunk)
-            if received >= 5_000_000_000:
-                raise SharedTripArchiveError("Shared trip archives must be smaller than 5 GB.")
+            if received >= 10_000_000_000:
+                raise SharedTripArchiveError("Shared trip archives must be smaller than 10 GB.")
             archive.write(chunk)
         if size is not None and int(size) != received:
             raise SharedTripArchiveError("The shared trip download is incomplete.")
@@ -270,8 +278,19 @@ def _import_shared_trip_archive(staging_dir: Path) -> tuple[Response, int] | Res
             if not isinstance(transfer.get("tripId"), str) or not transfer["tripId"] or not isinstance(transfer.get("version"), str) or not transfer["version"]:
                 raise AccountRemoteError(502, "The transfer service sent invalid trip identity metadata.")
 
-        archive = _read_shared_trip_request(include_media=True, staging_dir=staging_dir)
         snapshot = stores.logbook.read()
+        if transfer is not None:
+            incoming_identity = {"id": transfer["tripId"], "version": transfer["version"]}
+            duplicate = _duplicate_transfer_trip(snapshot.document.get("trips", []), incoming_identity, transfer_id)
+            if duplicate is not None:
+                try:
+                    current_app.extensions["fish.trip_transfers"].acknowledge(transfer_id)
+                    receipt_pending = False
+                except (AccountError, AccountRemoteError):
+                    receipt_pending = True
+                return jsonify({"ok": True, "duplicate": True, "tripId": duplicate["id"], "receiptPending": receipt_pending})
+
+        archive = _read_shared_trip_request(include_media=True, staging_dir=staging_dir)
         merged, discarded_media, trip_id = merge_shared_archive(
             archive,
             deepcopy(snapshot.document),

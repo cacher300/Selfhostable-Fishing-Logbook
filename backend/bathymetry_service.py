@@ -126,7 +126,12 @@ def _candidate_contour_lakes(latitude: float, longitude: float) -> tuple[str, ..
     return candidates if _LOCAL_LAKE_BOUNDS else LOCAL_CONTOUR_LAKES
 
 
-def _local_contour_index(lake: str, *, output_directory: Path | None = None) -> tuple[array, dict[tuple[int, int], array]] | None:
+def _local_contour_index(
+    lake: str,
+    *,
+    output_directory: Path | None = None,
+    cache_directory: Path | None = None,
+) -> tuple[array, dict[tuple[int, int], array]] | None:
     with _LOCAL_CONTOUR_CACHE_LOCK:
         cached = _LOCAL_CONTOUR_CACHE.get(lake)
     if cached is not None:
@@ -147,15 +152,42 @@ def _local_contour_index(lake: str, *, output_directory: Path | None = None) -> 
             with path.open("rb") as source:
                 digest = hashlib.file_digest(source, "sha256").hexdigest()
             filename = f"{lake}-v{LOCAL_CONTOUR_INDEX_VERSION}-{digest}.bin"
-            target = (output_directory or gl_cache.path_for("contour-indexes")) / filename
-            built = _read_local_contour_index((output_directory or LOCAL_CONTOUR_INDEX_DIR) / filename)
-            if built is None:
+            output_target = output_directory / filename if output_directory is not None else None
+            cache_target = cache_directory / filename if cache_directory is not None else None
+            runtime_cache_target = gl_cache.path_for("contour-indexes", filename)
+            search_targets = [
+                output_target or LOCAL_CONTOUR_INDEX_DIR / filename,
+                cache_target,
+                runtime_cache_target,
+            ]
+
+            def read_saved_index() -> tuple[array, dict[tuple[int, int], array]] | None:
+                for candidate in search_targets:
+                    if candidate is not None:
+                        saved = _read_local_contour_index(candidate)
+                        if saved is not None:
+                            return saved
+                return None
+
+            built = read_saved_index()
+            output_is_valid = output_target is None or _read_local_contour_index(output_target) is not None
+            if built is None or not output_is_valid:
                 with gl_cache.resource_lock("contour-indexes", filename):
-                    built = _read_local_contour_index(target)
+                    built = read_saved_index()
                     if built is None:
                         built = _build_local_contour_index(path)
+
+                    if output_target is not None and _read_local_contour_index(output_target) is None:
+                        _write_local_contour_index(output_target, built)
+                    elif output_target is None and _read_local_contour_index(runtime_cache_target) is None:
                         try:
-                            _write_local_contour_index(target, built)
+                            _write_local_contour_index(runtime_cache_target, built)
+                        except OSError:
+                            logger.warning("Could not persist %s contour index; keeping the prepared index in memory.", lake)
+
+                    if cache_target is not None and _read_local_contour_index(cache_target) is None:
+                        try:
+                            _write_local_contour_index(cache_target, built)
                         except OSError:
                             logger.warning("Could not persist %s contour index; keeping the prepared index in memory.", lake)
         except (OSError, ValueError, TypeError, KeyError, IndexError, EOFError):
@@ -494,10 +526,14 @@ def depth_null_payload() -> dict:
     }
 
 
-def prepare_local_contour_indexes(output_directory: Path | None = None) -> None:
+def prepare_local_contour_indexes(
+    output_directory: Path | None = None,
+    *,
+    cache_directory: Path | None = None,
+) -> None:
     """Prepare before serving requests; Docker also does this during its build."""
     for lake in LOCAL_CONTOUR_LAKES:
-        _local_contour_index(lake, output_directory=output_directory)
+        _local_contour_index(lake, output_directory=output_directory, cache_directory=cache_directory)
 
 
 def _read_local_contour_index(path: Path) -> tuple[array, dict[tuple[int, int], array]] | None:

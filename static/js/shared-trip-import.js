@@ -168,6 +168,27 @@ function appendSharedTripSource(formData, source) {
   formData.append(typeof source === "string" ? "shareId" : "archive", source);
 }
 
+export async function importTripTransferAutomatically(transferId) {
+  if (location.protocol === "file:") throw new Error("Start the app server to sync trip transfers.");
+  const formData = new FormData();
+  formData.append("entityMappings", "{}");
+  formData.append("duplicateAction", "add");
+  formData.append("transferId", transferId);
+  const response = await protectedFetch("/api/shared-trip-archive/import", { method: "POST", body: formData });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || "Could not add the incoming trip.");
+  if (payload.cancelled) throw new Error("The incoming trip was not added.");
+  await cleanupDeletedMedia(payload.discardedMedia || []);
+  return payload;
+}
+
+export async function refreshAfterTripTransferImports() {
+  const refreshed = await fetch("/api/logbook");
+  if (!refreshed.ok) throw new Error("The trips were added, but the logbook could not be refreshed.");
+  replaceState(await refreshed.json(), { revision: refreshed.headers.get("ETag") || "" });
+  renderAll();
+}
+
 export async function requestSharedTripPreview(source) {
   const formData = new FormData();
   appendSharedTripSource(formData, source);

@@ -453,8 +453,10 @@ function layerOptionsHtml() {
 
 function forecastChoiceLabel(hours) {
   if (hours === 0) return translate("Now");
-  if (hours % 24 === 0) return `+${hours / 24} ${translate("days abbreviation")}`;
-  return `+${hours} ${translate("hours abbreviation")}`;
+  const isDays = hours % 24 === 0;
+  const amount = isDays ? hours / 24 : hours;
+  const unit = isDays ? (locale() === "fr" ? "j" : "d") : "h";
+  return `+${amount} ${unit}`;
 }
 
 function forecastOptionsHtml() {
@@ -477,14 +479,16 @@ function forecastChoicesHtml() {
 
 export function greatLakesConditionsHtml() {
   return html`<section class="great-lakes-control" aria-label="${translate("Great Lakes Conditions")}">
-    <label>${translate("Layer")}<select data-gl-layer>${layerOptionsHtml()}</select></label>
+    <label class="gl-layer-choice">${translate("Layer")}<select data-gl-layer>${layerOptionsHtml()}</select></label>
     <label data-gl-air-coverage-control hidden>${translate("Coverage")}<select data-gl-air-coverage><option value="region">${translate("Region")}</option><option value="lakes">${translate("Lakes only")}</option></select></label>
     <div class="great-lakes-forecast-control">
-      <span class="gl-forecast-title" id="glForecastTitle">${translate("Forecast")}</span>
+      <div class="gl-forecast-heading">
+        <span class="gl-forecast-title" id="glForecastTitle">${translate("Forecast")}</span>
+        <output class="gl-forecast-time" data-gl-forecast-label aria-live="polite">${translate("Now")}</output>
+      </div>
       <select data-gl-forecast hidden aria-hidden="true" tabindex="-1">${forecastOptionsHtml()}</select>
       <div class="gl-forecast-slider">
         <input type="range" data-gl-forecast-slider min="0" max="${GREAT_LAKES_MAX_FORECAST_HOUR}" step="1" value="0" aria-labelledby="glForecastTitle" aria-valuetext="${translate("Now")}" />
-        <output class="gl-forecast-time" data-gl-forecast-label aria-live="polite">${translate("Now")}</output>
       </div>
       <div class="gl-forecast-choices" data-gl-forecast-choices role="radiogroup" aria-labelledby="glForecastTitle">${forecastChoicesHtml()}</div>
     </div>

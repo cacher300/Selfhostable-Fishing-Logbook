@@ -157,15 +157,15 @@ export function greatLakesTimelineHtml() {
   const speed = savedAnimationSpeed();
   const speedLabel = ANIMATION_SPEEDS[speed].label;
   return html`<div class="great-lakes-timeline" data-gl-timeline>
-    <button type="button" class="great-lakes-play" data-gl-play aria-label="${translate("Play the forecast")}" aria-pressed="false" title="${translate("Play the forecast")}">${playIconHtml(false)}</button>
-    <button type="button" class="great-lakes-timeline-speed" data-gl-animation-speed-choice value="${speed}" aria-label="${translate("Animation speed: {label}. Click to change.").replace("{label}", speedLabel)}" title="${translate("Change animation speed")}">${speedLabel}</button>
+    <div class="great-lakes-timeline-controls">
+      <button type="button" class="great-lakes-play" data-gl-play aria-label="${translate("Play the forecast")}" aria-pressed="false" title="${translate("Play the forecast")}">${playIconHtml(false)}</button>
+      <button type="button" class="great-lakes-timeline-speed" data-gl-animation-speed-choice value="${speed}" aria-label="${translate("Animation speed: {label}. Click to change.").replace("{label}", speedLabel)}" title="${translate("Change animation speed")}">${speedLabel}</button>
+      <span class="great-lakes-timeline-label" data-gl-frame-label aria-live="off">${translate(ANIMATION_IDLE_LABEL)}</span>
+      <button type="button" class="great-lakes-timeline-stop" data-gl-animation-stop aria-label="${translate("Stop the animation")}" title="${translate("Back to the forecast choice")}" hidden>×</button>
+    </div>
     <div class="great-lakes-timeline-track">
       <input type="range" data-gl-frame min="0" max="40" step="1" value="0" disabled aria-label="${translate("Forecast time")}" />
-      <div class="great-lakes-timeline-meta">
-        <span class="great-lakes-timeline-label" data-gl-frame-label aria-live="off">${translate(ANIMATION_IDLE_LABEL)}</span>
-      </div>
     </div>
-    <button type="button" class="great-lakes-timeline-stop" data-gl-animation-stop aria-label="${translate("Stop the animation")}" title="${translate("Back to the forecast choice")}" hidden>×</button>
   </div>`;
 }
 

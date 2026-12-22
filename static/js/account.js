@@ -38,7 +38,6 @@ function updateView(next, message = "") {
   if (els.signOut) els.signOut.hidden = !signedIn;
   const hasProfilePicture = Boolean(account?.account?.hasProfilePicture);
   if (els.profilePictureButton) els.profilePictureButton.hidden = !signedIn;
-  if (els.removePictureButton) els.removePictureButton.hidden = !signedIn || !hasProfilePicture;
   if (els.avatarImage && els.avatarFallback) {
     if (signedIn && hasProfilePicture) {
       els.avatarImage.src = `/api/account/profile-picture?version=${Date.now()}`;
@@ -64,12 +63,11 @@ function setProfilePictureStatus(message = "", error = false) {
 
 function setProfilePictureBusy(busy) {
   profilePictureBusy = busy;
-  [els.profilePictureButton, els.removePictureButton].forEach(button => {
-    if (!button) return;
-    button.disabled = busy;
-    if (busy) button.setAttribute("aria-busy", "true");
-    else button.removeAttribute("aria-busy");
-  });
+  const button = els.profilePictureButton;
+  if (!button) return;
+  button.disabled = busy;
+  if (busy) button.setAttribute("aria-busy", "true");
+  else button.removeAttribute("aria-busy");
 }
 
 async function uploadProfilePicture(event) {
@@ -94,21 +92,6 @@ async function uploadProfilePicture(event) {
     setProfilePictureStatus("Profile picture updated.");
   } catch (error) {
     setProfilePictureStatus(error.message || "Could not upload the profile picture.", true);
-  } finally {
-    setProfilePictureBusy(false);
-  }
-}
-
-async function removeProfilePicture() {
-  if (profilePictureBusy) return;
-  setProfilePictureBusy(true);
-  setProfilePictureStatus("Removing profile picture…");
-  try {
-    await request("/api/account/profile-picture", { method: "DELETE", body: {} });
-    updateView(await request("/api/account"));
-    setProfilePictureStatus("Profile picture removed.");
-  } catch (error) {
-    setProfilePictureStatus(error.message || "Could not remove the profile picture.", true);
   } finally {
     setProfilePictureBusy(false);
   }
@@ -256,7 +239,6 @@ export function setup() {
   els.signOut = document.querySelector("#logbookAccountSignOutButton");
   els.profilePictureInput = document.querySelector("#logbookAccountProfilePictureInput");
   els.profilePictureButton = document.querySelector("#logbookAccountProfilePictureButton");
-  els.removePictureButton = document.querySelector("#logbookAccountRemovePictureButton");
   els.profilePictureStatus = document.querySelector("#logbookAccountProfilePictureStatus");
   els.dialog = document.querySelector("#logbookAccountSignInDialog");
   els.form = document.querySelector("#logbookAccountSignInForm");
@@ -271,7 +253,6 @@ export function setup() {
   els.signOut?.addEventListener("click", signOut);
   els.profilePictureButton?.addEventListener("click", () => els.profilePictureInput?.click());
   els.profilePictureInput?.addEventListener("change", uploadProfilePicture);
-  els.removePictureButton?.addEventListener("click", removeProfilePicture);
   els.avatarImage?.addEventListener("error", () => {
     els.avatarImage.hidden = true;
     if (els.avatarFallback) els.avatarFallback.hidden = false;

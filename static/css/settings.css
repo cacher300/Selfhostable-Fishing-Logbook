@@ -2504,10 +2504,6 @@ div.saved-setup-row {
   min-width: 0;
 }
 
-.account-settings-layout:has(> #accountFriends[hidden]) > .account-settings-column {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .account-card {
   min-width: 0;
   padding: 20px;
@@ -2523,23 +2519,18 @@ div.saved-setup-row {
   min-width: 0;
 }
 
-.account-profile-avatar,
-.account-local-icon {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--blue) 13%, var(--panel));
-  color: var(--blue);
-}
-
 .account-profile-avatar {
+  display: grid;
   position: relative;
+  flex: 0 0 auto;
   overflow: hidden;
   width: 48px;
   height: 48px;
   grid-template: 1fr / 1fr;
+  place-items: center;
   border-radius: 50%;
+  background: color-mix(in srgb, var(--blue) 13%, var(--panel));
+  color: var(--blue);
 }
 
 .account-profile-avatar > svg,
@@ -2589,7 +2580,6 @@ div.saved-setup-row {
 }
 
 .account-profile-details h5,
-.account-local-heading h5,
 .account-friends h5 {
   margin: 0;
   color: var(--text);
@@ -2629,50 +2619,6 @@ div.saved-setup-row {
 .account-profile-actions .button[hidden],
 .account-storage-actions .button[hidden] {
   display: none;
-}
-
-.account-local-heading {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-}
-
-.account-local-icon {
-  width: 52px;
-  height: 52px;
-}
-
-.account-local-icon svg {
-  width: 27px;
-  height: 27px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.account-local-heading > div {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
-
-.account-local-tag {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--blue) 12%, var(--panel));
-  color: var(--blue);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.account-local-logbook > p {
-  margin: 15px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.55;
 }
 
 .account-storage-actions {
@@ -3466,10 +3412,6 @@ div.saved-setup-row {
 
 @media (max-width: 680px) {
   .account-settings-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .account-settings-layout:has(> #accountFriends[hidden]) > .account-settings-column {
     grid-template-columns: minmax(0, 1fr);
   }
 

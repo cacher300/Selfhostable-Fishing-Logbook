@@ -250,8 +250,8 @@ def read_shared_archive(stream, *, include_media: bool = True, staging_dir: Path
             names = bundle.namelist()
             if len(names) != len(set(names)):
                 raise SharedTripArchiveError("Archive contains duplicate file paths.")
-            if sum(entry.file_size for entry in bundle.infolist()) >= 5_000_000_000:
-                raise SharedTripArchiveError("The extracted trip must be smaller than 5 GB.")
+            if sum(entry.file_size for entry in bundle.infolist()) >= 10_000_000_000:
+                raise SharedTripArchiveError("The extracted trip must be smaller than 10 GB.")
             if "manifest.json" not in names or "logbook.json" not in names:
                 raise SharedTripArchiveError("Shared trip archive is missing its manifest or logbook.")
             if bundle.getinfo("manifest.json").file_size > 64 * 1024 or bundle.getinfo("logbook.json").file_size > 25 * 1024 * 1024:

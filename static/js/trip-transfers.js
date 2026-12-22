@@ -2,7 +2,7 @@ import { html, joinHtml, setHtml } from "./html.js";
 import { protectedFetch } from "./app-config.js";
 import { locale, translate } from "./language.js";
 import { calendarDate } from "./stats-calendar.js";
-import { openSharedTripImportReview, requestSharedTripPreview } from "./shared-trip-import.js";
+import { importTripTransferAutomatically, refreshAfterTripTransferImports } from "./shared-trip-import.js";
 
 const MAX_INVENTORY_AGE_MS = 24 * 60 * 60 * 1000;
 const els = {};
@@ -10,7 +10,6 @@ let deviceId = "";
 let devices = [];
 let trips = [];
 let inbox = [];
-let sent = [];
 let busy = false;
 let signedIn = false;
 
@@ -32,7 +31,7 @@ function status(message = "", type = "") {
   els.status.dataset.type = type;
 }
 
-function showTransferProgress(trip, current, total) {
+function showTransferProgress(trip, recipientIds, current, total) {
   if (!els.progress) return;
   els.progress.hidden = false;
   if (els.selectionSummary) els.selectionSummary.hidden = true;
@@ -41,7 +40,11 @@ function showTransferProgress(trip, current, total) {
     els.progressLabel.textContent = translate("Sending trip {current}/{total}")
       .replace("{current}", String(current)).replace("{total}", String(total));
   }
-  if (els.progressTitle) els.progressTitle.textContent = trip.title || translate("Untitled trip");
+  if (els.progressTitle) {
+    const names = recipientIds.map(id => devices.find(device => device.id === id)?.name).filter(Boolean);
+    const destinations = names.length ? ` · ${translate("To {devices}").replace("{devices}", names.join(", "))}` : "";
+    els.progressTitle.textContent = `${trip.title || translate("Untitled trip")}${destinations}`;
+  }
   if (els.progressTrack) {
     els.progressTrack.setAttribute("aria-valuemax", String(total));
     els.progressTrack.setAttribute("aria-valuenow", String(current));
@@ -152,34 +155,22 @@ function renderTrips() {
 
 function renderIncoming() {
   const items = inbox.filter(item => item && typeof item === "object");
-  setHtml(els.inbox, items.length ? joinHtml(items.map(item => html`
-    <div class="account-shared-trip-row trip-transfer-receipt">
-      <span><strong>${item.title || translate("Incoming trip")}</strong><small>${dateText(item.date)} · ${translate(item.status || "pending")} · ${translate("Expires {date}").replace("{date}", dateText(item.expiresAt))}</small></span>
-      <span class="account-shared-trip-actions">
-        ${item.status === "pending" ? html`<button class="button secondary" type="button" data-transfer-review="${item.id}">${translate("Review trip")}</button>` : ""}
-      </span>
-    </div>
-  `), "") : html`<p class="account-friend-empty">${translate("No incoming trips.")}</p>`);
-}
-
-function renderSent() {
-  setHtml(els.sent, sent.length ? joinHtml(sent.map(item => html`
-    <div class="account-shared-trip-row trip-transfer-receipt">
-      <span><strong>${item.title || translate("Sent trip")}</strong><small>${dateText(item.date)} · ${translate("Expires {date}").replace("{date}", dateText(item.expiresAt))}</small>
-        <span class="trip-transfer-delivery-list">${joinHtml((item.deliveries || []).map(delivery => {
-          const target = devices.find(device => device.id === delivery.deviceId);
-          return html`<span>${target?.name || delivery.deviceId}: ${translate(delivery.status || "pending")}</span>`;
-        }), "")}</span>
-      </span>
-    </div>
-  `), "") : html`<p class="account-friend-empty">${translate("No trips sent to devices.")}</p>`);
+  setHtml(els.inbox, items.length ? joinHtml(items.map(item => {
+    const itemStatus = item.deliveries?.find(delivery => delivery.deviceId === deviceId)?.status || item.status || "pending";
+    return html`
+      <div class="account-shared-trip-row trip-transfer-receipt">
+        <span><strong>${item.title || translate("Incoming trip")}</strong><small>${dateText(item.date)} · ${translate(itemStatus)} · ${translate("Expires {date}").replace("{date}", dateText(item.expiresAt))}</small>
+          ${itemStatus === "pending" ? html`<small>${translate("Added automatically when Trip sync refreshes")}</small>` : ""}
+        </span>
+      </div>
+    `;
+  }), "") : html`<p class="account-friend-empty">${translate("No incoming trips.")}</p>`);
 }
 
 function render() {
   renderDevices();
   renderTrips();
   renderIncoming();
-  renderSent();
   updateActionBar();
 }
 
@@ -230,17 +221,15 @@ async function refresh() {
   try {
     const query = new URLSearchParams({ name: deviceName(), platform: "desktop" });
     await request(`/api/trip-transfers/inventory?${query}`, { method: "PUT", body: {} });
-    const [devicePayload, local, incoming, outgoing] = await Promise.all([
+    const [devicePayload, local, incoming] = await Promise.all([
       request(`/api/trip-transfers/devices?${query}`),
       request("/api/trip-transfers/local"),
       request("/api/trip-transfers/inbox"),
-      request("/api/trip-transfers/sent"),
     ]);
     devices = devicePayload.devices;
     deviceId = devicePayload.deviceId;
     trips = local.trips || [];
     inbox = incoming.transfers || [];
-    sent = outgoing.transfers || [];
     const current = devices.find(item => item.id === deviceId);
     if (current && els.name) els.name.value = current.name || deviceName();
     render();
@@ -248,7 +237,40 @@ async function refresh() {
       input.checked = previousSelection.has(input.dataset.transferDevice);
     }
     updateActionBar();
-    status("Device inventories and receipts updated.", "success");
+    let receivedCount = 0;
+    let handledCount = 0;
+    const receiveErrors = [];
+    for (const transfer of inbox) {
+      const delivery = transfer.deliveries?.find(item => item.deviceId === deviceId);
+      if ((delivery?.status || transfer.status || "pending") !== "pending") continue;
+      const title = transfer.title || translate("Incoming trip");
+      status(translate("Adding {trip} automatically…").replace("{trip}", title));
+      try {
+        const payload = await importTripTransferAutomatically(transfer.id);
+        handledCount += 1;
+        if (!payload.duplicate) receivedCount += 1;
+      } catch (error) {
+        receiveErrors.push(error.message || "Could not add the incoming trip.");
+      }
+    }
+    if (handledCount) {
+      await refreshAfterTripTransferImports();
+      await request(`/api/trip-transfers/inventory?${query}`, { method: "PUT", body: {} });
+      const [updatedDevices, updatedLocal, updatedInbox] = await Promise.all([
+        request(`/api/trip-transfers/devices?${query}`),
+        request("/api/trip-transfers/local"),
+        request("/api/trip-transfers/inbox"),
+      ]);
+      devices = updatedDevices.devices;
+      trips = updatedLocal.trips || [];
+      inbox = updatedInbox.transfers || [];
+      render();
+    }
+    if (receiveErrors.length) status(receiveErrors[0], "error");
+    else if (receivedCount === 1) status(translate("Added 1 incoming trip automatically."), "success");
+    else if (receivedCount > 1) status(translate("Added {count} incoming trips automatically.")
+      .replace("{count}", String(receivedCount)), "success");
+    else if (handledCount) status(translate("Incoming trips are already up to date."), "success");
   } catch (error) {
     status(error.message || "Could not refresh trip sync.", "error");
   } finally {
@@ -304,7 +326,7 @@ async function sendTrips({ allMissing = false } = {}) {
   try {
     for (let index = 0; index < jobs.length; index += 1) {
       const { trip, recipientIds } = jobs[index];
-      showTransferProgress(trip, index + 1, jobs.length);
+      showTransferProgress(trip, recipientIds, index + 1, jobs.length);
       status(translate("Sending {trip} ({current} of {total})…").replace("{trip}", trip.title || translate("Untitled trip")).replace("{current}", String(index + 1)).replace("{total}", String(jobs.length)));
       await request("/api/trip-transfers/send", { method: "POST", body: { tripId: trip.localId, recipientIds } });
     }
@@ -335,31 +357,6 @@ function selectAllMissing() {
   updateActionBar();
 }
 
-async function reviewTransfer(button) {
-  if (busy) return;
-  const transferId = button.dataset.transferReview;
-  if (!transferId) return;
-  busy = true;
-  button.disabled = true;
-  button.setAttribute("aria-busy", "true");
-  try {
-    const response = await protectedFetch(`/api/trip-transfers/${encodeURIComponent(transferId)}/download`);
-    if (!response.ok) {
-      const payload = await response.json().catch(() => ({}));
-      throw new Error(payload.error || "The incoming trip is no longer available.");
-    }
-    const file = new File([await response.blob()], "trip-transfer.trip", { type: "application/zip" });
-    const preview = await requestSharedTripPreview(file);
-    openSharedTripImportReview(file, preview, null, transferId);
-  } catch (error) {
-    status(error.message || "Could not open the incoming trip.", "error");
-  } finally {
-    busy = false;
-    button.disabled = false;
-    button.removeAttribute("aria-busy");
-  }
-}
-
 export function setup() {
   els.panel = document.querySelector("#tripTransferPanel");
   if (!els.panel) return;
@@ -374,7 +371,6 @@ export function setup() {
   els.selectedCount = document.querySelector("#tripTransferSelectedCount");
   els.recipientSummary = document.querySelector("#tripTransferRecipientSummary");
   els.inbox = document.querySelector("#tripTransferInbox");
-  els.sent = document.querySelector("#tripTransferSent");
   els.selectAll = document.querySelector("#tripTransferSelectAllMissing");
   els.sendSelected = document.querySelector("#tripTransferSendSelected");
   els.sendAll = document.querySelector("#tripTransferSendAllMissing");
@@ -391,15 +387,11 @@ export function setup() {
   els.sendAll?.addEventListener("click", () => sendTrips({ allMissing: true }));
   els.devices?.addEventListener("change", updateActionBar);
   els.trips?.addEventListener("change", updateActionBar);
-  els.inbox?.addEventListener("click", event => {
-    const button = event.target.closest("[data-transfer-review]");
-    if (button) void reviewTransfer(button);
-  });
   window.addEventListener("fishing-account-status-changed", event => {
     signedIn = Boolean(event.detail?.signedIn);
     els.panel.hidden = !event.detail?.signedIn;
     if (signedIn) void refresh();
-    else { devices = []; trips = []; inbox = []; sent = []; }
+    else { devices = []; trips = []; inbox = []; }
   });
 }
 

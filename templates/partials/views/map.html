@@ -112,12 +112,6 @@
                     </div>
                     <div class="map-layer-option">
                       <label class="inline-toggle map-chart-toggle">
-                        <input id="mapWebcamsToggle" type="checkbox" />
-                        <span>Webcams</span>
-                      </label>
-                    </div>
-                    <div class="map-layer-option">
-                      <label class="inline-toggle map-chart-toggle">
                         <input id="mapNoaaChartsToggle" type="checkbox" />
                         <span data-i18n="NOAA charts">NOAA charts</span>
                       </label>
@@ -132,7 +126,9 @@
                   </div>
                   <small id="mapBathymetryStatus" class="map-bathymetry-status" role="status" aria-live="polite"></small>
                   <fieldset class="great-lakes-points-options" aria-label="Data point layers" data-i18n-aria="Data point layers">
+                    <legend data-i18n="Data points">Data points</legend>
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-stations /> <span data-i18n="Buoys">Buoys</span></label>
+                    <label class="inline-toggle map-chart-toggle"><input id="mapWebcamsToggle" type="checkbox" /> <span data-i18n="Webcams">Webcams</span></label>
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-rivers /> <span data-i18n="Rivers">Rivers</span></label>
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-shipwrecks /> <span data-i18n="Shipwrecks">Shipwrecks</span></label>
                     <label class="inline-toggle map-chart-toggle"><input type="checkbox" data-gl-model-points /> <span data-i18n="NOAA Model calculation points">NOAA Model calculation points</span></label>

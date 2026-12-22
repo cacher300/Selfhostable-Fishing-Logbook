@@ -9,5 +9,11 @@ from backend.bathymetry_service import LOCAL_CONTOUR_INDEX_DIR, prepare_local_co
 
 
 if __name__ == "__main__":
-    prepare_local_contour_indexes(LOCAL_CONTOUR_INDEX_DIR)
+    cache_directory = None
+    if len(sys.argv) == 3 and sys.argv[1] == "--cache-dir":
+        cache_directory = Path(sys.argv[2])
+    elif len(sys.argv) != 1:
+        raise SystemExit("usage: prepare-depth-indexes.py [--cache-dir PATH]")
+
+    prepare_local_contour_indexes(LOCAL_CONTOUR_INDEX_DIR, cache_directory=cache_directory)
     print(f"Prepared depth indexes in {LOCAL_CONTOUR_INDEX_DIR}")

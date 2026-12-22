@@ -125,19 +125,23 @@
   z-index: 1200;
   top: 100%;
   right: 0;
-  width: 376px;
+  width: 364px;
   max-width: calc(100vw - 24px);
-  max-height: min(70vh, calc(100vh - 36px));
-  max-height: min(70dvh, calc(100dvh - 36px));
+  max-height: min(82vh, calc(100vh - 180px));
+  max-height: min(82dvh, calc(100dvh - 180px));
   overflow-y: auto;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   box-sizing: border-box;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 9px 0 9px 9px;
-  background: var(--panel);
+  border-radius: 14px;
+  background: var(--panel-soft);
   box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
 }
+
+.map-layers-menu-panel::-webkit-scrollbar { display: none; }
 
 .map-more-filters-panel {
   position: absolute;
@@ -219,11 +223,11 @@
 
 .map-layers-menu-panel .map-layer-options-grid .map-chart-toggle {
   width: 100%;
-  min-height: 32px;
+  min-height: 29px;
   box-sizing: border-box;
   margin: 0;
   gap: 9px;
-  padding: 3px 0;
+  padding: 5px 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -249,7 +253,9 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin: 11px 0 13px;
+  margin: 12px 0 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
 }
 
 .map-layers-menu-panel .map-display-select {
@@ -257,35 +263,76 @@
   min-width: 0;
   margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
 }
 
 .map-display-select span { display: block; margin-bottom: 4px; }
 .map-layers-menu-panel .map-display-select select {
   width: 100%;
-  min-height: 52px;
+  height: 36px;
+  min-height: 36px;
   box-sizing: border-box;
   margin: 0;
-  padding: 13px 36px 13px 12px;
+  padding: 8px 32px 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--field);
   color: var(--text);
-  font: 700 15px/1.35 Roboto, sans-serif;
+  font: 700 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .map-layers-menu-panel .great-lakes-control {
   margin: 0;
-  padding-top: 2px;
+  padding-top: 0;
   border-top: 0;
+  color: var(--text);
+  font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+.map-layers-menu-panel .great-lakes-control label { margin-top: 5px; }
+.map-layers-menu-panel .great-lakes-control .gl-layer-choice { margin-top: 0; }
+
 .map-layers-menu-panel .great-lakes-control select {
-  min-height: 42px;
-  padding: 9px 38px 9px 12px;
-  font-size: 14px;
+  height: 36px;
+  min-height: 36px;
+  padding: 7px 34px 7px 10px;
+  font: 700 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+.map-layers-menu-panel .great-lakes-forecast-control { margin-top: 9px; }
+.map-layers-menu-panel .gl-forecast-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.map-layers-menu-panel .gl-forecast-title { color: var(--text); font-size: 13px; font-weight: 750; }
+.map-layers-menu-panel .gl-forecast-time { float: none; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.35; text-align: right; white-space: nowrap; }
+.map-layers-menu-panel .gl-forecast-slider { display: block; margin-top: 2px; }
+.map-layers-menu-panel .gl-forecast-slider input[type="range"] { height: 22px; margin: 4px 0 6px; accent-color: #82eac3; }
+.map-layers-menu-panel .gl-forecast-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-top: 0; }
+.map-layers-menu-panel .gl-forecast-choice { min-width: 0; }
+.map-layers-menu-panel .gl-forecast-choice:last-child { grid-column: span 2; }
+.map-layers-menu-panel .gl-forecast-choice span { display: grid; min-height: 26px; padding: 3px 2px; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--field-soft); color: var(--text); font: 650 11.5px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; white-space: nowrap; }
+.map-layers-menu-panel .gl-forecast-choice:hover span { border-color: var(--green); background: var(--hover); }
+.map-layers-menu-panel .gl-forecast-choice input:checked + span { border-color: #82eac3; background: #82eac3; color: #0b2721; font-weight: 750; }
+.map-layers-menu-panel .gl-forecast-choice input:focus-visible + span { outline: 2px solid #82eac3; outline-offset: 2px; }
+
+.map-layers-menu-panel .great-lakes-timeline { display: grid; gap: 4px; margin-top: 9px; }
+.map-layers-menu-panel .great-lakes-timeline-controls,
+.map-layers-menu-panel .great-lakes-timeline-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.map-layers-menu-panel .great-lakes-play { width: 34px; height: 34px; border-color: #2d685b; background: #133932; color: #82eac3; }
+.map-layers-menu-panel .great-lakes-timeline-speed { width: 34px; height: 34px; font-size: 10px; }
+.map-layers-menu-panel .great-lakes-timeline-label { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 11px; font-weight: 700; text-align: left; white-space: nowrap; }
+.map-layers-menu-panel .great-lakes-timeline.is-active .great-lakes-timeline-label { color: var(--text); }
+.map-layers-menu-panel .great-lakes-control .great-lakes-timeline input[type="range"] { flex: 1; width: auto; min-width: 0; height: 22px; margin: 0; accent-color: #82eac3; }
+.map-layers-menu-panel .great-lakes-timeline-stop { flex: none; }
+
+.map-layer-options-grid { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 5px; }
+.map-layers-menu-panel .great-lakes-points-options { margin: 11px 0 0; padding: 5px 0 0; border-top: 1px solid var(--line); }
+.map-layers-menu-panel .great-lakes-points-options legend { padding: 0; color: var(--text); font: 750 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.map-layers-menu-panel .great-lakes-points-options .map-chart-toggle { min-height: 29px; padding: 5px 0; font-size: 12px; font-weight: 650; }
+.map-layers-menu-panel .great-lakes-points-options > .map-chart-toggle:last-of-type { grid-column: 1 / -1; }
+.map-layers-menu-panel .great-lakes-points-options input[type="checkbox"],
+.map-layers-menu-panel .map-layer-options-grid .map-chart-toggle input { width: 16px; height: 16px; flex-basis: 16px; }
+.map-layers-menu-panel .great-lakes-points-options p { margin-top: 8px; font: 11.5px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#greatLakesConditions:not(.has-gl-layer) .great-lakes-color-mode { display: none; }
 
 .map-bathymetry-status { display: block; min-height: 0; margin: -1px 0 4px 27px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .map-bathymetry-status:empty { display: none; }

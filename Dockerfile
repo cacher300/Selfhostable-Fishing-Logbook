@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.7
+
 # Build the browser bundle with Node, then ship only the built assets.
 FROM node:22-slim AS frontend
 
@@ -34,7 +36,8 @@ COPY schema ./schema
 COPY static/img ./static/img
 COPY static/data ./static/data
 COPY scripts/prepare-depth-indexes.py ./scripts/
-RUN python scripts/prepare-depth-indexes.py
+RUN --mount=type=cache,id=fishing-logbook-depth-indexes,target=/build-cache/depth-indexes,sharing=locked \
+    python scripts/prepare-depth-indexes.py --cache-dir /build-cache/depth-indexes
 COPY --from=frontend /build/static/dist ./static/dist
 RUN mkdir -p data/uploads
 

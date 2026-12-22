@@ -169,7 +169,6 @@
                         <button class="button secondary" id="logbookAccountSignOutButton" type="button" hidden data-i18n="Sign out">Sign out</button>
                         <input id="logbookAccountProfilePictureInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
                         <button class="button secondary" id="logbookAccountProfilePictureButton" type="button" hidden data-i18n="Upload profile picture">Upload profile picture</button>
-                        <button class="button secondary" id="logbookAccountRemovePictureButton" type="button" hidden data-i18n="Remove picture">Remove picture</button>
                       </div>
                       <p id="logbookAccountProfilePictureStatus" class="account-profile-picture-status" role="status" aria-live="polite" hidden></p>
                       <dialog id="logbookAccountSignInDialog" class="dialog small-dialog account-signin-dialog" aria-labelledby="logbookAccountSignInTitle">
@@ -212,18 +211,6 @@
                           </div>
                         </form>
                       </dialog>
-                    </section>
-                    <section class="account-card account-local-logbook" aria-labelledby="localLogbookHeading">
-                      <div class="account-local-heading">
-                        <span class="account-local-icon" aria-hidden="true">
-                          <svg viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="12" rx="1.5"/><path d="M2.5 19h19l-1.5-3H4z"/></svg>
-                        </span>
-                        <div>
-                          <h5 id="localLogbookHeading" data-i18n="Local logbook">Local logbook</h5>
-                          <span class="account-local-tag" data-i18n="On this device">On this device</span>
-                        </div>
-                      </div>
-                      <p data-i18n="Your logbook stays on this device. Choose the trips you want to transfer.">Your logbook stays on this device. Choose the trips you want to transfer.</p>
                     </section>
                   </div>
                   <section class="account-friends" id="accountFriends" aria-labelledby="accountFriendsHeading" hidden>
@@ -299,10 +286,6 @@
                       <section class="trip-transfer-receipts-section" aria-labelledby="tripTransferInboxHeading">
                         <h6 id="tripTransferInboxHeading" data-i18n="Incoming trips">Incoming trips</h6>
                         <div id="tripTransferInbox" class="trip-transfer-receipts"></div>
-                      </section>
-                      <section class="trip-transfer-receipts-section" aria-labelledby="tripTransferSentHeading">
-                        <h6 id="tripTransferSentHeading" data-i18n="Trips sent to devices">Trips sent to devices</h6>
-                        <div id="tripTransferSent" class="trip-transfer-receipts"></div>
                       </section>
                     </section>
                   </section>
