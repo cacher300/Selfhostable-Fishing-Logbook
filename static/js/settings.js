@@ -1,4 +1,5 @@
 import { html, insertHtml, joinHtml, setHtml } from "./html.js";
+import { protectedFetch } from "./app-config.js";
 import { customInputs } from "./logbook-field-inputs.js";
 import { createId, speciesColor, unitOptions } from "./app-defaults.js";
 import { state, ui } from "./app-state.js";
@@ -39,6 +40,7 @@ import {
 
 export function renderSettings() {
   syncSettingsTabs();
+  if (settingsUi.activeSettingsTab === "mcp") void loadMcpSettings();
   renderPreferenceSettings();
   renderSpeciesMapColorSettings();
   renderTrollingSpreadSettings();
@@ -51,6 +53,62 @@ export function renderSettings() {
   renderChopRangeSettings();
   renderFishingAreas();
   renderLocationManager();
+}
+
+let mcpSettingsRequest = null;
+let mcpSettingsSupported = false;
+
+export async function loadMcpSettings() {
+  const control = document.querySelector("#mcpAllowTripCreation");
+  const status = document.querySelector("#mcpPermissionStatus");
+  if (!control || !status || mcpSettingsRequest) return mcpSettingsRequest;
+
+  control.disabled = true;
+  status.textContent = translate("Loading MCP settings...");
+  mcpSettingsRequest = (async () => {
+    const response = await fetch("/api/mcp-settings");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "MCP settings could not be loaded.");
+    mcpSettingsSupported = payload.supported === true;
+    control.checked = mcpSettingsSupported && payload.allowTripCreation === true;
+    control.disabled = !mcpSettingsSupported;
+    status.textContent = translate(payload.warning || (mcpSettingsSupported
+      ? (control.checked ? "Trip creation is enabled. Restart your MCP client to expose the trip tools." : "Trip creation is off.")
+      : "MCP requires local Desktop storage."));
+  })().catch((error) => {
+    control.checked = false;
+    control.disabled = true;
+    status.textContent = translate(error.message || "MCP settings could not be loaded.");
+  }).finally(() => {
+    mcpSettingsRequest = null;
+  });
+  return mcpSettingsRequest;
+}
+
+async function saveMcpTripCreationPermission(control) {
+  const status = document.querySelector("#mcpPermissionStatus");
+  if (!status || !mcpSettingsSupported) return;
+  const enabled = control.checked;
+  control.disabled = true;
+  status.textContent = translate("Saving MCP permission...");
+  try {
+    const response = await protectedFetch("/api/mcp-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ allowTripCreation: enabled })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "MCP permission could not be saved.");
+    control.checked = payload.allowTripCreation === true;
+    status.textContent = translate(control.checked
+      ? "Trip creation is enabled. Restart your MCP client to expose the trip tools."
+      : "Trip creation is off. Future MCP saves are blocked.");
+  } catch (error) {
+    control.checked = !enabled;
+    status.textContent = translate(error.message || "MCP permission could not be saved.");
+  } finally {
+    control.disabled = !mcpSettingsSupported;
+  }
 }
 
 function spreadChoice(key, value) {
@@ -725,6 +783,7 @@ export function bindSettingsTabs() {
     if (settingsUi.activeSettingsTab === "waterbodies") {
       setTimeout(() => renderFishingAreas({ fitMap: true }), 80);
     }
+    if (settingsUi.activeSettingsTab === "mcp") void loadMcpSettings();
   }
 
   function filterTabs() {
@@ -785,6 +844,9 @@ export function bindSettingsTabs() {
     if (!search.hidden) closeSearch();
     select(tab);
   }));
+  document.querySelector("#mcpAllowTripCreation")?.addEventListener("change", (event) => {
+    void saveMcpTripCreationPermission(event.currentTarget);
+  });
   list.addEventListener("keydown", event => {
     const visible = tabs.filter(tab => !tab.hidden);
     const index = visible.indexOf(event.target);

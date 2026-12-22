@@ -40,6 +40,19 @@ Map rasters use the service's grayscale `valueUrl` images so the desktop can fit
 - `GET /api/v1/satellite` lists recent NOAA VIIRS passes with bounds, timestamps, attribution, zoom limits, and tile URL templates. Pass tiles come from `/api/v1/satellite/tiles/1/{pass}/{z}/{x}/{y}.webp`; the desktop and mobile map allow pass selection and opacity adjustment.
 - `GET /api/v1/bathymetry/tiles/manifest` returns the bounds and tile template for updated depth shading; replace `{style}` with `v2` for the current Great Lakes v2 tiles. `GET /api/v1/bathymetry/{lake}-contours?detail=6|9|12|full` returns GeoJSON contours at the requested detail. Both apps load overlays from the configured public API host; they are not part of Flask's API or the local logbook archive.
 
+## Local MCP settings
+
+### `GET /api/mcp-settings` and `PUT /api/mcp-settings`
+
+These routes manage the local MCP trip-creation permission separately from the
+version-2 logbook. The GET response includes `supported` and
+`allowTripCreation`. PUT accepts `{"allowTripCreation": true|false}` and
+requires `X-CSRF-Token`. The setting is saved in `mcp-settings.json` in the
+application data directory, defaults to false, and is available only with local
+Desktop storage. Changing it to enabled requires restarting the MCP client so
+the stdio server advertises the trip tools. Disabling it blocks previews and
+saves in an already running MCP session.
+
 ## Logbook
 
 ### `GET /api/logbook`

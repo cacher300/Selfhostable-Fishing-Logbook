@@ -214,20 +214,21 @@ which rigs appear in pickers, or edit a rig's name and input fields.
 | T11 | No-store responses | Add `Cache-Control: no-store` to every Flask response, with explicit private caching for model raster/value responses where coded. | Implemented | Automatic | Flask response hook | `server.py` | None | All server routes | All |
 | T12 | Environment configuration | Configure bind host/port and data paths through environment/process configuration and Compose. | Implemented | Process/shell environment | Host process | `backend_config.py`, scripts, Compose | None | None | None |
 | T13 | Standalone fallback generation | Rebuild or check the generated direct-file bundle from Jinja templates; `standalone.html` is generated output and should not be edited by hand. | Implemented | `python scripts/build-standalone.py [--check]` | Jinja2 template rendering | `scripts/build-standalone.py`, `templates/index.html`, `standalone.html` | None | None | None |
+| T14 | Local MCP server | Query saved trips, catches, setups, and references over stdio. Settings > MCP & AI can enable reviewed trip creation for a local Desktop logbook; the permission is stored per installation. | Implemented | Optional MCP client process | Pinned MCP Python package; local SQLite database | `mcp_server.py`, `backend/mcp_settings.py`, `backend/mcp_trips.py`, `docs/MCP.md` | `data/mcp-settings.json` and `data/logbook.sqlite3` | `/api/mcp-settings` | Settings > MCP & AI |
 | T16 | Offline/PWA | No service worker, manifest, cache strategy, IndexedDB, background sync, or full offline parity. Local-file fallback is not full offline operation. | Not implemented | None | — | — | — | — | — |
 | T17 | Feature flags | No feature-flag framework or environment-controlled product toggles. | Not implemented | None | — | — | — | — | — |
 
 ## Inventory Totals
 
-- Verified implemented, partial, hidden, deprecated, or externally dependent capabilities: **101**.
+- Verified implemented, partial, hidden, deprecated, or externally dependent capabilities: **102**.
 - Core fishing workflow capabilities: **36**.
 - Media, map, and environmental capabilities: **17**.
 - Analytics capabilities counted: **23** (excluding the standalone diagnostics report).
 - User/preferences capabilities counted: **10**.
 - Administrative/data-management capabilities counted: **5**.
-- Technical capabilities counted: **14**.
+- Technical capabilities counted: **15**.
 
-These six mutually exclusive sections contain **114 rows**. “Not implemented” rows are retained for audit completeness but excluded from the verified capability count.
+These six mutually exclusive sections contain **115 rows**. “Not implemented” rows are retained for audit completeness but excluded from the verified capability count.
 
 ## Bead rig extension
 

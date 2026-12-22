@@ -12,6 +12,7 @@
             </button>
             <div class="settings-tabs" role="tablist" aria-label="Settings sections" data-i18n-aria="Settings sections">
               <button class="settings-tab is-active" type="button" role="tab" id="settings-tab-general" aria-controls="settings-panel-general" data-settings-tab="general" data-group="App settings" data-i18n="General">General</button>
+              <button class="settings-tab" type="button" role="tab" id="settings-tab-mcp" aria-controls="settings-panel-mcp" data-settings-tab="mcp" data-group="App settings" data-i18n="MCP &amp; AI">MCP &amp; AI</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-navigation" aria-controls="settings-panel-navigation" data-settings-tab="navigation" data-group="App settings">Navigation</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-logbook-fields" aria-controls="settings-panel-logbook-fields" data-settings-tab="logbook-fields" data-group="Trip planning &amp; setup" data-i18n="Logbook Fields">Logbook Fields</button>
               <button class="settings-tab" type="button" role="tab" id="settings-tab-measurements" aria-controls="settings-panel-measurements" data-settings-tab="measurements" data-group="App settings" data-i18n="Measurements">Measurements</button>
@@ -83,6 +84,71 @@
                     <label><input type="radio" name="timeFormatChoice" value="24" data-time-format-option /> <span data-i18n="24 Hour">24 Hour</span></label>
                     <label><input type="radio" name="timeFormatChoice" value="12" data-time-format-option /> <span data-i18n="12 Hour">12 Hour</span></label>
                   </fieldset>
+                </div>
+              </section>
+            </div>
+            <div class="settings-tab-panel" role="tabpanel" id="settings-panel-mcp" aria-labelledby="settings-tab-mcp" data-settings-panel="mcp" hidden>
+              <section class="settings-section settings-section--mcp" aria-labelledby="mcpSettingsHeading">
+                <div class="settings-section-copy">
+                  <h4 id="mcpSettingsHeading" data-i18n="MCP trip access">MCP trip access</h4>
+                  <p data-i18n="Allow a connected AI client to save a new trip after you review its preview. This permission applies to this Desktop installation only.">Allow a connected AI client to save a new trip after you review its preview. This permission applies to this Desktop installation only.</p>
+                </div>
+                <div class="settings-field-grid">
+                  <label class="settings-control settings-mcp-permission">
+                    <input id="mcpAllowTripCreation" type="checkbox" disabled />
+                    <span data-i18n="Allow AI clients to create trips">Allow AI clients to create trips</span>
+                  </label>
+                  <p id="mcpPermissionStatus" class="settings-mcp-status" role="status" aria-live="polite" data-i18n="Loading MCP settings...">Loading MCP settings...</p>
+                </div>
+              </section>
+              <section class="settings-section settings-section--mcp-guide" aria-labelledby="mcpGuideHeading">
+                <div class="settings-section-copy">
+                  <h4 id="mcpGuideHeading" data-i18n="Connect an MCP client">Connect an MCP client</h4>
+                  <p data-i18n="MCP clients start Fishing Logbook as a local stdio server. The client and Desktop must use the same local data folder.">MCP clients start Fishing Logbook as a local stdio server. The client and Desktop must use the same local data folder.</p>
+                </div>
+                <div class="settings-mcp-guide-content">
+                  <ol>
+                    <li data-i18n="Install the optional FishingLogbookMCP companion from the same Windows release as the Desktop app, or use mcp_server.py from your Desktop checkout.">Install the optional FishingLogbookMCP companion from the same Windows release as the Desktop app, or use mcp_server.py from your Desktop checkout.</li>
+                    <li data-i18n="Add one of these stdio entries to your MCP client. The JSON uses VS Code’s servers format; other clients may use different configuration keys.">Add one of these stdio entries to your MCP client. The JSON uses VS Code’s servers format; other clients may use different configuration keys.</li>
+                    <li data-i18n="Enable trip access above and restart the MCP client so it can offer trip preview and save tools.">Enable trip access above and restart the MCP client so it can offer trip preview and save tools.</li>
+                  </ol>
+                  <details class="settings-mcp-guide-details">
+                    <summary data-i18n="VS Code MCP configuration for the Windows app">VS Code MCP configuration for the Windows app</summary>
+                    <pre><code>{
+  "servers": {
+    "fishing-logbook": {
+      "type": "stdio",
+      "command": "C:\\Apps\\FishingLogbookMCP.exe"
+    }
+  }
+}</code></pre>
+                  </details>
+                  <details class="settings-mcp-guide-details">
+                    <summary data-i18n="Python source MCP client configuration">Python source MCP client configuration</summary>
+                    <pre><code>{
+  "servers": {
+    "fishing-logbook": {
+      "type": "stdio",
+      "command": "C:\\fish\\desktop\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\fish\\desktop\\mcp_server.py"]
+    }
+  }
+}</code></pre>
+                  </details>
+                  <details class="settings-mcp-guide-details">
+                    <summary data-i18n="Docker MCP client configuration">Docker MCP client configuration</summary>
+                    <pre><code>{
+  "servers": {
+    "fishing-logbook": {
+      "type": "stdio",
+      "command": "docker",
+      "args": ["compose", "--project-directory", "/path/to/desktop", "exec", "-T", "selfhostable-fishing-logbook", "python", "/app/mcp_server.py"]
+    }
+  }
+}</code></pre>
+                  </details>
+                  <p class="settings-mcp-guide-note" data-i18n="The packaged companion reads the standard Windows Desktop data folder. On macOS and Linux, use .venv/bin/python and the full path to mcp_server.py. For a custom data folder, add --data-dir and its path to the MCP server arguments. The MCP process must use the same local data folder as Desktop.">The packaged companion reads the standard Windows Desktop data folder. On macOS and Linux, use .venv/bin/python and the full path to mcp_server.py. For a custom data folder, add --data-dir and its path to the MCP server arguments. The MCP process must use the same local data folder as Desktop.</p>
+                  <p class="settings-mcp-guide-note" data-i18n="Trip creation uses a preview first. Ask the AI to show the details and wait for your approval before it saves the trip.">Trip creation uses a preview first. Ask the AI to show the details and wait for your approval before it saves the trip.</p>
                 </div>
               </section>
             </div>

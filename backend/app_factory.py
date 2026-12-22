@@ -11,7 +11,7 @@ from .frontend_assets import asset_url
 from .logbook_store import LogbookStorageError
 from .media_service import MediaNotFound
 from .request_security import configure_request_security
-from .routes import account, environment, logbook, media, pages, trip_transfers
+from .routes import account, environment, logbook, media, mcp_settings, pages, trip_transfers
 from .storage import InvalidRevision, MediaInventoryIncomplete, MediaRequestError, RevisionConflict, Storage, create_storage
 from .account_service import AccountService
 from .trip_transfer_service import TripTransferService
@@ -55,7 +55,7 @@ def create_app(config: AppConfig | None = None, *, storage: Storage | None = Non
             response.headers["Cache-Control"] = "no-store"
         return response
 
-    for module in (pages, logbook, media, environment, account, trip_transfers):
+    for module in (pages, logbook, media, environment, account, trip_transfers, mcp_settings):
         app.register_blueprint(module.blueprint)
     great_lakes_cache.configure(config.great_lakes_cache_dir or None)
     return app

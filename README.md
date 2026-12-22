@@ -31,6 +31,6 @@ data locations, backups, and verification.
 
 ## MCP server
 
-Connect an MCP client to search saved trips, look up catches and lures, or
-summarize landed and lost fish. The server is opt-in and read-only, and works
-with the local database in either edition. See [MCP setup](docs/MCP.md).
+Connect an MCP client to query saved trips, fish, and setups in the local
+database in either edition. Enable new trip creation in Settings > MCP & AI.
+See [MCP setup](docs/MCP.md).

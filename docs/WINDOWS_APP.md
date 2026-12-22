@@ -78,7 +78,8 @@ dist\windows\FishingLogbookMCP.exe.sha256
 
 `FishingLogbookMCP.exe` is an optional companion launched by an MCP client, not
 by double-clicking it. It can read the same local logbook with or without the
-app window open. See [MCP setup](MCP.md).
+app window open. Enable trip preview and save tools in Desktop Settings > MCP
+& AI. See [MCP setup](MCP.md).
 
 The spec includes tracked templates, schema, public map/image resources, the
 generated frontend bundle, and dependency license metadata. It does not collect

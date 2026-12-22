@@ -2037,6 +2037,7 @@ div.saved-setup-row {
 }
 
 #settingsPanel:has(#settings-panel-general.is-active) .settings-grid,
+#settingsPanel:has(#settings-panel-mcp.is-active) .settings-grid,
 #settingsPanel:has(#settings-panel-trip-defaults.is-active) .settings-grid,
 #settingsPanel:has(#settings-panel-photo-queue.is-active) .settings-grid,
 #settingsPanel:has(#settings-panel-trolling-spread.is-active) .settings-grid {
@@ -2053,6 +2054,7 @@ div.saved-setup-row {
 }
 
 #settings-panel-general > .settings-section,
+#settings-panel-mcp > .settings-section,
 #settings-panel-trip-defaults > .settings-section,
 #settings-panel-photo-queue > .settings-section,
 #settings-panel-trolling-spread > .settings-section {
@@ -2068,6 +2070,7 @@ div.saved-setup-row {
 }
 
 #settings-panel-general > .settings-section > :not(.settings-section-copy):not(.settings-section-header),
+#settings-panel-mcp > .settings-section > :not(.settings-section-copy):not(.settings-section-header),
 #settings-panel-trip-defaults > .settings-section > :not(.settings-section-copy):not(.settings-section-header),
 #settings-panel-photo-queue > .settings-section > :not(.settings-section-copy):not(.settings-section-header),
 #settings-panel-trolling-spread > .settings-section > :not(.settings-section-copy):not(.settings-section-header) {
@@ -2076,6 +2079,7 @@ div.saved-setup-row {
 }
 
 #settings-panel-general .settings-section-copy,
+#settings-panel-mcp .settings-section-copy,
 #settings-panel-trip-defaults .settings-section-copy,
 #settings-panel-photo-queue .settings-section-copy,
 #settings-panel-trolling-spread .settings-section-copy {
@@ -2083,6 +2087,7 @@ div.saved-setup-row {
 }
 
 #settings-panel-general .settings-section h4,
+#settings-panel-mcp .settings-section h4,
 #settings-panel-trip-defaults .settings-section h4,
 #settings-panel-photo-queue .settings-section h4,
 #settings-panel-trolling-spread .settings-section h4 {
@@ -2091,6 +2096,7 @@ div.saved-setup-row {
 }
 
 #settings-panel-general .settings-section-copy p,
+#settings-panel-mcp .settings-section-copy p,
 #settings-panel-trip-defaults .settings-section-copy p,
 #settings-panel-photo-queue .settings-section-copy p,
 #settings-panel-trolling-spread .settings-section-copy p {
@@ -2154,6 +2160,7 @@ div.saved-setup-row {
 }
 
 #settings-panel-general .settings-control > span,
+#settings-panel-mcp .settings-control > span,
 #settings-panel-trip-defaults .settings-control > span,
 #settings-panel-general .settings-radio-group legend,
 #settings-panel-trip-defaults .settings-radio-group legend {
@@ -2180,12 +2187,75 @@ div.saved-setup-row {
 
 #settings-panel-general .settings-control select,
 #settings-panel-general .settings-control input,
+#settings-panel-mcp .settings-control select,
+#settings-panel-mcp .settings-control input,
 #settings-panel-trip-defaults .settings-control select,
 #settings-panel-trip-defaults .settings-control input {
   width: 100%;
   min-height: 46px;
   max-width: none;
   font-size: 16px;
+}
+
+#settings-panel-mcp .settings-mcp-permission {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 54ch;
+  cursor: pointer;
+}
+
+#settings-panel-mcp .settings-mcp-permission input[type="checkbox"] {
+  flex: 0 0 20px;
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.settings-mcp-status,
+.settings-mcp-guide-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.settings-mcp-guide-content {
+  display: grid;
+  gap: 18px;
+}
+
+.settings-mcp-guide-content ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.settings-mcp-guide-details {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+
+.settings-mcp-guide-details summary {
+  padding: 12px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-mcp-guide-details pre {
+  overflow-x: auto;
+  margin: 0 12px 12px;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font: 13px/1.5 "IBM Plex Mono", Consolas, monospace;
 }
 
 #settings-panel-general .button,
@@ -2211,6 +2281,7 @@ div.saved-setup-row {
 
 @media (max-width: 900px) {
   #settings-panel-general,
+  #settings-panel-mcp,
   #settings-panel-trip-defaults {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2231,11 +2302,13 @@ div.saved-setup-row {
   }
 
   #settings-panel-general,
+  #settings-panel-mcp,
   #settings-panel-trip-defaults {
     grid-template-columns: minmax(0, 1fr);
   }
 
   #settings-panel-general > .settings-section,
+  #settings-panel-mcp > .settings-section,
   #settings-panel-trip-defaults > .settings-section,
   #settings-panel-photo-queue > .settings-section,
   #settings-panel-trolling-spread > .settings-section {

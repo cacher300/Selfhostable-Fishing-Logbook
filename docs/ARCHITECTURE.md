@@ -67,7 +67,12 @@ Shared Trip review reads the trip document before validating attachment contents
 
 The optional [MCP server](MCP.md) runs as a separate stdio process. It uses the
 same repository and validation code to read committed SQLite snapshots without
-going through Flask or opening a network listener.
+going through Flask or opening a network listener. When trip creation is
+enabled in Desktop Settings, it validates a proposed trip and keeps a preview
+in process memory. The permission lives beside the local database, outside the
+shared logbook. Creation appends that preview through `LocalLogbookStore` with
+the revision the preview was based on. It shares the Flask app's cross-process
+write lock and revision checks.
 
 Flask runs threaded locally and under gunicorn (2 workers) in Docker. Concurrent saves are safe: every write carries the revision it was based on and a stale write is refused with `412` instead of silently overwriting (last-write-wins no longer applies).
 
