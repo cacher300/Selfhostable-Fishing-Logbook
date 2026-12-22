@@ -240,7 +240,7 @@
                       <header class="trip-transfer-header">
                         <div class="trip-transfer-title-block">
                           <h5 id="tripTransferHeading" data-i18n="Trip transfers">Trip transfers</h5>
-                          <p data-i18n="Transfers happen only when you send or refresh.">Transfers happen only when you send or refresh.</p>
+                          <p data-i18n="Press Refresh on the receiving device to add pending trips.">Press Refresh on the receiving device to add pending trips.</p>
                           <span id="tripTransferStatus" class="account-friends-status trip-transfer-live-status" role="status" aria-live="polite"></span>
                         </div>
                         <button class="button secondary account-refresh-button" id="tripTransferRefresh" type="button" data-i18n="Refresh devices and receipts">Refresh devices and receipts</button>
@@ -259,6 +259,7 @@
                         <section id="tripTransferTripSection" class="trip-transfer-trip-section" aria-labelledby="tripTransferTripsHeading" hidden>
                           <div class="trip-transfer-heading-row">
                             <h6 id="tripTransferTripsHeading">Trips on this device</h6>
+                            <button class="button secondary" id="tripTransferToggleTrips" type="button" aria-controls="tripTransferTrips" aria-expanded="true" aria-label="Collapse trips">Collapse</button>
                             <button class="button secondary" id="tripTransferSelectAllMissing" type="button" data-i18n="Select all missing">Select all missing</button>
                           </div>
                           <div id="tripTransferTrips" class="trip-transfer-trips"></div>

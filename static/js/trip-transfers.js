@@ -12,6 +12,7 @@ let trips = [];
 let inbox = [];
 let busy = false;
 let signedIn = false;
+let tripsExpanded = true;
 
 async function request(url, { method = "GET", body } = {}) {
   const options = { method, headers: { Accept: "application/json" } };
@@ -103,10 +104,48 @@ function selectedDeviceIds() {
   return [...(els.devices?.querySelectorAll("[data-transfer-device]:checked") || [])].map(input => input.dataset.transferDevice);
 }
 
+const tripFieldLabels = {
+  title: "Trip title", date: "Date", location: "Location", locationId: "Waterbody", launch: "Launch", launchId: "Launch",
+  launchTime: "Start time", linesPulledTime: "Lines pulled time", hours: "Duration", targetSpecies: "Target species",
+  method: "Method", intent: "Trip intent", tripRating: "Trip rating", waterTemp: "Water temperature",
+  thermoclineDepth: "Thermocline depth", thermoclineStatus: "Thermocline status", thermoclineStatusContext: "Thermocline status details",
+  waterClarity: "Water clarity", flyHatch: "Fly hatch", waterLevel: "Water level", weather: "Weather", weatherFront: "Weather front",
+  weatherFrontSource: "Weather front source", waveHeight: "Wave height", waveHeightSource: "Wave height source", waveChop: "Wave chop",
+  wind: "Wind", structure: "Structure", structureType: "Structure type", notes: "Notes", coordinates: "Coordinates", people: "People",
+  coverPhotoId: "Cover photo", gearUsed: "Fishing setups", catches: "Catches", lostFish: "Lost fish", notePhotos: "Trip photos",
+  weatherData: "Weather record", probeTemperatureProfile: "Temperature profile", probeTemperatureProfileSource: "Temperature profile source",
+  probeTemperatureModelLocation: "Profile model location", liveEvents: "Trip events", liveStatus: "Trip status", track: "Trip track",
+  expeditionId: "Expedition", experimentIds: "Experiments", idleHours: "Idle time", pausedAt: "Pause time", reviewPending: "Review status",
+  customFieldValues: "Custom fields",
+};
+
+function tripFieldLabel(field) {
+  const label = tripFieldLabels[field] || field.replace(/([A-Z])/g, " $1").replace(/^./, character => character.toUpperCase());
+  return translate(label);
+}
+
+function changedTripFields(trip, device) {
+  const remote = device.inventory?.find(item => item?.id === trip.id)?.fieldVersions;
+  const local = trip.fieldVersions;
+  if (!local || !remote || !Object.keys(remote).length) return null;
+  return [...new Set([...Object.keys(local), ...Object.keys(remote)])]
+    .filter(field => local[field] !== remote[field])
+    .sort((first, second) => tripFieldLabel(first).localeCompare(tripFieldLabel(second), locale()));
+}
+
+function tripFieldDiffMarkup(trip, device) {
+  const fields = changedTripFields(trip, device);
+  if (fields === null) return html`<p>${translate("Field comparison is unavailable until this device refreshes its inventory with the updated Trip sync app.")}</p>`;
+  if (!fields.length) return html`<p>${translate("No field-level differences found.")}</p>`;
+  return html`<div><strong>${translate("Fields that differ")}</strong><ul>${joinHtml(fields.map(field => html`<li>${tripFieldLabel(field)}</li>`), "")}</ul></div>`;
+}
+
 function tripStatusCells(trip, receivers) {
   return joinHtml(receivers.map(device => {
     const state = inventoryStatus(device, trip);
-    return html`<td><span class="trip-transfer-status trip-transfer-status--${state.kind}" title="${ageLabel(device.inventoryUpdatedAt)}"><span class="trip-transfer-status-dot" aria-hidden="true"></span><span>${translate(state.label)}</span></span></td>`;
+    const status = html`<span class="trip-transfer-status trip-transfer-status--${state.kind}" title="${ageLabel(device.inventoryUpdatedAt)}"><span class="trip-transfer-status-dot" aria-hidden="true"></span><span>${translate(state.label)}</span></span>`;
+    if (state.kind !== "conflict") return html`<td>${status}</td>`;
+    return html`<td><details class="trip-transfer-field-diff"><summary>${status}</summary><div class="trip-transfer-field-diff-content">${tripFieldDiffMarkup(trip, device)}</div></details></td>`;
   }), "");
 }
 
@@ -124,6 +163,7 @@ function renderTrips() {
   const receivers = receiverDevices();
   if (els.tripHeading) els.tripHeading.textContent = translate("Trips on {device}").replace("{device}", deviceName());
   if (els.tripSection) els.tripSection.hidden = !receivers.length;
+  updateTripsDisclosure();
   if (!receivers.length) {
     setHtml(els.trips, "");
     return;
@@ -153,18 +193,33 @@ function renderTrips() {
   ` : html`<p class="account-friend-empty">${translate("No trips to sync.")}</p>`);
 }
 
+function updateTripsDisclosure() {
+  if (els.trips) els.trips.hidden = !tripsExpanded;
+  if (els.toggleTrips) {
+    const label = tripsExpanded ? "Collapse trips" : "Expand trips";
+    els.toggleTrips.textContent = translate(tripsExpanded ? "Collapse" : "Expand");
+    els.toggleTrips.setAttribute("aria-label", translate(label));
+    els.toggleTrips.setAttribute("aria-expanded", String(tripsExpanded));
+    els.toggleTrips.disabled = !trips.length;
+  }
+}
+
 function renderIncoming() {
-  const items = inbox.filter(item => item && typeof item === "object");
+  const items = inbox.filter(item => {
+    if (!item || typeof item !== "object") return false;
+    const status = item.deliveries?.find(delivery => delivery.deviceId === deviceId)?.status || item.status || "pending";
+    return status === "pending";
+  });
   setHtml(els.inbox, items.length ? joinHtml(items.map(item => {
     const itemStatus = item.deliveries?.find(delivery => delivery.deviceId === deviceId)?.status || item.status || "pending";
     return html`
       <div class="account-shared-trip-row trip-transfer-receipt">
         <span><strong>${item.title || translate("Incoming trip")}</strong><small>${dateText(item.date)} · ${translate(itemStatus)} · ${translate("Expires {date}").replace("{date}", dateText(item.expiresAt))}</small>
-          ${itemStatus === "pending" ? html`<small>${translate("Added automatically when Trip sync refreshes")}</small>` : ""}
+          ${itemStatus === "pending" ? html`<small>${translate("Press Refresh on the receiving device to add this trip.")}</small>` : ""}
         </span>
       </div>
     `;
-  }), "") : html`<p class="account-friend-empty">${translate("No incoming trips.")}</p>`);
+  }), "") : html`<p class="account-friend-empty">${translate("No pending trips.")}</p>`);
 }
 
 function render() {
@@ -271,6 +326,7 @@ async function refresh() {
     else if (receivedCount > 1) status(translate("Added {count} incoming trips automatically.")
       .replace("{count}", String(receivedCount)), "success");
     else if (handledCount) status(translate("Incoming trips are already up to date."), "success");
+    else status("Device inventories and receipts refreshed.", "success");
   } catch (error) {
     status(error.message || "Could not refresh trip sync.", "error");
   } finally {
@@ -367,6 +423,7 @@ export function setup() {
   els.tripSection = document.querySelector("#tripTransferTripSection");
   els.tripHeading = document.querySelector("#tripTransferTripsHeading");
   els.trips = document.querySelector("#tripTransferTrips");
+  els.toggleTrips = document.querySelector("#tripTransferToggleTrips");
   els.actionBar = document.querySelector("#tripTransferActionBar");
   els.selectedCount = document.querySelector("#tripTransferSelectedCount");
   els.recipientSummary = document.querySelector("#tripTransferRecipientSummary");
@@ -382,6 +439,10 @@ export function setup() {
   els.selectionSummary = document.querySelector("#tripTransferSelectionSummary");
   els.actions = document.querySelector("#tripTransferActions");
   els.refresh?.addEventListener("click", refresh);
+  els.toggleTrips?.addEventListener("click", () => {
+    tripsExpanded = !tripsExpanded;
+    updateTripsDisclosure();
+  });
   els.selectAll?.addEventListener("click", selectAllMissing);
   els.sendSelected?.addEventListener("click", () => sendTrips());
   els.sendAll?.addEventListener("click", () => sendTrips({ allMissing: true }));

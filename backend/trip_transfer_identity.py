@@ -26,6 +26,18 @@ def _fingerprint(trip: dict) -> str:
     return f"sha256:{hashlib.sha256(encoded).hexdigest()}"
 
 
+def trip_transfer_field_versions(trip: dict) -> dict[str, str]:
+    portable = {key: value for key, value in trip.items() if key != "tripTransfer"}
+    portable = canonical_trip_times({"trips": [portable]})["trips"][0]
+    result = {}
+    for key, value in portable.items():
+        if key == "id":
+            continue
+        encoded = json.dumps(_canonical(value), ensure_ascii=False, separators=(",", ":")).encode("utf-8", "backslashreplace")
+        result[key] = hashlib.sha256(encoded).hexdigest()[:16]
+    return result
+
+
 def trip_transfer_identity(trip: dict) -> dict[str, str]:
     fingerprint = _fingerprint(trip)
     receipt = trip.get("tripTransfer")

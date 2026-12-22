@@ -156,12 +156,15 @@ test("trip transfer review marks stale inventories unknown and sends only confir
     await route.fulfill({ json: { id: "transfer-1", tripId: "origin-trip", deliveries: [{ deviceId: "phone", status: "pending" }] } });
   });
   await openAccountTab(page);
-  const row = page.locator(".trip-transfer-row");
-  await expect(row.locator(".trip-transfer-state--unknown")).toContainText("Unknown");
+  const row = page.locator(".trip-transfer-table tbody tr");
+  await expect(row.locator(".trip-transfer-status--unknown")).toContainText("Unknown");
   await page.locator("#tripTransferDevices input[data-transfer-device='phone']").check();
   stale = false;
   await page.locator("#tripTransferRefresh").click();
-  await expect(row.locator(".trip-transfer-state--missing")).toContainText("Missing");
+  await expect(page.locator("#tripTransferRefresh")).toBeEnabled();
+  await expect(page.locator("#tripTransferRefresh")).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("#tripTransferStatus")).toHaveText("Device inventories and receipts refreshed.");
+  await expect(row.locator(".trip-transfer-status--missing")).toContainText("Missing");
   await page.locator("#tripTransferSendAllMissing").click();
   await expect.poll(() => sentBody).toEqual({ tripId: "local-trip", recipientIds: ["phone"] });
   expect(deviceReads).toBeGreaterThanOrEqual(2);

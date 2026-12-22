@@ -3135,6 +3135,30 @@ div.saved-setup-row {
   color: var(--warning-text);
 }
 
+.trip-transfer-field-diff summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.trip-transfer-field-diff-content {
+  min-width: 150px;
+  max-width: 260px;
+  padding: 7px 4px 2px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.trip-transfer-field-diff-content p {
+  margin: 0;
+}
+
+.trip-transfer-field-diff-content ul {
+  margin: 4px 0 0;
+  padding-inline-start: 16px;
+}
+
 .trip-transfer-action-bar {
   position: sticky;
   bottom: 0;
