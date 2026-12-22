@@ -3065,6 +3065,10 @@ div.saved-setup-row {
   transition: background-color 120ms ease;
 }
 
+.trip-transfer-table tbody tr[data-transfer-trip-row] {
+  cursor: pointer;
+}
+
 .trip-transfer-table tbody tr:hover {
   background: color-mix(in srgb, var(--blue) 5%, var(--panel));
 }
@@ -3086,7 +3090,27 @@ div.saved-setup-row {
 .trip-transfer-trip-title {
   display: block;
   max-width: 280px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.trip-transfer-trip-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.trip-transfer-trip-title:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
 }
 
 .trip-transfer-date {
@@ -3136,8 +3160,29 @@ div.saved-setup-row {
 }
 
 .trip-transfer-field-diff summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   cursor: pointer;
-  list-style-position: inside;
+  list-style: none;
+}
+
+.trip-transfer-field-diff summary::-webkit-details-marker {
+  display: none;
+}
+
+.trip-transfer-field-diff summary::before {
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  border-block: 5px solid transparent;
+  border-inline-start: 6px solid currentColor;
+  content: "";
+  transition: transform 120ms ease;
+}
+
+.trip-transfer-field-diff[open] > summary::before {
+  transform: rotate(90deg);
 }
 
 .trip-transfer-field-diff-content {

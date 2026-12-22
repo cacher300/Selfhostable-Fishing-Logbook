@@ -20,12 +20,12 @@ test("contour lines select zoom detail and remove their canvases when hidden", a
     .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
   expect(checkboxLeftEdges).toHaveLength(10);
   expect(new Set(checkboxLeftEdges).size).toBe(2);
-  const [left, right] = checkboxLeftEdges;
-  for (const grid of [".map-layer-options-grid", ".great-lakes-points-options"]) {
-    const edges = await page.locator(`.map-layers-menu-panel ${grid} input[type=checkbox]`)
-      .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
-    edges.forEach((edge, index) => expect(edge).toBe(index % 2 ? right : left));
-  }
+  const layerEdges = await page.locator(".map-layers-menu-panel .map-layer-options-grid input[type=checkbox]")
+    .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
+  expect(new Set(layerEdges.map(Math.round)).size).toBe(1);
+  const pointEdges = await page.locator(".map-layers-menu-panel .great-lakes-points-options input[type=checkbox]")
+    .evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getBoundingClientRect().left));
+  expect(new Set(pointEdges.map(Math.round)).size).toBe(2);
   const toggle = page.locator("#mapDepthContoursToggle");
   await toggle.check();
   const canvases = page.locator(".leaflet-depthContours-pane canvas");

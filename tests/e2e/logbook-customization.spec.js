@@ -8,7 +8,7 @@ test("rigging search matches details and keeps visibility controls aligned and f
   await resetLogbook(page, book);
   try {
     await page.goto("/settings");
-    await openSettingsTab(page, page.getByRole("tab", { name: "Logbook Fields" }));
+    await openSettingsTab(page, "logbook-fields");
     await page.getByRole("button", { name: "Rigging", exact: true }).click();
     const panel = page.locator('[data-logbook-fields-panel="rigging"]');
     const search = panel.getByRole("searchbox");
@@ -73,7 +73,7 @@ test("method and catch rules, hidden answers, and rigging labels survive a trip 
   await stubExternalApis(page);
   try {
     await page.goto("/settings");
-    await openSettingsTab(page, page.getByRole("tab", { name: "Logbook Fields", exact: true }));
+    await openSettingsTab(page, "logbook-fields");
     const settings = page.locator("#logbookFieldSettings");
     const saved = page.locator("#logbookFieldSettingsStatus");
     async function saveField(label, scope, choices, outcome) {
@@ -149,7 +149,7 @@ test("method and catch rules, hidden answers, and rigging labels survive a trip 
     expect(actual.lostFish[0].customFieldValues[field("Miss reason")].value).toBe("Short strike");
 
     await page.goto("/settings");
-    await openSettingsTab(page, page.getByRole("tab", { name: "Logbook Fields", exact: true }));
+    await openSettingsTab(page, "logbook-fields");
     await settings.getByRole("button", { name: "Hide Wind drift notes", exact: true }).click();
     await expect(settings.getByRole("button", { name: "Show Wind drift notes", exact: true })).toBeVisible();
     await settings.getByRole("button", { name: "Edit Permit", exact: true }).click();
@@ -205,7 +205,7 @@ test("gear targeting, method renames and missing defaults work with Mobile-shape
     });
     expect(saved.lures.find(item => item.type === "Live Bait").customFieldValues["field-bait"].value).toBe("Creek");
     await page.goto("/settings");
-    await openSettingsTab(page, page.locator('[data-settings-tab="logbook-fields"]'));
+    await openSettingsTab(page, "logbook-fields");
     await page.locator('[data-logbook-fields-tab="lists"]').click();
     await expect(page.locator("[data-predefined-key]")).toHaveCount(24);
     const methods = page.locator('[data-predefined-key="methods"]');

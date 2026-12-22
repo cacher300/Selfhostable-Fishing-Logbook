@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
+const { openSettingsTab, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -23,7 +23,8 @@ test("deleting two Mobile queue items advances the revision without a reload", a
   try {
     await resetLogbook(page, { ...original, mediaInbox });
     await page.goto("/settings");
-    await page.getByRole("button", { name: "Photo Queue", exact: true }).click();
+    await openSettingsTab(page, "photo-queue");
+    await page.getByRole("button", { name: "Open Photo Queue", exact: true }).click();
     const remove = page.getByRole("button", { name: "Remove queued photo" });
     await expect(remove).toHaveCount(2);
     for (const count of [1, 0]) {
@@ -57,7 +58,8 @@ test("shows a saved photo while the rest of the batch is uploading", async ({ pa
   });
 
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Photo Queue", exact: true }).click();
+  await openSettingsTab(page, "photo-queue");
+  await page.getByRole("button", { name: "Open Photo Queue", exact: true }).click();
   const queue = page.getByRole("dialog", { name: "Photo Queue" });
   const input = queue.locator("#photoQueueInput");
   const cards = queue.locator("[data-queue-photo]");
@@ -80,7 +82,7 @@ test("shows a saved photo while the rest of the batch is uploading", async ({ pa
   expect(listRequests).toBe(1);
 
   await queue.getByRole("button", { name: "Close", exact: true }).last().click();
-  await page.getByRole("button", { name: "Photo Queue", exact: true }).click();
+  await page.getByRole("button", { name: "Open Photo Queue", exact: true }).click();
   await expect(cards).toHaveCount(1);
   await cards.getByRole("button", { name: "Remove queued photo" }).click();
   await expect(queue.locator("#photoQueueStatus")).toHaveText("0 queued photos");
@@ -95,7 +97,8 @@ test("keeps a confirmed upload visible when the queue list fails", async ({ page
   }, { times: 1 });
 
   await page.goto("/settings");
-  const openQueue = page.getByRole("button", { name: "Photo Queue", exact: true });
+  await openSettingsTab(page, "photo-queue");
+  const openQueue = page.getByRole("button", { name: "Open Photo Queue", exact: true });
   await openQueue.click();
   const queue = page.getByRole("dialog", { name: "Photo Queue" });
   const cards = queue.locator("[data-queue-photo]");

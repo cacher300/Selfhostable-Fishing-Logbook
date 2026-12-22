@@ -13,7 +13,8 @@ async function readLogbook(page) {
   return (await readLogbookWithRevision(page)).document;
 }
 
-async function openSettingsTab(page, tab) {
+async function openSettingsTab(page, tabId) {
+  const tab = page.locator(`[data-settings-tab="${tabId}"]`);
   const group = await tab.getAttribute("data-group");
   if (group && !(await tab.isVisible())) {
     await page.locator(`[data-settings-group-button="${group}"]`).click();

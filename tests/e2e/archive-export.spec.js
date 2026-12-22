@@ -4,7 +4,7 @@ const { openSettingsTab } = require("./helpers");
 
 test("settings exports a valid .logbook archive", async ({ page }) => {
   await page.goto("/settings");
-  await openSettingsTab(page, page.getByRole("tab", { name: "Database Archive" }));
+  await openSettingsTab(page, "archive");
 
   const exportButton = page.getByRole("button", { name: "Export .logbook" });
   await expect(exportButton).toBeVisible();

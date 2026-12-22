@@ -75,7 +75,7 @@ test("spread diagrams and GPS photo choices do not render escaped markup", async
   await expectNoVisibleEscapedMarkup(page);
   await page.locator("#tripDialog [data-close-dialog]").first().click();
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
-  await openSettingsTab(page, page.getByRole("tab", { name: "Trolling Spread", exact: true }));
+  await openSettingsTab(page, "trolling-spread");
   await expectNoVisibleEscapedMarkup(page);
   expect(consoleMessages).toEqual([]);
 });

@@ -1,4 +1,5 @@
 const { expect, test } = require("@playwright/test");
+const { freshLogbook, resetLogbook } = require("./helpers");
 
 async function mockTripTransfers(page, { stale = false } = {}) {
   let deviceReads = 0;
@@ -236,4 +237,49 @@ test("trip transfer conflict fields appear after the receiving device publishes 
   await page.locator("#tripTransferRefresh").click();
   await expect(conflict.locator(".trip-transfer-field-diff-content p")).toHaveCount(0);
   await expect(conflict.locator("li")).toHaveText(["Trip title"]);
+});
+
+test("a trip transfer row opens its trip without toggling the selection checkbox", async ({ page }) => {
+  const document = await freshLogbook(page, { trips: [{
+    id: "local-trip",
+    title: "Night trip",
+    date: "2026-10-11",
+    location: "Lake Erie",
+    targetSpecies: "Walleye",
+    method: "Casting",
+    gearUsed: [],
+    catches: [],
+    lostFish: [],
+    notePhotos: [],
+  }] });
+  await resetLogbook(page, document);
+  await page.route("**/api/account", route => route.fulfill({ json: {
+    signedIn: true, account: { accountId: "local|recipient", username: "Recipient" },
+  } }));
+  await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+  await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [] } }));
+  await mockTripTransfers(page);
+
+  try {
+    await openAccountTab(page);
+    const row = page.locator(".trip-transfer-table tbody tr");
+    const summary = page.locator("#tripSummaryDialog");
+    await expect(row).toContainText("Night trip");
+    await row.locator("[data-transfer-trip]").check();
+    await expect(summary).toBeHidden();
+
+    await row.locator(".trip-transfer-date").click();
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText("Night Trip");
+    await expect(row.locator("[data-transfer-trip]")).toBeChecked();
+    await summary.locator("[data-close-dialog]").first().click();
+
+    const titleButton = row.locator("[data-open-transfer-trip]");
+    await titleButton.focus();
+    await page.keyboard.press("Enter");
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText("Night Trip");
+  } finally {
+    await resetLogbook(page, await freshLogbook(page));
+  }
 });

@@ -21,14 +21,16 @@ test("manages lists and scoped fields in one place and uses custom rig fields in
   });
   await stubExternalApis(page);
   await page.goto("/settings");
-  await openSettingsTab(page, page.getByRole("tab", { name: "Logbook Fields", exact: true }));
+  await openSettingsTab(page, "logbook-fields");
   const fields = page.locator("#logbookFieldSettings");
-  await expect(fields.getByRole("heading", { name: "Trip Info", exact: true })).toBeVisible();
-  await expect(fields.getByRole("heading", { name: "Fishing lines" })).toBeVisible();
-  await expect(fields.getByRole("heading", { name: "Catches & missed fish" })).toBeVisible();
+  await expect(fields.getByRole("heading", { name: "Gear", exact: true })).toBeVisible();
+  await expect(fields.getByRole("heading", { name: "Places", exact: true })).toBeVisible();
+  await expect(fields.getByRole("heading", { name: "Other sections", exact: true })).toBeVisible();
+  await expect(fields.getByRole("button", { name: "Waterbodies", exact: true })).toBeVisible();
+  await expect(fields.getByRole("button", { name: "Trolling spreads", exact: true })).toBeVisible();
   await expect(fields.locator("[data-logbook-field]")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Lists", exact: true }).click();
+  await page.getByRole("button", { name: "Categories", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Search categories" })).toBeVisible();
   await page.locator('[data-logbook-fields-tab="rigging"]').click();
   await fields.getByRole("button", { name: "Add rigging", exact: true }).click();

@@ -1,8 +1,10 @@
 import { html, joinHtml, setHtml } from "./html.js";
 import { protectedFetch } from "./app-config.js";
+import { state } from "./app-state.js";
 import { locale, translate } from "./language.js";
 import { calendarDate } from "./stats-calendar.js";
 import { importTripTransferAutomatically, refreshAfterTripTransferImports } from "./shared-trip-import.js";
+import { openTripSummary } from "./trip-timeline.js";
 
 const MAX_INVENTORY_AGE_MS = 24 * 60 * 60 * 1000;
 const els = {};
@@ -149,6 +151,11 @@ function tripStatusCells(trip, receivers) {
   }), "");
 }
 
+function openLocalTrip(localId) {
+  const trip = state.trips.find(item => item.id === localId);
+  if (trip) openTripSummary(trip);
+}
+
 function renderDevices() {
   const receivers = receiverDevices();
   setHtml(els.devices, receivers.length ? joinHtml(receivers.map(device => html`
@@ -181,9 +188,9 @@ function renderTrips() {
           </tr>
         </thead>
         <tbody>${joinHtml(trips.map(trip => html`
-          <tr>
+          <tr data-transfer-trip-row="${trip.localId}">
             <td class="trip-transfer-checkbox-column"><input type="checkbox" data-transfer-trip="${trip.localId}" aria-label="${translate("Select trip {trip}").replace("{trip}", trip.title || translate("Untitled trip"))}" /></td>
-            <th scope="row"><span class="trip-transfer-trip-title">${trip.title || translate("Untitled trip")}</span></th>
+            <th scope="row"><button class="trip-transfer-trip-title" type="button" data-open-transfer-trip="${trip.localId}">${trip.title || translate("Untitled trip")}</button></th>
             <td class="trip-transfer-date">${dateText(trip.date)}</td>
             ${tripStatusCells(trip, receivers)}
           </tr>
@@ -452,6 +459,16 @@ export function setup() {
   els.sendAll?.addEventListener("click", () => sendTrips({ allMissing: true }));
   els.devices?.addEventListener("change", updateActionBar);
   els.trips?.addEventListener("change", updateActionBar);
+  els.trips?.addEventListener("click", event => {
+    const openButton = event.target.closest("[data-open-transfer-trip]");
+    if (openButton) {
+      openLocalTrip(openButton.dataset.openTransferTrip);
+      return;
+    }
+    const row = event.target.closest("[data-transfer-trip-row]");
+    if (!row || event.target.closest("input, button, a, select, textarea, summary, details, label")) return;
+    openLocalTrip(row.dataset.transferTripRow);
+  });
   window.addEventListener("fishing-account-status-changed", event => {
     signedIn = Boolean(event.detail?.signedIn);
     els.panel.hidden = !event.detail?.signedIn;

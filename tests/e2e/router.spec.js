@@ -286,7 +286,7 @@ test.describe("pushState router", () => {
 
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     for (const tab of await page.locator("[data-settings-tab]").evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("data-settings-tab")))) {
-      await openSettingsTab(page, page.locator(`[data-settings-tab="${tab}"]`));
+      await openSettingsTab(page, tab);
       await assertCleanBodyText();
     }
 

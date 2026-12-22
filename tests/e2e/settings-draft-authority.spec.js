@@ -50,7 +50,7 @@ test.describe("settings drafts are save authority", () => {
     });
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     for (const tab of ["general", "map-pins", "trolling-spread", "saved-setups", "measurements", "fow-calibration", "logbook-fields", "waterbodies"]) {
-      await openSettingsTab(page, page.locator(`[data-settings-tab="${tab}"]`));
+      await openSettingsTab(page, tab);
     }
     await page.locator("#checklistsViewButton").click();
     expect(await readLogbook(page)).toEqual(before);
@@ -61,7 +61,7 @@ test.describe("settings drafts are save authority", () => {
     await resetWith(page);
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
 
-    await openSettingsTab(page, page.locator('[data-settings-tab="logbook-fields"]'));
+    await openSettingsTab(page, "logbook-fields");
     await page.locator('[data-logbook-fields-tab="lists"]').click();
     await page.locator('[data-predefined-key="species"]').evaluate((details) => { details.open = true; });
     await page.locator('[data-predefined-key="species"] .predefined-option-label').first().evaluate((element) => { element.value = "Silent species"; });
@@ -75,7 +75,7 @@ test.describe("settings drafts are save authority", () => {
 
     await resetWith(page);
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
-    await openSettingsTab(page, page.locator('[data-settings-tab="measurements"]'));
+    await openSettingsTab(page, "measurements");
     await page.locator("#editChopRangesButton").click();
     await page.locator(".chop-range-label").first().evaluate((element) => { element.value = "Silent chop"; });
     await page.locator("#editChopRangesButton").click();
@@ -103,7 +103,7 @@ test.describe("settings drafts are save authority", () => {
     await resetWith(page);
     const before = await readLogbook(page);
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
-    await openSettingsTab(page, page.locator('[data-settings-tab="logbook-fields"]'));
+    await openSettingsTab(page, "logbook-fields");
     await page.locator('[data-logbook-fields-tab="lists"]').click();
     await page.locator('[data-predefined-key="species"]').evaluate((details) => { details.open = true; });
     await page.locator('[data-predefined-key="species"] .predefined-option-label').first().fill("Solo edit");

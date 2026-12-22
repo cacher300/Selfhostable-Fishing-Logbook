@@ -53,7 +53,7 @@ test("reviewing an inbox trip predownloads the file and reuses it for import", a
 
   await page.goto("/settings");
   await page.locator('[data-settings-group-button="Data & backups"]').click();
-  await openSettingsTab(page, page.locator('[data-settings-tab="account"]'));
+  await openSettingsTab(page, "account");
   const row = page.locator(".account-shared-trip-row");
   const review = row.locator("[data-trip-share-id]");
   const alert = row.getByRole("alert");

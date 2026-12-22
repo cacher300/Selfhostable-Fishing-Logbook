@@ -16,7 +16,7 @@ test("saved setup cards keep method defaults, rod answers and focus through auto
   await resetLogbook(page, book);
   await stubExternalApis(page);
   await page.goto("/settings");
-  await openSettingsTab(page, page.locator('[data-settings-tab="saved-setups"]'));
+  await openSettingsTab(page, "saved-setups");
   const group = page.locator('[data-saved-setup-method-section="Fly Fishing"]');
   const toggle = group.locator(".saved-setup-method-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -80,8 +80,9 @@ test("trolling display shares fixed layouts and boat choices without saving the 
   await resetLogbook(page, book);
   await stubExternalApis(page);
   await page.goto("/settings");
-  const panel = page.locator('[data-spread-display="general"]');
-  const preview = panel.locator("trolling-spread");
+  await openSettingsTab(page, "trolling-spread");
+  const panel = page.locator('[data-spread-display="library"]');
+  const preview = panel.locator(".spread-display-preview trolling-spread");
   await expect(preview).toContainText("Chinook Salmon Spread");
   await expect(panel.getByLabel("Tin Can", { exact: true })).toBeChecked();
   await expect(panel.getByLabel("Vertical", { exact: true })).toBeChecked();
@@ -103,13 +104,12 @@ test("trolling display shares fixed layouts and boat choices without saving the 
   await expect(preview).toHaveAttribute("data-layout", "horizontal");
   await expect(preview.locator(".spread-main-line")).toHaveCount(11);
   await page.reload();
-  await openSettingsTab(page, page.locator('[data-settings-tab="trolling-spread"]'));
-  await page.locator(".spread-display-disclosure summary").click();
+  await openSettingsTab(page, "trolling-spread");
   const library = page.locator('[data-spread-display="library"]');
   await expect(library.getByLabel("Sport V", { exact: true })).toBeChecked();
   await expect(library.getByLabel("Horizontal", { exact: true })).toBeChecked();
   await expect(library.locator(".spread-main-line")).toHaveCount(1);
-  await expect(library.locator("trolling-spread")).toContainText("Chinook Salmon Spread");
+  await expect(library.locator(".spread-display-preview trolling-spread")).toContainText("Chinook Salmon Spread");
   await page.locator(".edit-trolling-spread").click();
   await page.locator(".trolling-spread-preview-heading").click();
   const savedDiagram = page.locator("[data-trolling-spread-preview] trolling-spread");
@@ -133,7 +133,7 @@ test("spread and rod cards reveal new entries and retain edits through validatio
   await resetLogbook(page, book);
   await stubExternalApis(page);
   await page.goto("/settings");
-  await openSettingsTab(page, page.locator('[data-settings-tab="trolling-spread"]'));
+  await openSettingsTab(page, "trolling-spread");
   await page.locator("#addTrollingSpreadButton").click();
   const card = page.locator('[data-trolling-spread-editing="true"]');
   const name = card.locator(".trolling-spread-name");
