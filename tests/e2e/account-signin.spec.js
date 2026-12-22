@@ -169,3 +169,41 @@ test("trip transfer review marks stale inventories unknown and sends only confir
   await expect.poll(() => sentBody).toEqual({ tripId: "local-trip", recipientIds: ["phone"] });
   expect(deviceReads).toBeGreaterThanOrEqual(2);
 });
+
+test("trip transfer refresh imports one pending delivery and completes with a result", async ({ page }) => {
+  let inventoryWrites = 0;
+  let inboxReads = 0;
+  await page.route("**/api/account", route => route.fulfill({ json: {
+    signedIn: true, account: { accountId: "local|recipient", username: "Recipient" },
+  } }));
+  await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+  await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [] } }));
+  await page.route("**/api/trip-transfers/inventory*", route => {
+    inventoryWrites += route.request().method() === "PUT" ? 1 : 0;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/trip-transfers/devices*", route => route.fulfill({ json: { deviceId: "desktop", devices: [
+    { id: "desktop", name: "Desktop", platform: "desktop", inventoryUpdatedAt: new Date().toISOString(), inventory: [] },
+    { id: "phone", name: "Dock phone", platform: "mobile", inventoryUpdatedAt: new Date().toISOString(), inventory: [] },
+  ] } }));
+  await page.route("**/api/trip-transfers/local", route => route.fulfill({ json: { trips: [] } }));
+  await page.route("**/api/trip-transfers/inbox", route => {
+    inboxReads += 1;
+    return route.fulfill({ json: { transfers: inboxReads === 1 ? [{
+      id: "incoming-trip", title: "Morning trip", date: "2026-10-10",
+      deliveries: [{ deviceId: "desktop", status: "pending" }],
+    }] : [] } });
+  });
+  await page.route("**/api/shared-trip-archive/import", async route => {
+    expect(route.request().method()).toBe("POST");
+    await route.fulfill({ json: { imported: true } });
+  });
+
+  await openAccountTab(page);
+  await expect(page.locator("#tripTransferStatus")).toHaveText("Added 1 incoming trip automatically.");
+  await expect(page.locator("#tripTransferRefresh")).toBeEnabled();
+  await expect(page.locator("#tripTransferRefresh")).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("#tripTransferInbox")).toContainText("No pending trips.");
+  expect(inventoryWrites).toBe(2);
+  expect(inboxReads).toBe(2);
+});

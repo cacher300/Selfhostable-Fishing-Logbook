@@ -281,6 +281,10 @@ async function refresh() {
       request("/api/trip-transfers/local"),
       request("/api/trip-transfers/inbox"),
     ]);
+    if (!Array.isArray(devicePayload.devices) || typeof devicePayload.deviceId !== "string"
+      || !Array.isArray(local.trips) || !Array.isArray(incoming.transfers)) {
+      throw new Error("Trip sync returned an invalid response.");
+    }
     devices = devicePayload.devices;
     deviceId = devicePayload.deviceId;
     trips = local.trips || [];

@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { installBrowserEnv, okJson, setFetch } from "./helpers/browser-env.mjs";
+
+function markup() {
+  return `<!doctype html><html><body>
+    <section id="tripTransferPanel">
+      <input id="tripTransferDeviceName" value="Desktop">
+      <button id="tripTransferRefresh"></button><span id="tripTransferStatus"></span>
+      <div id="tripTransferDevices"></div><section id="tripTransferTripSection"><h2 id="tripTransferTripsHeading"></h2><div id="tripTransferTrips"></div></section>
+      <div id="tripTransferActionBar"><strong id="tripTransferSelectedCount"></strong><span id="tripTransferRecipientSummary"></span>
+        <button id="tripTransferSelectAllMissing"></button><button id="tripTransferSendSelected"></button><button id="tripTransferSendAllMissing"></button>
+      </div>
+      <div id="tripTransferInbox"></div><div id="tripTransferProgress"><span id="tripTransferProgressLabel"></span><span id="tripTransferProgressTitle"></span><div role="progressbar"></div><span id="tripTransferProgressFill"></span></div>
+      <div id="tripTransferSelectionSummary"></div><div id="tripTransferActions"></div>
+    </section>
+  </body></html>`;
+}
+
+const baseDevices = [
+  { id: "desktop-1", name: "Desktop", platform: "desktop", inventoryUpdatedAt: "2026-12-20T12:00:00Z", inventory: [] },
+  { id: "phone-1", name: "Dock phone", platform: "mobile", inventoryUpdatedAt: "2026-12-20T12:00:00Z", inventory: [] },
+];
+const baseTrip = { localId: "local-1", id: "origin-1", version: "v1", title: "Evening trip", date: "2026-12-20" };
+
+function jsonResponse(body, status = 200) {
+  return okJson(body, { status });
+}
+
+async function harness(fetchHandler, label) {
+  installBrowserEnv(markup());
+  setFetch(fetchHandler);
+  const { setup } = await import(`../static/js/trip-transfers.js?unit=${label}`);
+  setup();
+  window.dispatchEvent(new CustomEvent("fishing-account-status-changed", { detail: { signedIn: true } }));
+  return {
+    button: document.querySelector("#tripTransferRefresh"),
+    status: document.querySelector("#tripTransferStatus"),
+  };
+}
+
+async function waitFor(predicate, message) {
+  const deadline = Date.now() + 1500;
+  while (!predicate()) {
+    if (Date.now() > deadline) assert.fail(message);
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+}
+
+function respondingFetch({ devices = baseDevices, trips = [baseTrip], transfers = [] } = {}) {
+  const calls = [];
+  const handler = async (url, options = {}) => {
+    const path = String(url);
+    const method = String(options.method || "GET").toUpperCase();
+    calls.push({ path, method });
+    if (path === "/api/csrf-token") return jsonResponse({ csrfToken: "csrf" });
+    if (path.startsWith("/api/trip-transfers/inventory")) return jsonResponse({ ok: true });
+    if (path.startsWith("/api/trip-transfers/devices")) return jsonResponse({ deviceId: "desktop-1", devices });
+    if (path === "/api/trip-transfers/local") return jsonResponse({ trips });
+    if (path === "/api/trip-transfers/inbox") return jsonResponse({ transfers });
+    if (path === "/api/shared-trip-archive/import") return jsonResponse({ imported: true });
+    if (path === "/api/logbook") return jsonResponse({ schemaVersion: 2 }, 200);
+    return jsonResponse({ error: `Unexpected request: ${method} ${path}` }, 404);
+  };
+  return { calls, handler };
+}
+
+test("successful refresh completes the status, clears busy state, and preserves selected devices", async () => {
+  const mock = respondingFetch();
+  const { button, status } = await harness(mock.handler, "success");
+  await waitFor(() => status.textContent === "Device inventories and receipts refreshed.", "refresh never reported success");
+  const phone = document.querySelector('[data-transfer-device="phone-1"]');
+  phone.checked = true;
+  button.click();
+  await waitFor(() => status.dataset.type === "success" && button.disabled === false, "manual refresh did not finish");
+  assert.equal(status.textContent, "Device inventories and receipts refreshed.");
+  assert.equal(button.hasAttribute("aria-busy"), false);
+  assert.equal(document.querySelector('[data-transfer-device="phone-1"]').checked, true);
+  assert.equal(mock.calls.filter(call => call.path.startsWith("/api/trip-transfers/inventory")).length, 2);
+  assert.equal(mock.calls.some(call => call.path === "/api/trip-transfers/local"), true);
+});
+
+test("each failed refresh request reports its error and restores the refresh control", async t => {
+  const failurePoints = [
+    ["inventory", "/api/trip-transfers/inventory", "Inventory unavailable"],
+    ["devices", "/api/trip-transfers/devices", "Devices unavailable"],
+    ["local trips", "/api/trip-transfers/local", "Local trips unavailable"],
+    ["inbox", "/api/trip-transfers/inbox", "Inbox unavailable"],
+  ];
+  for (const [name, failedPath, message] of failurePoints) {
+    await t.test(name, async () => {
+      const mock = respondingFetch();
+      const handler = async (url, options) => {
+        if (String(url).startsWith(failedPath)) return jsonResponse({ error: message }, 503);
+        return mock.handler(url, options);
+      };
+      const { button, status } = await harness(handler, `failure-${name.replaceAll(" ", "-")}`);
+      await waitFor(() => status.dataset.type === "error" && !button.disabled, `${name} failure did not settle`);
+      assert.equal(status.textContent, message);
+      assert.equal(button.hasAttribute("aria-busy"), false);
+    });
+  }
+});
+
+test("malformed successful API responses show a clear error and restore the refresh control", async () => {
+  const mock = respondingFetch();
+  const handler = async (url, options) => {
+    if (String(url).startsWith("/api/trip-transfers/devices")) return jsonResponse({ deviceId: "desktop-1", devices: {} });
+    return mock.handler(url, options);
+  };
+  const { button, status } = await harness(handler, "malformed-success");
+  await waitFor(() => status.dataset.type === "error" && !button.disabled, "malformed response did not settle");
+  assert.equal(status.textContent, "Trip sync returned an invalid response.");
+  assert.equal(button.hasAttribute("aria-busy"), false);
+});
+
+test("an incoming import error is visible and does not leave refresh busy", async () => {
+  const transfer = { id: "failed-delivery", deliveries: [{ deviceId: "desktop-1", status: "pending" }] };
+  const mock = respondingFetch({ transfers: [transfer] });
+  const { button, status } = await harness(async (url, options) => {
+    if (String(url) === "/api/shared-trip-archive/import") return jsonResponse({ error: "Archive could not be imported" }, 500);
+    return mock.handler(url, options);
+  }, "import-error");
+  await waitFor(() => status.dataset.type === "error" && !button.disabled, "incoming import failure did not settle");
+  assert.equal(status.textContent, "Archive could not be imported");
+  assert.equal(button.hasAttribute("aria-busy"), false);
+  assert.match(document.querySelector("#tripTransferInbox").textContent, /pending/i);
+});
+
+test("a second refresh while the first is pending does not issue duplicate requests", async () => {
+  let releaseInventory;
+  const gate = new Promise(resolve => { releaseInventory = resolve; });
+  const mock = respondingFetch();
+  const handler = async (url, options) => {
+    if (String(url).startsWith("/api/trip-transfers/inventory")) await gate;
+    return mock.handler(url, options);
+  };
+  const { button, status } = await harness(handler, "concurrent");
+  await waitFor(() => button.disabled, "refresh did not enter busy state");
+  button.click();
+  assert.equal(mock.calls.filter(call => call.path.startsWith("/api/trip-transfers/inventory")).length, 0);
+  releaseInventory();
+  await waitFor(() => status.dataset.type === "success" && !button.disabled, "gated refresh did not complete");
+  assert.equal(mock.calls.filter(call => call.path.startsWith("/api/trip-transfers/inventory")).length, 1);
+});
