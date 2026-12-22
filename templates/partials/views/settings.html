@@ -108,7 +108,7 @@
                 </div>
                 <div class="settings-mcp-guide-content">
                   <ol>
-                    <li data-i18n="Install the optional FishingLogbookMCP companion from the same Windows release as the Desktop app, or use mcp_server.py from your Desktop checkout.">Install the optional FishingLogbookMCP companion from the same Windows release as the Desktop app, or use mcp_server.py from your Desktop checkout.</li>
+                    <li data-i18n="The Windows app bundles MCP. Self-hosted Docker and Python setups include it with the app dependencies.">The Windows app bundles MCP. Self-hosted Docker and Python setups include it with the app dependencies.</li>
                     <li data-i18n="Add one of these stdio entries to your MCP client. The JSON uses VS Code’s servers format; other clients may use different configuration keys.">Add one of these stdio entries to your MCP client. The JSON uses VS Code’s servers format; other clients may use different configuration keys.</li>
                     <li data-i18n="Enable trip access above and restart the MCP client so it can offer trip preview and save tools.">Enable trip access above and restart the MCP client so it can offer trip preview and save tools.</li>
                   </ol>
@@ -118,13 +118,14 @@
   "servers": {
     "fishing-logbook": {
       "type": "stdio",
-      "command": "C:\\Apps\\FishingLogbookMCP.exe"
+      "command": "C:\\Apps\\FishingLogbook.exe",
+      "args": ["--mcp-stdio"]
     }
   }
 }</code></pre>
                   </details>
                   <details class="settings-mcp-guide-details">
-                    <summary data-i18n="Python source MCP client configuration">Python source MCP client configuration</summary>
+                    <summary data-i18n="Self-hosted Python MCP client configuration">Self-hosted Python MCP client configuration</summary>
                     <pre><code>{
   "servers": {
     "fishing-logbook": {
@@ -136,7 +137,7 @@
 }</code></pre>
                   </details>
                   <details class="settings-mcp-guide-details">
-                    <summary data-i18n="Docker MCP client configuration">Docker MCP client configuration</summary>
+                    <summary data-i18n="Self-hosted Docker MCP client configuration">Self-hosted Docker MCP client configuration</summary>
                     <pre><code>{
   "servers": {
     "fishing-logbook": {
@@ -147,7 +148,7 @@
   }
 }</code></pre>
                   </details>
-                  <p class="settings-mcp-guide-note" data-i18n="The packaged companion reads the standard Windows Desktop data folder. On macOS and Linux, use .venv/bin/python and the full path to mcp_server.py. For a custom data folder, add --data-dir and its path to the MCP server arguments. The MCP process must use the same local data folder as Desktop.">The packaged companion reads the standard Windows Desktop data folder. On macOS and Linux, use .venv/bin/python and the full path to mcp_server.py. For a custom data folder, add --data-dir and its path to the MCP server arguments. The MCP process must use the same local data folder as Desktop.</p>
+                  <p class="settings-mcp-guide-note" data-i18n="For source and Windows, point the client to the app's local data folder. Docker uses the running Compose service and its /app/data mount. MCP requires local SQLite storage; use a local data copy if the app is configured for cloud storage.">For source and Windows, point the client to the app's local data folder. Docker uses the running Compose service and its /app/data mount. MCP requires local SQLite storage; use a local data copy if the app is configured for cloud storage.</p>
                   <p class="settings-mcp-guide-note" data-i18n="Trip creation uses a preview first. Ask the AI to show the details and wait for your approval before it saves the trip.">Trip creation uses a preview first. Ask the AI to show the details and wait for your approval before it saves the trip.</p>
                 </div>
               </section>

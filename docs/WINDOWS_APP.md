@@ -72,14 +72,12 @@ PyInstaller. Output:
 ```text
 dist\windows\FishingLogbook.exe
 dist\windows\FishingLogbook.exe.sha256
-dist\windows\FishingLogbookMCP.exe
-dist\windows\FishingLogbookMCP.exe.sha256
 ```
 
-`FishingLogbookMCP.exe` is an optional companion launched by an MCP client, not
-by double-clicking it. It can read the same local logbook with or without the
-app window open. Enable trip preview and save tools in Desktop Settings > MCP
-& AI. See [MCP setup](MCP.md).
+The Windows app includes its MCP server. An MCP client launches the same
+`FishingLogbook.exe` in stdio mode with `--mcp-stdio`, so users do not install a
+separate server. Enable trip preview and save tools in Desktop Settings > MCP &
+AI. See [MCP setup](MCP.md).
 
 The spec includes tracked templates, schema, public map/image resources, the
 generated frontend bundle, and dependency license metadata. It does not collect
@@ -111,11 +109,11 @@ Run the launcher tests using the packaging environment with pytest installed:
 node scripts\smoke-windows.mjs
 ```
 
-To run the MCP protocol tests against the packaged companion instead of the
+To run the MCP protocol tests against the packaged app instead of the
 Python entry point:
 
 ```powershell
-$env:FISH_TEST_MCP_EXE = (Resolve-Path .\dist\windows\FishingLogbookMCP.exe).Path
+$env:FISH_TEST_MCP_EXE = (Resolve-Path .\dist\windows\FishingLogbook.exe).Path
 .\.venv-windows\Scripts\python.exe -m pytest tests\test_mcp_server.py -q
 Remove-Item Env:\FISH_TEST_MCP_EXE
 ```

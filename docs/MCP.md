@@ -12,36 +12,38 @@ names can be private, and a client using a hosted AI model may send tool results
 to its provider. Configure the server in a trusted client and try it on a
 disposable logbook first.
 
-## Windows executable
+## Windows app
 
-Download `FishingLogbookMCP.exe` from the same GitLab Windows build that
-produces `FishingLogbook.exe`, or run the [Windows build](WINDOWS_APP.md#build-from-source).
-No Python or WebView2 is needed by the MCP executable. In VS Code, add this to
+The MCP stdio server is bundled inside `FishingLogbook.exe`. Users do not need
+a second download, Python, or a separate MCP install. In VS Code, add this to
 your user MCP configuration (`MCP: Open User Configuration`), adjusting the
-absolute executable path:
+absolute app path:
 
 ```json
 {
   "servers": {
     "fishing-logbook": {
       "type": "stdio",
-      "command": "C:\\Apps\\FishingLogbookMCP.exe"
+      "command": "C:\\Apps\\FishingLogbook.exe",
+      "args": ["--mcp-stdio"]
     }
   }
 }
 ```
 
-By default it reads `%LOCALAPPDATA%\Fishing Logbook\logbook.sqlite3`. If you use a
-different folder, add `"args": ["--data-dir", "C:\\Path\\To\\LogbookData"]` to the
-server entry, or set `FISH_DATA_DIR` in the client's server environment. Pass a
-folder, not the SQLite filename.
+The bundled server reads the same `%LOCALAPPDATA%\Fishing Logbook` folder as the
+app. If you use a different folder, add `"--data-dir", "C:\\Path\\To\\LogbookData"`
+after `"--mcp-stdio"` in the `args` array. Pass a folder, not the SQLite filename.
+Then enable trip access in Desktop Settings > MCP & AI and restart the client
+session. The packaged Windows app includes the MCP server by default.
 
 ## Self-hosted from source
 
-Use your Desktop checkout's Python 3.13 environment. The local launcher installs
-the MCP dependency through `requirements-dev.txt`. If the environment was set
-up manually, install it with `python -m pip install -r requirements.txt -r requirements-mcp.txt`.
-Example VS Code server entry on Windows:
+The self-hosted Python setup includes MCP in the standard runtime dependencies.
+The Desktop launcher installs it automatically; no separate MCP installation is
+needed. If setting up the Python environment manually, install the app's normal
+requirements with `python -m pip install -r requirements.txt`. Example VS Code
+server entry on Windows:
 
 ```json
 {
@@ -56,15 +58,18 @@ Example VS Code server entry on Windows:
 ```
 
 On Linux/macOS, use the corresponding absolute paths to `.venv/bin/python` and
-`mcp_server.py`. The script reads `data/logbook.sqlite3` in the checkout by
-default; set `FISH_DATA_DIR` or pass `--data-dir` for a different location.
-Cloud-backed storage and browser-only `file:`/localStorage logbooks are not
-supported. If an explicit local copy exists, point `--data-dir` to that copy.
+`mcp_server.py`. The script uses the same `FISH_DATA_DIR` as the self-hosted app,
+or `data/logbook.sqlite3` in the checkout by default; pass `--data-dir` to point
+it to a different local data folder. MCP uses local SQLite storage. For a
+cloud-backed deployment, use an explicit local Desktop copy if you want MCP
+access; browser-only `file:`/localStorage logbooks are not supported.
 
 ## Self-hosted in Docker
 
-Rebuild and start the existing Compose service. Use this `stdio` command from a
-client that can access the Docker host, substituting the absolute Compose project directory:
+The standard Docker image already contains the MCP dependency and server script.
+Rebuild and start the existing Compose service, then use this `stdio` command
+from a client that can access the Docker host. Substitute the absolute Compose
+project directory:
 
 ```text
 docker compose --project-directory /path/to/desktop exec -T selfhostable-fishing-logbook python /app/mcp_server.py
@@ -73,7 +78,9 @@ docker compose --project-directory /path/to/desktop exec -T selfhostable-fishing
 Set `docker` as the client command and pass each remaining token as a separate
 argument. `-T` is required so a TTY does not interfere with MCP messages. The
 server reads the same `/app/data` bind mount as the running app; no new port is
-needed. Use only with a trusted client that already has Docker access.
+needed. The Docker MCP process and the self-hosted web app therefore share the
+Settings permission file and SQLite logbook. Use only with a trusted client that
+already has Docker access.
 
 ## Tools
 

@@ -21,7 +21,7 @@ from conftest import make_app
 @asynccontextmanager
 async def connect(data_dir: Path, *, use_default: bool = False, allow_creation: bool = False):
     executable = os.environ.get("FISH_TEST_MCP_EXE")
-    args = [] if executable else [str(PROJECT_ROOT / "mcp_server.py")]
+    args = ["--mcp-stdio"] if executable else [str(PROJECT_ROOT / "mcp_server.py")]
     env = None
     if use_default:
         env = {"LOCALAPPDATA": str(data_dir.parent)} if executable else {"FISH_DATA_DIR": str(data_dir)}

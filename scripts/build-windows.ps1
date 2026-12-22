@@ -31,7 +31,7 @@ try {
 
   & $venvPython -m PyInstaller --noconfirm --clean --distpath dist\windows --workpath build\windows scripts\windows.spec
   if ($LASTEXITCODE -ne 0) { throw "The Windows executable build failed." }
-  foreach ($name in ("FishingLogbook.exe", "FishingLogbookMCP.exe")) {
+  foreach ($name in ("FishingLogbook.exe")) {
     $executable = Join-Path $projectRoot "dist\windows\$name"
     if (-not (Test-Path -LiteralPath $executable)) { throw "The build did not produce $name." }
     $hash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()

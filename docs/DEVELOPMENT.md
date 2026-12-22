@@ -3,10 +3,10 @@
 ## Prerequisites and Run Commands
 
 Python 3.13 is used by the container and local launcher. Runtime dependencies
-(`requirements.txt`) are Flask, jsonschema, Pillow, `pillow-heif` for HEIC/HEIF
-image handling, and gunicorn; `requirements-dev.txt` adds pytest and the optional
-[MCP server](MCP.md) dependency. Node.js 22+
-builds the browser bundle and runs the JavaScript and browser tests.
+(`requirements.txt`) include Flask, jsonschema, Pillow, `pillow-heif` for HEIC/HEIF
+image handling, gunicorn, and the [MCP stdio server](MCP.md). `requirements-dev.txt`
+adds pytest. Node.js 22+ builds the browser bundle and runs the JavaScript and
+browser tests.
 
 ```powershell
 .\scripts\run-local.ps1

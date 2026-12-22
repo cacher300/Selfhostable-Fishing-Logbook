@@ -65,14 +65,17 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 
 Shared Trip review reads the trip document before validating attachment contents. Friend inbox items can use the account service preview; manual `.trip` files use their selected archive. Flask matches the preview against the local logbook, and confirmation submits the reviewed archive through the regular import route. Account-device trip transfers use this import route automatically when Trip sync opens or refreshes.
 
-The optional [MCP server](MCP.md) runs as a separate stdio process. It uses the
-same repository and validation code to read committed SQLite snapshots without
-going through Flask or opening a network listener. When trip creation is
-enabled in Desktop Settings, it validates a proposed trip and keeps a preview
-in process memory. The permission lives beside the local database, outside the
-shared logbook. Creation appends that preview through `LocalLogbookStore` with
-the revision the preview was based on. It shares the Flask app's cross-process
-write lock and revision checks.
+The [MCP server](MCP.md) runs as a stdio process. The Windows app bundles it in
+`FishingLogbook.exe`, and the self-hosted Docker image and Python runtime include
+its dependencies and entrypoint. An MCP client starts the Windows app with
+`--mcp-stdio`, or starts `mcp_server.py` in a self-hosted deployment. It uses the
+same repository and validation code to read committed SQLite
+snapshots without going through Flask or opening a network listener. When trip
+creation is enabled in Desktop Settings, it validates a proposed trip and keeps
+a preview in process memory. The permission lives beside the local database,
+outside the shared logbook. Creation appends that preview through
+`LocalLogbookStore` with the revision the preview was based on. It shares the
+Flask app's cross-process write lock and revision checks.
 
 Flask runs threaded locally and under gunicorn (2 workers) in Docker. Concurrent saves are safe: every write carries the revision it was based on and a stale write is refused with `412` instead of silently overwriting (last-write-wins no longer applies).
 

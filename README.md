@@ -31,6 +31,8 @@ data locations, backups, and verification.
 
 ## MCP server
 
-Connect an MCP client to query saved trips, fish, and setups in the local
-database in either edition. Enable new trip creation in Settings > MCP & AI.
+Connect an MCP client to query saved trips, fish, and setups in either edition.
+The Windows app bundles its MCP server; the self-hosted Docker image and Python
+setup include it with the application dependencies. Enable trip creation in
+Settings > MCP & AI.
 See [MCP setup](docs/MCP.md).

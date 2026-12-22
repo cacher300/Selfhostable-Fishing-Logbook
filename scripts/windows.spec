@@ -13,7 +13,7 @@ tracked = subprocess.check_output(
 datas = [(str(root / name), str(Path(name).parent)) for name in tracked if name]
 datas += [(str(path), str(Path("static/dist") / path.relative_to(root / "static/dist").parent))
           for path in (root / "static/dist").rglob("*") if path.is_file() and path.suffix != ".map"]
-for package in ("Flask", "jsonschema", "Pillow", "pillow-heif", "waitress", "pywebview"):
+for package in ("Flask", "jsonschema", "Pillow", "pillow-heif", "waitress", "pywebview", "mcp"):
     datas += copy_metadata(package, recursive=True)
 
 analysis = Analysis(
@@ -40,25 +40,4 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
-)
-
-mcp_analysis = Analysis(
-    [str(root / "mcp_server.py")],
-    pathex=[str(root)],
-    datas=[(str(root / name), str(Path(name).parent))
-           for name in tracked if name.startswith("schema/") or name == "LICENSE"]
-          + copy_metadata("mcp", recursive=True),
-    excludes=["pytest"],
-)
-mcp_exe = EXE(
-    PYZ(mcp_analysis.pure),
-    mcp_analysis.scripts,
-    mcp_analysis.binaries,
-    mcp_analysis.datas,
-    [],
-    name="FishingLogbookMCP",
-    debug=False,
-    strip=False,
-    upx=False,
-    console=True,
 )

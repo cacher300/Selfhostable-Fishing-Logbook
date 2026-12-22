@@ -26,7 +26,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt requirements-mcp.txt ./
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-mcp.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY server.py mcp_server.py index.html ./
 COPY docker-entrypoint.sh ./
