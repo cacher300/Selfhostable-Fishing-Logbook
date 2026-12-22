@@ -1,5 +1,6 @@
 const { expect, test } = require("@playwright/test");
 const defaultLogbook = require("../../schema/default-logbook.json");
+const { openSettingsTab } = require("./helpers");
 
 test("chop ranges use default capitalization and readable limits without changing custom names", async ({ page }) => {
   const book = structuredClone(defaultLogbook);
@@ -13,7 +14,7 @@ test("chop ranges use default capitalization and readable limits without changin
   ];
   await page.route("**/api/logbook", route => route.fulfill({ json: book }));
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Measurements" }).click();
+  await openSettingsTab(page, page.getByRole("tab", { name: "Measurements" }));
   const labels = ["Calm", "Light Chop", "Moderate Chop", "my NE swell", "Very Choppy", "Rough"];
   await expect(page.locator(".chop-range-display-row strong")).toHaveText(labels);
   await expect(page.locator(".chop-range-display-row span")).toHaveText([
@@ -81,7 +82,7 @@ test("the tab strip stays on one line and exposes just the selected settings pan
 
 test("searches categories by name and saved option", async ({ page }) => {
   await page.goto("/settings");
-  await page.locator('[data-settings-tab="logbook-fields"]').click();
+  await openSettingsTab(page, page.locator('[data-settings-tab="logbook-fields"]'));
   await page.getByRole("button", { name: "Lists", exact: true }).click();
 
   const search = page.getByRole("searchbox", { name: "Search categories" });

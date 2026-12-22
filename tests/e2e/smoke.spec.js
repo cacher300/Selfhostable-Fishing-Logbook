@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, resetLogbook } = require("./helpers");
+const { freshLogbook, openSettingsTab, resetLogbook } = require("./helpers");
 
 test.describe("application smoke", () => {
   test.beforeEach(async ({ page }) => {
@@ -72,7 +72,7 @@ test.describe("application smoke", () => {
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
     await page.goto("/settings");
-    await page.getByRole("tab", { name: "Map Pins", exact: true }).click();
+    await openSettingsTab(page, page.getByRole("tab", { name: "Map Pins", exact: true }));
     await expect(page.getByRole("heading", { name: "Map pin colors", exact: true })).toBeVisible();
 
     const colorInput = page.locator('[data-species-map-color="Largemouth Bass"]');

@@ -13,6 +13,15 @@ async function readLogbook(page) {
   return (await readLogbookWithRevision(page)).document;
 }
 
+async function openSettingsTab(page, tab) {
+  const group = await tab.getAttribute("data-group");
+  if (group && !(await tab.isVisible())) {
+    await page.locator(`[data-settings-group-button="${group}"]`).click();
+  }
+  await expect(tab).toBeVisible();
+  await tab.click();
+}
+
 async function resetLogbook(page, document) {
   let { document: current, etag } = await readLogbookWithRevision(page);
   const csrfResponse = await page.request.get("/api/csrf-token");
@@ -141,6 +150,7 @@ function failOnHtmlEscapedMarkup(page) {
 module.exports = {
   failOnHtmlEscapedMarkup,
   freshLogbook,
+  openSettingsTab,
   readLogbook,
   resetLogbook,
   seededLocation,

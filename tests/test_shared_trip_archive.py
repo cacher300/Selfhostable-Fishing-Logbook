@@ -566,6 +566,10 @@ class TransferReceiptStub:
         assert delivery_id
         return self.archive, "application/zip"
 
+    def open_download(self, delivery_id):
+        assert delivery_id
+        return io.BytesIO(self.archive), len(self.archive), "application/zip"
+
     def acknowledge(self, delivery_id):
         if self.guard_active is not None:
             assert self.guard_active(), "transfer receipt must be acknowledged inside the serialized local write guard"

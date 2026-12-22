@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
+const { freshLogbook, openSettingsTab, readLogbook, resetLogbook, stubExternalApis } = require("./helpers");
 
 test("an existing customized drift remains editable without starter outlines", async ({ page }) => {
   const original = { id: "niagara-jackson", name: "My Jackson", polygon: [
@@ -8,7 +8,7 @@ test("an existing customized drift remains editable without starter outlines", a
   await resetLogbook(page, await freshLogbook(page, { drifts: [original] }));
   await stubExternalApis(page);
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
-  await page.locator('[data-settings-tab="waterbodies"]').click();
+  await openSettingsTab(page, page.locator('[data-settings-tab="waterbodies"]'));
   const row = page.getByRole("button", { name: /My Jackson/ });
   await row.click();
   await expect(page.locator("#fishingAreaVertices [data-remove-vertex]")).toHaveCount(original.polygon.length);
@@ -36,7 +36,7 @@ test("spots and drifts open a focused map editor and save once", async ({ page }
   await resetLogbook(page, seed);
   await stubExternalApis(page);
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
-  await page.locator('[data-settings-tab="waterbodies"]').click();
+  await openSettingsTab(page, page.locator('[data-settings-tab="waterbodies"]'));
 
   await page.locator('[data-add-fishing-area="spot"]').click();
   await expect(page.locator("#fishingAreaDialog")).toBeVisible();
@@ -124,7 +124,7 @@ test("home locations use the shared area cards and save privacy settings from th
   await resetLogbook(page, seed);
   await stubExternalApis(page);
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
-  await page.locator('[data-settings-tab="waterbodies"]').click();
+  await openSettingsTab(page, page.locator('[data-settings-tab="waterbodies"]'));
 
   const homes = page.locator("#privatePhotoLocationList");
   const card = homes.locator(".fishing-area-row");

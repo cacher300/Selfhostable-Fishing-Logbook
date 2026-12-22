@@ -135,7 +135,7 @@ function changedTripFields(trip, device) {
 
 function tripFieldDiffMarkup(trip, device) {
   const fields = changedTripFields(trip, device);
-  if (fields === null) return html`<p>${translate("Field comparison is unavailable until this device refreshes its inventory with the updated Trip sync app.")}</p>`;
+  if (fields === null) return html`<p>${translate("This device has not published field fingerprints. Update its Trip sync app and refresh inventory on that device.")}</p>`;
   if (!fields.length) return html`<p>${translate("No field-level differences found.")}</p>`;
   return html`<div><strong>${translate("Fields that differ")}</strong><ul>${joinHtml(fields.map(field => html`<li>${tripFieldLabel(field)}</li>`), "")}</ul></div>`;
 }

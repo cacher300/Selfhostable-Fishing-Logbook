@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { freshLogbook, openSettingsTab, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 async function expectNoVisibleEscapedMarkup(page) {
   const text = await page.locator("body").innerText();
@@ -75,7 +75,7 @@ test("spread diagrams and GPS photo choices do not render escaped markup", async
   await expectNoVisibleEscapedMarkup(page);
   await page.locator("#tripDialog [data-close-dialog]").first().click();
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
-  await page.getByRole("tab", { name: "Trolling Spread", exact: true }).click();
+  await openSettingsTab(page, page.getByRole("tab", { name: "Trolling Spread", exact: true }));
   await expectNoVisibleEscapedMarkup(page);
   expect(consoleMessages).toEqual([]);
 });

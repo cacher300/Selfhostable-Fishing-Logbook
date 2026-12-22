@@ -496,7 +496,7 @@ const french = {
   "Show changed fields": "Afficher les champs modifiés",
   "Hide changed fields": "Masquer les champs modifiés",
   "Fields that differ": "Champs différents",
-  "Field comparison is unavailable until this device refreshes its inventory with the updated Trip sync app.": "La comparaison des champs sera disponible après l’actualisation de l’inventaire de cet appareil avec la version mise à jour de la synchronisation des sorties.",
+  "This device has not published field fingerprints. Update its Trip sync app and refresh inventory on that device.": "Cet appareil n’a pas publié les empreintes des champs. Mettez à jour son application de synchronisation des sorties et actualisez son inventaire sur cet appareil.",
   "No field-level differences found.": "Aucune différence de champ détectée.",
   "Expires {date}": "Expire le {date}",
   "Refreshing device inventories and receipts…": "Actualisation des inventaires et reçus…",

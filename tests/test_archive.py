@@ -8,6 +8,8 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from backend import logbook_repository, logbook_store, media_service
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.storage.local import LocalLogbookStore
@@ -342,6 +344,52 @@ def test_archive_rejects_missing_referenced_media_before_replacing_logbook() -> 
         assert response.status_code == 400
         assert "missing referenced media" in response.get_json()["error"].lower()
         assert fish.logbook.read().document == original
+
+
+@pytest.mark.parametrize("media_path", [
+    "media/trip-photos/../escape.jpg",
+    "media/trip-photos/../../escape.jpg",
+    "media/unknown/escape.jpg",
+])
+def test_archive_import_rejects_unsafe_media_paths_without_replacing_logbook_or_files(tmp_path: Path, media_path: str) -> None:
+    fish = make_app(tmp_path, SECRET_KEY="unsafe-archive-path-test")
+    original = v2({"trips": [{"id": "original-trip", "title": "Keep this", "catches": [], "lostFish": []}]})
+    fish.logbook.write(original, None)
+
+    existing = fish.uploads / "trip-photos" / "existing.jpg"
+    existing.parent.mkdir(parents=True, exist_ok=True)
+    existing.write_bytes(b"existing media")
+    escaped_upload = fish.uploads / "escape.jpg"
+    escaped_data = tmp_path / "escape.jpg"
+    escaped_upload.write_bytes(b"uploads sentinel")
+    escaped_data.write_bytes(b"data sentinel")
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as bundle:
+        bundle.writestr("manifest.json", json.dumps({
+            "archiveVersion": 2,
+            "schemaVersion": 2,
+            "format": "fishing-logbook-archive",
+        }))
+        bundle.writestr("logbook.json", json.dumps(v2({
+            "trips": [{"id": "incoming-trip", "title": "Must not install", "catches": [], "lostFish": []}]
+        })))
+        bundle.writestr(media_path, b"unsafe media")
+    archive.seek(0)
+
+    response = fish.client.post(
+        "/api/archive",
+        data={"archive": (archive, "unsafe.logbook")},
+        headers={"X-CSRF-Token": fish.csrf()},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 400
+    assert "invalid media path" in response.get_json()["error"].lower()
+    assert fish.logbook.read().document == original
+    assert existing.read_bytes() == b"existing media"
+    assert escaped_upload.read_bytes() == b"uploads sentinel"
+    assert escaped_data.read_bytes() == b"data sentinel"
 
 
 def test_orphan_listing_is_read_only() -> None:

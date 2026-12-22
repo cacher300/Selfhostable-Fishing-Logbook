@@ -1,12 +1,12 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, readLogbook, resetLogbook } = require("./helpers");
+const { freshLogbook, openSettingsTab, readLogbook, resetLogbook } = require("./helpers");
 
 test("Fly subtype choices follow Settings edits and save on the lure", async ({ page }) => {
   const base = await freshLogbook(page);
   await resetLogbook(page, { ...base, flyCategories: ["Dry Fly", "Wet Fly", "Custom spey"] });
   try {
     await page.goto("/settings");
-    await page.locator('[data-settings-tab="logbook-fields"]').click();
+    await openSettingsTab(page, page.locator('[data-settings-tab="logbook-fields"]'));
     await page.getByRole("button", { name: "Lists", exact: true }).click();
     const group = page.locator('[data-predefined-key="flyCategories"]');
     await group.locator("summary").click();

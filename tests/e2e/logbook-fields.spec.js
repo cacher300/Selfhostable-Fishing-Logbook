@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { finishTripSave, freshLogbook, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { finishTripSave, freshLogbook, openSettingsTab, readLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 test("manages lists and scoped fields in one place and uses custom rig fields in setup rows", async ({ page }) => {
   const base = await freshLogbook(page, { locations: [seededLocation()] });
@@ -21,7 +21,7 @@ test("manages lists and scoped fields in one place and uses custom rig fields in
   });
   await stubExternalApis(page);
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Logbook Fields", exact: true }).click();
+  await openSettingsTab(page, page.getByRole("tab", { name: "Logbook Fields", exact: true }));
   const fields = page.locator("#logbookFieldSettings");
   await expect(fields.getByRole("heading", { name: "Trip Info", exact: true })).toBeVisible();
   await expect(fields.getByRole("heading", { name: "Fishing lines" })).toBeVisible();

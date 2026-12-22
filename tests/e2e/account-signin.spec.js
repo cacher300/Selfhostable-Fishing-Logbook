@@ -207,3 +207,33 @@ test("trip transfer refresh imports one pending delivery and completes with a re
   expect(inventoryWrites).toBe(2);
   expect(inboxReads).toBe(2);
 });
+
+test("trip transfer conflict fields appear after the receiving device publishes field fingerprints", async ({ page }) => {
+  let hasFieldVersions = false;
+  const localFields = { title: "1111111111111111", catches: "2222222222222222" };
+  await page.route("**/api/account", route => route.fulfill({ json: {
+    signedIn: true, account: { accountId: "local|recipient", username: "Recipient" },
+  } }));
+  await page.route("**/api/account/friends", route => route.fulfill({ json: {} }));
+  await page.route("**/api/account/trip-shares/inbox", route => route.fulfill({ json: { shares: [] } }));
+  await page.route("**/api/trip-transfers/inventory*", route => route.fulfill({ json: { ok: true } }));
+  await page.route("**/api/trip-transfers/devices*", route => route.fulfill({ json: { deviceId: "desktop", devices: [
+    { id: "desktop", name: "Desktop", platform: "desktop", inventoryUpdatedAt: new Date().toISOString(), inventory: [] },
+    { id: "phone", name: "Dock phone", platform: "mobile", inventoryUpdatedAt: new Date().toISOString(), inventory: [{
+      id: "origin-trip", version: "sha256:phone-copy", ...(hasFieldVersions ? { fieldVersions: { title: "3333333333333333", catches: localFields.catches } } : {}),
+    }] },
+  ] } }));
+  await page.route("**/api/trip-transfers/local", route => route.fulfill({ json: { trips: [{
+    localId: "local-trip", id: "origin-trip", version: "sha256:desktop-copy", title: "Evening trip", date: "2026-10-11", fieldVersions: localFields,
+  }] } }));
+  await page.route("**/api/trip-transfers/inbox", route => route.fulfill({ json: { transfers: [] } }));
+
+  await openAccountTab(page);
+  const conflict = page.locator(".trip-transfer-field-diff");
+  await expect(conflict).toBeVisible();
+  await expect(conflict.locator(".trip-transfer-field-diff-content p")).toHaveCount(1);
+  hasFieldVersions = true;
+  await page.locator("#tripTransferRefresh").click();
+  await expect(conflict.locator(".trip-transfer-field-diff-content p")).toHaveCount(0);
+  await expect(conflict.locator("li")).toHaveText(["Trip title"]);
+});

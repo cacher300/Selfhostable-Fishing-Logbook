@@ -278,17 +278,23 @@ def _import_shared_trip_archive(staging_dir: Path) -> tuple[Response, int] | Res
             if not isinstance(transfer.get("tripId"), str) or not transfer["tripId"] or not isinstance(transfer.get("version"), str) or not transfer["version"]:
                 raise AccountRemoteError(502, "The transfer service sent invalid trip identity metadata.")
 
-        snapshot = stores.logbook.read()
         if transfer is not None:
             incoming_identity = {"id": transfer["tripId"], "version": transfer["version"]}
-            duplicate = _duplicate_transfer_trip(snapshot.document.get("trips", []), incoming_identity, transfer_id)
-            if duplicate is not None:
-                try:
-                    current_app.extensions["fish.trip_transfers"].acknowledge(transfer_id)
-                    receipt_pending = False
-                except (AccountError, AccountRemoteError):
-                    receipt_pending = True
-                return jsonify({"ok": True, "duplicate": True, "tripId": duplicate["id"], "receiptPending": receipt_pending})
+            # A duplicate acknowledgement must be serialized with local writes.
+            # Otherwise another request could remove or replace the matching trip
+            # after this read but before the relay marks its delivery complete.
+            with stores.logbook.serialize_writes():
+                snapshot = stores.logbook.read()
+                duplicate = _duplicate_transfer_trip(snapshot.document.get("trips", []), incoming_identity, transfer_id)
+                if duplicate is not None:
+                    try:
+                        current_app.extensions["fish.trip_transfers"].acknowledge(transfer_id)
+                        receipt_pending = False
+                    except (AccountError, AccountRemoteError):
+                        receipt_pending = True
+                    return jsonify({"ok": True, "duplicate": True, "tripId": duplicate["id"], "receiptPending": receipt_pending})
+        else:
+            snapshot = stores.logbook.read()
 
         archive = _read_shared_trip_request(include_media=True, staging_dir=staging_dir)
         merged, discarded_media, trip_id = merge_shared_archive(

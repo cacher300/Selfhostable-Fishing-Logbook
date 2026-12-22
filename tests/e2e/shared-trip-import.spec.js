@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, resetLogbook } = require("./helpers.js");
+const { freshLogbook, openSettingsTab, resetLogbook } = require("./helpers.js");
 
 const incoming = {
   id: "shared-trip-source",
@@ -53,7 +53,7 @@ test("reviewing an inbox trip predownloads the file and reuses it for import", a
 
   await page.goto("/settings");
   await page.locator('[data-settings-group-button="Data & backups"]').click();
-  await page.locator('[data-settings-tab="account"]').click();
+  await openSettingsTab(page, page.locator('[data-settings-tab="account"]'));
   const row = page.locator(".account-shared-trip-row");
   const review = row.locator("[data-trip-share-id]");
   const alert = row.getByRole("alert");

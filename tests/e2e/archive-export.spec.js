@@ -1,9 +1,10 @@
 const { expect, test } = require("@playwright/test");
 const { readFile } = require("node:fs/promises");
+const { openSettingsTab } = require("./helpers");
 
 test("settings exports a valid .logbook archive", async ({ page }) => {
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Database Archive" }).click();
+  await openSettingsTab(page, page.getByRole("tab", { name: "Database Archive" }));
 
   const exportButton = page.getByRole("button", { name: "Export .logbook" });
   await expect(exportButton).toBeVisible();

@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { freshLogbook, resetLogbook } = require("./helpers");
+const { freshLogbook, openSettingsTab, resetLogbook } = require("./helpers");
 
 test("edits soft plastic styles in Settings and saves the selected lure style", async ({ page }) => {
   const pageErrors = [];
@@ -7,7 +7,7 @@ test("edits soft plastic styles in Settings and saves the selected lure style", 
 
   await resetLogbook(page, await freshLogbook(page));
   await page.goto("/settings");
-  await page.locator('[data-settings-tab="logbook-fields"]').click();
+  await openSettingsTab(page, page.locator('[data-settings-tab="logbook-fields"]'));
   await page.getByRole("button", { name: "Lists", exact: true }).click();
   const group = page.locator('[data-predefined-key="softPlasticTypes"]');
   await group.locator("summary").click();

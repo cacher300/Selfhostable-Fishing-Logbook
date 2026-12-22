@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { readLogbook, resetLogbook } = require("./helpers");
+const { openSettingsTab, readLogbook, resetLogbook } = require("./helpers");
 
 async function freshLogbook(page, overrides = {}) {
   const base = structuredClone(await readLogbook(page));
@@ -155,7 +155,7 @@ test.describe("store-backed actions stay immutable", () => {
     await stubExternalApis(page);
 
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
-    await page.getByRole("tab", { name: "Waterbodies", exact: true }).click();
+    await openSettingsTab(page, page.getByRole("tab", { name: "Waterbodies", exact: true }));
     const ontarioCard = page.locator('[data-managed-location-id="loc-lake-ontario"] .location-manager-heading');
     const erieCard = page.locator('[data-managed-location-id="loc-lake-erie"] .location-manager-heading');
     const erieBox = await erieCard.boundingBox();

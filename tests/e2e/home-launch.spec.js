@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { readLogbook, resetLogbook } = require("./helpers");
+const { openSettingsTab, readLogbook, resetLogbook } = require("./helpers");
 
 test("home launch designation is shared with the saved waterbody and protected from deletion", async ({ page }) => {
   const document = await readLogbook(page);
@@ -12,7 +12,7 @@ test("home launch designation is shared with the saved waterbody and protected f
   await resetLogbook(page, document);
 
   await page.goto("/settings");
-  await page.getByRole("tab", { name: "Waterbodies", exact: true }).click();
+  await openSettingsTab(page, page.getByRole("tab", { name: "Waterbodies", exact: true }));
   page.once("dialog", async dialog => { expect(dialog.message()).toContain("at least 1 km offshore"); await dialog.accept(); });
   await page.locator('[data-home-launch="inland"]').click();
   await page.locator('[data-home-launch="home"]').click();

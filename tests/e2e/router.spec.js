@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 const { readFile } = require("node:fs/promises");
-const { failOnHtmlEscapedMarkup, fillDate, freshLogbook, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
+const { failOnHtmlEscapedMarkup, fillDate, freshLogbook, openSettingsTab, resetLogbook, seededLocation, stubExternalApis } = require("./helpers");
 
 async function routerSeed(page, tripOverrides = {}) {
   const document = await freshLogbook(page, {
@@ -286,7 +286,7 @@ test.describe("pushState router", () => {
 
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     for (const tab of await page.locator("[data-settings-tab]").evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("data-settings-tab")))) {
-      await page.locator(`[data-settings-tab="${tab}"]`).click();
+      await openSettingsTab(page, page.locator(`[data-settings-tab="${tab}"]`));
       await assertCleanBodyText();
     }
 

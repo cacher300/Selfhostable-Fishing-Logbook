@@ -129,9 +129,9 @@ These routes create and accept explicit `.trip` deliveries between named devices
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/trip-transfers/devices?name=<name>&platform=desktop` | Register this installation if needed and list named devices with `inventoryUpdatedAt` and trip `{id, version}` entries. The name can be changed here. |
-| `PUT /api/trip-transfers/inventory?name=<name>&platform=desktop` | Publish this device's current trip inventory. The browser invokes this only during an explicit refresh. |
-| `GET /api/trip-transfers/local` | Read local `{localId, id, version, title, date}` trip entries used by the bulk transfer UI. |
+| `GET /api/trip-transfers/devices?name=<name>&platform=desktop` | Register this installation if needed and list named devices with `inventoryUpdatedAt` and trip `{id, version, fieldVersions?}` entries. The name can be changed here. |
+| `PUT /api/trip-transfers/inventory?name=<name>&platform=desktop` | Publish this device's current trip inventory, including top-level `fieldVersions` fingerprints for conflict review. The browser invokes this only during an explicit refresh. |
+| `GET /api/trip-transfers/local` | Read local `{localId, id, version, title, date, fieldVersions}` trip entries used by the bulk transfer UI. |
 | `POST /api/trip-transfers/send` | JSON `{tripId, recipientIds}`; builds one `.trip` archive for one local trip and sends it to selected device IDs. Ordered chunks resume from the relay's `receivedBytes`. The exact archive and request ID stay private on disk until completion. |
 | `GET /api/trip-transfers/inbox` and `/sent` | List transfers as `{transfers: [...]}` with `{id, tripId, version, title, date, expiresAt, deliveries}` metadata. Delivery status is `pending`, `imported`, or `expired`. |
 | `GET /api/trip-transfers/<id>/download` | Stream the incoming `.trip` archive to a client that needs it. Automatic Trip sync reads it on the Desktop server. |
