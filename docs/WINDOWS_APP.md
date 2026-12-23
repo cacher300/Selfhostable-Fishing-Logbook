@@ -75,10 +75,10 @@ dist\windows\FishingLogbook.exe.sha256
 ```
 
 The Windows app starts a Streamable HTTP MCP endpoint on loopback while its
-window is open. Settings → MCP & AI shows the exact URL and a setup prompt, so
+window is open. Settings → Data & backups → MCP & AI shows the exact URL and a setup prompt, so
 clients that support HTTP need no executable path. The existing `--mcp-stdio`
 mode remains available for clients that require a local process. Enable trip
-preview and save tools in Desktop Settings > MCP & AI. See [MCP setup](MCP.md).
+preview and save tools in Desktop Settings > Data & backups > MCP & AI. See [MCP setup](MCP.md).
 
 The spec includes tracked templates, schema, public map/image resources, the
 generated frontend bundle, and dependency license metadata. It does not collect

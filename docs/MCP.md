@@ -1,7 +1,7 @@
 # Set up Fishing Logbook MCP with AI
 
 Fishing Logbook Desktop for Windows exposes `http://127.0.0.1:<port>/mcp`
-while the app is open. In Settings → MCP & AI, copy the exact URL or setup
+while the app is open. In Settings → Data & backups → MCP & AI, copy the exact URL or setup
 prompt and give it to your AI client. The endpoint listens only on this PC; it
 does not need the `FishingLogbook.exe` path. The self-hosted website has a
 separate endpoint at `http://fishing.logbook/mcp`.
@@ -11,7 +11,7 @@ separate endpoint at `http://fishing.logbook/mcp`.
 ```text
 Help me connect Fishing Logbook Desktop to an AI client. I am not technical. First ask which client I use, then guide me through only that option in plain language, one action at a time. Wait for me to confirm each action.
 
-This is the installed Windows desktop app on this PC. It exposes this local MCP URL while open: <copy the Local MCP URL shown in Fishing Logbook Settings → MCP & AI>. Do not ask for an executable path or suggest Docker, VS Code, Python, a source-code install, or a public server. Keep the connection on this PC.
+This is the installed Windows desktop app on this PC. It exposes this local MCP URL while open: <copy the Local MCP URL shown in Fishing Logbook Settings → Data & backups → MCP & AI>. Do not ask for an executable path or suggest Docker, VS Code, Python, a source-code install, or a public server. Keep the connection on this PC.
 
 For Codex, configure a remote MCP server entry with the local URL and require approval for `create_trip`.
 
@@ -40,7 +40,7 @@ Use the official Claude local server guide if needed: https://modelcontextprotoc
 | Preview and save a new trip when you enable trip creation | “Preview a trolling trip from these notes. Ask me for any missing required details. Show me the preview and wait for my approval before saving.” |
 
 The connection starts with permission to look up records. To add new trips,
-turn on **Allow AI clients to create trips** in **Settings → MCP & AI**, then
+turn on **Allow AI clients to create trips** in **Settings → Data & backups → MCP & AI**, then
 restart your MCP client. Review the proposed trip before asking the AI to save
 it. Only share places, names, and trip details you are comfortable sending to
 your AI provider.
@@ -55,8 +55,8 @@ your AI provider.
 | `summarize_catches` | Count trips, landed fish, and lost fish, with a species breakdown. |
 | `list_trip_references` | Find saved waterbodies, launches, anglers, expeditions, gear, spots, drifts, experiments, and method/species choices. Use `query` to match part of a name or ID, and provide `location_id` when listing launches. |
 | `list_trip_setups` | List a trip's setup revisions, timing, gear and angler IDs, leader strength, bead and float rig fields, and experiment assignments. Catch and lost-fish rows can be linked to these setups by `setupLineId`. |
-| `preview_trip` | Validate a proposed trip and return the record and measurement units for review. Available after enabling trip access in Settings > MCP & AI. |
-| `create_trip` | Save the reviewed preview as one new trip and return its saved ID and fish totals. Available after enabling trip access in Settings > MCP & AI. |
+| `preview_trip` | Validate a proposed trip and return the record and measurement units for review. Available after enabling trip access in Settings > Data & backups > MCP & AI. |
+| `create_trip` | Save the reviewed preview as one new trip and return its saved ID and fish totals. Available after enabling trip access in Settings > Data & backups > MCP & AI. |
 
 List and summary tools accept an optional `filters` object, for example
 `{"start_date":"2026-07-01","end_date":"2026-07-31","waterbody":"Lake Erie","method":"Trolling"}`.
@@ -79,7 +79,7 @@ Example questions: “How many walleye did I land on Lake Erie last July?” and
 
 ## Enable trip creation
 
-Open Desktop Settings > MCP & AI and turn on **Allow AI clients to create
+Open Desktop Settings > Data & backups > MCP & AI and turn on **Allow AI clients to create
 trips**. Restart the MCP client session so it discovers `preview_trip` and
 `create_trip`. Turning access off blocks pending previews and future writes in
 an already connected session. This permission is stored locally in

@@ -48,6 +48,13 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 
 `maps.js` offers Standard (OpenStreetMap), Dark and Minimal (CARTO), and Satellite (Esri World Imagery) basemaps. Dark is the default for new desktop map instances. The main Fish Map and catch detail map restore the style saved in browser storage. Satellite tiles show Esri and data-provider credits in the Leaflet attribution control. The map also always draws original NOAA NCEI Great Lakes depth shading from the bundled rasters described by `static/data/bathymetry/manifest.json`, so open water is never blank. The public manifest is explicitly allowlisted by `pages.static_files`. The shading has its own pane (z-index 210), just above the basemap and below NOAA charts, Great Lakes model overlays, the satellite photo, and every other layer and marker; a failed image is recreated on the next map move. **Show depth contours** uses the stepped v2 viewport tiles from the configured Great Lakes Trolling API. It loads their versioned URL from `/api/v1/bathymetry/tiles/manifest` and shows a depth scale in the selected map units. The API receives the visible tile coordinates while depth contours are enabled. **Show contour lines** separately loads view-relevant GeoJSON through `/api/bathymetry/contours/{lake}`. The depth-contours pane (420) sits above NOAA charts and Great Lakes model overlays, with contour lines (430) above it. Both depict static bottom depth. Animated current, wave, and wind particles use a WebGL2/WebGL canvas renderer with a 2D canvas fallback; its water-mask clipping stays in the GPU pass and the canvas does not intercept map clicks.
 
+The Erie contour collection also covers Lake St. Clair. The stepped tiles use the Erie NOAA depth grid with the NHD Lake St. Clair shoreline supplement, so both overlays are available there through the Great Lakes Trolling API.
+
+The v2 depth tiles also include Ontario-wide `Bathymetry, Line` survey contours
+from zoom 8 onward. Great Lakes and Niagara River duplicates are filtered out.
+Those Ontario lines appear with **Show depth contours** only; the separate
+**Show contour lines** GeoJSON remains unchanged.
+
 ### Backend
 
 `server.py` is only the entry point: it builds an `AppConfig` from the environment once (`backend/config.py`) and calls `create_app(config)` in `backend/app_factory.py`. Tests and tools pass their own `AppConfig` instead of patching module globals.

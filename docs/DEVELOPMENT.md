@@ -194,7 +194,7 @@ Great Lakes conditions: the desktop browser calls the same public `/api/v1` API 
 MCP HTTP: `FISH_MCP_ALLOWED_HOSTS` adds comma-separated self-hosted website
 hostnames to the Streamable HTTP allowlist. Loopback names and `fishing.logbook`
 are allowed by default. The self-hosted endpoint is `/mcp` on the website
-origin; the Windows app shows its loopback URL in Settings → MCP & AI.
+origin; the Windows app shows its loopback URL in Settings → Data & backups → MCP & AI.
 
 The Account controls in Settings use the Great Lakes password and provider sign-in endpoints;
 the provider secret stays on that server. Profile pictures are account media

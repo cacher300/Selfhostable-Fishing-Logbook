@@ -64,7 +64,7 @@ the comma-separated `FISH_MCP_ALLOWED_HOSTS` environment variable; matching
 HTTP and HTTPS origins are allowed automatically.
 
 The Windows app serves the same transport from a loopback-only listener while
-the app is open. Settings → MCP & AI displays its exact URL; the default port
+the app is open. Settings → Data & backups → MCP & AI displays its exact URL; the default port
 is `17862`.
 
 ## Logbook
