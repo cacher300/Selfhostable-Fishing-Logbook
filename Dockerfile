@@ -44,4 +44,4 @@ RUN mkdir -p data/uploads
 EXPOSE 8080
 
 ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--threads", "4", "--timeout", "120", "server:app"]
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8080"]

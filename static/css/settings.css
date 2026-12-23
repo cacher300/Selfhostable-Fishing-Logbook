@@ -2224,47 +2224,32 @@ div.saved-setup-row {
 
 .settings-mcp-guide-content {
   display: grid;
-  gap: 18px;
-}
-
-.settings-mcp-guide-content h5 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.settings-mcp-guide-content :is(ol, ul) {
-  display: grid;
   gap: 12px;
-  margin: 0;
-  padding-left: 22px;
+}
+
+.settings-mcp-prompt-label {
   color: var(--text);
-  line-height: 1.55;
-}
-
-.settings-mcp-guide-details {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel-soft);
-}
-
-.settings-mcp-guide-details summary {
-  padding: 12px 14px;
   font-weight: 600;
-  cursor: pointer;
 }
 
-.settings-mcp-guide-details > :is(ol, p) {
-  margin: 0 14px 12px;
-}
-
-.settings-mcp-guide-details pre {
-  overflow-x: auto;
-  margin: 0 12px 12px;
+.settings-mcp-prompt {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 280px;
+  resize: vertical;
   padding: 14px;
+  border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--field);
   color: var(--text);
   font: 13px/1.5 "IBM Plex Mono", Consolas, monospace;
+}
+
+.settings-mcp-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 #settings-panel-general .button,

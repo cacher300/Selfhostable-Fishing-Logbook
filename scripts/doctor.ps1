@@ -35,8 +35,8 @@ if ($venvExists) {
   $venvVersion = (& $venvPython -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null).Trim()
   Write-Check "Virtualenv version" ($venvVersion -eq $expectedPython) $venvVersion -Required
 
-  & $venvPython -c "import flask, jsonschema, PIL, pillow_heif, pytest, gunicorn" 2>$null
-  Write-Check "Python dependencies" ($LASTEXITCODE -eq 0) "Flask/jsonschema/Pillow/pillow-heif/pytest/gunicorn" -Required
+  & $venvPython -c "import flask, jsonschema, PIL, pillow_heif, pytest, uvicorn" 2>$null
+  Write-Check "Python dependencies" ($LASTEXITCODE -eq 0) "Flask/jsonschema/Pillow/pillow-heif/pytest/uvicorn" -Required
 }
 
 $node = Get-Command node -ErrorAction SilentlyContinue

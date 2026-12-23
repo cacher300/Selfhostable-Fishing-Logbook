@@ -106,6 +106,9 @@ function isAllowedRead(file, line) {
     || (file === "settings.js" && /dataset\.trollingSpread|dataset\.settingsPanel/.test(line))
     // Settings navigation and filtering are transient, not inputs to a save.
     || (file === "settings.js" && /dataset\.(settingsGroupButton|group)\b/.test(line))
+    // MCP settings and copy controls perform permission and clipboard actions;
+    // these values do not feed logbook settings drafts.
+    || (file === "settings.js" && /mcpAllowTripCreation|mcpSetupPrompt|mcpHttpEndpoint/.test(line))
     || (file === "settings.js" && /tab\.dataset\.(settingsTab|group)\b|const query = search\.value\.trim\(\)/.test(line));
 }
 

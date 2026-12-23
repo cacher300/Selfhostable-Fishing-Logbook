@@ -90,56 +90,69 @@
             <div class="settings-tab-panel" role="tabpanel" id="settings-panel-mcp" aria-labelledby="settings-tab-mcp" data-settings-panel="mcp" hidden>
               <section class="settings-section settings-section--mcp-guide" aria-labelledby="mcpGuideHeading">
                 <div class="settings-section-copy">
-                  <h4 id="mcpGuideHeading" data-i18n="Ask AI about your fishing logbook">Ask AI about your fishing logbook</h4>
-                  <p data-i18n="Connect Fishing Logbook Desktop for Windows to Claude Desktop on the same PC. Ask about past trips, fish counts, and the lures and setups you used.">Connect Fishing Logbook Desktop for Windows to Claude Desktop on the same PC. Ask about past trips, fish counts, and the lures and setups you used.</p>
+                  <h4 id="mcpGuideHeading" data-i18n="Ask AI to set up the connection">Ask AI to set up the connection</h4>
+                  <p data-i18n="Copy this prompt into your AI client. It includes the local MCP URL and client-specific setup steps.">Copy this prompt into your AI client. It includes the local MCP URL and client-specific setup steps.</p>
                 </div>
                 <div class="settings-mcp-guide-content">
-                  <details class="settings-mcp-guide-details">
-                    <summary data-i18n="Connect Claude Desktop on Windows">Connect Claude Desktop on Windows</summary>
-                    <ol>
-                      <li data-i18n="Open Fishing Logbook and save a trip. Open Claude Desktop on the same PC.">Open Fishing Logbook and save a trip. Open Claude Desktop on the same PC.</li>
-                      <li data-i18n="In Claude Desktop, open Settings → Developer → Edit Config. Open the configuration file in Notepad if it opens in File Explorer.">In Claude Desktop, open Settings → Developer → Edit Config. Open the configuration file in Notepad if it opens in File Explorer.</li>
-                      <li data-i18n="Paste the example into an empty file. If you already have connections, add only the fishing-logbook entry under mcpServers. Replace the example path with the location of your FishingLogbook.exe, using forward slashes as shown.">Paste the example into an empty file. If you already have connections, add only the fishing-logbook entry under mcpServers. Replace the example path with the location of your FishingLogbook.exe, using forward slashes as shown.</li>
-                    </ol>
-                    <pre><code>{
-  "mcpServers": {
-    "fishing-logbook": {
-      "command": "C:/Apps/FishingLogbook.exe",
-      "args": [
-        "--mcp-stdio"
-      ]
-    }
-  }
-}</code></pre>
-                    <p data-i18n="Save the file, quit Claude completely, then reopen it. Start a chat and ask “Use Fishing Logbook to show my last three trips.”">Save the file, quit Claude completely, then reopen it. Start a chat and ask “Use Fishing Logbook to show my last three trips.”</p>
-                  </details>
-                  <details class="settings-mcp-guide-details">
-                    <summary data-i18n="Connect ChatGPT">Connect ChatGPT</summary>
-                    <p data-i18n="If your ChatGPT workspace allows custom MCP plugins, use OpenAI’s Secure MCP Tunnel to connect to Fishing Logbook Desktop on your PC.">If your ChatGPT workspace allows custom MCP plugins, use OpenAI’s Secure MCP Tunnel to connect to Fishing Logbook Desktop on your PC.</p>
-                    <ol>
-                      <li data-i18n="Create a tunnel in OpenAI Platform and link it to your ChatGPT workspace. Run the Windows tunnel client on the same PC as Fishing Logbook.">Create a tunnel in OpenAI Platform and link it to your ChatGPT workspace. Run the Windows tunnel client on the same PC as Fishing Logbook.</li>
-                      <li data-i18n="Use the FishingLogbook.exe path shown in the Claude setup, followed by --mcp-stdio, as the command the tunnel starts.">Use the FishingLogbook.exe path shown in the Claude setup, followed by --mcp-stdio, as the command the tunnel starts.</li>
-                      <li data-i18n="In ChatGPT, open Plugins, choose Add custom MCP server, then select Tunnel and pick the tunnel you created.">In ChatGPT, open Plugins, choose Add custom MCP server, then select Tunnel and pick the tunnel you created.</li>
-                    </ol>
-                    <p><a href="https://developers.openai.com/api/docs/guides/secure-mcp-tunnels" target="_blank" rel="noopener noreferrer" data-i18n="OpenAI tunnel setup guide">OpenAI tunnel setup guide</a></p>
-                    <p data-i18n="You can also open a trip and choose Share Trip. Paste the text report into ChatGPT with this prompt.">You can also open a trip and choose Share Trip. Paste the text report into ChatGPT with this prompt.</p>
-                    <p data-i18n="“Use the trip report below. Summarize the trip, keep landed and lost fish separate, and list the lures and depths that were recorded. Leave missing details blank.”">“Use the trip report below. Summarize the trip, keep landed and lost fish separate, and list the lures and depths that were recorded. Leave missing details blank.”</p>
-                  </details>
-                  <h5 data-i18n="Things you can ask">Things you can ask</h5>
-                  <ul>
-                    <li data-i18n="Find trips and conditions. “Show my last three Lake Ontario trips and the conditions I recorded.”">Find trips and conditions. “Show my last three Lake Ontario trips and the conditions I recorded.”</li>
-                    <li data-i18n="Count fish by species. “How many walleye did I land and lose on Lake Erie last July?”">Count fish by species. “How many walleye did I land and lose on Lake Erie last July?”</li>
-                    <li data-i18n="Look up tackle and setups. “On my last trolling trip, which lures and leader strengths were linked to landed fish?”">Look up tackle and setups. “On my last trolling trip, which lures and leader strengths were linked to landed fish?”</li>
-                    <li data-i18n="Find saved places and people. “Which launches have I saved for Lake Erie?”">Find saved places and people. “Which launches have I saved for Lake Erie?”</li>
-                    <li data-i18n="Log a trip from your notes. “Preview a trip using these notes. Ask me for missing required details and wait for my approval before saving.”">Log a trip from your notes. “Preview a trip using these notes. Ask me for missing required details and wait for my approval before saving.”</li>
-                  </ul>
-                  <p class="settings-mcp-guide-note" data-i18n="Only share places, names, and trip details you are comfortable sending to your AI provider.">Only share places, names, and trip details you are comfortable sending to your AI provider.</p>
+                  <label class="settings-control" for="mcpHttpEndpoint">
+                    <span data-i18n="Local MCP URL">Local MCP URL</span>
+                    <input id="mcpHttpEndpoint" type="url" readonly value="{{ mcp_http_url }}" aria-label="Local MCP URL">
+                  </label>
+                  <div class="settings-mcp-prompt-actions">
+                    <button id="mcpCopyEndpoint" class="button secondary" type="button" data-i18n="Copy MCP URL">Copy MCP URL</button>
+                    <span id="mcpEndpointStatus" class="settings-mcp-status" role="status" aria-live="polite"></span>
+                  </div>
+                  {% if mcp_is_desktop %}
+                  <p class="settings-mcp-guide-note" data-i18n="Keep Fishing Logbook open while your MCP client uses this local URL. It is reachable only from this PC.">Keep Fishing Logbook open while your MCP client uses this local URL. It is reachable only from this PC.</p>
+                  {% else %}
+                  <p class="settings-mcp-guide-note" data-i18n="Use this URL from your trusted local network and keep it behind your existing authenticated proxy.">Use this URL from your trusted local network and keep it behind your existing authenticated proxy.</p>
+                  {% endif %}
+                  <label class="settings-mcp-prompt-label" for="mcpSetupPrompt" data-i18n="Copy this setup prompt">Copy this setup prompt</label>
+                  {% if mcp_is_desktop %}
+                  <textarea id="mcpSetupPrompt" class="settings-mcp-prompt" rows="19" readonly spellcheck="false" aria-label="MCP setup prompt">Help me connect Fishing Logbook Desktop to my AI client. Use this local MCP URL and do not ask me for the FishingLogbook.exe path: {{ mcp_http_url }}
+
+This is the installed Windows app on this PC. It starts a local-only MCP HTTP server while the app is open. Keep the connection on this PC. Do not suggest exposing the server publicly.
+
+For Codex, configure a remote MCP server entry with this URL. Require approval for `create_trip`.
+
+For Claude Desktop, use a local stdio-to-HTTP bridge such as `mcp-remote` with this URL if the installed client does not accept an HTTP MCP URL directly. Do not use Claude's hosted custom connector for a localhost URL.
+
+For ChatGPT, use OpenAI Secure MCP Tunnel with the local HTTP server URL and `--mcp-server-url`. Keep the tunnel client running on this PC. Do not expose the server to the internet. This requires custom MCP access in my ChatGPT workspace. Never ask me to paste an API key, password, or other secret into this chat; explain how to enter secrets locally if needed.
+
+Once connected, Fishing Logbook can find saved trips, recorded conditions, catches and lost fish, saved places and people, tackle, and trip setups. Example asks: “Show my last three Lake Ontario trips and conditions,” “How many walleye did I land and lose on Lake Erie last July?” and “Which lures and leader strengths were linked to fish on my last trolling trip?”
+
+Looking up records is available by default. Saving a new trip is optional: I must enable “Allow AI clients to create trips” in the app, review the preview, and explicitly approve the save.
+
+Use the official ChatGPT tunnel guide if needed: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+Use the official Claude local server guide if needed: https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers</textarea>
+                  {% else %}
+                  <textarea id="mcpSetupPrompt" class="settings-mcp-prompt" rows="19" readonly spellcheck="false" aria-label="MCP setup prompt">Help me connect my AI client to the self-hosted Fishing Logbook website at {{ mcp_http_url }}. I am using this from the trusted local network. Guide me through only the setup for my client, one action at a time, and wait for me to confirm each action.
+
+Use the website's Streamable HTTP MCP endpoint at this URL. Do not ask for an executable path or suggest replacing the self-hosted app. The endpoint follows the website's existing access boundary and must stay behind its authenticated reverse proxy; do not expose it publicly.
+
+For Codex, configure a remote MCP server entry with this URL and require approval for `create_trip`.
+
+For Claude Desktop, use a local stdio-to-HTTP bridge such as `mcp-remote` if the installed client does not accept an HTTP MCP URL directly. Configure access to this URL from a PC that can reach the website. Do not use Claude's hosted custom connector if it cannot reach this private network.
+
+For ChatGPT, use OpenAI Secure MCP Tunnel with this URL and `--mcp-server-url`. Run the tunnel client on a PC that can reach the website. Keep the website behind its existing authenticated proxy and do not expose it directly to the internet. This requires custom MCP access in my ChatGPT workspace. Never ask me to paste an API key, password, or other secret into this chat; explain how to enter secrets locally if needed.
+
+Once connected, Fishing Logbook can find saved trips, recorded conditions, catches and lost fish, saved places and people, tackle, and trip setups. Example asks: “Show my last three Lake Ontario trips and conditions,” “How many walleye did I land and lose on Lake Erie last July?” and “Which lures and leader strengths were linked to fish on my last trolling trip?”
+
+Looking up records is available by default. Saving a new trip is optional: I must enable “Allow AI clients to create trips” in the website's Settings → MCP & AI, review the preview, and explicitly approve the save.
+
+Use the official ChatGPT tunnel guide if needed: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+Use the official Claude local server guide if needed: https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers</textarea>
+                  {% endif %}
+                  <div class="settings-mcp-prompt-actions">
+                    <button id="mcpCopySetupPrompt" class="button secondary" type="button" data-i18n="Copy setup prompt">Copy setup prompt</button>
+                    <span id="mcpSetupPromptStatus" class="settings-mcp-status" role="status" aria-live="polite"></span>
+                  </div>
                 </div>
               </section>
               <section class="settings-section settings-section--mcp" aria-labelledby="mcpSettingsHeading">
                 <div class="settings-section-copy">
                   <h4 id="mcpSettingsHeading" data-i18n="Let AI save new trips">Let AI save new trips</h4>
-                  <p data-i18n="The connection can look up saved trips by default. Turn this on and restart Claude Desktop to let it preview and save new trips. Ask to review each preview before saving.">The connection can look up saved trips by default. Turn this on and restart Claude Desktop to let it preview and save new trips. Ask to review each preview before saving.</p>
+                  <p data-i18n="The connection can look up saved trips by default. Turn this on and restart your MCP client to let it preview and save new trips. Ask to review each preview before saving.">The connection can look up saved trips by default. Turn this on and restart your MCP client to let it preview and save new trips. Ask to review each preview before saving.</p>
                 </div>
                 <div class="settings-field-grid">
                   <label class="settings-control settings-mcp-permission">

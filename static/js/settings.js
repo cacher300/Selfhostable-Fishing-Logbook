@@ -59,25 +59,25 @@ let mcpSettingsRequest = null;
 let mcpSettingsSupported = false;
 
 export async function loadMcpSettings() {
-  const control = document.querySelector("#mcpAllowTripCreation");
+  const mcpAllowTripCreation = document.querySelector("#mcpAllowTripCreation");
   const status = document.querySelector("#mcpPermissionStatus");
-  if (!control || !status || mcpSettingsRequest) return mcpSettingsRequest;
+  if (!mcpAllowTripCreation || !status || mcpSettingsRequest) return mcpSettingsRequest;
 
-  control.disabled = true;
+  mcpAllowTripCreation.disabled = true;
   status.textContent = translate("Loading MCP settings...");
   mcpSettingsRequest = (async () => {
     const response = await fetch("/api/mcp-settings");
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "MCP settings could not be loaded.");
     mcpSettingsSupported = payload.supported === true;
-    control.checked = mcpSettingsSupported && payload.allowTripCreation === true;
-    control.disabled = !mcpSettingsSupported;
+    mcpAllowTripCreation.checked = mcpSettingsSupported && payload.allowTripCreation === true;
+    mcpAllowTripCreation.disabled = !mcpSettingsSupported;
     status.textContent = translate(payload.warning || (mcpSettingsSupported
-      ? (control.checked ? "Trip creation is enabled. Restart your MCP client to expose the trip tools." : "Trip creation is off.")
+      ? (mcpAllowTripCreation.checked ? "Trip creation is enabled. Restart your MCP client to expose the trip tools." : "Trip creation is off.")
       : "MCP requires local Desktop storage."));
   })().catch((error) => {
-    control.checked = false;
-    control.disabled = true;
+    mcpAllowTripCreation.checked = false;
+    mcpAllowTripCreation.disabled = true;
     status.textContent = translate(error.message || "MCP settings could not be loaded.");
   }).finally(() => {
     mcpSettingsRequest = null;
@@ -85,11 +85,11 @@ export async function loadMcpSettings() {
   return mcpSettingsRequest;
 }
 
-async function saveMcpTripCreationPermission(control) {
+async function saveMcpTripCreationPermission(mcpAllowTripCreation) {
   const status = document.querySelector("#mcpPermissionStatus");
   if (!status || !mcpSettingsSupported) return;
-  const enabled = control.checked;
-  control.disabled = true;
+  const enabled = mcpAllowTripCreation.checked;
+  mcpAllowTripCreation.disabled = true;
   status.textContent = translate("Saving MCP permission...");
   try {
     const response = await protectedFetch("/api/mcp-settings", {
@@ -99,15 +99,43 @@ async function saveMcpTripCreationPermission(control) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "MCP permission could not be saved.");
-    control.checked = payload.allowTripCreation === true;
-    status.textContent = translate(control.checked
+    mcpAllowTripCreation.checked = payload.allowTripCreation === true;
+    status.textContent = translate(mcpAllowTripCreation.checked
       ? "Trip creation is enabled. Restart your MCP client to expose the trip tools."
       : "Trip creation is off. Future MCP saves are blocked.");
   } catch (error) {
-    control.checked = !enabled;
+    mcpAllowTripCreation.checked = !enabled;
     status.textContent = translate(error.message || "MCP permission could not be saved.");
   } finally {
-    control.disabled = !mcpSettingsSupported;
+    mcpAllowTripCreation.disabled = !mcpSettingsSupported;
+  }
+}
+
+async function copyMcpSetupPrompt() {
+  const mcpSetupPrompt = document.querySelector("#mcpSetupPrompt");
+  const status = document.querySelector("#mcpSetupPromptStatus");
+  if (!mcpSetupPrompt || !status) return;
+  try {
+    await navigator.clipboard.writeText(mcpSetupPrompt.value);
+    status.textContent = translate("Setup prompt copied. Paste it into your AI client.");
+  } catch {
+    mcpSetupPrompt.focus();
+    mcpSetupPrompt.select();
+    status.textContent = translate("Select and copy the prompt, then paste it into your AI client.");
+  }
+}
+
+async function copyMcpEndpoint() {
+  const mcpHttpEndpoint = document.querySelector("#mcpHttpEndpoint");
+  const status = document.querySelector("#mcpEndpointStatus");
+  if (!mcpHttpEndpoint || !status || !mcpHttpEndpoint.value) return;
+  try {
+    await navigator.clipboard.writeText(mcpHttpEndpoint.value);
+    status.textContent = translate("Local MCP URL copied.");
+  } catch {
+    mcpHttpEndpoint.focus();
+    mcpHttpEndpoint.select();
+    status.textContent = translate("Select and copy the local MCP URL.");
   }
 }
 
@@ -846,6 +874,12 @@ export function bindSettingsTabs() {
   }));
   document.querySelector("#mcpAllowTripCreation")?.addEventListener("change", (event) => {
     void saveMcpTripCreationPermission(event.currentTarget);
+  });
+  document.querySelector("#mcpCopySetupPrompt")?.addEventListener("click", () => {
+    void copyMcpSetupPrompt();
+  });
+  document.querySelector("#mcpCopyEndpoint")?.addEventListener("click", () => {
+    void copyMcpEndpoint();
   });
   list.addEventListener("keydown", event => {
     const visible = tabs.filter(tab => !tab.hidden);

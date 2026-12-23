@@ -4,7 +4,7 @@
 
 Python 3.13 is used by the container and local launcher. Runtime dependencies
 (`requirements.txt`) include Flask, jsonschema, Pillow, `pillow-heif` for HEIC/HEIF
-image handling, gunicorn, and the [MCP stdio server](MCP.md). `requirements-dev.txt`
+image handling, Uvicorn, and the [MCP stdio and HTTP server](MCP.md). `requirements-dev.txt`
 adds pytest. Node.js 22+ builds the browser bundle and runs the JavaScript and
 browser tests.
 
@@ -75,7 +75,7 @@ When run manually, `launch-container.sh` first runs `git pull --ff-only` for the
 
 ## Repository Map
 
-- `server.py`: entry point; builds `AppConfig` from the environment and the Flask app.
+- `server.py`: entry point; builds `AppConfig`, the Flask app, and the ASGI host for website and MCP routes.
 - `backend/app_factory.py`, `backend/config.py`: application factory and runtime configuration.
 - `backend/routes/`: HTTP blueprints (`pages`, `logbook`, `media`, `environment`).
 - `backend/storage/`: `LogbookStore`/`MediaStore` interfaces with local (SQLite + disk) and cloud implementations, plus the media transaction helper.
@@ -175,7 +175,7 @@ After changing templates or frontend code, rebuild with `npm run build` (and `py
 The Flask URL map can be inspected with:
 
 ```powershell
-.venv\Scripts\python.exe -c "from server import app; print(app.url_map)"
+.venv\Scripts\python.exe -c "from server import flask_app; print(flask_app.url_map)"
 ```
 
 ## External Integration Testing
@@ -190,6 +190,11 @@ Application (read once by `AppConfig.from_env()`): `HOST` (default `127.0.0.1`),
 to a disposable temporary directory so they cannot touch personal logbook data.
 
 Great Lakes conditions: the desktop browser calls the same public `/api/v1` API as mobile. `GREAT_LAKES_API_URL` (default `https://greatlakestrolling.com`) selects the compatible API host and must allow cross-origin requests when it differs from the desktop origin. Flask sends account and explicit trip-transfer relay requests to the same host. To try it against a local website, run the great-lakes app and set `GREAT_LAKES_API_URL=http://127.0.0.1:<port>`. `GREAT_LAKES_CACHE_DIR` controls the local cache for depth contour indexes; it is disposable and is never part of a backup.
+
+MCP HTTP: `FISH_MCP_ALLOWED_HOSTS` adds comma-separated self-hosted website
+hostnames to the Streamable HTTP allowlist. Loopback names and `fishing.logbook`
+are allowed by default. The self-hosted endpoint is `/mcp` on the website
+origin; the Windows app shows its loopback URL in Settings → MCP & AI.
 
 The Account controls in Settings use the Great Lakes password and provider sign-in endpoints;
 the provider secret stays on that server. Profile pictures are account media

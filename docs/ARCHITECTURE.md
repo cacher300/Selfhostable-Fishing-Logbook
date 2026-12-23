@@ -65,19 +65,25 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 
 Shared Trip review reads the trip document before validating attachment contents. Friend inbox items can use the account service preview; manual `.trip` files use their selected archive. Flask matches the preview against the local logbook, and confirmation submits the reviewed archive through the regular import route. Account-device trip transfers use this import route automatically when Trip sync opens or refreshes.
 
-The [MCP server](MCP.md) runs as a stdio process. The Windows app bundles it in
-`FishingLogbook.exe`, and the self-hosted Docker image and Python runtime include
-its dependencies and entrypoint. An MCP client starts the Windows app with
-`--mcp-stdio`, or starts `mcp_server.py` in a self-hosted deployment. It uses the
-same repository and validation code to read committed SQLite
-snapshots without going through Flask or opening a network listener. When trip
-creation is enabled in Desktop Settings, it validates a proposed trip and keeps
-a preview in process memory. The permission lives beside the local database,
-outside the shared logbook. Creation appends that preview through
-`LocalLogbookStore` with the revision the preview was based on. It shares the
-Flask app's cross-process write lock and revision checks.
+The [MCP server](MCP.md) is available over stdio for process-based clients and
+over Streamable HTTP in both the Windows app and the self-hosted web app. The
+Windows app's HTTP endpoint binds only to `127.0.0.1` and shares that app's
+local database. The self-hosted endpoint is served at `/mcp` on the website
+origin through the ASGI host; Flask routes run through a WSGI adapter. Both
+HTTP endpoints use Host and Origin validation to limit DNS rebinding. The
+self-hosted endpoint shares the website's existing authentication boundary:
+the app itself has no login, so production access relies on the authenticated
+reverse proxy. All transports use the same trip tools, SQLite repository, and
+validation code. When trip creation is enabled in Desktop Settings, the
+server validates a proposed trip and keeps a preview in process memory. The
+permission lives beside the local database, outside the shared logbook.
+Creation appends that preview through `LocalLogbookStore` with the revision
+the preview was based on. It shares the Flask app's cross-process write lock
+and revision checks.
 
-Flask runs threaded locally and under gunicorn (2 workers) in Docker. Concurrent saves are safe: every write carries the revision it was based on and a stale write is refused with `412` instead of silently overwriting (last-write-wins no longer applies).
+Uvicorn runs one ASGI worker so MCP sessions and in-memory trip previews stay
+with the process that created them. Concurrent logbook saves remain protected
+by the existing write lock and revision checks.
 
 ### Persistence
 

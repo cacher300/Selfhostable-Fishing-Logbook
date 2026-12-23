@@ -74,10 +74,11 @@ dist\windows\FishingLogbook.exe
 dist\windows\FishingLogbook.exe.sha256
 ```
 
-The Windows app includes its MCP server. An MCP client launches the same
-`FishingLogbook.exe` in stdio mode with `--mcp-stdio`, so users do not install a
-separate server. Enable trip preview and save tools in Desktop Settings > MCP &
-AI. See [MCP setup](MCP.md).
+The Windows app starts a Streamable HTTP MCP endpoint on loopback while its
+window is open. Settings → MCP & AI shows the exact URL and a setup prompt, so
+clients that support HTTP need no executable path. The existing `--mcp-stdio`
+mode remains available for clients that require a local process. Enable trip
+preview and save tools in Desktop Settings > MCP & AI. See [MCP setup](MCP.md).
 
 The spec includes tracked templates, schema, public map/image resources, the
 generated frontend bundle, and dependency license metadata. It does not collect
@@ -89,13 +90,19 @@ frontend, run `.venv-windows\Scripts\python.exe windows_app.py`.
 ## Runtime boundary
 
 The executable uses local storage even when the shell environment contains
-self-hosted cloud-storage settings. Its server binds only to `127.0.0.1:17861`.
-It rejects incorrect Host/Origin values and requires a per-launch private cookie,
-bootstrapped only by the native window. Existing Flask CSRF protection stays on.
-Do not expose or proxy this private server as a hosted website.
+self-hosted cloud-storage settings. The web app binds only to `127.0.0.1:17861`,
+rejects incorrect Host/Origin values, and requires a per-launch private cookie
+bootstrapped only by the native window. The MCP endpoint binds only to loopback
+on port `17862` by default, uses the same local database, and does not require
+the WebView cookie. Both servers stop when the app closes. Existing Flask CSRF
+protection stays on. Do not expose or proxy these private servers as a hosted
+website.
 
 Advanced/disposable runs may set `FISH_DATA_DIR` to a separate data directory and
-`FISH_DESKTOP_PORT` to another port (`0` selects an available ephemeral port).
+`FISH_DESKTOP_PORT` to another port (`0` selects an available ephemeral port),
+and `FISH_DESKTOP_MCP_PORT` for the MCP endpoint (`0` selects an available
+ephemeral port). If the default MCP port is occupied, the app selects an
+available loopback port and displays its URL in Settings.
 `HOST`, `PORT`, and cloud-storage environment variables do not change the
 executable's bind/storage mode. `GREAT_LAKES_API_URL` retains its existing role.
 

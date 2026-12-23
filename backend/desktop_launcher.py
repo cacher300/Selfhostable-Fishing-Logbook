@@ -9,8 +9,10 @@ from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import secrets
+import socket
 import sys
 import threading
+import time
 from typing import Mapping
 import webbrowser
 
@@ -20,6 +22,7 @@ from .config import APP_NAME, AppConfig, windows_data_dir
 
 
 DEFAULT_PORT = 17861
+DEFAULT_MCP_PORT = 17862
 logger = logging.getLogger(__name__)
 
 
@@ -36,6 +39,14 @@ def desktop_config(environ: Mapping[str, str] | None = None) -> AppConfig:
         great_lakes_cache_dir=str(data_dir / "cache"),
         great_lakes_api_url=env.get("GREAT_LAKES_API_URL", "https://greatlakestrolling.com"),
     )
+
+
+def desktop_mcp_port(environ: Mapping[str, str] | None = None) -> int:
+    env = os.environ if environ is None else environ
+    port = int(env.get("FISH_DESKTOP_MCP_PORT", DEFAULT_MCP_PORT))
+    if not 0 <= port <= 65535:
+        raise ValueError("FISH_DESKTOP_MCP_PORT must be between 0 and 65535.")
+    return port
 
 
 class DesktopSession:
@@ -84,8 +95,11 @@ class DesktopSession:
 
 
 class DesktopServer:
-    def __init__(self, app, port: int):
+    def __init__(self, app, port: int, *, mcp_port: int | None = None):
         from waitress import create_server
+        import uvicorn
+
+        from mcp_server import create_mcp_server, http_transport_security_settings
 
         self.session = DesktopSession(app)
         self.connections = {}
@@ -93,12 +107,66 @@ class DesktopServer:
         self.session.origin = f"http://127.0.0.1:{self.server.effective_port}"
         self.url = self.session.origin + self.session.bootstrap_path
         self.thread = threading.Thread(target=self.server.run, name="desktop-http", daemon=True)
+        self.mcp_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.mcp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        requested_mcp_port = DEFAULT_MCP_PORT if mcp_port is None and port != 0 else (mcp_port or 0)
+        try:
+            self.mcp_socket.bind(("127.0.0.1", requested_mcp_port))
+        except OSError:
+            if requested_mcp_port == 0:
+                raise
+            logger.warning("Desktop MCP port %s is in use; selecting an available loopback port.", requested_mcp_port)
+            self.mcp_socket.bind(("127.0.0.1", 0))
+        self.mcp_socket.listen(128)
+        self.mcp_socket.setblocking(False)
+        self.mcp_http_port = int(self.mcp_socket.getsockname()[1])
+        self.mcp_http_url = f"http://127.0.0.1:{self.mcp_http_port}/mcp"
+        app.extensions["fish.mcp_http_url"] = self.mcp_http_url
+        config = app.extensions["fish.config"]
+        self.mcp_app = create_mcp_server(
+            config.database_file,
+            transport_security=http_transport_security_settings(),
+        ).streamable_http_app()
+        self.mcp_server = uvicorn.Server(uvicorn.Config(
+            self.mcp_app,
+            host="127.0.0.1",
+            port=self.mcp_http_port,
+            lifespan="on",
+            log_level="critical",
+            access_log=False,
+        ))
+        self.mcp_thread = threading.Thread(
+            target=self.mcp_server.run,
+            kwargs={"sockets": [self.mcp_socket]},
+            name="desktop-mcp-http",
+            daemon=True,
+        )
 
     def __enter__(self):
         self.thread.start()
+        self.mcp_thread.start()
+        deadline = time.monotonic() + 10
+        while not self.mcp_server.started:
+            if not self.mcp_thread.is_alive() or time.monotonic() >= deadline:
+                self._stop_mcp_server()
+                self._stop_web_server()
+                raise RuntimeError("The local MCP server did not start.")
+            time.sleep(0.01)
         return self
 
     def __exit__(self, *_):
+        self._stop_mcp_server()
+        self._stop_web_server()
+
+    def _stop_mcp_server(self):
+        self.mcp_server.should_exit = True
+        if self.mcp_thread.is_alive():
+            self.mcp_thread.join(timeout=10)
+        self.mcp_socket.close()
+        if self.mcp_thread.is_alive():
+            raise RuntimeError("The local MCP server did not stop.")
+
+    def _stop_web_server(self):
         from waitress.wasyncore import close_all
 
         self.server.close()
@@ -151,7 +219,7 @@ def run_desktop(config: AppConfig) -> None:
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     webview.settings["ALLOW_FILE_URLS"] = False
-    with DesktopServer(app, config.port) as server:
+    with DesktopServer(app, config.port, mcp_port=desktop_mcp_port()) as server:
         webview.create_window(
             APP_NAME,
             server.url,

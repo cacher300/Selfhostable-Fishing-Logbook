@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -289,7 +290,30 @@ def _trip_creation_allowed(settings_store: McpSettingsStore) -> bool:
         return False
 
 
-def create_mcp_server(database_file: Path) -> FastMCP[None]:
+def http_transport_security_settings(environ: dict[str, str] | None = None) -> TransportSecuritySettings:
+    environment = os.environ if environ is None else environ
+    configured_hosts = environment.get("FISH_MCP_ALLOWED_HOSTS", "")
+    extra_hosts = [host.strip() for host in configured_hosts.split(",") if host.strip()]
+    allowed_hosts = list(dict.fromkeys([
+        "localhost:*", "127.0.0.1:*", "[::1]:*", "fishing.logbook", "fishing.logbook:*", *extra_hosts,
+    ]))
+    allowed_origins = [
+        f"{scheme}://{host}"
+        for host in allowed_hosts
+        for scheme in ("http", "https")
+    ]
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+        allowed_origins=allowed_origins,
+    )
+
+
+def create_mcp_server(
+    database_file: Path,
+    *,
+    transport_security: TransportSecuritySettings | None = None,
+) -> FastMCP[None]:
     settings_store = McpSettingsStore(database_file.parent)
     allow_trip_creation = _trip_creation_allowed(settings_store)
     server = FastMCP(
@@ -306,6 +330,7 @@ def create_mcp_server(database_file: Path) -> FastMCP[None]:
             )
         ),
         log_level="WARNING",
+        transport_security=transport_security,
     )
 
     @server.tool(annotations=READ_ONLY)

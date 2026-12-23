@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, Response, abort, current_app, jsonify, render_template, send_from_directory
+from flask import Blueprint, Response, abort, current_app, jsonify, render_template, request, send_from_directory
 
 from ..config import PROJECT_ROOT
 from ..request_security import csrf_token
@@ -53,6 +53,8 @@ def app_page() -> Response:
             database_error=database_error,
             great_lakes_api_url=current_app.extensions["fish.config"].great_lakes_api_url,
             system_account_browser="fish.open_account_browser" in current_app.extensions,
+            mcp_is_desktop="fish.mcp_http_url" in current_app.extensions,
+            mcp_http_url=current_app.extensions.get("fish.mcp_http_url", request.host_url.rstrip("/") + "/mcp"),
         ),
         mimetype="text/html",
     )

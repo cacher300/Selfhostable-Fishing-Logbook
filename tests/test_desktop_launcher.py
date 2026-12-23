@@ -7,11 +7,14 @@ from urllib.error import URLError
 from urllib.request import HTTPCookieProcessor, build_opener
 from unittest.mock import patch
 
+import anyio
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
 import pytest
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
-from backend.desktop_launcher import DesktopInstance, DesktopServer, DesktopSession, desktop_config
+from backend.desktop_launcher import DesktopInstance, DesktopServer, DesktopSession, desktop_config, desktop_mcp_port
 
 
 def test_desktop_data_is_persistent_and_independent_of_selfhost_environment(tmp_path):
@@ -43,10 +46,21 @@ def test_desktop_allows_disposable_data_and_ephemeral_port(tmp_path):
     assert config.great_lakes_api_url == "https://conditions.invalid"
 
 
+def test_desktop_mcp_port_defaults_and_can_be_ephemeral():
+    assert desktop_mcp_port({}) == 17862
+    assert desktop_mcp_port({"FISH_DESKTOP_MCP_PORT": "0"}) == 0
+
+
 @pytest.mark.parametrize("port", ["-1", "65536", "bad"])
 def test_desktop_rejects_invalid_port(port):
     with pytest.raises(ValueError):
         desktop_config({"FISH_DESKTOP_PORT": port})
+
+
+@pytest.mark.parametrize("port", ["-1", "65536", "bad"])
+def test_desktop_rejects_invalid_mcp_port(port):
+    with pytest.raises(ValueError):
+        desktop_mcp_port({"FISH_DESKTOP_MCP_PORT": port})
 
 
 def desktop_client(app):
@@ -92,6 +106,9 @@ def test_server_binds_loopback_serves_and_closes_even_when_window_fails(fish):
             assert server.server.effective_host == "127.0.0.1"
             with opener.open(server.url, timeout=5) as response:
                 assert response.status == 200
+                page = response.read().decode("utf-8")
+                assert server.mcp_http_url in page
+                assert "Fishing Logbook Desktop" in page
             with opener.open(server.session.origin + "/healthz", timeout=5) as response:
                 assert response.status == 200
             connection = HTTPConnection("127.0.0.1", int(server.server.effective_port), timeout=5)
@@ -102,6 +119,30 @@ def test_server_binds_loopback_serves_and_closes_even_when_window_fails(fish):
     assert not server.thread.is_alive()
     with pytest.raises(URLError):
         opener.open(server.session.origin + "/healthz", timeout=1)
+
+
+def test_desktop_mcp_endpoint_uses_local_database_without_webview_cookie(fish):
+    pytest.importorskip("uvicorn")
+    fish.logbook.initialize()
+    with DesktopServer(fish.app, 0, mcp_port=0) as server:
+        assert server.mcp_http_url.startswith("http://127.0.0.1:")
+
+        async def verify():
+            async with streamable_http_client(server.mcp_http_url) as (reader, writer, _):
+                async with ClientSession(reader, writer) as session:
+                    await session.initialize()
+                    tool_names = {tool.name for tool in (await session.list_tools()).tools}
+                    assert {"list_trips", "get_trip", "list_catches", "summarize_catches"} <= tool_names
+                    assert "create_trip" not in tool_names
+                    result = await session.call_tool(
+                        "list_trips",
+                        {"filters": {"end_date": "1900-01-01"}, "limit": 1},
+                    )
+                    assert not result.isError
+                    assert (result.structuredContent or {}).get("trips") == []
+
+        anyio.run(verify)
+    assert not server.mcp_thread.is_alive()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows instance lock")

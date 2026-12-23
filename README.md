@@ -31,8 +31,8 @@ data locations, backups, and verification.
 
 ### Ask AI about your Desktop logbook
 
-Connect Claude Desktop on Windows to look up past trips, compare landed and
-lost fish, or review what tackle you used. In **Settings → MCP & AI**, you can
-also allow Claude to preview and save new trips. The guide covers connecting
-ChatGPT through a private tunnel and using it with trip reports.
-See [setup and example prompts](docs/MCP.md).
+Connect ChatGPT or Claude Desktop to look up past trips, compare landed and
+lost fish, and review recorded tackle and setups. **Settings → MCP & AI** has a
+copyable local MCP URL and setup prompt with client-specific steps. AI trip
+creation is optional and requires your review before saving. See [MCP features
+and examples](docs/MCP.md).

@@ -1,97 +1,31 @@
-# Ask AI about your Fishing Logbook Desktop trips
+# Set up Fishing Logbook MCP with AI
 
-Fishing Logbook Desktop for Windows includes a connection called MCP. Connect
-it to Claude Desktop on the same PC to ask about your saved trips, catches,
-places, and tackle in plain language. You can also let Claude prepare a new
-trip for you to review and save.
+Fishing Logbook Desktop for Windows exposes `http://127.0.0.1:<port>/mcp`
+while the app is open. In Settings → MCP & AI, copy the exact URL or setup
+prompt and give it to your AI client. The endpoint listens only on this PC; it
+does not need the `FishingLogbook.exe` path. The self-hosted website has a
+separate endpoint at `http://fishing.logbook/mcp`.
 
-## Connect Claude Desktop on Windows
+## Setup prompt
 
-1. Open Fishing Logbook and save a trip. Open Claude Desktop on the same PC.
-2. In Claude Desktop, go to **Settings → Developer → Edit Config**. If File
-   Explorer opens, open the selected configuration file in Notepad. On Windows,
-   the file is also available at
-   %APPDATA%/Claude/claude_desktop_config.json.
-3. Paste the example below if the file is blank or only contains {}. If you
-   already have connections, add the fishing-logbook entry inside the existing
-   mcpServers section and keep the other entries.
-4. Replace C:/Apps/FishingLogbook.exe with the actual location of your app.
-   To find it, right-click FishingLogbook.exe in File Explorer and choose
-   **Copy as path**. Use forward slashes as in the example and keep one pair of
-   quotation marks around the path.
+```text
+Help me connect Fishing Logbook Desktop to an AI client. I am not technical. First ask which client I use, then guide me through only that option in plain language, one action at a time. Wait for me to confirm each action.
 
-```json
-{
-  "mcpServers": {
-    "fishing-logbook": {
-      "command": "C:/Apps/FishingLogbook.exe",
-      "args": ["--mcp-stdio"]
-    }
-  }
-}
+This is the installed Windows desktop app on this PC. It exposes this local MCP URL while open: <copy the Local MCP URL shown in Fishing Logbook Settings → MCP & AI>. Do not ask for an executable path or suggest Docker, VS Code, Python, a source-code install, or a public server. Keep the connection on this PC.
+
+For Codex, configure a remote MCP server entry with the local URL and require approval for `create_trip`.
+
+For Claude Desktop, use a local stdio-to-HTTP bridge such as `mcp-remote` if the installed client does not accept an HTTP MCP URL directly. Preserve other server entries already in its config. Do not use Claude's hosted custom connector for a localhost URL.
+
+For ChatGPT, use OpenAI Secure MCP Tunnel with the local URL and `--mcp-server-url`. Keep the tunnel client running on this PC and do not expose the app to the internet. This requires custom MCP access in my ChatGPT workspace. Guide me through the official setup and workspace linking. Never ask me to paste an API key, password, or other secret into this chat; explain how to enter secrets locally if needed.
+
+Once connected, Fishing Logbook can find saved trips, recorded conditions, catches and lost fish, saved places and people, tackle, and trip setups. Example asks: “Show my last three Lake Ontario trips and conditions,” “How many walleye did I land and lose on Lake Erie last July?” and “Which lures and leader strengths were linked to fish on my last trolling trip?”
+
+Looking up records is available by default. Saving a new trip is optional: I must enable “Allow AI clients to create trips” in the app, review the preview, and explicitly approve the save.
+
+Use the official ChatGPT tunnel guide if needed: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
+Use the official Claude local server guide if needed: https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers
 ```
-
-5. Save the file, quit Claude completely, and reopen it. Start a conversation and
-   ask, “Use Fishing Logbook to show my last three trips.”
-
-The Windows app includes the connection. Claude can read your saved trips even
-when Fishing Logbook is closed. If you keep your logbook in a custom folder,
-add "--data-dir", "C:/Path/To/LogbookData" after "--mcp-stdio" in the args
-list, using the folder where Fishing Logbook saves your records. See the
-[Claude Desktop setup guide](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers).
-
-## Connect ChatGPT to Fishing Logbook Desktop
-
-Claude Desktop can start Fishing Logbook on your PC. ChatGPT runs online, so
-it needs a way to reach the app. OpenAI’s Secure MCP Tunnel can connect
-ChatGPT to the same installed Windows app while keeping the logbook off the
-public internet. Tool results are sent to ChatGPT when you ask a question.
-
-1. Check that your ChatGPT workspace allows custom MCP plugins. Open
-   [OpenAI Platform’s Tunnels page](https://platform.openai.com/settings/organization/tunnels),
-   create a tunnel, associate it with your ChatGPT workspace, and copy its ID.
-2. Download the [Windows tunnel client](https://github.com/openai/tunnel-client/releases/latest)
-   and extract the ZIP on the PC where Fishing Logbook is installed. Create a
-   restricted [runtime API key](https://platform.openai.com/settings/organization/api-keys)
-   with permission to read and use the tunnel. Keep the key private.
-3. Open PowerShell in the extracted folder. Paste the following commands,
-   replacing the example ID and path with your own. The first line asks for
-   the key and hides it as you type. Use the same Windows account you use for
-   Fishing Logbook.
-
-```powershell
-$env:CONTROL_PLANE_API_KEY = Read-Host "Paste your tunnel runtime API key" -MaskInput
-.\tunnel-client.exe init --sample sample_mcp_stdio_local --profile fishing-logbook --tunnel-id YOUR_TUNNEL_ID --mcp-command '"C:/Apps/FishingLogbook.exe" --mcp-stdio'
-.\tunnel-client.exe doctor --profile fishing-logbook --explain
-.\tunnel-client.exe run --profile fishing-logbook
-```
-
-4. Leave the PowerShell window open. In [ChatGPT Plugins](https://chatgpt.com/plugins),
-   select **+ → Add custom MCP server** and name it **Fishing Logbook**. Under
-   **Connection**, choose **Tunnel** and select your tunnel or paste its ID.
-   Choose **No authentication** for the bundled logbook tools, which use the
-   tunnel and workspace access controls. Review who can use the connection
-   before granting anyone else access to your logbook.
-5. Create and install the plugin. Start a new conversation, type
-   **@Fishing Logbook**, select it, and ask “Show my last three trips and
-   how many fish I landed on each.”
-
-If the tunnel is missing from ChatGPT, check that it is associated with the
-same workspace and that your account has permission to use it. See
-[OpenAI’s Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
-and [ChatGPT connection instructions](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
-
-### Use ChatGPT with a trip report
-
-If your workspace lacks custom MCP access, open a saved trip in Fishing Logbook, choose **Share
-Trip**, and copy or download the text report. Paste the text or attach the TXT
-file in ChatGPT. Include only the records and details you want to share.
-
-> Use the trip report I’ve shared. Summarize the outing, keep landed and lost
-> fish separate, and list the lures and depths that were recorded. Leave
-> missing details blank.
-
-You can share more than one report to compare the outings you provide.
 
 ## What you can ask with MCP connected
 
@@ -107,9 +41,9 @@ You can share more than one report to compare the outings you provide.
 
 The connection starts with permission to look up records. To add new trips,
 turn on **Allow AI clients to create trips** in **Settings → MCP & AI**, then
-quit and reopen Claude Desktop. Review the proposed trip before asking Claude
-to save it. Only share places, names, and trip details you are comfortable
-sending to your AI provider.
+restart your MCP client. Review the proposed trip before asking the AI to save
+it. Only share places, names, and trip details you are comfortable sending to
+your AI provider.
 
 ## Tool reference
 
@@ -178,3 +112,7 @@ existing trip transfer or archive flows. MCP writes are limited to appending
 one trip per call. Live trip control, weather fetching, media handling, gear
 library changes, account and sharing actions, and the full Stats reports use
 their existing app workflows.
+
+## Connect to the self-hosted website
+
+The self-hosted web app serves MCP Streamable HTTP at `http://fishing.logbook/mcp` on the same origin as the Trips page. Use this endpoint from MCP clients that can reach the trusted local network. A hosted AI service outside that network cannot reach this private hostname directly; keep remote access behind the documented authenticated HTTPS reverse proxy or use an approved secure tunnel. The endpoint has no separate login and follows the website's existing network boundary. Add alternate hostnames with `FISH_MCP_ALLOWED_HOSTS`.

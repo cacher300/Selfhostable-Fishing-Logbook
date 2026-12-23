@@ -50,8 +50,22 @@ version-2 logbook. The GET response includes `supported` and
 requires `X-CSRF-Token`. The setting is saved in `mcp-settings.json` in the
 application data directory, defaults to false, and is available only with local
 Desktop storage. Changing it to enabled requires restarting the MCP client so
-the stdio server advertises the trip tools. Disabling it blocks previews and
-saves in an already running MCP session.
+the server advertises the trip tools. Disabling it blocks previews and saves
+in an already running MCP session.
+
+## Self-hosted MCP endpoint
+
+The self-hosted local-storage app also serves MCP Streamable HTTP at `/mcp` on
+the website origin. MCP clients use the standard initialize, tools/list, and
+tools/call requests over this endpoint. It is unavailable with cloud storage.
+It has no separate authentication and inherits the application's trusted
+network and reverse-proxy boundary. Configure additional HTTP Host names with
+the comma-separated `FISH_MCP_ALLOWED_HOSTS` environment variable; matching
+HTTP and HTTPS origins are allowed automatically.
+
+The Windows app serves the same transport from a loopback-only listener while
+the app is open. Settings → MCP & AI displays its exact URL; the default port
+is `17862`.
 
 ## Logbook
 
