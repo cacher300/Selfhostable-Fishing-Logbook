@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from .account_service import AccountError, AccountRemoteError, USER_AGENT, urllib_transport
 from .shared_trip_archive import create_shared_archive
 from .trip_transfer_identity import trip_transfer_identity
+from .logbook_updates import LOGBOOK_UPDATE_ID, MAX_LOGBOOK_UPDATE_BYTES, merge_updates, plan_updates, update_inventory
 
 
 class TripTransferService:
@@ -179,7 +180,7 @@ class TripTransferService:
         profile = self._profile()
         identity = self._ensure_device(profile, name, platform)
         document = self.storage.logbook.read().document
-        trips = self._relay_inventory(document)
+        trips = [*self._relay_inventory(document), *update_inventory(document)]
         _status, _headers, content = self._api("PUT", "/inventory", profile=profile, identity=identity,
                                                json_body={"trips": trips})
         return {**self._json(content, "inventory response"), "deviceId": identity["deviceId"], "localInventory": self.local_inventory(document)}
@@ -207,6 +208,76 @@ class TripTransferService:
     def local_trips(self) -> dict:
         return self.local_inventory(self.storage.logbook.read().document)
 
+    def logbook_changes(self) -> dict:
+        plans = self._logbook_plans()
+        return {"counts": {device_id: len(payload["entries"]) for device_id, _, payload in plans}}
+
+    def _logbook_plans(self, recipient_ids=None):
+        devices = self.devices()
+        if not devices.get("logbookUpdates"):
+            return []
+        recipients = recipient_ids if recipient_ids is not None else [
+            device["id"] for device in devices["devices"] if device["id"] != devices["deviceId"]
+        ]
+        return list(plan_updates(self.storage.logbook.read().document, devices["devices"], recipients,
+                                 self.transfers("sent").get("transfers", [])))
+
+    def send_logbook_changes(self, recipient_ids: list[str]) -> dict:
+        if not isinstance(recipient_ids, list) or not recipient_ids or len(recipient_ids) > 50 or any(
+            not isinstance(item, str) or not item or len(item) > 100 for item in recipient_ids
+        ):
+            raise AccountError("Choose one or more devices to receive logbook updates.", 400)
+        with self._lock:
+            profile = self._profile()
+            identity = self._ensure_device(profile)
+            count = 0
+            for device_id, version, payload in self._logbook_plans(recipient_ids):
+                content = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+                if len(content) > MAX_LOGBOOK_UPDATE_BYTES:
+                    raise AccountError("Logbook updates must be 8 MB or smaller.", 413)
+                pending_path, request_key, pending = self._request_id(identity, {"id": LOGBOOK_UPDATE_ID, "version": version}, [device_id])
+                request_id = pending[request_key]
+                archive_path = self._pending_archive_path(request_id)
+                if not archive_path.exists():
+                    archive_path.parent.mkdir(parents=True, exist_ok=True)
+                    temporary = archive_path.with_suffix(".tmp")
+                    temporary.write_bytes(content)
+                    os.replace(temporary, archive_path)
+                self._upload_pending(profile, identity, pending_path, request_key, pending, archive_path,
+                                     {"id": LOGBOOK_UPDATE_ID, "version": version}, [device_id])
+                count += len(payload["entries"])
+            return {"count": count}
+
+    def receive_logbook_changes(self, transfer_id: str) -> dict:
+        transfer = self.transfer_metadata(transfer_id)
+        if transfer.get("tripId") != LOGBOOK_UPDATE_ID:
+            raise AccountError("This transfer does not contain logbook updates.", 400)
+        with self.storage.logbook.serialize_writes():
+            snapshot = self.storage.logbook.read()
+            receipts = snapshot.document.get("settings", {}).get("logbookUpdateReceipts")
+            duplicate = isinstance(receipts, list) and transfer_id in receipts
+        if duplicate:
+            self.acknowledge(transfer_id)
+            return {"applied": 0, "conflicts": 0}
+        stream, size, _ = self.open_download(transfer_id)
+        with stream:
+            if size is not None and int(size) > MAX_LOGBOOK_UPDATE_BYTES:
+                raise AccountError("Logbook updates must be 8 MB or smaller.", 413)
+            content = stream.read(MAX_LOGBOOK_UPDATE_BYTES + 1)
+        if len(content) > MAX_LOGBOOK_UPDATE_BYTES:
+            raise AccountError("Logbook updates must be 8 MB or smaller.", 413)
+        try:
+            payload = json.loads(content)
+        except (ValueError, RecursionError) as error:
+            raise AccountError("Could not read the logbook updates.", 400) from error
+        with self.storage.logbook.serialize_writes():
+            snapshot = self.storage.logbook.read()
+            merged, applied, conflicts = merge_updates(snapshot.document, payload, transfer_id)
+            if merged is not snapshot.document:
+                self.storage.logbook.write(merged, snapshot.revision)
+        self.acknowledge(transfer_id)
+        return {"applied": applied, "conflicts": conflicts}
+
     def send_trip(self, trip_id: str, recipient_ids: list[str]) -> dict:
         profile = self._profile()
         identity = self._ensure_device(profile)
@@ -223,6 +294,10 @@ class TripTransferService:
         archive_path = self._pending_archive_path(request_id)
         if not archive_path.exists():
             self._make_pending_archive(archive_path, document, trip_id)
+        return self._upload_pending(profile, identity, pending_path, request_key, pending, archive_path, trip_identity, recipient_ids)
+
+    def _upload_pending(self, profile, identity, pending_path, request_key, pending, archive_path, trip_identity, recipient_ids):
+        request_id = pending[request_key]
         archive = archive_path.open("rb")
         try:
             byte_size = archive_path.stat().st_size

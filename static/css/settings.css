@@ -2053,6 +2053,10 @@ div.saved-setup-row {
   gap: 16px;
 }
 
+#settings-panel-mcp {
+  gap: 16px;
+}
+
 #settings-panel-general > .settings-section,
 #settings-panel-mcp > .settings-section,
 #settings-panel-trip-defaults > .settings-section,
@@ -2201,8 +2205,18 @@ div.saved-setup-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: 54ch;
+  max-width: none;
   cursor: pointer;
+}
+
+#settings-panel-mcp .settings-field-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+#settings-panel-mcp #mcpPermissionStatus {
+  max-width: 54ch;
+  padding-left: 32px;
 }
 
 #settings-panel-mcp .settings-mcp-permission input[type="checkbox"] {

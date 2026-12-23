@@ -18,16 +18,21 @@ def _supported() -> bool:
 @blueprint.get("/api/mcp-settings")
 def get_mcp_settings() -> tuple[Response, int] | Response:
     if not _supported():
-        return jsonify({"supported": False, "allowTripCreation": False})
+        return jsonify({"supported": False, "allowTripCreation": False, "allowLogbookEdits": False})
     try:
         settings = McpSettingsStore(app_config().data_dir).read()
     except ValueError:
         return jsonify({
             "supported": True,
             "allowTripCreation": False,
-            "warning": "Local MCP settings are invalid. Trip access is off until you save a setting here.",
+            "allowLogbookEdits": False,
+            "warning": "Local MCP settings are invalid. MCP write access is off until you save a setting here.",
         })
-    return jsonify({"supported": True, "allowTripCreation": settings.allow_trip_creation})
+    return jsonify({
+        "supported": True,
+        "allowTripCreation": settings.allow_trip_creation,
+        "allowLogbookEdits": settings.allow_logbook_edits,
+    })
 
 
 @blueprint.put("/api/mcp-settings")
@@ -35,11 +40,27 @@ def update_mcp_settings() -> tuple[Response, int] | Response:
     if not _supported():
         return jsonify({"error": "MCP tools require local Desktop storage."}), 409
     payload = request.get_json(silent=True)
-    if not isinstance(payload, dict) or type(payload.get("allowTripCreation")) is not bool:
-        return jsonify({"error": "allowTripCreation must be a boolean."}), 400
+    if not isinstance(payload, dict) or not payload or any(
+        key not in {"allowTripCreation", "allowLogbookEdits"} or type(value) is not bool
+        for key, value in payload.items()
+    ):
+        return jsonify({"error": "Set allowTripCreation and/or allowLogbookEdits to booleans."}), 400
     try:
         with storage().logbook.serialize_writes():
-            McpSettingsStore(app_config().data_dir).write(McpSettings(payload["allowTripCreation"]))
+            settings_store = McpSettingsStore(app_config().data_dir)
+            try:
+                current = settings_store.read()
+            except ValueError:
+                current = McpSettings()
+            settings_store.write(McpSettings(
+                allow_trip_creation=payload.get("allowTripCreation", current.allow_trip_creation),
+                allow_logbook_edits=payload.get("allowLogbookEdits", current.allow_logbook_edits),
+            ))
     except OSError:
         return jsonify({"error": "Could not save the local MCP setting."}), 503
-    return jsonify({"supported": True, "allowTripCreation": payload["allowTripCreation"]})
+    saved = settings_store.read()
+    return jsonify({
+        "supported": True,
+        "allowTripCreation": saved.allow_trip_creation,
+        "allowLogbookEdits": saved.allow_logbook_edits,
+    })

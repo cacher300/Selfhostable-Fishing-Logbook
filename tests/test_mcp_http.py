@@ -39,8 +39,15 @@ def test_streamable_http_mcp_shares_the_logbook_origin_and_keeps_reads_private(t
                         await session.initialize()
                         tools = await session.list_tools()
                         tool_names = {tool.name for tool in tools.tools}
-                        assert {"list_trips", "get_trip", "list_catches", "summarize_catches"} <= tool_names
-                        assert "create_trip" not in tool_names
+                        assert {
+                            "list_trips", "get_trip", "list_catches", "summarize_catches", "list_records", "get_record",
+                            "get_logbook_settings", "get_advanced_stats", "preview_trip", "create_trip",
+                            "preview_logbook_change", "preview_waterbody", "preview_custom_rigging", "apply_logbook_change",
+                        } <= tool_names
+                        denied = await session.call_tool("preview_logbook_change", {"change": {
+                            "action": "add_choice", "collection": "species", "choice": "Walleye",
+                        }})
+                        assert denied.isError and "Logbook editing is disabled" in denied.content[0].text
 
                         result = await session.call_tool(
                             "list_trips",

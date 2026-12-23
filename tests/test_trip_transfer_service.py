@@ -8,6 +8,7 @@ from backend.account_service import AccountRemoteError
 from backend.backend_config import DEFAULT_LOGBOOK
 from backend.trip_transfer_identity import record_trip_transfer
 from backend.trip_transfer_service import TripTransferService
+from backend.logbook_updates import LOGBOOK_UPDATE_ID, merge_updates, plan_updates, update_inventory
 
 
 def test_trip_transfer_registration_inventory_and_archive_retry_are_private_and_repeat_safe(fish):
@@ -95,4 +96,39 @@ def test_inventory_collapses_different_copies_of_one_origin_to_review_sentinel()
     inventory = TripTransferService._relay_inventory({"trips": [first, second]})
 
     assert inventory == [{"id": "origin-trip", "version": "multiple-versions"}]
+
+
+def test_logbook_delta_applies_new_records_and_preserves_edits_since_inventory():
+    desktop = deepcopy(DEFAULT_LOGBOOK)
+    desktop["locations"] = []
+    desktop["settings"]["timeFormat"] = "12"
+    phone = deepcopy(desktop)
+    phone["riggings"].append("Custom Three Way")
+    phone["locations"].append({
+        "id": "new-lake", "name": "New Lake", "coordinates": None, "waterbodyType": "lake",
+        "launches": [{"id": "west", "name": "West Ramp", "coordinates": None}],
+    })
+    phone["rods"].append({"id": "new-rod", "name": "Drift rod", "media": [{"id": "pic", "category": "rods", "filename": "test.jpg"}]})
+    phone["settings"]["timeFormat"] = "24"
+    receiver = {"id": "desktop", "inventory": update_inventory(desktop)}
+    [(recipient, version, payload)] = list(plan_updates(phone, [receiver], ["desktop"], []))
+    assert recipient == "desktop"
+    assert payload["format"] == LOGBOOK_UPDATE_ID
+    assert not list(plan_updates(phone, [receiver], ["desktop"], [{
+        "tripId": LOGBOOK_UPDATE_ID, "version": version, "deliveries": [{"deviceId": "desktop", "status": "pending"}],
+    }]))
+    merged, applied, conflicts = merge_updates(desktop, payload, "receipt")
+    assert (applied, conflicts) == (5, 0)
+    assert merged["settings"]["timeFormat"] == "24"
+    assert merged["locations"] == phone["locations"]
+    assert merged["rods"] == [{"id": "new-rod", "name": "Drift rod"}]
+    assert "Custom Three Way" in merged["riggings"]
+    assert merge_updates(merged, payload, "receipt") == (merged, 0, 0)
+    assert not list(plan_updates(phone, [{"id": "desktop", "inventory": update_inventory(merged)}], ["desktop"], []))
+
+    edited = deepcopy(desktop)
+    edited["settings"].pop("timeFormat")
+    merged, applied, conflicts = merge_updates(edited, payload, "different-receipt")
+    assert (applied, conflicts) == (4, 1)
+    assert "timeFormat" not in merged["settings"]
 

@@ -19,7 +19,7 @@ from conftest import make_app
 
 
 @asynccontextmanager
-async def connect(data_dir: Path, *, use_default: bool = False, allow_creation: bool = False):
+async def connect(data_dir: Path, *, use_default: bool = False, allow_creation: bool = False, allow_edits: bool = False):
     executable = os.environ.get("FISH_TEST_MCP_EXE")
     args = ["--mcp-stdio"] if executable else [str(PROJECT_ROOT / "mcp_server.py")]
     env = None
@@ -27,8 +27,8 @@ async def connect(data_dir: Path, *, use_default: bool = False, allow_creation: 
         env = {"LOCALAPPDATA": str(data_dir.parent)} if executable else {"FISH_DATA_DIR": str(data_dir)}
     else:
         args += ["--data-dir", str(data_dir)]
-    if allow_creation:
-        McpSettingsStore(data_dir).write(McpSettings(allow_trip_creation=True))
+    if allow_creation or allow_edits:
+        McpSettingsStore(data_dir).write(McpSettings(allow_trip_creation=allow_creation, allow_logbook_edits=allow_edits))
     parameters = StdioServerParameters(
         command=executable or sys.executable,
         args=args,
@@ -78,6 +78,8 @@ def saved_logbook(tmp_path):
             "weatherFrontSource": "manual",
             "weatherData": {"frontAssessment": {"value": "pre-front"}},
             "waterTemp": "64",
+            "launchTime": "08:00",
+            "linesPulledTime": "12:00",
             "notes": "private notes",
             "coordinates": {"latitude": 42, "longitude": -81},
             "gearUsed": [{"id": "line", "lureId": "other", "cheaterLureId": "roe", "leaderStrengthLb": "12", "changeNote": "private"}],
@@ -97,16 +99,36 @@ def saved_logbook(tmp_path):
     return store, book
 
 
-def test_stdio_exposes_read_only_tools_and_queries_saved_trips(saved_logbook):
+def test_stdio_lists_trip_tools_and_applies_permission_changes_without_reconnect(saved_logbook):
     store, book = saved_logbook
 
     async def check():
         async with connect(store.database_file.parent) as session:
-            tools = (await session.list_tools()).tools
-            assert {tool.name for tool in tools} == {
+            tools = {tool.name: tool for tool in (await session.list_tools()).tools}
+            read_tool_names = {
                 "list_trips", "get_trip", "list_catches", "summarize_catches", "list_trip_references", "list_trip_setups",
+                "list_records", "get_record", "get_logbook_settings", "get_advanced_stats",
             }
-            assert all(tool.annotations.readOnlyHint and not tool.annotations.openWorldHint for tool in tools)
+            edit_preview_tools = {"preview_logbook_change", "preview_waterbody", "preview_custom_rigging"}
+            assert set(tools) == {*read_tool_names, *edit_preview_tools, "preview_trip", "create_trip", "apply_logbook_change"}
+            assert all(tools[name].annotations.readOnlyHint and not tools[name].annotations.openWorldHint for name in read_tool_names)
+            assert tools["preview_trip"].annotations.readOnlyHint
+            assert all(tools[name].annotations.readOnlyHint for name in edit_preview_tools)
+            assert not tools["create_trip"].annotations.readOnlyHint
+            assert not tools["apply_logbook_change"].annotations.readOnlyHint
+
+            trip_request = {
+                "date": "2026-07-05", "method": "Trolling", "targetSpecies": "Walleye", "locationId": "lake",
+            }
+            denied_preview = await session.call_tool("preview_trip", {"trip": trip_request})
+            assert denied_preview.isError and "disabled in Fishing Logbook Settings" in denied_preview.content[0].text
+
+            settings = McpSettingsStore(store.database_file.parent)
+            settings.write(McpSettings(allow_trip_creation=True))
+            preview = await result_of(session, "preview_trip", trip=trip_request)
+            settings.write(McpSettings(allow_trip_creation=False))
+            denied_save = await session.call_tool("create_trip", {"preview_id": preview["preview_id"]})
+            assert denied_save.isError and "disabled in Fishing Logbook Settings" in denied_save.content[0].text
 
             page = await result_of(session, "list_trips", limit=1)
             assert [trip["id"] for trip in page["trips"]] == ["july"]
@@ -159,6 +181,64 @@ def test_stdio_exposes_read_only_tools_and_queries_saved_trips(saved_logbook):
             store.write(book, None)
             changed = await result_of(session, "summarize_catches", filters=july_only)
             assert changed["landed"] == 7
+
+    anyio.run(check)
+
+
+def test_mcp_reads_complete_records_stats_and_approved_logbook_edits(saved_logbook):
+    store, _ = saved_logbook
+
+    async def check():
+        async with connect(store.database_file.parent, allow_edits=True) as session:
+            trip = await result_of(session, "get_record", collection="trips", record_id="july")
+            assert trip["record"]["notes"] == "private notes"
+            assert trip["record"]["coordinates"] == {"latitude": 42, "longitude": -81}
+            assert trip["record"]["catches"][0]["notes"] == "private catch notes"
+
+            settings = await result_of(session, "get_logbook_settings")
+            assert settings["settings"]["units"]["waterTemperature"] == "F"
+            rows = await result_of(session, "list_records", collection="lures", query="Trout")
+            assert rows["records"][0]["id"] == "roe"
+
+            stats = await result_of(session, "get_advanced_stats", group_by="species", metric="fish")
+            walleye = next(row for row in stats["rows"] if row["name"] == "Walleye")
+            assert walleye["values"]["fish"] == 3 and "july" in walleye["tripIds"]
+            assert walleye["values"]["hours"] == 4 and walleye["values"]["fishPerHour"] == 0.75
+            losses = await result_of(session, "get_advanced_stats", group_by="lost_species", metric="lost")
+            assert next(row for row in losses["rows"] if row["name"] == "walleye")["values"]["lost"] == 2
+
+            stats_book = store.read().document
+            stats_book["trips"][1]["gearUsed"][0]["durationHours"] = 2
+            store.write(stats_book, None)
+            lure_stats = await result_of(session, "get_advanced_stats", group_by="lure", metric="fishPerHour", filters={"lure": "Trout"})
+            trout = next(row for row in lure_stats["rows"] if row["name"] == "Trout")
+            assert trout["values"]["fish"] == 3 and trout["values"]["hours"] == 2
+            assert trout["values"]["fishPerHour"] == 1.5
+
+            waterbody = await result_of(session, "preview_waterbody", waterbody={
+                "name": "Tributary", "waterbody_type": "river", "latitude": 42.5, "longitude": -80.5,
+            })
+            assert waterbody["before"] is None and waterbody["after"]["waterbodyType"] == "river"
+            created = await result_of(session, "apply_logbook_change", preview_id=waterbody["preview_id"])
+            assert created["applied"] and any(row["name"] == "Tributary" for row in store.read().document["locations"])
+
+            rigging = await result_of(session, "preview_custom_rigging", name="Carolina rig", detail_fields=[{
+                "label": "Leader", "kind": "choice", "choices": ["Short", "Long"],
+            }])
+            await result_of(session, "apply_logbook_change", preview_id=rigging["preview_id"])
+            saved = store.read().document
+            assert "Carolina rig" in saved["riggings"]
+            option = saved["settings"]["riggingOptions"]["Carolina rig"]
+            assert next(iter(option["detailFields"].values()))["choices"] == ["Short", "Long"]
+
+            choice = await result_of(session, "preview_logbook_change", change={
+                "action": "add_choice", "collection": "species", "choice": "Steelhead",
+            })
+            settings_store = McpSettingsStore(store.database_file.parent)
+            settings_store.write(McpSettings(allow_logbook_edits=False))
+            denied = await session.call_tool("apply_logbook_change", {"preview_id": choice["preview_id"]})
+            assert denied.isError and "Logbook editing is disabled" in denied.content[0].text
+            assert "Steelhead" not in store.read().document["species"]
 
     anyio.run(check)
 
@@ -301,3 +381,24 @@ def test_missing_or_invalid_logbook_is_not_initialized_or_replaced(tmp_path):
             assert database.read_bytes() == original
 
     anyio.run(check)
+
+
+def test_mcp_settings_api_updates_permissions_independently(tmp_path):
+    fish = make_app(tmp_path)
+    initial = fish.client.get("/api/mcp-settings").get_json()
+    assert initial["allowTripCreation"] is False
+    assert initial["allowLogbookEdits"] is False
+
+    edit_enabled = fish.client.put("/api/mcp-settings", json={"allowLogbookEdits": True}, headers={
+        "X-CSRF-Token": fish.csrf(),
+    })
+    assert edit_enabled.status_code == 200
+    assert edit_enabled.get_json()["allowTripCreation"] is False
+    assert edit_enabled.get_json()["allowLogbookEdits"] is True
+
+    trip_enabled = fish.client.put("/api/mcp-settings", json={"allowTripCreation": True}, headers={
+        "X-CSRF-Token": fish.csrf(),
+    })
+    assert trip_enabled.status_code == 200
+    assert trip_enabled.get_json()["allowTripCreation"] is True
+    assert trip_enabled.get_json()["allowLogbookEdits"] is True

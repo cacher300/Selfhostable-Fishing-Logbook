@@ -61,24 +61,36 @@ let mcpSettingsSupported = false;
 export async function loadMcpSettings() {
   const mcpAllowTripCreation = document.querySelector("#mcpAllowTripCreation");
   const status = document.querySelector("#mcpPermissionStatus");
-  if (!mcpAllowTripCreation || !status || mcpSettingsRequest) return mcpSettingsRequest;
+  const mcpAllowLogbookEdits = document.querySelector("#mcpAllowLogbookEdits");
+  const editStatus = document.querySelector("#mcpLogbookEditStatus");
+  if (!mcpAllowTripCreation || !status || !mcpAllowLogbookEdits || !editStatus || mcpSettingsRequest) return mcpSettingsRequest;
 
   mcpAllowTripCreation.disabled = true;
+  mcpAllowLogbookEdits.disabled = true;
   status.textContent = translate("Loading MCP settings...");
+  editStatus.textContent = translate("Loading MCP settings...");
   mcpSettingsRequest = (async () => {
     const response = await fetch("/api/mcp-settings");
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "MCP settings could not be loaded.");
     mcpSettingsSupported = payload.supported === true;
     mcpAllowTripCreation.checked = mcpSettingsSupported && payload.allowTripCreation === true;
+    mcpAllowLogbookEdits.checked = mcpSettingsSupported && payload.allowLogbookEdits === true;
     mcpAllowTripCreation.disabled = !mcpSettingsSupported;
+    mcpAllowLogbookEdits.disabled = !mcpSettingsSupported;
     status.textContent = translate(payload.warning || (mcpSettingsSupported
-      ? (mcpAllowTripCreation.checked ? "Trip creation is enabled. Restart your MCP client to expose the trip tools." : "Trip creation is off.")
+      ? (mcpAllowTripCreation.checked ? "Trip creation is on. Connected AI clients can preview and save trips now." : "Trip creation is off. Connected AI clients cannot preview or save trips.")
+      : "MCP requires local Desktop storage."));
+    editStatus.textContent = translate(payload.warning || (mcpSettingsSupported
+      ? (mcpAllowLogbookEdits.checked ? "Logbook editing is on. Preview changes and ask before applying them." : "Logbook editing is off. Connected AI clients can read records and statistics only.")
       : "MCP requires local Desktop storage."));
   })().catch((error) => {
     mcpAllowTripCreation.checked = false;
     mcpAllowTripCreation.disabled = true;
     status.textContent = translate(error.message || "MCP settings could not be loaded.");
+    mcpAllowLogbookEdits.checked = false;
+    mcpAllowLogbookEdits.disabled = true;
+    editStatus.textContent = translate(error.message || "MCP settings could not be loaded.");
   }).finally(() => {
     mcpSettingsRequest = null;
   });
@@ -101,13 +113,39 @@ async function saveMcpTripCreationPermission(mcpAllowTripCreation) {
     if (!response.ok) throw new Error(payload.error || "MCP permission could not be saved.");
     mcpAllowTripCreation.checked = payload.allowTripCreation === true;
     status.textContent = translate(mcpAllowTripCreation.checked
-      ? "Trip creation is enabled. Restart your MCP client to expose the trip tools."
-      : "Trip creation is off. Future MCP saves are blocked.");
+      ? "Trip creation is on. Connected AI clients can preview and save trips now."
+      : "Trip creation is off. Connected AI clients cannot preview or save trips.");
   } catch (error) {
     mcpAllowTripCreation.checked = !enabled;
     status.textContent = translate(error.message || "MCP permission could not be saved.");
   } finally {
     mcpAllowTripCreation.disabled = !mcpSettingsSupported;
+  }
+}
+
+async function saveMcpLogbookEditPermission(mcpAllowLogbookEdits) {
+  const status = document.querySelector("#mcpLogbookEditStatus");
+  if (!status || !mcpSettingsSupported) return;
+  const enabled = mcpAllowLogbookEdits.checked;
+  mcpAllowLogbookEdits.disabled = true;
+  status.textContent = translate("Saving MCP permission...");
+  try {
+    const response = await protectedFetch("/api/mcp-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ allowLogbookEdits: enabled })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "MCP permission could not be saved.");
+    mcpAllowLogbookEdits.checked = payload.allowLogbookEdits === true;
+    status.textContent = translate(mcpAllowLogbookEdits.checked
+      ? "Logbook editing is on. Preview changes and ask before applying them."
+      : "Logbook editing is off. Connected AI clients can read records and statistics only.");
+  } catch (error) {
+    mcpAllowLogbookEdits.checked = !enabled;
+    status.textContent = translate(error.message || "MCP permission could not be saved.");
+  } finally {
+    mcpAllowLogbookEdits.disabled = !mcpSettingsSupported;
   }
 }
 
@@ -874,6 +912,9 @@ export function bindSettingsTabs() {
   }));
   document.querySelector("#mcpAllowTripCreation")?.addEventListener("change", (event) => {
     void saveMcpTripCreationPermission(event.currentTarget);
+  });
+  document.querySelector("#mcpAllowLogbookEdits")?.addEventListener("change", (event) => {
+    void saveMcpLogbookEditPermission(event.currentTarget);
   });
   document.querySelector("#mcpCopySetupPrompt")?.addEventListener("click", () => {
     void copyMcpSetupPrompt();

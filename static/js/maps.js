@@ -160,7 +160,8 @@ function setupMapPageBathymetryV2(map) {
       if (request !== sequence) return;
       const current = L.tileLayer(url, {
         pane: "bathymetryPane", bounds, noWrap: true, maxNativeZoom: 19, maxZoom: 20,
-        keepBuffer: 3, updateWhenIdle: true, attribution: translate("Depth: NOAA NCEI")
+        keepBuffer: 3, updateWhenIdle: true,
+        attribution: `${translate("Depth: NOAA NCEI")} · <a href="https://www.donneesquebec.ca/recherche/dataset/bathymetries-lacs" target="_blank" rel="noopener noreferrer">Québec GBLQ (MELCCFP, CC BY 4.0; adapted, not for navigation)</a>`
       });
       layer = current;
       let tileFailed = false;

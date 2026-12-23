@@ -7,11 +7,13 @@ import { importTripTransferAutomatically, refreshAfterTripTransferImports } from
 import { openTripSummary } from "./trip-timeline.js";
 
 const MAX_INVENTORY_AGE_MS = 24 * 60 * 60 * 1000;
+const LOGBOOK_UPDATE_ID = "logbook-updates:v1";
 const els = {};
 let deviceId = "";
 let devices = [];
 let trips = [];
 let inbox = [];
+let logbookChanges = {};
 let busy = false;
 let signedIn = false;
 let tripsExpanded = true;
@@ -111,6 +113,23 @@ function selectedDeviceIds() {
   return [...(els.devices?.querySelectorAll("[data-transfer-device]:checked") || [])].map(input => input.dataset.transferDevice);
 }
 
+function logbookChangeCount(ids = selectedDeviceIds()) {
+  return ids.reduce((total, id) => total + (Number(logbookChanges[id]) || 0), 0);
+}
+
+async function loadLogbookChanges(devicePayload) {
+  const supported = devicePayload.logbookUpdates && receiverDevices().some(device =>
+    device.inventory?.some(entry => entry.id === LOGBOOK_UPDATE_ID && entry.version === "1"));
+  return supported ? (await request("/api/trip-transfers/logbook-changes")).counts || {} : {};
+}
+
+function restoreDeviceSelection(selected) {
+  for (const input of els.devices.querySelectorAll("[data-transfer-device]")) {
+    input.checked = selected.has(input.dataset.transferDevice);
+  }
+  updateActionBar();
+}
+
 function tripStatusCells(trip, receivers) {
   return joinHtml(receivers.map(device => {
     const state = inventoryStatus(device, trip);
@@ -189,12 +208,12 @@ function renderIncoming() {
     const itemStatus = item.deliveries?.find(delivery => delivery.deviceId === deviceId)?.status || item.status || "pending";
     return html`
       <div class="account-shared-trip-row trip-transfer-receipt">
-        <span><strong>${item.title || translate("Incoming trip")}</strong><small>${dateText(item.date)} · ${translate(itemStatus)} · ${translate("Expires {date}").replace("{date}", dateText(item.expiresAt))}</small>
-          ${itemStatus === "pending" ? html`<small>${translate("Press Refresh on the receiving device to add this trip.")}</small>` : ""}
+        <span><strong>${item.tripId === LOGBOOK_UPDATE_ID ? translate("Logbook updates") : item.title || translate("Incoming trip")}</strong><small>${item.tripId === LOGBOOK_UPDATE_ID ? "" : `${dateText(item.date)} · `}${translate(itemStatus)} · ${translate("Expires {date}").replace("{date}", dateText(item.expiresAt))}</small>
+          ${itemStatus === "pending" && item.tripId !== LOGBOOK_UPDATE_ID ? html`<small>${translate("Press Refresh on the receiving device to add this trip.")}</small>` : ""}
         </span>
       </div>
     `;
-  }), "") : html`<p class="account-friend-empty">${translate("No pending trips.")}</p>`);
+  }), "") : html`<p class="account-friend-empty">${translate("No pending transfers.")}</p>`);
 }
 
 function render() {
@@ -211,8 +230,13 @@ function updateActionBar() {
   const sendableTrips = selectedDevices.length ? trips.filter(trip => selectedTripSet.has(trip.localId)).length : 0;
   const missingTrips = trips.filter(trip => selectedDevices.some(device => inventoryStatus(device, trip).kind === "missing")).length;
   const deviceNames = selectedDevices.map(device => device.name || device.platform || translate("Device"));
+  const updateCount = logbookChangeCount(selectedDevices.map(device => device.id));
 
-  if (els.actionBar) els.actionBar.hidden = !receiverDevices().length || !trips.length;
+  if (els.logbookUpdates) {
+    els.logbookUpdates.hidden = !updateCount;
+    els.logbookUpdates.textContent = translate("{count} logbook changes included with Send").replace("{count}", String(updateCount));
+  }
+  if (els.actionBar) els.actionBar.hidden = !receiverDevices().length || (!trips.length && !updateCount);
   if (els.selectedCount) {
     els.selectedCount.textContent = selectedTrips.length === 1
       ? translate("1 trip selected")
@@ -224,8 +248,9 @@ function updateActionBar() {
       : translate("Choose one or more receiving devices.");
   }
   if (els.sendSelected) {
-    els.sendSelected.textContent = translate("Send {count} selected").replace("{count}", String(selectedTrips.length));
-    els.sendSelected.disabled = busy || selectedDevices.length === 0 || sendableTrips === 0;
+    els.sendSelected.textContent = !selectedTrips.length && updateCount ? translate("Send updates")
+      : translate("Send {count} selected").replace("{count}", String(selectedTrips.length));
+    els.sendSelected.disabled = busy || selectedDevices.length === 0 || (!sendableTrips && !updateCount);
   }
   if (els.sendAll) {
     els.sendAll.textContent = translate("Send all {count} missing").replace("{count}", String(missingTrips));
@@ -261,22 +286,32 @@ async function refresh() {
     deviceId = devicePayload.deviceId;
     trips = local.trips || [];
     inbox = incoming.transfers || [];
+    logbookChanges = await loadLogbookChanges(devicePayload);
     const current = devices.find(item => item.id === deviceId);
     if (current && els.name) els.name.value = current.name || deviceName();
     render();
-    for (const input of els.devices.querySelectorAll("[data-transfer-device]")) {
-      input.checked = previousSelection.has(input.dataset.transferDevice);
-    }
-    updateActionBar();
+    restoreDeviceSelection(previousSelection);
     let receivedCount = 0;
     let handledCount = 0;
+    let appliedChanges = 0;
+    let conflicts = 0;
     const receiveErrors = [];
-    for (const transfer of inbox) {
+    // A trip can supply media for new gear before the metadata-only merge.
+    const ordered = [...inbox.filter(item => item.tripId !== LOGBOOK_UPDATE_ID), ...inbox.filter(item => item.tripId === LOGBOOK_UPDATE_ID)];
+    for (const transfer of ordered) {
       const delivery = transfer.deliveries?.find(item => item.deviceId === deviceId);
       if ((delivery?.status || transfer.status || "pending") !== "pending") continue;
       const title = transfer.title || translate("Incoming trip");
-      status(translate("Adding {trip} automatically…").replace("{trip}", title));
+      status(transfer.tripId === LOGBOOK_UPDATE_ID ? "Applying logbook changes"
+        : translate("Adding {trip} automatically…").replace("{trip}", title));
       try {
+        if (transfer.tripId === LOGBOOK_UPDATE_ID) {
+          const result = await request(`/api/trip-transfers/logbook-changes/${encodeURIComponent(transfer.id)}/import`, { method: "POST" });
+          handledCount += 1;
+          appliedChanges += result.applied || 0;
+          conflicts += result.conflicts || 0;
+          continue;
+        }
         const payload = await importTripTransferAutomatically(transfer.id);
         handledCount += 1;
         if (!payload.duplicate) receivedCount += 1;
@@ -295,9 +330,16 @@ async function refresh() {
       devices = updatedDevices.devices;
       trips = updatedLocal.trips || [];
       inbox = updatedInbox.transfers || [];
+      logbookChanges = await loadLogbookChanges(updatedDevices);
       render();
+      restoreDeviceSelection(previousSelection);
     }
     if (receiveErrors.length) status(receiveErrors[0], "error");
+    else if (appliedChanges || conflicts) status([
+      receivedCount ? translate("Added {count} incoming trips automatically.").replace("{count}", String(receivedCount)) : "",
+      appliedChanges ? translate("Applied {count} logbook changes.").replace("{count}", String(appliedChanges)) : "",
+      conflicts ? translate("Kept {count} newer local values.").replace("{count}", String(conflicts)) : "",
+    ].filter(Boolean).join(" · "), "success");
     else if (receivedCount === 1) status(translate("Added 1 incoming trip automatically."), "success");
     else if (receivedCount > 1) status(translate("Added {count} incoming trips automatically.")
       .replace("{count}", String(receivedCount)), "success");
@@ -333,7 +375,7 @@ async function sendTrips({ allMissing = false } = {}) {
   const recipients = selectedDeviceIds();
   if (!recipients.length) { status("Choose one or more receiving devices.", "error"); return; }
   const chosen = allMissing ? trips : trips.filter(item => selectedTripIds().includes(item.localId));
-  if (!chosen.length) { status("Choose one or more trips.", "error"); return; }
+  const updateCount = logbookChangeCount(recipients);
   const jobs = [];
   const unknownCount = { value: 0 };
   for (const trip of chosen) {
@@ -346,7 +388,7 @@ async function sendTrips({ allMissing = false } = {}) {
       unknownCount.value += info.unknown.length;
     }
   }
-  if (!jobs.length) {
+  if (!jobs.length && !updateCount) {
     status("No selected trips are missing from the selected devices.", "error");
     return;
   }
@@ -359,8 +401,18 @@ async function sendTrips({ allMissing = false } = {}) {
       status(translate("Sending {trip} ({current} of {total})…").replace("{trip}", trip.title || translate("Untitled trip")).replace("{current}", String(index + 1)).replace("{total}", String(jobs.length)));
       await request("/api/trip-transfers/send", { method: "POST", body: { tripId: trip.localId, recipientIds } });
     }
-    status(translate("Sent {count} trip archive(s). {unknown} device inventory(s) were unknown.").replace("{count}", String(jobs.length)).replace("{unknown}", String(unknownCount.value)), "success");
+    let sentChanges = 0;
+    if (updateCount) {
+      clearTransferProgress();
+      status(translate("Sending {count} logbook changes").replace("{count}", String(updateCount)));
+      const result = await request("/api/trip-transfers/logbook-changes/send", { method: "POST", body: { recipientIds: recipients } });
+      sentChanges = result.count || 0;
+    }
     await refreshAfterSend();
+    status([
+      jobs.length ? translate("Sent {count} trip archive(s). {unknown} device inventory(s) were unknown.").replace("{count}", String(jobs.length)).replace("{unknown}", String(unknownCount.value)) : "",
+      sentChanges ? translate("Sent {count} logbook changes.").replace("{count}", String(sentChanges)) : "",
+    ].filter(Boolean).join(" · "), "success");
   } catch (error) {
     status(errorMessage(error, "Trip sync failed."), "error");
   } finally {
@@ -396,6 +448,7 @@ export function setup() {
   els.tripSection = document.querySelector("#tripTransferTripSection");
   els.tripHeading = document.querySelector("#tripTransferTripsHeading");
   els.trips = document.querySelector("#tripTransferTrips");
+  els.logbookUpdates = document.querySelector("#tripTransferLogbookUpdates");
   els.toggleTrips = document.querySelector("#tripTransferToggleTrips");
   els.actionBar = document.querySelector("#tripTransferActionBar");
   els.selectedCount = document.querySelector("#tripTransferSelectedCount");
@@ -435,7 +488,7 @@ export function setup() {
     signedIn = Boolean(event.detail?.signedIn);
     els.panel.hidden = !event.detail?.signedIn;
     if (signedIn) void refresh();
-    else { devices = []; trips = []; inbox = []; }
+    else { devices = []; trips = []; inbox = []; logbookChanges = {}; }
   });
 }
 

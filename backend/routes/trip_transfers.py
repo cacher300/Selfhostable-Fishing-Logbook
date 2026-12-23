@@ -58,6 +58,21 @@ def send():
     return jsonify(_service().send_trip(trip_id, recipient_ids))
 
 
+@blueprint.get("/api/trip-transfers/logbook-changes")
+def logbook_changes():
+    return jsonify(_service().logbook_changes())
+
+
+@blueprint.post("/api/trip-transfers/logbook-changes/send")
+def send_logbook_changes():
+    return jsonify(_service().send_logbook_changes(_body().get("recipientIds")))
+
+
+@blueprint.post("/api/trip-transfers/logbook-changes/<transfer_id>/import")
+def receive_logbook_changes(transfer_id: str):
+    return jsonify(_service().receive_logbook_changes(transfer_id))
+
+
 @blueprint.get("/api/trip-transfers/<box>")
 def transfers(box: str):
     return jsonify(_service().transfers(box))

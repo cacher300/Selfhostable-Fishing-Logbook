@@ -44,14 +44,23 @@ Map rasters use the service's grayscale `valueUrl` images so the desktop can fit
 
 ### `GET /api/mcp-settings` and `PUT /api/mcp-settings`
 
-These routes manage the local MCP trip-creation permission separately from the
-version-2 logbook. The GET response includes `supported` and
-`allowTripCreation`. PUT accepts `{"allowTripCreation": true|false}` and
-requires `X-CSRF-Token`. The setting is saved in `mcp-settings.json` in the
-application data directory, defaults to false, and is available only with local
-Desktop storage. Changing it to enabled requires restarting the MCP client so
-the server advertises the trip tools. Disabling it blocks previews and saves
-in an already running MCP session.
+These routes manage local MCP permissions separately from the version-2
+logbook. GET returns `supported`, `allowTripCreation`, and `allowLogbookEdits`.
+PUT accepts either or both permission booleans and requires `X-CSRF-Token`.
+Both default to false in `mcp-settings.json` in the application data directory
+and are available with local Desktop storage. The server advertises its tools
+regardless of permission and checks the relevant setting before each preview
+and write. Enabling or disabling a permission applies immediately to already
+running MCP sessions; calls are blocked while the permission is off.
+
+`allowTripCreation` gates `preview_trip` and `create_trip`. `allowLogbookEdits`
+gates `preview_waterbody`, `preview_custom_rigging`,
+`preview_logbook_change`, and `apply_logbook_change`. Logbook edit previews are
+held in process memory and can be applied once by preview ID. The write uses
+`LocalLogbookStore` with the preview revision and shared cross-process write
+lock, and rejects a stale preview. The MCP server validates the full v2
+document before storing it. Updating measurement units converts persisted
+typed measurements in the same operation.
 
 ## Self-hosted MCP endpoint
 
@@ -163,6 +172,9 @@ These routes create and accept explicit `.trip` deliveries between named devices
 | `GET /api/trip-transfers/inbox` and `/sent` | List transfers as `{transfers: [...]}` with `{id, tripId, version, title, date, expiresAt, deliveries}` metadata. Delivery status is `pending`, `imported`, or `expired`. |
 | `GET /api/trip-transfers/<id>/download` | Stream the incoming `.trip` archive to a client that needs it. Automatic Trip sync reads it on the Desktop server. |
 | `POST /api/trip-transfers/<id>/ack` | Acknowledge receipt after the local import and receipt metadata commit. Repeated acknowledgements are safe. |
+| `GET /api/trip-transfers/logbook-changes` | Count pending saved-record and shared-preference changes per receiving device. |
+| `POST /api/trip-transfers/logbook-changes/send` | Send the pending changes to upgraded devices in `recipientIds`. |
+| `POST /api/trip-transfers/logbook-changes/<id>/import` | Merge the incoming changes, preserve edits made after the published inventory, and acknowledge after the commit. |
 
 The desktop shows `Unknown` when an inventory is absent or older than 24 hours. A trip ID present in a fresh inventory is shown as **On device**, regardless of its version. **Send selected trips** sends the selected snapshot to every selected device without a version comparison; **Send all missing** sends trips whose IDs are absent from a fresh inventory. Incoming account-device transfers are added automatically when Trip sync opens or refreshes; exact and remembered item matches are reused and unmatched items are added as new records. Incoming versions are added as separate trips so an older retry cannot replace a newer copy. The local `tripTransfer` record preserves the origin trip ID, snapshot version, and receipt history when trip/entity IDs are remapped. That metadata is not embedded in friend or device `.trip` archives. Manual `.trip` file imports and friend shares retain their review flow.
 

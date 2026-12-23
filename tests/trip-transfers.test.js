@@ -7,7 +7,7 @@ function markup() {
     <section id="tripTransferPanel">
       <input id="tripTransferDeviceName" value="Desktop">
       <button id="tripTransferRefresh"></button><span id="tripTransferStatus"></span>
-      <div id="tripTransferDevices"></div><section id="tripTransferTripSection"><h2 id="tripTransferTripsHeading"></h2><div id="tripTransferTrips"></div></section>
+      <div id="tripTransferDevices"></div><section id="tripTransferTripSection"><h2 id="tripTransferTripsHeading"></h2><p id="tripTransferLogbookUpdates" hidden></p><div id="tripTransferTrips"></div></section>
       <div id="tripTransferActionBar"><strong id="tripTransferSelectedCount"></strong><span id="tripTransferRecipientSummary"></span>
         <button id="tripTransferSelectAllMissing"></button><button id="tripTransferSendSelected"></button><button id="tripTransferSendAllMissing"></button>
       </div>
@@ -107,6 +107,35 @@ test("a matching trip ID is shown as on device and selected trips send without a
   const sent = mock.calls.find(call => call.path === "/api/trip-transfers/send");
   assert.equal(sent.method, "POST");
   assert.deepEqual(JSON.parse(sent.body), { tripId: "local-1", recipientIds: ["phone-1"] });
+});
+
+test("a device with logbook changes can receive them without any trip selection", async () => {
+  const devices = [baseDevices[0], { ...baseDevices[1], inventory: [{ id: "logbook-updates:v1", version: "1" }] }];
+  const mock = respondingFetch({ devices, trips: [] });
+  const payloads = [];
+  const { status } = await harness(async (url, options) => {
+    const path = String(url);
+    if (path.startsWith("/api/trip-transfers/devices")) return jsonResponse({ deviceId: "desktop-1", devices, logbookUpdates: true });
+    if (path === "/api/trip-transfers/logbook-changes") return jsonResponse({ counts: { "phone-1": payloads.length ? 0 : 3 } });
+    if (path === "/api/trip-transfers/logbook-changes/send") {
+      payloads.push(JSON.parse(options.body));
+      return jsonResponse({ count: 3 });
+    }
+    return mock.handler(url, options);
+  }, "updates-only");
+  await waitFor(() => status.dataset.type === "success", "refresh did not finish");
+  const phone = document.querySelector('[data-transfer-device="phone-1"]');
+  phone.checked = true;
+  phone.dispatchEvent(new Event("change", { bubbles: true }));
+  assert.equal(document.querySelector("#tripTransferLogbookUpdates").hidden, false);
+  assert.equal(document.querySelectorAll("[data-transfer-trip]").length, 0);
+  const send = document.querySelector("#tripTransferSendSelected");
+  assert.equal(send.disabled, false);
+  send.click();
+  await waitFor(() => payloads.length === 1 && status.dataset.type === "success", "update send did not finish");
+  assert.deepEqual(payloads[0], { recipientIds: ["phone-1"] });
+  assert.equal(document.querySelector("#tripTransferLogbookUpdates").hidden, true);
+  assert.equal(mock.calls.some(call => call.path === "/api/trip-transfers/send"), false);
 });
 
 test("the refresh message stays pending only while a request is pending, then changes when it settles", async () => {

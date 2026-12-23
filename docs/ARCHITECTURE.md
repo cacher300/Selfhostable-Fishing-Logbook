@@ -50,10 +50,13 @@ HTML IDs/classes and `data-*` attributes remain internal APIs shared by template
 
 The Erie contour collection also covers Lake St. Clair. The stepped tiles use the Erie NOAA depth grid with the NHD Lake St. Clair shoreline supplement, so both overlays are available there through the Great Lakes Trolling API.
 
-The v2 depth tiles also include Ontario-wide `Bathymetry, Line` survey contours
-from zoom 8 onward. Great Lakes and Niagara River duplicates are filtered out.
-Those Ontario lines appear with **Show depth contours** only; the separate
-**Show contour lines** GeoJSON remains unchanged.
+The v2 PNG tile server also includes Ontario, Michigan, Minnesota, Illinois, Ohio, and Québec inland-lake survey
+contours from zoom 8 onward, rendered as filled depth bands with the same
+palette and shading as the Great Lakes. Great Lakes and Niagara River duplicates
+are filtered out. The bands appear with **Show depth contours** only; the
+separate **Show contour lines** GeoJSON remains unchanged.
+Québec GBLQ data are credited to MELCCFP / Données Québec under CC BY 4.0 and
+are marked as not for navigation.
 
 ### Backend
 
@@ -80,13 +83,16 @@ origin through the ASGI host; Flask routes run through a WSGI adapter. Both
 HTTP endpoints use Host and Origin validation to limit DNS rebinding. The
 self-hosted endpoint shares the website's existing authentication boundary:
 the app itself has no login, so production access relies on the authenticated
-reverse proxy. All transports use the same trip tools, SQLite repository, and
-validation code. When trip creation is enabled in Desktop Settings, the
-server validates a proposed trip and keeps a preview in process memory. The
-permission lives beside the local database, outside the shared logbook.
-Creation appends that preview through `LocalLogbookStore` with the revision
-the preview was based on. It shares the Flask app's cross-process write lock
-and revision checks.
+reverse proxy. All transports use full canonical record/settings reads,
+advanced grouped statistics, trip creation, and previewed record edits. The
+server checks the current trip-creation or general-edit permission in Fishing
+Logbook Settings on each applicable preview and write. Permission changes apply
+to existing MCP connections without a restart. Edit previews and the exact
+candidate document are held in process memory. The permissions live beside the
+local database, outside the shared logbook. Writes validate the full v2
+document and use `LocalLogbookStore` with the revision the preview was based
+on, the Flask app's cross-process write lock, and revision checks. Unit changes
+convert persisted typed measurements in the same write.
 
 Uvicorn runs one ASGI worker so MCP sessions and in-memory trip previews stay
 with the process that created them. Concurrent logbook saves remain protected

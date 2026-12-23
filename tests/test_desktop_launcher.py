@@ -132,8 +132,15 @@ def test_desktop_mcp_endpoint_uses_local_database_without_webview_cookie(fish):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
                     tool_names = {tool.name for tool in (await session.list_tools()).tools}
-                    assert {"list_trips", "get_trip", "list_catches", "summarize_catches"} <= tool_names
-                    assert "create_trip" not in tool_names
+                    assert {
+                        "list_trips", "get_trip", "list_catches", "summarize_catches", "list_records", "get_record",
+                        "get_logbook_settings", "get_advanced_stats", "preview_trip", "create_trip",
+                        "preview_logbook_change", "preview_waterbody", "preview_custom_rigging", "apply_logbook_change",
+                    } <= tool_names
+                    denied = await session.call_tool("preview_trip", {"trip": {
+                        "date": "2026-01-01", "locationId": "lake", "method": "Trolling", "targetSpecies": "Walleye",
+                    }})
+                    assert denied.isError and "Trip creation is disabled" in denied.content[0].text
                     result = await session.call_tool(
                         "list_trips",
                         {"filters": {"end_date": "1900-01-01"}, "limit": 1},

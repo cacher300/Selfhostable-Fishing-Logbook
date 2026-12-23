@@ -55,11 +55,14 @@ def _canonical(value, key=None):
     return ["o", [[key, _canonical(value[key], key)] for key in keys if not (media and key in {"uri", "assetId", "filename", "previewFilename"})]]
 
 
+def transfer_value_version(value) -> str:
+    encoded = json.dumps(_canonical(value), ensure_ascii=False, separators=(",", ":")).encode("utf-8", "backslashreplace")
+    return f"sha256:{hashlib.sha256(encoded).hexdigest()}"
+
+
 def _fingerprint(trip: dict) -> str:
     portable = {key: value for key, value in trip.items() if key != "tripTransfer"}
-    portable = canonical_trip_times({"trips": [portable]})["trips"][0]
-    encoded = json.dumps(_canonical(portable), ensure_ascii=False, separators=(",", ":")).encode("utf-8", "backslashreplace")
-    return f"sha256:{hashlib.sha256(encoded).hexdigest()}"
+    return transfer_value_version(canonical_trip_times({"trips": [portable]})["trips"][0])
 
 
 def _legacy_fingerprint(trip: dict) -> str:
