@@ -231,6 +231,39 @@ def test_mcp_reads_complete_records_stats_and_approved_logbook_edits(saved_logbo
             option = saved["settings"]["riggingOptions"]["Carolina rig"]
             assert next(iter(option["detailFields"].values()))["choices"] == ["Short", "Long"]
 
+            drift_record = {
+                "id": "mcp-drift", "name": "Tributary seam", "waterbody": "tributary",
+                "polygon": [
+                    {"latitude": 42.0, "longitude": -81.0},
+                    {"latitude": 42.1, "longitude": -81.0},
+                    {"latitude": 42.1, "longitude": -80.9},
+                ],
+            }
+            invalid_drift = await session.call_tool("preview_logbook_change", {"change": {
+                "action": "upsert_record", "collection": "drifts",
+                "record": {**drift_record, "waterbody": "Unlisted river"},
+            }})
+            assert invalid_drift.isError and "Choose a saved waterbody" in invalid_drift.content[0].text
+            drift_preview = await result_of(session, "preview_logbook_change", change={
+                "action": "upsert_record", "collection": "drifts", "record": drift_record,
+            })
+            assert drift_preview["after"]["waterbody"] == "Tributary"
+            await result_of(session, "apply_logbook_change", preview_id=drift_preview["preview_id"])
+            drift_rows = await result_of(session, "list_records", collection="drifts")
+            assert drift_rows["records"][0]["waterbody"] == "Tributary"
+
+            saved = store.read().document
+            saved["trips"][1]["catches"][0]["driftId"] = "mcp-drift"
+            store.write(saved, None)
+            drift_stats = await result_of(session, "get_advanced_stats", group_by="drift", metric="fish")
+            drift_row = next(row for row in drift_stats["rows"] if row["name"] == "Tributary seam · Tributary")
+            assert drift_row["values"]["fish"] == 3 and "july" in drift_row["tripIds"]
+
+            blocked_delete = await session.call_tool("preview_logbook_change", {"change": {
+                "action": "delete_record", "collection": "locations", "record_id": waterbody["after"]["id"],
+            }})
+            assert blocked_delete.isError and "used by saved drifts" in blocked_delete.content[0].text
+
             choice = await result_of(session, "preview_logbook_change", change={
                 "action": "add_choice", "collection": "species", "choice": "Steelhead",
             })

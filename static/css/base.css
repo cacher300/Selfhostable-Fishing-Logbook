@@ -648,13 +648,3 @@ button {
   overflow-wrap: anywhere;
 }
 
-.trip-transfer-update-value {
-  max-height: 220px;
-  margin: 6px 0 0;
-  overflow: auto;
-  color: var(--muted);
-  font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-

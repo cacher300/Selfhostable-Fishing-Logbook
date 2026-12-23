@@ -332,9 +332,11 @@ export const defaultLogbook = {
     "Muddy"
   ],
   "weatherTypes": [
+    "Clear",
     "Sunny",
     "Partly Cloudy",
     "Overcast",
+    "Rain",
     "Light Rain",
     "Heavy Rain",
     "Thunderstorms",

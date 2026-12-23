@@ -401,6 +401,13 @@ def _delete_record(book: Record, collection: str, record_id: str, location_id: s
         if isinstance(home, dict) and home.get("locationId") == record_id:
             raise ValueError("This waterbody contains the Home Port. Change or clear it before deleting the waterbody.")
         name = _text(existing.get("name")).casefold()
+        drift_refs = [
+            drift.get("name") for drift in book.get("drifts", [])
+            if _text(drift.get("waterbody")).casefold() == name
+        ]
+        if drift_refs:
+            labels = ", ".join(_text(value) for value in drift_refs[:10] if _text(value))
+            raise ValueError(f"This waterbody is used by saved drifts ({labels}). Edit those drifts before deleting this waterbody.")
         refs = _trip_references(book, lambda trip: trip.get("locationId") == record_id or (
             not trip.get("locationId") and _text(trip.get("location")).casefold() == name
         ))
@@ -514,6 +521,13 @@ def _apply_logbook_change(book: Record, change: LogbookChangeInput) -> tuple[Rec
         rows = book.setdefault(collection, []) if collection in OBJECT_COLLECTIONS else book.setdefault("settings", {}).setdefault(collection, [])
         old = _find_record(rows, record_id)
         candidate = {**old, **record} if old else record
+        if collection == "drifts":
+            waterbody = _text(candidate.get("waterbody"))
+            saved_waterbody = next((location for location in book.get("locations", [])
+                                    if _text(location.get("name")).casefold() == waterbody.casefold()), None)
+            if saved_waterbody is None:
+                raise ValueError("Choose a saved waterbody for this drift.")
+            candidate["waterbody"] = _text(saved_waterbody.get("name"))
         if collection == "locations":
             if old and "launches" not in record: candidate["launches"] = old.get("launches", [])
             if any(row.get("id") != record_id and _text(row.get("name")).casefold() == _text(candidate.get("name")).casefold() for row in rows):
@@ -872,7 +886,7 @@ def create_mcp_server(
         limit: Limit = 20,
         offset: Offset = 0,
     ) -> Record:
-        """List full saved records or predefined choices from any logbook collection. Use location_id for launches."""
+        """List full saved records or predefined choices. Drift records include their saved waterbody; use location_id for launches."""
         book = _read_logbook(database_file)
         if collection == "launches":
             location = _find_record(book.get("locations", []), location_id or "")
@@ -924,7 +938,7 @@ def create_mcp_server(
         limit: Limit = 20,
         offset: Offset = 0,
     ) -> Record:
-        """Run an advanced grouped comparison with optional filters, a second split and source trip IDs."""
+        """Run a grouped comparison with optional filters, a second split and source trip IDs. Drift groups include the linked waterbody."""
         if split_by == group_by:
             raise ToolError("Choose a different split_by dimension, or leave split_by empty.")
         return advanced_stats(
@@ -1019,7 +1033,7 @@ def _register_edit_tools(server: FastMCP[None], database_file: Path, settings_st
 
     @server.tool(annotations=READ_ONLY)
     def preview_logbook_change(change: LogbookChangeInput) -> Record:
-        """Preview one create, edit or delete for a saved record, choice or setting. Apply only after user approval."""
+        """Preview a saved record, choice or setting change. A drift waterbody must match a saved waterbody; apply only after user approval."""
         if not _logbook_edit_allowed(settings_store):
             raise ToolError("Logbook editing is disabled in Fishing Logbook Settings.")
         book, revision = _read_snapshot(database_file)

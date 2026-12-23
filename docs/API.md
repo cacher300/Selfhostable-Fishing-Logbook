@@ -172,7 +172,7 @@ These routes create and accept explicit `.trip` deliveries between named devices
 | `GET /api/trip-transfers/inbox` and `/sent` | List transfers as `{transfers: [...]}` with `{id, tripId, version, title, date, expiresAt, deliveries}` metadata. Delivery status is `pending`, `imported`, or `expired`. |
 | `GET /api/trip-transfers/<id>/download` | Stream the incoming `.trip` archive to a client that needs it. Automatic Trip sync reads it on the Desktop server. |
 | `POST /api/trip-transfers/<id>/ack` | Acknowledge receipt after the local import and receipt metadata commit. Repeated acknowledgements are safe. |
-| `GET /api/trip-transfers/logbook-changes` | Return pending-change counts per device. Repeated `recipientId` query parameters also return portable `{scope, key, base, value}` previews for those devices. |
+| `GET /api/trip-transfers/logbook-changes` | Return pending-change counts per device. Repeated `recipientId` query parameters also return compact `{scope, key, base, label}` previews for those devices. |
 | `POST /api/trip-transfers/logbook-changes/send` | Send the pending changes to upgraded devices in `recipientIds`. |
 | `POST /api/trip-transfers/logbook-changes/<id>/import` | Merge the incoming changes, preserve edits made after the published inventory, and acknowledge after the commit. |
 

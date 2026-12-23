@@ -428,7 +428,7 @@ test("Basic ranks spots and drifts by assigned landed and lost fish without inve
     trip("active",{liveStatus:"active",catches:[{species:"Perch",spotId:"reef",driftId:"channel",quantity:50}]})
   );
   b.spots = [{id:"reef",name:"Reef"},{id:"other",name:"Other"},{id:"lost-only",name:"Lost only"}];
-  b.drifts = [{id:"channel",name:"Channel"},{id:"other-drift",name:"Other drift"},{id:"lost-drift",name:"Lost drift"}];
+  b.drifts = [{id:"channel",name:"Channel",waterbody:"Lake Erie"},{id:"other-drift",name:"Other drift",waterbody:"Lake Erie"},{id:"lost-drift",name:"Lost drift",waterbody:"Niagara River"}];
   const tables = basicStatsTables(buildBasicStats(b,{},today),true);
   const spot = tables.find(table => table.id === "spot");
   const drift = tables.find(table => table.id === "drift");
@@ -437,12 +437,12 @@ test("Basic ranks spots and drifts by assigned landed and lost fish without inve
   assert.deepEqual(spot.rows.map(row => [row.name,row.values,row.share]),
     [["Reef",["5","2","2"],1],["Other",["1","0","1"],0.2],["Lost only",["0","1","1"],0]]);
   assert.deepEqual(drift.rows.map(row => [row.name,row.values]),
-    [["Channel",["5","2","2"]],["Other drift",["1","0","1"]],["Lost drift",["0","1","1"]]]);
+    [["Channel · Lake Erie",["5","2","2"]],["Other drift · Lake Erie",["1","0","1"]],["Lost drift · Niagara River",["0","1","1"]]]);
   const scoped = basicStatsTables(buildBasicStats(b,{species:"Perch"},today));
   assert.deepEqual(scoped.find(table => table.id === "spot").rows.map(row => [row.name,row.values]),
     [["Reef",["3","2","1"]],["Other",["1","0","1"]]]);
   assert.deepEqual(scoped.find(table => table.id === "drift").rows.map(row => [row.name,row.values]),
-    [["Channel",["3","2","1"]],["Other drift",["1","0","1"]]]);
+    [["Channel · Lake Erie",["3","2","1"]],["Other drift · Lake Erie",["1","0","1"]]]);
   assert.ok(tables.every(table => !("note" in table)));
 });
 

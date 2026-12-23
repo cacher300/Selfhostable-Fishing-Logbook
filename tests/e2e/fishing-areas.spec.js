@@ -37,6 +37,12 @@ test("spots and drifts open a focused map editor and save once", async ({ page }
   await stubExternalApis(page);
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
   await openSettingsTab(page, "waterbodies");
+  for (const mapId of ["#fishingSpotOverviewMap", "#driftOverviewMap", "#homeLocationOverviewMap"]) {
+    const overviewMap = page.locator(mapId);
+    await expect(overviewMap.locator(".leaflet-control-zoom")).toHaveCount(0);
+    await expect(overviewMap.locator(".leaflet-control-attribution")).toHaveCSS("font-size", "9px");
+    await expect(overviewMap.locator(".leaflet-control-attribution")).toHaveCSS("background-color", "rgba(9, 15, 24, 0.88)");
+  }
 
   await page.locator('[data-add-fishing-area="spot"]').click();
   await expect(page.locator("#fishingAreaDialog")).toBeVisible();
@@ -63,17 +69,24 @@ test("spots and drifts open a focused map editor and save once", async ({ page }
   await expect(mapHint).toBeVisible();
   await expect(mapHint).toContainText("Tap the map to add corners");
   await page.locator("#fishingAreaName").fill("Test drift");
+  const driftWaterbody = page.getByRole("combobox", { name: "Waterbody", exact: true });
+  await expect(driftWaterbody).toHaveValue("");
+  await expect(page.locator("#fishingAreaWaterbody")).toHaveCount(0);
   const points = page.locator("#fishingAreaVertices");
   await expect(page.getByRole("button", { name: "Add point at map center" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Undo last point" })).toBeVisible();
   await expect(areaMap).toHaveClass(/leaflet-container/);
   await areaMap.click({ position: { x: 180, y: 100 } });
   await areaMap.click({ position: { x: 310, y: 100 } });
-  await expect(waterbody).toHaveValue("");
+  await expect(driftWaterbody).toHaveValue("");
   await page.locator("[data-save-fishing-area]").click();
   await expect(page.locator("#fishingAreaMessage")).toContainText("at least three distinct points");
   await areaMap.click({ position: { x: 310, y: 220 } });
-  await expect(waterbody).toHaveValue("Lake Ontario");
+  await expect(driftWaterbody).toHaveValue("");
+  await page.locator("[data-save-fishing-area]").click();
+  await expect(page.locator("#fishingAreaMessage")).toContainText("Choose a saved waterbody");
+  await driftWaterbody.selectOption("Lake Ontario");
+  await expect(driftWaterbody).toHaveValue("Lake Ontario");
   await areaMap.click({ position: { x: 180, y: 220 } });
   await expect(points.locator("input")).toHaveCount(0);
   await expect(points.getByRole("button")).toHaveCount(4);

@@ -155,7 +155,7 @@ function ensureOverviewMap(type) {
   const rect = host.getBoundingClientRect();
   if (rect.width < 20 || rect.height < 20) return false;
   if (!overview.map) {
-    overview.map = L.map(host, seamlessMapOptions());
+    overview.map = L.map(host, { ...seamlessMapOptions(), zoomControl: false });
     addSeamlessTileLayer(overview.map);
     overview.layer = L.featureGroup().addTo(overview.map);
     overview.map.setView([43.21, -79.05], 8);
@@ -271,17 +271,23 @@ function renderFields() {
   const radiusControl = radiusControls[kind];
   const radius = kind === "spot" && isPolygonSpot(draft) ? null : radiusControl?.config();
   const savedWaterbodies = kind === "home" ? [] : [...new Set(locationNames())].sort((a, b) => a.localeCompare(b));
+  const selectedWaterbody = savedWaterbodies.find(name => name.toLocaleLowerCase() === String(draft[waterbodyField()] || "").trim().toLocaleLowerCase()) || "";
   setHtml(host, html`
     <label><span>${translate("Name")}</span><input id="fishingAreaName" type="text" value="${draft.name}" required /></label>
     ${kind === "spot" ? html`
-      <label><span>${translate("Boundary shape")}</span><select id="fishingAreaBoundaryType"><option value="circle" ${isPolygonSpot(draft) ? "" : "selected"}>${translate("Radius circle")}</option><option value="polygon" ${isPolygonSpot(draft) ? "selected" : ""}>${translate("Polygon")}</option></select></label>
+      <label><span>${translate("Boundary shape")}</span><select id="fishingAreaBoundaryType"><option value="circle" ${isPolygonSpot(draft) ? "" : "selected"}>${translate("Circle")}</option><option value="polygon" ${isPolygonSpot(draft) ? "selected" : ""}>${translate("Polygon")}</option></select></label>
     ` : ""}
-    ${kind === "home" ? "" : html`
+    ${kind === "drift" ? html`
+      <label><span>${translate("Waterbody")}</span><select id="fishingAreaSavedWaterbody" aria-label="${translate("Waterbody")}" required ${savedWaterbodies.length ? "" : "disabled"}>
+        <option value="" disabled ${selectedWaterbody ? "" : "selected"}>${translate(savedWaterbodies.length ? "Choose a saved waterbody" : "No saved waterbodies")}</option>
+        ${joinHtml(savedWaterbodies.map(name => html`<option value="${name}" ${name === selectedWaterbody ? "selected" : ""}>${name}</option>`), "")}
+      </select></label>
+    ` : kind === "home" ? "" : html`
       <div class="fishing-area-waterbody-controls">
         <label><span>${translate("Waterbody")}</span><input id="fishingAreaWaterbody" type="text" value="${draft.lake || draft.waterbody || ""}" placeholder="${translate("Niagara River")}" /></label>
         <select id="fishingAreaSavedWaterbody" aria-label="${translate("Saved waterbodies")}" ${savedWaterbodies.length ? "" : "disabled"}>
-          <option value="" disabled selected>${translate(savedWaterbodies.length ? "Choose a saved waterbody" : "No saved waterbodies")}</option>
-          ${joinHtml(savedWaterbodies.map(name => html`<option value="${name}">${name}</option>`), "")}
+          <option value="" disabled ${selectedWaterbody ? "" : "selected"}>${translate(savedWaterbodies.length ? "Choose a saved waterbody" : "No saved waterbodies")}</option>
+          ${joinHtml(savedWaterbodies.map(name => html`<option value="${name}" ${name === selectedWaterbody ? "selected" : ""}>${name}</option>`), "")}
         </select>
       </div>
     `}
@@ -298,11 +304,14 @@ function renderFields() {
 }
 
 function updateWaterbody() {
-  if (!draft || kind === "home" || waterbodyEdited) return;
-  const points = kind === "spot" ? (isPolygonSpot(draft) ? draft.polygon : [draft.coordinates]) : draft.polygon;
-  const name = (kind === "drift" || (kind === "spot" && isPolygonSpot(draft))) && points.length < 3 ? "" : detectWaterbody(points, state);
+  if (!draft || kind !== "spot" || waterbodyEdited) return;
+  const points = isPolygonSpot(draft) ? draft.polygon : [draft.coordinates];
+  const name = isPolygonSpot(draft) && points.length < 3 ? "" : detectWaterbody(points, state);
   draft[waterbodyField()] = name;
-  document.querySelector("#fishingAreaWaterbody").value = name;
+  const input = document.querySelector("#fishingAreaWaterbody");
+  if (input) input.value = name;
+  const picker = document.querySelector("#fishingAreaSavedWaterbody");
+  if (picker) picker.value = locationNames().find(saved => saved.toLocaleLowerCase() === name.trim().toLocaleLowerCase()) || "";
 }
 
 function placePin(latlng) {
@@ -494,6 +503,9 @@ async function saveEditor() {
   if (kind === "drift") {
     const conflict = (state.drifts || []).find((drift) => drift.id !== draft.id && polygonsOverlap(draft.polygon, drift.polygon || []));
     if (conflict) { message.textContent = `${translate("This drift overlaps or touches")} “${conflict.name}”. ${translate("Adjust its corners so drift areas do not overlap.")}`; return; }
+    const savedWaterbody = locationNames().find(value => value.toLocaleLowerCase() === String(draft.waterbody || "").trim().toLocaleLowerCase());
+    if (!savedWaterbody) { message.textContent = translate("Choose a saved waterbody"); return; }
+    draft.waterbody = savedWaterbody;
   }
   if (kind === "spot") {
     if (isPolygonSpot(draft) && (draft.polygon.length < 3 || new Set(draft.polygon.map((vertex) => `${vertex.latitude},${vertex.longitude}`)).size !== draft.polygon.length || polygonArea(draft.polygon) < 1e-10)) { message.textContent = translate("Draw at least three distinct corners around the spot area."); return; }
@@ -578,10 +590,10 @@ function bind() {
     if (event.target.id === "fishingAreaName") draft.name = event.target.value;
     if (event.target.id === "fishingAreaWaterbody" || event.target.id === "fishingAreaSavedWaterbody") {
       const name = event.target.value;
-      if (event.target.id === "fishingAreaSavedWaterbody") {
+      if (event.target.id === "fishingAreaSavedWaterbody" && kind === "spot") {
         if (!name) return;
         document.querySelector("#fishingAreaWaterbody").value = name;
-      } else {
+      } else if (event.target.id === "fishingAreaWaterbody") {
         const picker = document.querySelector("#fishingAreaSavedWaterbody");
         if (picker.value !== name) picker.value = "";
       }

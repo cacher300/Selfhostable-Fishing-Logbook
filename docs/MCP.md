@@ -120,6 +120,11 @@ or `river`), and optional `great_lakes_override`. When editing a saved item,
 also pass its `waterbody_id`; coordinates can be omitted to keep its current
 pin.
 
+When creating or editing a drift with `preview_logbook_change`, set its
+`waterbody` to the name of a saved waterbody returned by `list_records` for
+`locations`. The preview rejects blank or unmatched names. Drift statistics
+include both the drift name and its linked waterbody.
+
 ## Trip creation
 
 Turn on **Allow AI clients to create trips**. Call `preview_trip` with the

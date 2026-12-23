@@ -83,6 +83,7 @@ export const contextFor = book => {
       const reel = maps.reels.get(item.reelId);
       return item.shortName || [equipment(maps.rods.get(item.rodId)), reel?.shortName || equipment(reel)].filter(Boolean).join(" + ");
     }
+    if (key === "drifts") return [item.name, text(item.waterbody)].filter(Boolean).join(" · ");
     return item.name || "";
   };
   return { maps, locationsByName, units: { ...defaultUnits, ...book.settings?.units }, label };

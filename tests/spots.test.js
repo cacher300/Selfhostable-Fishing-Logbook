@@ -3,7 +3,20 @@ import { installBrowserEnv } from "./helpers/browser-env.mjs";
 
 installBrowserEnv();
 const { automaticSpotId, coordinateDistanceMeters } = await import("../static/js/app-normalization.js");
-const { validateFishingSpots, validatePrivatePhotoLocations } = await import("../static/js/settings-locations.js");
+const { defaults } = await import("../static/js/app-defaults.js");
+const { setState } = await import("../static/js/app-state.js");
+const {
+  fishingSpotRadiusDisplayValue,
+  fishingSpotRadiusMeters,
+  fishingSpotRadiusSliderConfig,
+  fishingSpotRadiusText,
+  privateLocationRadiusDisplayValue,
+  privateLocationRadiusMeters,
+  privateLocationRadiusSliderConfig,
+  privateLocationRadiusText,
+  validateFishingSpots,
+  validatePrivatePhotoLocations
+} = await import("../static/js/settings-locations.js");
 
 const center = { latitude: 43, longitude: -79 };
 const north = { latitude: 43.001, longitude: -79 };
@@ -31,3 +44,26 @@ assert.doesNotThrow(() => validatePrivatePhotoLocations([{
 assert.throws(() => validatePrivatePhotoLocations([{
   id: "home", name: "Home", coordinates: center, radiusMeters: 10001,
 }]), /between 25 and 10000/);
+
+setState({
+  ...structuredClone(defaults),
+  settings: { ...structuredClone(defaults.settings), units: { ...defaults.settings.units, distance: "km" } }
+});
+assert.equal(fishingSpotRadiusText(185), "0.19 km");
+assert.equal(fishingSpotRadiusSliderConfig().unit, "km");
+assert.equal(fishingSpotRadiusSliderConfig().min, 0.025);
+assert.ok(Math.abs(fishingSpotRadiusMeters(fishingSpotRadiusDisplayValue(185)) - 185) < 1e-9);
+assert.equal(privateLocationRadiusText(400), "0.4 km");
+assert.equal(privateLocationRadiusSliderConfig().unit, "km");
+assert.ok(Math.abs(privateLocationRadiusMeters(privateLocationRadiusDisplayValue(400)) - 400) < 1e-9);
+
+setState({
+  ...structuredClone(defaults),
+  settings: { ...structuredClone(defaults.settings), units: { ...defaults.settings.units, distance: "mi" } }
+});
+assert.equal(fishingSpotRadiusText(185), "0.11 mi");
+assert.equal(fishingSpotRadiusSliderConfig().unit, "mi");
+assert.ok(Math.abs(fishingSpotRadiusMeters(fishingSpotRadiusDisplayValue(185)) - 185) < 1e-9);
+assert.equal(privateLocationRadiusText(400), "0.25 mi");
+assert.equal(privateLocationRadiusSliderConfig().unit, "mi");
+assert.ok(Math.abs(privateLocationRadiusMeters(privateLocationRadiusDisplayValue(400)) - 400) < 1e-9);

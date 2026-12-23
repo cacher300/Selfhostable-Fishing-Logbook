@@ -178,6 +178,9 @@ npm test
 npm run build:web
 ```
 
+When changing a shared logbook field or workflow, review and update the Stats
+page and MCP server (`mcp_server.py`) and docs alongside both clients.
+
 Native camera, GPS, maps, filesystem, and SQLite changes need a
 development-build or physical-device check; a web export is not enough.
 

@@ -230,7 +230,9 @@ def _dimension_values(dimension: str, trip: dict, event: dict | None, line: dict
         except ValueError: return []
     if dimension == "trip_rating": return [_rating(trip.get("tripRating"))]
     if dimension == "spot": return [_text(lookups["spots"].get(_text(record.get("spotId")), {}).get("name"))]
-    if dimension == "drift": return [_text(lookups["drifts"].get(_text(record.get("driftId")), {}).get("name"))]
+    if dimension == "drift":
+        drift = lookups["drifts"].get(_text(record.get("driftId")), {})
+        return [" · ".join(value for value in (_text(drift.get("name")), _text(drift.get("waterbody"))) if value)]
     if dimension == "angler":
         person_id = _text(record.get("personId")) or _text(line.get("personId")) if line else _text(record.get("personId"))
         person_name = next((_text(person.get("name")) for person in trip.get("people", []) if isinstance(person, dict) and person.get("id") == person_id), "")

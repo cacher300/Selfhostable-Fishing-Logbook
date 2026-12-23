@@ -156,10 +156,22 @@ export function canonicalTripTime(trip) {
 export function validateState(document) {
   const { valid, error } = validateLogbook(document);
   if (!valid) throw new Error(error || "The logbook is not a valid v2 document.");
-  if (document.trips.some(trip => Object.hasOwn(trip, "linesSetTime"))) {
-    return { ...document, trips: document.trips.map(canonicalTripTime) };
+  let normalized = document;
+  if (normalized.trips.some(trip => Object.hasOwn(trip, "linesSetTime"))) {
+    normalized = { ...normalized, trips: normalized.trips.map(canonicalTripTime) };
   }
-  return document;
+  // Mobile seeds Bead into older lure lists unless the list was explicitly
+  // edited. Preserve the desktop's existing legacy bait choices while doing so.
+  if (normalized.beadLureTypeSeeded !== true) {
+    const choices = normalized.lureTypes.length ? lureTypeChoices(normalized.lureTypes) : normalized.lureTypes;
+    const hasBead = choices.some(type => String(type).trim().toLowerCase() === "bead");
+    normalized = {
+      ...normalized,
+      lureTypes: hasBead ? choices : ["Bead", ...choices],
+      beadLureTypeSeeded: true
+    };
+  }
+  return normalized;
 }
 
 export function slugOptionValue(label) {

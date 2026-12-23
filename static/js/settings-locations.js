@@ -248,33 +248,48 @@ export function renderFishingSpotMap() {
 }
 
 export function privateLocationRadiusUnit() {
-  return unitPreference("distance") === "mi" ? "ft" : "m";
+  return unitPreference("distance") === "mi" ? "mi" : "km";
+}
+
+function radiusDisplayValue(radiusMeters, maximumMeters, fallbackMeters) {
+  const numericRadius = Number(radiusMeters);
+  const radius = Math.max(25, Math.min(maximumMeters, Number.isFinite(numericRadius) && numericRadius > 0 ? numericRadius : fallbackMeters));
+  return convertUnitValue(radius, "m", privateLocationRadiusUnit());
+}
+
+function radiusSliderConfig(maximumMeters, stepMeters) {
+  const unit = privateLocationRadiusUnit();
+  return {
+    min: convertUnitValue(25, "m", unit),
+    max: convertUnitValue(maximumMeters, "m", unit),
+    step: convertUnitValue(stepMeters, "m", unit),
+    unit
+  };
+}
+
+function radiusMetersFromDisplay(displayValue, maximumMeters, fallbackMeters) {
+  const numericValue = Number(displayValue);
+  const value = Number.isFinite(numericValue) && numericValue > 0
+    ? numericValue
+    : radiusDisplayValue(fallbackMeters, maximumMeters, fallbackMeters);
+  const meters = convertUnitValue(value, privateLocationRadiusUnit(), "m");
+  return Math.max(25, Math.min(maximumMeters, Number(meters) || fallbackMeters));
 }
 
 export function privateLocationRadiusDisplayValue(radiusMeters) {
-  const radius = Math.max(25, Math.min(10000, Number(radiusMeters) || 400));
-  const unit = privateLocationRadiusUnit();
-  const value = unit === "ft" ? convertUnitValue(radius, "m", "ft") : radius;
-  return Math.round(value);
+  return radiusDisplayValue(radiusMeters, 10000, 400);
 }
 
 export function fishingSpotRadiusSliderConfig() {
-  const unit = unitPreference("distance") === "mi" ? "ft" : "m";
-  if (unit === "ft") {
-    return { min: Math.round(convertUnitValue(25, "m", "ft")), max: Math.round(convertUnitValue(500, "m", "ft")), step: Math.round(convertUnitValue(5, "m", "ft")), unit };
-  }
-  return { min: 25, max: 500, step: 5, unit };
+  return radiusSliderConfig(500, 5);
 }
 
 export function fishingSpotRadiusDisplayValue(radiusMeters) {
-  const radius = Math.max(25, Math.min(500, Number(radiusMeters) || 100));
-  return unitPreference("distance") === "mi" ? convertUnitValue(radius, "m", "ft") : radius;
+  return radiusDisplayValue(radiusMeters, 500, 100);
 }
 
 export function fishingSpotRadiusMeters(displayValue) {
-  const config = fishingSpotRadiusSliderConfig();
-  const value = Math.max(config.min, Math.min(config.max, Number(displayValue) || fishingSpotRadiusDisplayValue(100)));
-  return unitPreference("distance") === "mi" ? convertUnitValue(value, "ft", "m") : value;
+  return radiusMetersFromDisplay(displayValue, 500, 100);
 }
 
 export function fishingSpotRadiusProgress(displayValue) {
@@ -293,23 +308,11 @@ export function fishingSpotRadiusText(radiusMeters) {
 }
 
 export function privateLocationRadiusMeters(displayValue) {
-  const unit = privateLocationRadiusUnit();
-  const value = Number(displayValue) || privateLocationRadiusDisplayValue(400);
-  const meters = unit === "ft" ? convertUnitValue(value, "ft", "m") : value;
-  return Math.max(25, Math.min(10000, meters || 400));
+  return radiusMetersFromDisplay(displayValue, 10000, 400);
 }
 
 export function privateLocationRadiusSliderConfig() {
-  const unit = privateLocationRadiusUnit();
-  if (unit === "ft") {
-    return {
-      min: Math.round(convertUnitValue(25, "m", "ft")),
-      max: Math.round(convertUnitValue(10000, "m", "ft")),
-      step: 1,
-      unit
-    };
-  }
-  return { min: 25, max: 10000, step: 25, unit };
+  return radiusSliderConfig(10000, 25);
 }
 
 export function privateLocationRadiusText(radiusMeters) {

@@ -212,7 +212,16 @@ class TripTransferService:
         plans = self._logbook_plans(recipient_ids)
         result = {"counts": {device_id: len(payload["entries"]) for device_id, _, payload in plans}}
         if recipient_ids is not None:
-            result["changes"] = {device_id: payload["entries"] for device_id, _, payload in plans}
+            def preview(entry):
+                value = entry.get("value")
+                label = next((value[key] for key in ("name", "title", "label", "value")
+                              if isinstance(value, dict) and isinstance(value.get(key), str) and value[key].strip()), None)
+                if label is None and isinstance(value, str) and value.strip():
+                    label = value
+                return {"scope": entry["scope"], "key": entry["key"], "base": entry["base"], "label": label or entry["key"]}
+
+            result["changes"] = {device_id: [preview(entry) for entry in payload["entries"]]
+                                  for device_id, _, payload in plans}
         return result
 
     def _logbook_plans(self, recipient_ids=None):

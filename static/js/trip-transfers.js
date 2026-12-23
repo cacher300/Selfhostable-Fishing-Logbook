@@ -123,34 +123,20 @@ function logbookChangeCount(ids = selectedDeviceIds()) {
 }
 
 const LOGBOOK_UPDATE_SCOPES = {
-  locations: "Waterbodies", launches: "Launches", spots: "Fishing spots", drifts: "Drifts", people: "People",
-  lures: "Lures", flashers: "Flashers", rods: "Rods", reels: "Reels", rodReelCombos: "Rod/reel combos",
-  settings: "Settings", species: "Species", methods: "Methods", riggings: "Rigging", lureTypes: "Lure types",
+  locations: "Waterbody", launches: "Launch", spots: "Fishing spot", drifts: "Drift", people: "Person",
+  lures: "Lure", flashers: "Flasher", rods: "Rod", reels: "Reel", rodReelCombos: "Rod/reel combo",
+  settings: "Setting", species: "Species", methods: "Methods", riggings: "Rigging", lureTypes: "Lure types",
   flasherTypes: "Flasher types", waterClarities: "Water clarity", weatherTypes: "Weather types", reelStyles: "Reel styles",
   rodTypes: "Rod types", lineTypes: "Line types", structureOptions: "Structure options", flyCategories: "Fly categories",
   flyPresentations: "Fly presentations", waterLevels: "Water levels", lureBladeTypes: "Lure blade types",
   lureSpoonSizes: "Lure spoon sizes", lureBeadSizes: "Lure bead sizes", meatRigTypes: "Meat rig types",
   softPlasticTypes: "Soft plastic types", trollingPresentations: "Trolling presentations",
   trollingDirections: "Trolling directions", setupLineSides: "Setup line sides", riggingOptions: "Rigging options",
-  customFields: "Custom fields", recordFields: "Record fields", savedSetups: "Saved setups", trollingSpreads: "Trolling spreads",
+  customFields: "Custom fields", recordFields: "Record fields", savedSetups: "Saved setup", trollingSpreads: "Trolling spread",
 };
 
 function logbookUpdateName(entry) {
-  const value = entry.value;
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    for (const key of ["name", "title", "label", "value"]) {
-      if (typeof value[key] === "string" && value[key].trim()) return value[key];
-    }
-  }
-  if (typeof value === "string" && value.trim()) return value;
-  return String(entry.key || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
-}
-
-function logbookUpdateValue(value) {
-  if (typeof value === "string") return value;
-  if (value === null) return translate("Empty");
-  if (typeof value !== "object") return String(value);
-  return JSON.stringify(value, null, 2);
+  return String(entry.label || entry.key || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
 }
 
 function renderLogbookUpdateGroup(device, entries) {
@@ -158,8 +144,7 @@ function renderLogbookUpdateGroup(device, entries) {
   return html`<section class="trip-transfer-update-group">
     <h6>${device.name || device.platform || translate("Device")}</h6>
     <ul>${joinHtml(entries.map(entry => html`<li class="trip-transfer-update-item">
-      <strong>${translate(entry.base === null ? "Added" : "Updated")} · ${translate(LOGBOOK_UPDATE_SCOPES[entry.scope] || entry.scope)} · ${logbookUpdateName(entry)}</strong>
-      <pre class="trip-transfer-update-value">${logbookUpdateValue(entry.value)}</pre>
+      <strong>${translate(entry.base === null ? "Added" : "Updated")} ${translate(LOGBOOK_UPDATE_SCOPES[entry.scope] || entry.scope)}: ${logbookUpdateName(entry)}</strong>
     </li>`), "")}</ul>
   </section>`;
 }

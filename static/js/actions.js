@@ -131,6 +131,10 @@ export function locationDeletionMessage(logbook, location, launch) {
       ? "This area is the Home Port. Change or clear it in the mobile app before deleting this area."
       : "This waterbody contains the Home Port. Change or clear it in the mobile app before deleting this waterbody.");
   }
+  if (!launch) {
+    const drifts = (logbook.drifts || []).filter(drift => samePlaceName(drift.waterbody, location.name));
+    if (drifts.length) return `${translate("This waterbody is used by saved drifts")}: ${drifts.map(drift => drift.name).join(", ")}. ${translate("Rename it before deleting this waterbody.")}`;
+  }
   const count = logbook.trips.filter(trip => launch ? tripUsesLaunch(trip, location, launch) : tripUsesLocation(trip, location)).length;
   if (!count) return "";
   const message = launch
