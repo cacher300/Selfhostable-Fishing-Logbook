@@ -2227,7 +2227,12 @@ div.saved-setup-row {
   gap: 18px;
 }
 
-.settings-mcp-guide-content ol {
+.settings-mcp-guide-content h5 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.settings-mcp-guide-content :is(ol, ul) {
   display: grid;
   gap: 12px;
   margin: 0;
@@ -2246,6 +2251,10 @@ div.saved-setup-row {
   padding: 12px 14px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.settings-mcp-guide-details > :is(ol, p) {
+  margin: 0 14px 12px;
 }
 
 .settings-mcp-guide-details pre {
@@ -2975,8 +2984,7 @@ div.saved-setup-row {
 }
 
 .trip-transfer-device-section h6,
-.trip-transfer-trip-section h6,
-.trip-transfer-receipts-section h6 {
+.trip-transfer-trip-section h6 {
   margin: 0;
   color: var(--text);
   font-size: 14px;
@@ -3323,11 +3331,6 @@ div.saved-setup-row {
   font-size: 13px;
 }
 
-.trip-transfer-receipts-section {
-  padding: 17px 24px 19px;
-  border-top: 1px solid var(--line);
-}
-
 .trip-transfer-receipts {
   display: grid;
   gap: 8px;
@@ -3418,9 +3421,6 @@ div.saved-setup-row {
     width: 100%;
   }
 
-  .trip-transfer-receipts-section {
-    padding: 15px 16px 17px;
-  }
 }
 .account-shared-trips-heading {
   display: flex;

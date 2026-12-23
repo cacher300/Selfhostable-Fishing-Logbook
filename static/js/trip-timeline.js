@@ -6,7 +6,7 @@ import { fishCount } from "./dashboard.js";
 import { catchMapRecordsForTrip, destroyCatchDetailLocationMap, renderCatchDetailLocationMap, renderTripSummaryMap } from "./maps.js";
 import { displayTitleText, renderCatchDetailLocationPopout, renderCatchDetailPopout, renderCatchMediaGallery } from "./trip-summary.js";
 import { renderTripReport } from "./trip-report.js";
-import { mountReportTrack } from "./trip-track.js";
+import { mountReportTrack, reportTrackSegments } from "./trip-track.js";
 
 export function setupLineCounts(trip, gearItem) {
   const fish = (trip.catches || [])
@@ -113,6 +113,13 @@ export function toggleSummaryCatchLocationMap(catchIndex) {
   else openSummaryCatchLocationMap(catchIndex);
 }
 
+function mountTripSummaryMap(trip) {
+  const trackPoints = reportTrackSegments(trip).flat();
+  if (!catchMapRecordsForTrip(trip).length && !trackPoints.length) return;
+  renderTripSummaryMap(trip, trackPoints);
+  mountReportTrack(els.tripSummaryDialog, trip);
+}
+
 export function closeSummaryCatchDetail() {
   closeSummaryCatchLocationMap();
   const host = document.querySelector("#catchDetailHost");
@@ -127,8 +134,7 @@ export function openTripSummary(trip) {
   els.tripSummaryTitle.textContent = displayTitleText(tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip Summary");
   setHtml(els.tripSummaryBody, renderTripReport(trip));
   els.tripSummaryDialog.showModal();
-  mountReportTrack(els.tripSummaryDialog, trip);
-  if (catchMapRecordsForTrip(trip).length) renderTripSummaryMap(trip);
+  mountTripSummaryMap(trip);
 }
 
 export function refreshOpenTripSummary(tripId) {
@@ -142,7 +148,6 @@ export function refreshOpenTripSummary(tripId) {
   ui.tripSummaryMapMarkers = null;
   els.tripSummaryTitle.textContent = displayTitleText(tripTitleWithSpecies(trip, state.trips) || trip.location || "Trip Summary");
   setHtml(els.tripSummaryBody, renderTripReport(trip));
-  mountReportTrack(els.tripSummaryDialog, trip);
-  if (catchMapRecordsForTrip(trip).length) renderTripSummaryMap(trip);
+  mountTripSummaryMap(trip);
   return true;
 }

@@ -29,10 +29,10 @@ Edge WebView2 Runtime are required. Self-hosting remains unchanged.
 See [Windows distribution](docs/WINDOWS_APP.md) for downloads, build requirements,
 data locations, backups, and verification.
 
-## MCP server
+### Ask AI about your Desktop logbook
 
-Connect an MCP client to query saved trips, fish, and setups in either edition.
-The Windows app bundles its MCP server; the self-hosted Docker image and Python
-setup include it with the application dependencies. Enable trip creation in
-Settings > MCP & AI.
-See [MCP setup](docs/MCP.md).
+Connect Claude Desktop on Windows to look up past trips, compare landed and
+lost fish, or review what tackle you used. In **Settings → MCP & AI**, you can
+also allow Claude to preview and save new trips. The guide covers connecting
+ChatGPT through a private tunnel and using it with trip reports.
+See [setup and example prompts](docs/MCP.md).

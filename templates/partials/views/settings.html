@@ -88,10 +88,58 @@
               </section>
             </div>
             <div class="settings-tab-panel" role="tabpanel" id="settings-panel-mcp" aria-labelledby="settings-tab-mcp" data-settings-panel="mcp" hidden>
+              <section class="settings-section settings-section--mcp-guide" aria-labelledby="mcpGuideHeading">
+                <div class="settings-section-copy">
+                  <h4 id="mcpGuideHeading" data-i18n="Ask AI about your fishing logbook">Ask AI about your fishing logbook</h4>
+                  <p data-i18n="Connect Fishing Logbook Desktop for Windows to Claude Desktop on the same PC. Ask about past trips, fish counts, and the lures and setups you used.">Connect Fishing Logbook Desktop for Windows to Claude Desktop on the same PC. Ask about past trips, fish counts, and the lures and setups you used.</p>
+                </div>
+                <div class="settings-mcp-guide-content">
+                  <details class="settings-mcp-guide-details">
+                    <summary data-i18n="Connect Claude Desktop on Windows">Connect Claude Desktop on Windows</summary>
+                    <ol>
+                      <li data-i18n="Open Fishing Logbook and save a trip. Open Claude Desktop on the same PC.">Open Fishing Logbook and save a trip. Open Claude Desktop on the same PC.</li>
+                      <li data-i18n="In Claude Desktop, open Settings → Developer → Edit Config. Open the configuration file in Notepad if it opens in File Explorer.">In Claude Desktop, open Settings → Developer → Edit Config. Open the configuration file in Notepad if it opens in File Explorer.</li>
+                      <li data-i18n="Paste the example into an empty file. If you already have connections, add only the fishing-logbook entry under mcpServers. Replace the example path with the location of your FishingLogbook.exe, using forward slashes as shown.">Paste the example into an empty file. If you already have connections, add only the fishing-logbook entry under mcpServers. Replace the example path with the location of your FishingLogbook.exe, using forward slashes as shown.</li>
+                    </ol>
+                    <pre><code>{
+  "mcpServers": {
+    "fishing-logbook": {
+      "command": "C:/Apps/FishingLogbook.exe",
+      "args": [
+        "--mcp-stdio"
+      ]
+    }
+  }
+}</code></pre>
+                    <p data-i18n="Save the file, quit Claude completely, then reopen it. Start a chat and ask “Use Fishing Logbook to show my last three trips.”">Save the file, quit Claude completely, then reopen it. Start a chat and ask “Use Fishing Logbook to show my last three trips.”</p>
+                  </details>
+                  <details class="settings-mcp-guide-details">
+                    <summary data-i18n="Connect ChatGPT">Connect ChatGPT</summary>
+                    <p data-i18n="If your ChatGPT workspace allows custom MCP plugins, use OpenAI’s Secure MCP Tunnel to connect to Fishing Logbook Desktop on your PC.">If your ChatGPT workspace allows custom MCP plugins, use OpenAI’s Secure MCP Tunnel to connect to Fishing Logbook Desktop on your PC.</p>
+                    <ol>
+                      <li data-i18n="Create a tunnel in OpenAI Platform and link it to your ChatGPT workspace. Run the Windows tunnel client on the same PC as Fishing Logbook.">Create a tunnel in OpenAI Platform and link it to your ChatGPT workspace. Run the Windows tunnel client on the same PC as Fishing Logbook.</li>
+                      <li data-i18n="Use the FishingLogbook.exe path shown in the Claude setup, followed by --mcp-stdio, as the command the tunnel starts.">Use the FishingLogbook.exe path shown in the Claude setup, followed by --mcp-stdio, as the command the tunnel starts.</li>
+                      <li data-i18n="In ChatGPT, open Plugins, choose Add custom MCP server, then select Tunnel and pick the tunnel you created.">In ChatGPT, open Plugins, choose Add custom MCP server, then select Tunnel and pick the tunnel you created.</li>
+                    </ol>
+                    <p><a href="https://developers.openai.com/api/docs/guides/secure-mcp-tunnels" target="_blank" rel="noopener noreferrer" data-i18n="OpenAI tunnel setup guide">OpenAI tunnel setup guide</a></p>
+                    <p data-i18n="You can also open a trip and choose Share Trip. Paste the text report into ChatGPT with this prompt.">You can also open a trip and choose Share Trip. Paste the text report into ChatGPT with this prompt.</p>
+                    <p data-i18n="“Use the trip report below. Summarize the trip, keep landed and lost fish separate, and list the lures and depths that were recorded. Leave missing details blank.”">“Use the trip report below. Summarize the trip, keep landed and lost fish separate, and list the lures and depths that were recorded. Leave missing details blank.”</p>
+                  </details>
+                  <h5 data-i18n="Things you can ask">Things you can ask</h5>
+                  <ul>
+                    <li data-i18n="Find trips and conditions. “Show my last three Lake Ontario trips and the conditions I recorded.”">Find trips and conditions. “Show my last three Lake Ontario trips and the conditions I recorded.”</li>
+                    <li data-i18n="Count fish by species. “How many walleye did I land and lose on Lake Erie last July?”">Count fish by species. “How many walleye did I land and lose on Lake Erie last July?”</li>
+                    <li data-i18n="Look up tackle and setups. “On my last trolling trip, which lures and leader strengths were linked to landed fish?”">Look up tackle and setups. “On my last trolling trip, which lures and leader strengths were linked to landed fish?”</li>
+                    <li data-i18n="Find saved places and people. “Which launches have I saved for Lake Erie?”">Find saved places and people. “Which launches have I saved for Lake Erie?”</li>
+                    <li data-i18n="Log a trip from your notes. “Preview a trip using these notes. Ask me for missing required details and wait for my approval before saving.”">Log a trip from your notes. “Preview a trip using these notes. Ask me for missing required details and wait for my approval before saving.”</li>
+                  </ul>
+                  <p class="settings-mcp-guide-note" data-i18n="Only share places, names, and trip details you are comfortable sending to your AI provider.">Only share places, names, and trip details you are comfortable sending to your AI provider.</p>
+                </div>
+              </section>
               <section class="settings-section settings-section--mcp" aria-labelledby="mcpSettingsHeading">
                 <div class="settings-section-copy">
-                  <h4 id="mcpSettingsHeading" data-i18n="MCP trip access">MCP trip access</h4>
-                  <p data-i18n="Allow a connected AI client to save a new trip after you review its preview. This permission applies to this Desktop installation only.">Allow a connected AI client to save a new trip after you review its preview. This permission applies to this Desktop installation only.</p>
+                  <h4 id="mcpSettingsHeading" data-i18n="Let AI save new trips">Let AI save new trips</h4>
+                  <p data-i18n="The connection can look up saved trips by default. Turn this on and restart Claude Desktop to let it preview and save new trips. Ask to review each preview before saving.">The connection can look up saved trips by default. Turn this on and restart Claude Desktop to let it preview and save new trips. Ask to review each preview before saving.</p>
                 </div>
                 <div class="settings-field-grid">
                   <label class="settings-control settings-mcp-permission">
@@ -99,57 +147,6 @@
                     <span data-i18n="Allow AI clients to create trips">Allow AI clients to create trips</span>
                   </label>
                   <p id="mcpPermissionStatus" class="settings-mcp-status" role="status" aria-live="polite" data-i18n="Loading MCP settings...">Loading MCP settings...</p>
-                </div>
-              </section>
-              <section class="settings-section settings-section--mcp-guide" aria-labelledby="mcpGuideHeading">
-                <div class="settings-section-copy">
-                  <h4 id="mcpGuideHeading" data-i18n="Connect an MCP client">Connect an MCP client</h4>
-                  <p data-i18n="MCP clients start Fishing Logbook as a local stdio server. The client and Desktop must use the same local data folder.">MCP clients start Fishing Logbook as a local stdio server. The client and Desktop must use the same local data folder.</p>
-                </div>
-                <div class="settings-mcp-guide-content">
-                  <ol>
-                    <li data-i18n="The Windows app bundles MCP. Self-hosted Docker and Python setups include it with the app dependencies.">The Windows app bundles MCP. Self-hosted Docker and Python setups include it with the app dependencies.</li>
-                    <li data-i18n="Add one of these stdio entries to your MCP client. The JSON uses VS Code’s servers format; other clients may use different configuration keys.">Add one of these stdio entries to your MCP client. The JSON uses VS Code’s servers format; other clients may use different configuration keys.</li>
-                    <li data-i18n="Enable trip access above and restart the MCP client so it can offer trip preview and save tools.">Enable trip access above and restart the MCP client so it can offer trip preview and save tools.</li>
-                  </ol>
-                  <details class="settings-mcp-guide-details">
-                    <summary data-i18n="VS Code MCP configuration for the Windows app">VS Code MCP configuration for the Windows app</summary>
-                    <pre><code>{
-  "servers": {
-    "fishing-logbook": {
-      "type": "stdio",
-      "command": "C:\\Apps\\FishingLogbook.exe",
-      "args": ["--mcp-stdio"]
-    }
-  }
-}</code></pre>
-                  </details>
-                  <details class="settings-mcp-guide-details">
-                    <summary data-i18n="Self-hosted Python MCP client configuration">Self-hosted Python MCP client configuration</summary>
-                    <pre><code>{
-  "servers": {
-    "fishing-logbook": {
-      "type": "stdio",
-      "command": "C:\\fish\\desktop\\.venv\\Scripts\\python.exe",
-      "args": ["C:\\fish\\desktop\\mcp_server.py"]
-    }
-  }
-}</code></pre>
-                  </details>
-                  <details class="settings-mcp-guide-details">
-                    <summary data-i18n="Self-hosted Docker MCP client configuration">Self-hosted Docker MCP client configuration</summary>
-                    <pre><code>{
-  "servers": {
-    "fishing-logbook": {
-      "type": "stdio",
-      "command": "docker",
-      "args": ["compose", "--project-directory", "/path/to/desktop", "exec", "-T", "selfhostable-fishing-logbook", "python", "/app/mcp_server.py"]
-    }
-  }
-}</code></pre>
-                  </details>
-                  <p class="settings-mcp-guide-note" data-i18n="For source and Windows, point the client to the app's local data folder. Docker uses the running Compose service and its /app/data mount. MCP requires local SQLite storage; use a local data copy if the app is configured for cloud storage.">For source and Windows, point the client to the app's local data folder. Docker uses the running Compose service and its /app/data mount. MCP requires local SQLite storage; use a local data copy if the app is configured for cloud storage.</p>
-                  <p class="settings-mcp-guide-note" data-i18n="Trip creation uses a preview first. Ask the AI to show the details and wait for your approval before it saves the trip.">Trip creation uses a preview first. Ask the AI to show the details and wait for your approval before it saves the trip.</p>
                 </div>
               </section>
             </div>
@@ -351,10 +348,10 @@
                           </div>
                         </div>
                       </div>
-                      <section class="trip-transfer-receipts-section" aria-labelledby="tripTransferInboxHeading">
-                        <h6 id="tripTransferInboxHeading" data-i18n="Incoming trips">Incoming trips</h6>
-                        <div id="tripTransferInbox" class="trip-transfer-receipts"></div>
-                      </section>
+                    </section>
+                    <section class="account-card trip-transfer-receipts-section" aria-labelledby="tripTransferInboxHeading">
+                      <h5 id="tripTransferInboxHeading" data-i18n="Incoming trips">Incoming trips</h5>
+                      <div id="tripTransferInbox" class="trip-transfer-receipts"></div>
                     </section>
                   </section>
                 </div>

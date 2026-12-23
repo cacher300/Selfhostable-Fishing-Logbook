@@ -22,7 +22,7 @@ import { isTrollingTripRecord, renderTrollingSpread, resolveTripLineRecord, setu
 import { catchMapRecordsForTrip } from "./maps.js";
 import { compactSetupDisplayLabel, displayPhotoTitle, displaySentenceText, displaySpeedValue, displayTitleText, reportAdditionalConditionRows, summaryPhotoGrid, tripSpeciesSummary } from "./trip-summary.js";
 import { formatTimelineDisplayTime } from "./trip-timeline.js";
-import { renderReportTrack } from "./trip-track.js";
+import { renderReportTrack, reportTrackSegments, tripTrackDistance } from "./trip-track.js";
 import { presentationLabel } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
 import { reportPersonLink } from "./person-card.js";
@@ -352,6 +352,23 @@ export function renderReportLiveLog(trip) {
   </section>`;
 }
 
+function renderTripMapSection(trip, records, segments) {
+  if (!records.length && !segments.length) return "";
+  const hasTrack = segments.length > 0;
+  const trackDistance = hasTrack ? tripTrackDistance(segments) : "";
+  const hasRoute = segments.some(segment => segment.length > 1);
+  return html`<section class="report-map-section" ${hasTrack ? "data-report-track" : ""}>
+    <div class="report-section-title"><h3>${translate("Trip map")}</h3>${hasTrack ? html`<p>${translate("Recorded track")}: ${trackDistance}</p>` : ""}</div>
+    <div class="summary-map-tools">
+      ${records.length ? html`<label><span>${translate("Species")}</span><select id="tripSummaryMapFilter"></select></label>` : ""}
+      ${hasTrack ? html`<button class="button secondary" type="button" data-expand-track>${translate("Expand track")}</button>` : ""}
+    </div>
+    ${hasTrack && !hasRoute ? html`<p class="track-message">${translate("Not enough GPS data to draw a route yet.")}</p>` : ""}
+    <div id="tripSummaryMap" class="fish-map trip-summary-map" aria-label="${translate("Trip map")}"></div>
+    ${hasTrack ? renderReportTrack(trip) : ""}
+  </section>`;
+}
+
 export function renderTripReport(trip) {
   const species = tripSpeciesSummary(trip);
   const landed = (trip.catches || []).reduce((total, item) => total + fishCount(item), 0);
@@ -372,6 +389,7 @@ export function renderTripReport(trip) {
   const title = tripTitleWithSpecies(trip, state.trips) || trip.location || translate("Trip report");
   const editLabel = translate(tripNeedsReview(trip) ? "Review trip" : "Edit trip");
   const mapRecords = catchMapRecordsForTrip(trip);
+  const trackSegments = reportTrackSegments(trip);
   return html`<article class="trip-report">
     <header class="report-header${hero ? " has-hero" : ""}">${hero ? html`<div class="report-header-media" aria-hidden="true">${mediaMarkup(hero, "report-hero-asset", { download: false })}</div>` : ""}<div class="report-header-copy"><p class="report-date">${reportMeta}</p><h3>${displayTitleText(title)}</h3><p class="report-subtitle">${[trip.targetSpecies, trip.method].filter(Boolean).map(displayTitleText).join(" · ") || translate("Fishing trip report")}</p><div class="report-actions"><button class="button primary" type="button" data-report-action="edit">${editLabel}</button><button class="button secondary" type="button" data-report-action="share">${translate("Share trip")}</button></div></div></header>
     <section class="report-stat-strip">${joinHtml(statCards.map(([label, value]) => html`<div><span>${label}</span><strong>${String(value)}</strong></div>`), "")}</section>
@@ -382,8 +400,7 @@ export function renderTripReport(trip) {
     ${renderReportSetupTable(trip)}
     ${renderReportTimeline(trip)}
     ${renderReportLiveLog(trip)}
-    ${renderReportTrack(trip)}
-    ${mapRecords.length ? html`<section class="report-map-section"><div class="report-section-title"><h3>${translate("Fish map")}</h3></div><div class="summary-map-tools"><label><span>${translate("Species")}</span><select id="tripSummaryMapFilter"></select></label></div><div id="tripSummaryMap" class="fish-map trip-summary-map"></div></section>` : ""}
+    ${renderTripMapSection(trip, mapRecords, trackSegments)}
     <section class="report-photos">
       <h3>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 4-4 3 3 5-6 5 5"/></svg>

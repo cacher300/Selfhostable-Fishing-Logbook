@@ -1072,7 +1072,15 @@ export function renderTripSummaryMapFilter(records) {
   )), ""));
 }
 
-export function renderTripSummaryMap(trip) {
+let tripSummaryTrackPoints = [];
+
+export function renderTripSummaryMap(trip, trackPoints) {
+  if (Array.isArray(trackPoints)) {
+    tripSummaryTrackPoints = trackPoints.filter(point => Number.isFinite(point?.latitude)
+      && Math.abs(point.latitude) <= 90 && Number.isFinite(point?.longitude)
+      && Math.abs(point.longitude) <= 180)
+      .map(point => [point.latitude, point.longitude]);
+  }
   const mapNode = document.querySelector("#tripSummaryMap");
   if (!mapNode) return;
   const allRecords = catchMapRecordsForTrip(trip);
@@ -1103,13 +1111,13 @@ export function renderTripSummaryMap(trip) {
   ensureMapMarkerPanes(ui.tripSummaryMap);
 
   ui.tripSummaryMapMarkers.clearLayers();
-  if (!records.length) {
+  const bounds = [...tripSummaryTrackPoints];
+  if (!records.length && !bounds.length) {
     ui.tripSummaryMap.setView([43.8, -79.5], 6);
     settleMapLayout(ui.tripSummaryMap);
     return;
   }
 
-  const bounds = [];
   records.forEach((record) => {
     const point = [record.coordinates.latitude, record.coordinates.longitude];
     bounds.push(point);

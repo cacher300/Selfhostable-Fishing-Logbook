@@ -1,8 +1,8 @@
 import { isRunningTrip } from "./app-normalization.js";
 import { convertUnitValue, unitPreference } from "./app-units.js";
+import { ui } from "./app-state.js";
 import { html } from "./html.js";
 import { locale, translate } from "./language.js";
-import { addSeamlessTileLayer } from "./maps.js";
 import { distanceMeters } from "./photos.js";
 import { L } from "./vendor.js";
 
@@ -29,7 +29,7 @@ export function downsampleTrackSegments(segments, limit) {
     points[Math.round(i * (points.length - 1) / (limit - 1))]));
 }
 
-function trackDistance(segments) {
+export function tripTrackDistance(segments) {
   let meters = 0;
   for (const points of segments) {
     for (let i = 1; i < points.length; i++) meters += distanceMeters(points[i - 1], points[i]);
@@ -40,21 +40,19 @@ function trackDistance(segments) {
   return `${value.toLocaleString(locale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${unit}`;
 }
 
+export function reportTrackSegments(trip) {
+  return trip?.isDraft || isRunningTrip(trip) ? [] : tripTrackSegments(trip);
+}
+
 export function renderReportTrack(trip) {
-  if (trip.isDraft || isRunningTrip(trip)) return "";
-  const segments = tripTrackSegments(trip);
+  const segments = reportTrackSegments(trip);
   if (!segments.length) return "";
-  const title = html`<div class="report-section-title"><h3>${translate("Recorded track")}</h3><p>${trackDistance(segments)}</p></div>`;
-  return html`<section class="report-map-section" data-report-track>
-    ${title}
-    <button class="button secondary" type="button" data-expand-track>${translate("Expand track")}</button>
-    ${segments.some(segment => segment.length > 1) ? "" : html`<p class="track-message">${translate("Not enough GPS data to draw a route yet.")}</p>`}
-    <div class="recorded-track-map" aria-label="${translate("Recorded trip track map")}"></div>
+  return html`
     <dialog class="dialog recorded-track-dialog" aria-label="${translate("Recorded track")}">
-      ${title}
+      <div class="report-section-title"><h3>${translate("Recorded track")}</h3><p>${tripTrackDistance(segments)}</p></div>
       <button class="button secondary" type="button" data-close-track>${translate("Close track")}</button>
     </dialog>
-  </section>`;
+  `;
 }
 
 let removeTrack;
@@ -63,41 +61,55 @@ export function mountReportTrack(summary, trip) {
   removeTrack?.();
   const section = summary.querySelector("[data-report-track]");
   if (!section) return;
-  const container = section.querySelector(".recorded-track-map");
+  const container = section.querySelector("#tripSummaryMap");
   const dialog = section.querySelector("dialog");
-  const map = L.map(container, { scrollWheelZoom: false });
-  addSeamlessTileLayer(map);
-  const segments = downsampleTrackSegments(tripTrackSegments(trip), 2000);
-  const bounds = L.latLngBounds([]);
+  const map = ui.tripSummaryMap;
+  if (!container || !dialog || !map) return;
+  const segments = downsampleTrackSegments(reportTrackSegments(trip), 2000);
+  const trackLayer = L.layerGroup().addTo(map);
   const marker = (point, color) => L.circleMarker(point, {
-    radius: 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1
-  }).addTo(map);
+    radius: 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1, interactive: false
+  }).addTo(trackLayer);
   for (const segment of segments) {
     const points = segment.map(({ latitude, longitude }) => [latitude, longitude]);
-    points.forEach(point => bounds.extend(point));
     if (points.length > 1) {
-      L.polyline(points, { color: "#082235", weight: 7 }).addTo(map);
-      L.polyline(points, { color: "#53d7fa", weight: 4 }).addTo(map);
+      L.polyline(points, { color: "#082235", weight: 7, interactive: false }).addTo(trackLayer);
+      L.polyline(points, { color: "#53d7fa", weight: 4, interactive: false }).addTo(trackLayer);
     }
     marker(points[0], "#2abd87");
     if (points.length > 1) marker(points.at(-1), "#ed9957");
   }
-  const fit = () => map.invalidateSize().fitBounds(bounds, { padding: [24, 24], maxZoom: 16, animate: false });
-  fit();
-  section.querySelector("[data-expand-track]").addEventListener("click", () => {
+  const expandButton = section.querySelector("[data-expand-track]");
+  let returnBounds;
+  const refreshMapSize = bounds => requestAnimationFrame(() => {
+    if (!map.getContainer()) return;
+    map.invalidateSize();
+    if (bounds?.isValid()) map.fitBounds(bounds, { padding: [24, 24], animate: false });
+  });
+  const openTrack = () => {
+    returnBounds = map.getBounds();
     dialog.append(container);
     dialog.showModal();
-    fit();
-  });
-  dialog.querySelector("[data-close-track]").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => {
+    refreshMapSize(returnBounds);
+  };
+  const closeTrack = () => dialog.close();
+  const restoreMap = () => {
     section.insertBefore(container, dialog);
-    if (section.isConnected && summary.open) fit();
-  });
+    if (section.isConnected && summary.open) refreshMapSize(returnBounds);
+    returnBounds = null;
+  };
+  const closeSummary = () => removeTrack?.();
+  expandButton?.addEventListener("click", openTrack);
+  dialog.querySelector("[data-close-track]")?.addEventListener("click", closeTrack);
+  dialog.addEventListener("close", restoreMap);
+  summary.addEventListener("close", closeSummary, { once: true });
   removeTrack = () => {
-    summary.removeEventListener("close", removeTrack);
-    map.remove();
+    summary.removeEventListener("close", closeSummary);
+    expandButton?.removeEventListener("click", openTrack);
+    dialog.querySelector("[data-close-track]")?.removeEventListener("click", closeTrack);
+    dialog.removeEventListener("close", restoreMap);
+    if (dialog.open) dialog.close();
+    if (map.hasLayer(trackLayer)) map.removeLayer(trackLayer);
     removeTrack = null;
   };
-  summary.addEventListener("close", removeTrack);
 }
