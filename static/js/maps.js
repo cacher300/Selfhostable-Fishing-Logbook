@@ -204,8 +204,8 @@ export function syncMapPageBathymetryOverlay(map) {
   }
   if (!map.getPane("bathymetryShadingPane")) {
     const pane = map.createPane("bathymetryShadingPane");
-    // Depth shading is always on, just above the basemap (Leaflet's tile pane
-    // is 200) and below every other overlay, layer, and marker.
+    // Depth shading sits above the basemap (Leaflet's tile pane is 200) and
+    // below every other overlay, layer, and marker when depth bands are off.
     pane.style.zIndex = "210";
     pane.style.pointerEvents = "none";
   }
@@ -216,7 +216,22 @@ export function syncMapPageBathymetryOverlay(map) {
     map.on("moveend", () => syncMapPageBathymetryOverlay(map));
     map._logbookBathymetryMoveBound = true;
   }
+  const hideShading = () => {
+    if (map.hasLayer(group)) map.removeLayer(group);
+    group.clearLayers();
+    map._logbookBathymetryLakeLayers = {};
+  };
+  if (showV2) {
+    hideShading();
+    setStatus("");
+    return;
+  }
   mapBathymetryManifest().then((manifest) => {
+    if (savedMapBathymetryV2()) {
+      hideShading();
+      setStatus("");
+      return;
+    }
     // Before the map has a view, wait for its first moveend to sync again.
     if (!map._loaded) return;
     const lakeLayers = map._logbookBathymetryLakeLayers || (map._logbookBathymetryLakeLayers = {});
@@ -273,6 +288,7 @@ export function syncMapPageBathymetryOverlay(map) {
     if (!map.hasLayer(group)) group.addTo(map);
     setStatus("");
   }).catch(() => {
+    if (savedMapBathymetryV2()) return;
     setStatus("NOAA depth shading could not be loaded. It will retry when the map moves.", true);
   });
 }

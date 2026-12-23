@@ -49,7 +49,7 @@ def app_page() -> Response:
     return Response(
         render_template(
             "index.html",
-            initial_theme="dark" if theme == "dark" else "light",
+            initial_theme="light" if theme == "light" else "dark",
             database_error=database_error,
             great_lakes_api_url=current_app.extensions["fish.config"].great_lakes_api_url,
             system_account_browser="fish.open_account_browser" in current_app.extensions,

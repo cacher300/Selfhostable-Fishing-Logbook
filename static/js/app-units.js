@@ -7,7 +7,7 @@ export { measurementUnitAliases, convertedMeasurementText, trimConvertedMeasurem
 
 
 export function themePreference() {
-  return state.settings?.theme === "dark" ? "dark" : "light";
+  return state.settings?.theme === "light" ? "light" : "dark";
 }
 
 export function timeFormatPreference() {

@@ -75,7 +75,7 @@ export function trollingDisplayDraftFromSettings(settings = {}) {
 
 export function preferencesDraftFromSettings(settings = {}) {
   return {
-    theme: settings.theme === "dark" ? "dark" : "light",
+    theme: settings.theme === "light" ? "light" : "dark",
     timeFormat: settings.timeFormat === "12" ? "12" : "24",
     defaultHomeLake: String(settings.defaultHomeLake || ""),
     hasFishHawk: settings.hasFishHawk !== false,
@@ -92,7 +92,7 @@ export function preferencesFromDraft(draft = {}, current = {}, availablePeopleId
     .filter((id) => id && (!available || available.has(id)));
   return {
     ...asObject(current),
-    theme: draft.theme === "dark" ? "dark" : "light",
+    theme: draft.theme === "light" ? "light" : "dark",
     timeFormat: draft.timeFormat === "12" ? "12" : "24",
     defaultHomeLake: String(draft.defaultHomeLake || ""),
     hasFishHawk: draft.hasFishHawk !== false,

@@ -66,7 +66,7 @@ Compatibility-sensitive fields include `settings.defaultPeople`, `units`, `timeF
 ## Settings
 
 - `timeFormat`: `"12"` or `"24"`.
-- `theme`: `"light"` or `"dark"` (desktop display preference; preserved by mobile).
+- `theme`: `"light"` or `"dark"` (desktop display preference, defaulting to dark; preserved by mobile).
 - `speciesMapColors`: object mapping species names to six-digit `#RRGGBB` Fish Map pin colors (editable in both desktop and mobile; unspecified species use curated defaults or the fallback palette).
 - `hasFishHawk`: boolean for Fish Hawk-specific fields and preferences.
 - `defaultHomeLake`: `""`, `Superior`, `Michigan`, `Huron`, `Erie`, or `Ontario`.

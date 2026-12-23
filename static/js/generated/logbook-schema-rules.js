@@ -522,7 +522,7 @@ export const defaultLogbook = {
   "rods": [],
   "rodReelCombos": [],
   "settings": {
-    "theme": "light",
+    "theme": "dark",
     "speciesMapColors": {
       "Atlantic Salmon": "#c96a4a",
       "Black Bullhead": "#343a40",

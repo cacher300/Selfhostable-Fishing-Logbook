@@ -79,10 +79,10 @@ export async function loadMcpSettings() {
     mcpAllowTripCreation.disabled = !mcpSettingsSupported;
     mcpAllowLogbookEdits.disabled = !mcpSettingsSupported;
     status.textContent = translate(payload.warning || (mcpSettingsSupported
-      ? (mcpAllowTripCreation.checked ? "Trip creation is on. Connected AI clients can preview and save trips now." : "Trip creation is off. Connected AI clients cannot preview or save trips.")
+      ? (mcpAllowTripCreation.checked ? "Trip creation is on. Connected AI apps can preview and save trips now." : "Trip creation is off. Connected AI apps cannot preview or save trips.")
       : "MCP requires local Desktop storage."));
     editStatus.textContent = translate(payload.warning || (mcpSettingsSupported
-      ? (mcpAllowLogbookEdits.checked ? "Logbook editing is on. Preview changes and ask before applying them." : "Logbook editing is off. Connected AI clients can read records and statistics only.")
+      ? (mcpAllowLogbookEdits.checked ? "Logbook editing is on. Preview changes and ask before applying them." : "Logbook editing is off. Connected AI apps can read records and statistics only.")
       : "MCP requires local Desktop storage."));
   })().catch((error) => {
     mcpAllowTripCreation.checked = false;
@@ -113,8 +113,8 @@ async function saveMcpTripCreationPermission(mcpAllowTripCreation) {
     if (!response.ok) throw new Error(payload.error || "MCP permission could not be saved.");
     mcpAllowTripCreation.checked = payload.allowTripCreation === true;
     status.textContent = translate(mcpAllowTripCreation.checked
-      ? "Trip creation is on. Connected AI clients can preview and save trips now."
-      : "Trip creation is off. Connected AI clients cannot preview or save trips.");
+      ? "Trip creation is on. Connected AI apps can preview and save trips now."
+      : "Trip creation is off. Connected AI apps cannot preview or save trips.");
   } catch (error) {
     mcpAllowTripCreation.checked = !enabled;
     status.textContent = translate(error.message || "MCP permission could not be saved.");
@@ -140,7 +140,7 @@ async function saveMcpLogbookEditPermission(mcpAllowLogbookEdits) {
     mcpAllowLogbookEdits.checked = payload.allowLogbookEdits === true;
     status.textContent = translate(mcpAllowLogbookEdits.checked
       ? "Logbook editing is on. Preview changes and ask before applying them."
-      : "Logbook editing is off. Connected AI clients can read records and statistics only.");
+      : "Logbook editing is off. Connected AI apps can read records and statistics only.");
   } catch (error) {
     mcpAllowLogbookEdits.checked = !enabled;
     status.textContent = translate(error.message || "MCP permission could not be saved.");
@@ -155,11 +155,11 @@ async function copyMcpSetupPrompt() {
   if (!mcpSetupPrompt || !status) return;
   try {
     await navigator.clipboard.writeText(mcpSetupPrompt.value);
-    status.textContent = translate("Setup prompt copied. Paste it into your AI client.");
+    status.textContent = translate("Setup prompt copied. Paste it into your AI app.");
   } catch {
     mcpSetupPrompt.focus();
     mcpSetupPrompt.select();
-    status.textContent = translate("Select and copy the prompt, then paste it into your AI client.");
+    status.textContent = translate("Select and copy the prompt, then paste it into your AI app.");
   }
 }
 
@@ -959,13 +959,13 @@ export function syncSettingsTabs() {
 }
 
 export function applyThemePreference(theme = themePreference()) {
-  const normalizedTheme = theme === "dark" ? "dark" : "light";
+  const normalizedTheme = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = normalizedTheme;
   document.documentElement.style.colorScheme = normalizedTheme;
 }
 
 export async function saveThemePreference(options = {}) {
-  const theme = (settingsUi.preferencesDraft || preferencesDraftFromSettings(state.settings || {})).theme === "dark" ? "dark" : "light";
+  const theme = (settingsUi.preferencesDraft || preferencesDraftFromSettings(state.settings || {})).theme === "light" ? "light" : "dark";
   applyThemePreference(theme);
   try {
     await runSettingsSave(

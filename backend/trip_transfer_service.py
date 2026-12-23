@@ -208,9 +208,12 @@ class TripTransferService:
     def local_trips(self) -> dict:
         return self.local_inventory(self.storage.logbook.read().document)
 
-    def logbook_changes(self) -> dict:
-        plans = self._logbook_plans()
-        return {"counts": {device_id: len(payload["entries"]) for device_id, _, payload in plans}}
+    def logbook_changes(self, recipient_ids=None) -> dict:
+        plans = self._logbook_plans(recipient_ids)
+        result = {"counts": {device_id: len(payload["entries"]) for device_id, _, payload in plans}}
+        if recipient_ids is not None:
+            result["changes"] = {device_id: payload["entries"] for device_id, _, payload in plans}
+        return result
 
     def _logbook_plans(self, recipient_ids=None):
         devices = self.devices()

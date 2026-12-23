@@ -60,7 +60,8 @@ def send():
 
 @blueprint.get("/api/trip-transfers/logbook-changes")
 def logbook_changes():
-    return jsonify(_service().logbook_changes())
+    recipient_ids = request.args.getlist("recipientId")
+    return jsonify(_service().logbook_changes(recipient_ids if recipient_ids else None))
 
 
 @blueprint.post("/api/trip-transfers/logbook-changes/send")

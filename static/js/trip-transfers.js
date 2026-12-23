@@ -14,6 +14,11 @@ let devices = [];
 let trips = [];
 let inbox = [];
 let logbookChanges = {};
+let logbookChangeDetails = {};
+let logbookChangeDetailsKey = "";
+let logbookChangeDetailsLoadingKey = "";
+let logbookChangeDetailsErrorKey = "";
+let logbookChangeDetailsRequestId = 0;
 let busy = false;
 let signedIn = false;
 let tripsExpanded = true;
@@ -117,10 +122,82 @@ function logbookChangeCount(ids = selectedDeviceIds()) {
   return ids.reduce((total, id) => total + (Number(logbookChanges[id]) || 0), 0);
 }
 
+const LOGBOOK_UPDATE_SCOPES = {
+  locations: "Waterbodies", launches: "Launches", spots: "Fishing spots", drifts: "Drifts", people: "People",
+  lures: "Lures", flashers: "Flashers", rods: "Rods", reels: "Reels", rodReelCombos: "Rod/reel combos",
+  settings: "Settings", species: "Species", methods: "Methods", riggings: "Rigging", lureTypes: "Lure types",
+  flasherTypes: "Flasher types", waterClarities: "Water clarity", weatherTypes: "Weather types", reelStyles: "Reel styles",
+  rodTypes: "Rod types", lineTypes: "Line types", structureOptions: "Structure options", flyCategories: "Fly categories",
+  flyPresentations: "Fly presentations", waterLevels: "Water levels", lureBladeTypes: "Lure blade types",
+  lureSpoonSizes: "Lure spoon sizes", lureBeadSizes: "Lure bead sizes", meatRigTypes: "Meat rig types",
+  softPlasticTypes: "Soft plastic types", trollingPresentations: "Trolling presentations",
+  trollingDirections: "Trolling directions", setupLineSides: "Setup line sides", riggingOptions: "Rigging options",
+  customFields: "Custom fields", recordFields: "Record fields", savedSetups: "Saved setups", trollingSpreads: "Trolling spreads",
+};
+
+function logbookUpdateName(entry) {
+  const value = entry.value;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    for (const key of ["name", "title", "label", "value"]) {
+      if (typeof value[key] === "string" && value[key].trim()) return value[key];
+    }
+  }
+  if (typeof value === "string" && value.trim()) return value;
+  return String(entry.key || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+}
+
+function logbookUpdateValue(value) {
+  if (typeof value === "string") return value;
+  if (value === null) return translate("Empty");
+  if (typeof value !== "object") return String(value);
+  return JSON.stringify(value, null, 2);
+}
+
+function renderLogbookUpdateGroup(device, entries) {
+  if (!entries.length) return "";
+  return html`<section class="trip-transfer-update-group">
+    <h6>${device.name || device.platform || translate("Device")}</h6>
+    <ul>${joinHtml(entries.map(entry => html`<li class="trip-transfer-update-item">
+      <strong>${translate(entry.base === null ? "Added" : "Updated")} · ${translate(LOGBOOK_UPDATE_SCOPES[entry.scope] || entry.scope)} · ${logbookUpdateName(entry)}</strong>
+      <pre class="trip-transfer-update-value">${logbookUpdateValue(entry.value)}</pre>
+    </li>`), "")}</ul>
+  </section>`;
+}
+
 async function loadLogbookChanges(devicePayload) {
+  logbookChangeDetailsRequestId += 1;
+  logbookChangeDetails = {};
+  logbookChangeDetailsKey = "";
+  logbookChangeDetailsLoadingKey = "";
+  logbookChangeDetailsErrorKey = "";
   const supported = devicePayload.logbookUpdates && receiverDevices().some(device =>
     device.inventory?.some(entry => entry.id === LOGBOOK_UPDATE_ID && entry.version === "1"));
-  return supported ? (await request("/api/trip-transfers/logbook-changes")).counts || {} : {};
+  if (!supported) return { counts: {} };
+  const payload = await request("/api/trip-transfers/logbook-changes");
+  return { counts: payload.counts || {} };
+}
+
+async function loadLogbookChangeDetails(selectedDevices) {
+  const recipientIds = selectedDevices.map(device => device.id).sort();
+  const key = recipientIds.join("\u0000");
+  if (!key || logbookChangeDetailsKey === key || logbookChangeDetailsLoadingKey === key || logbookChangeDetailsErrorKey === key) return;
+  const requestId = ++logbookChangeDetailsRequestId;
+  logbookChangeDetailsLoadingKey = key;
+  const query = new URLSearchParams();
+  recipientIds.forEach(id => query.append("recipientId", id));
+  try {
+    const payload = await request(`/api/trip-transfers/logbook-changes?${query}`);
+    if (logbookChangeDetailsRequestId !== requestId || logbookChangeDetailsLoadingKey !== key) return;
+    logbookChangeDetails = payload.changes || {};
+    logbookChangeDetailsKey = key;
+  } catch {
+    if (logbookChangeDetailsRequestId === requestId && logbookChangeDetailsLoadingKey === key) logbookChangeDetailsErrorKey = key;
+  } finally {
+    if (logbookChangeDetailsRequestId === requestId && logbookChangeDetailsLoadingKey === key) {
+      logbookChangeDetailsLoadingKey = "";
+      updateActionBar();
+    }
+  }
 }
 
 function restoreDeviceSelection(selected) {
@@ -234,7 +311,17 @@ function updateActionBar() {
 
   if (els.logbookUpdates) {
     els.logbookUpdates.hidden = !updateCount;
-    els.logbookUpdates.textContent = translate("{count} logbook changes included with Send").replace("{count}", String(updateCount));
+    if (els.logbookUpdatesSummary) els.logbookUpdatesSummary.textContent = translate("{count} logbook changes included with Send").replace("{count}", String(updateCount));
+    const key = selectedDevices.map(device => device.id).sort().join("\u0000");
+    if (!els.logbookUpdates.open || !key) setHtml(els.logbookUpdateDetails, "");
+    else if (logbookChangeDetailsKey === key) {
+      setHtml(els.logbookUpdateDetails, joinHtml(selectedDevices.map(device => renderLogbookUpdateGroup(device, logbookChangeDetails[device.id] || [])), ""));
+    } else if (logbookChangeDetailsErrorKey === key) {
+      setHtml(els.logbookUpdateDetails, html`<p class="account-friend-empty" role="status">${translate("Could not load logbook updates.")}</p>`);
+    } else {
+      setHtml(els.logbookUpdateDetails, html`<p class="account-friend-empty" role="status">${translate("Loading logbook updates...")}</p>`);
+      void loadLogbookChangeDetails(selectedDevices);
+    }
   }
   if (els.actionBar) els.actionBar.hidden = !receiverDevices().length || (!trips.length && !updateCount);
   if (els.selectedCount) {
@@ -286,7 +373,8 @@ async function refresh() {
     deviceId = devicePayload.deviceId;
     trips = local.trips || [];
     inbox = incoming.transfers || [];
-    logbookChanges = await loadLogbookChanges(devicePayload);
+    const updates = await loadLogbookChanges(devicePayload);
+    logbookChanges = updates.counts;
     const current = devices.find(item => item.id === deviceId);
     if (current && els.name) els.name.value = current.name || deviceName();
     render();
@@ -330,7 +418,8 @@ async function refresh() {
       devices = updatedDevices.devices;
       trips = updatedLocal.trips || [];
       inbox = updatedInbox.transfers || [];
-      logbookChanges = await loadLogbookChanges(updatedDevices);
+      const updates = await loadLogbookChanges(updatedDevices);
+      logbookChanges = updates.counts;
       render();
       restoreDeviceSelection(previousSelection);
     }
@@ -449,6 +538,8 @@ export function setup() {
   els.tripHeading = document.querySelector("#tripTransferTripsHeading");
   els.trips = document.querySelector("#tripTransferTrips");
   els.logbookUpdates = document.querySelector("#tripTransferLogbookUpdates");
+  els.logbookUpdatesSummary = document.querySelector("#tripTransferLogbookUpdatesSummary");
+  els.logbookUpdateDetails = document.querySelector("#tripTransferLogbookUpdateDetails");
   els.toggleTrips = document.querySelector("#tripTransferToggleTrips");
   els.actionBar = document.querySelector("#tripTransferActionBar");
   els.selectedCount = document.querySelector("#tripTransferSelectedCount");
@@ -465,6 +556,7 @@ export function setup() {
   els.selectionSummary = document.querySelector("#tripTransferSelectionSummary");
   els.actions = document.querySelector("#tripTransferActions");
   els.refresh?.addEventListener("click", refresh);
+  els.logbookUpdates?.addEventListener("toggle", updateActionBar);
   els.toggleTrips?.addEventListener("click", () => {
     tripsExpanded = !tripsExpanded;
     updateTripsDisclosure();
@@ -488,7 +580,10 @@ export function setup() {
     signedIn = Boolean(event.detail?.signedIn);
     els.panel.hidden = !event.detail?.signedIn;
     if (signedIn) void refresh();
-    else { devices = []; trips = []; inbox = []; logbookChanges = {}; }
+    else {
+      devices = []; trips = []; inbox = []; logbookChanges = {}; logbookChangeDetails = {};
+      logbookChangeDetailsKey = ""; logbookChangeDetailsLoadingKey = ""; logbookChangeDetailsErrorKey = ""; logbookChangeDetailsRequestId += 1;
+    }
   });
 }
 
