@@ -112,7 +112,6 @@
 
 .spread-overlay .spread-port { color: var(--port); }
 .spread-overlay .spread-starboard { color: var(--starboard); }
-.spread-overlay .spread-center { color: var(--chute); }
 .spread-cheater-line { stroke-dasharray: 4 3; }
 
 .spread-html-label {

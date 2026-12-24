@@ -69,9 +69,7 @@
     max-width: 100%;
   }
 
-  .metric-grid,
-  .analytics-grid,
-  .stats-group .analytics-grid {
+  .metric-grid {
     grid-template-columns: 1fr;
   }
 
@@ -205,13 +203,11 @@
 
   .main-panel,
   .topbar,
-  .topbar-actions,
   .view-nav,
   .settings-page,
   .gear-page,
   .gallery-page,
-  .map-page,
-  .stats-page-header {
+  .map-page {
     min-width: 0;
   }
 
@@ -327,37 +323,6 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: 8px;
-  }
-
-  .stats-page-header {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 12px;
-    padding: 2px 0;
-  }
-
-  .stats-page-header h2 {
-    font-size: 28px;
-  }
-
-  .stats-page-header .stats-scope {
-    margin-left: 0;
-  }
-
-  .stats-page-header .button {
-    width: 100%;
-  }
-
-  .stats-toolbar {
-    position: static;
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 12px;
-  }
-
-  .stats-toolbar .inline-toggle {
-    min-height: 42px;
-    padding: 0 2px;
   }
 
   #newTripButton {
@@ -776,32 +741,6 @@
     max-height: 320px;
   }
 
-  .stats-group > summary {
-    align-items: flex-start;
-  }
-
-  .stats-group .analytics-grid {
-    padding: 12px;
-  }
-
-  .analytics-card-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .stats-view-toggle,
-  .stats-view-toggle button {
-    width: 100%;
-  }
-
-  .stats-chart-row {
-    grid-template-columns: 1fr;
-    gap: 5px;
-  }
-
-  .stats-chart-value {
-    text-align: left;
-  }
 }
 
 @media (max-width: 640px) {
@@ -854,12 +793,10 @@
 }
 
 @media (max-width: 760px) {
-  .stats-page .stats-toolbar,
   .stats-page .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stats-page .stats-more-filters[open],
   .stats-page .metric-card:last-child {
     grid-column: 1 / -1;
   }

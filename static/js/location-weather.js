@@ -750,25 +750,6 @@ export function catchWeatherSummary(weatherData) {
   ].filter(Boolean).join(" · ");
 }
 
-export function moonWindowForTime(time, sunMoon) {
-  const moon = astronomyReadings(sunMoon);
-  if (!time || !moon) return "";
-  const [hour, minute] = String(time).split(":").map(Number);
-  if (![hour, minute].every(Number.isFinite)) return "";
-  const value = hour * 60 + minute;
-  const checks = [
-    ["Moonrise", timeText(moon.moonrise)],
-    ["Moonset", timeText(moon.moonset)]
-  ];
-  const match = checks.find(([, clock]) => {
-    const [checkHour, checkMinute] = String(clock || "").split(":").map(Number);
-    if (![checkHour, checkMinute].every(Number.isFinite)) return false;
-    const delta = Math.abs((((value - (checkHour * 60 + checkMinute)) % 1440) + 2160) % 1440 - 720);
-    return delta <= 90;
-  });
-  return match?.[0] || "";
-}
-
 export function setWeatherStatus(message) {
   if (els.weatherFetchStatus) els.weatherFetchStatus.textContent = translate(message);
 }

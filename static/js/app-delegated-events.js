@@ -1,4 +1,4 @@
-import { activeStatsChartMetric, activeStatsTableSort, state, ui } from "./app-state.js";
+import { state, ui } from "./app-state.js";
 import { isRunningTrip } from "./app-normalization.js";
 import { els } from "./app-elements.js";
 import { deleteManagedLaunch, deleteManagedLocation, locationFormCoordinates, openCatchLocationDialog, openLocationDialog, populateLaunchSelect, setLocationFormCoordinates, updateCatchFowFromLocation, updateCatchLocationSummary, updateLocationControls } from "./locations.js";
@@ -20,7 +20,6 @@ import { closeTripReportPhotoLightbox, openTripReportPhotoLightbox, refreshRepor
 import { closeSummaryCatchDetail, closeSummaryCatchLocationMap, openSummaryCatchDetail, openTripSummary, refreshCatchMediaGallery, setSummaryCatchLocationScope, toggleSummaryCatchLocationMap } from "./trip-timeline.js";
 import { openTripShareStudio } from "./trip-sharing.js";
 import { openReportPersonCard } from "./person-card.js";
-import { renderAdvancedStats } from "./stats.js";
 import { updateCheaterDepth, updateLeadcoreEstimatedDepth, updatePresentationFields } from "./form-utils.js";
 import { deleteSetupLineFromDraft, draftRecordForRow, handleGearDraftControlEvent, handleTripDraftControlEvent, removeDraftRecord } from "./draft-binding.js";
 import { renderTripExperimentPicker, renderTripSetupExperiments } from "./experiment-trip.js";
@@ -208,30 +207,6 @@ export function setup() {
       const row = toggleRow.closest(".catch-row, .gear-used-row");
       const collapsed = row.classList.toggle("collapsed");
       toggleRow.setAttribute("aria-expanded", String(!collapsed));
-    }
-  
-    const statsViewButton = event.target.closest("[data-stats-view]");
-    if (statsViewButton) {
-      const card = statsViewButton.closest(".analytics-card");
-      const toggle = statsViewButton.closest(".stats-view-toggle");
-      const showChart = statsViewButton.dataset.statsView === "chart";
-      card?.classList.toggle("show-chart", showChart);
-      toggle?.querySelectorAll("button").forEach((button) => {
-        button.classList.toggle("is-active", button === statsViewButton);
-      });
-    }
-  
-    const statsSortButton = event.target.closest("[data-stats-sort]");
-    if (statsSortButton) {
-      const table = statsSortButton.closest(".analytics-table");
-      if (!table?.id) return;
-      const index = Number(statsSortButton.dataset.statsSort);
-      const current = activeStatsTableSort[table.id];
-      activeStatsTableSort[table.id] = {
-        index,
-        direction: current?.index === index && current.direction === "desc" ? "asc" : "desc"
-      };
-      renderAdvancedStats();
     }
   
     const tripSortButton = event.target.closest("[data-trip-sort]");
@@ -737,16 +712,6 @@ export function setup() {
   });
 
   document.addEventListener("change", (event) => {
-    const chartMetricSelect = event.target.closest("[data-stats-chart-metric]");
-    if (chartMetricSelect) {
-      const tableId = chartMetricSelect.dataset.statsChartMetric;
-      const metricIndex = Number(chartMetricSelect.value);
-      if (tableId && Number.isInteger(metricIndex)) {
-        activeStatsChartMetric[tableId] = metricIndex;
-        renderAdvancedStats();
-      }
-      return;
-    }
     const gallerySelect = event.target.closest("[data-gallery-select]");
     if (gallerySelect) {
       toggleGallerySelection(gallerySelect.dataset.gallerySelect, gallerySelect.checked);

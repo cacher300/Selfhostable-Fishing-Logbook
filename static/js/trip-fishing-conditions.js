@@ -61,7 +61,3 @@ export async function loadSavedFishingConditions(trip, coordinates, catchItem = 
     longitude: Number(coordinates.longitude)
   });
 }
-
-export function signalCatchFishingConditionsChanged(row) {
-  row?.dispatchEvent?.(new Event("fishingconditionschange", { bubbles: true }));
-}

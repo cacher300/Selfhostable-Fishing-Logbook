@@ -47,7 +47,6 @@ import * as module38 from "./stats-scope.js";
 import * as module39 from "./stats-performance.js";
 import * as module40 from "./stats-heatmap.js";
 import * as module41 from "./stats.js";
-import * as module42 from "./stats-rendering.js";
 import * as module43 from "./personal-bests.js";
 import * as module44 from "./form-utils.js";
 import * as module45 from "./gallery.js";
@@ -62,6 +61,6 @@ import * as accountSocial from "./account-social.js";
 import * as tripTransfers from "./trip-transfers.js";
 import * as module52 from "./app.js";
 
-for (const module of [language, module0, module1, module2, module3, module4, module5, module6, module7, module8, module9, module10, module11, module12, module13, module14, module15, module16, module17, timePicker, module18, module19, module20, module21, module22, module23, module24, module25, module26, module27, module28, module29, module30, greatLakesMapLayers, greatLakesPoints, module31, module32, module33, module34, module35, module36, module37, module38, module39, module40, module41, module42, module43, module44, module45, module46, module47, module48, module49, module50, module51, account, accountSocial, tripTransfers, module52]) {
+for (const module of [language, module0, module1, module2, module3, module4, module5, module6, module7, module8, module9, module10, module11, module12, module13, module14, module15, module16, module17, timePicker, module18, module19, module20, module21, module22, module23, module24, module25, module26, module27, module28, module29, module30, greatLakesMapLayers, greatLakesPoints, module31, module32, module33, module34, module35, module36, module37, module38, module39, module40, module41, module43, module44, module45, module46, module47, module48, module49, module50, module51, account, accountSocial, tripTransfers, module52]) {
   if (typeof module.setup === "function") module.setup();
 }

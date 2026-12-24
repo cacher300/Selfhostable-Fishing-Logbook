@@ -414,8 +414,7 @@
 }
 
 #tripDialog .weather-fetch-panel > .weather-card-status,
-#tripDialog .weather-fetch-panel > .weather-summary-updated,
-#tripDialog .weather-fetch-panel > .weather-card-provider {
+#tripDialog .weather-fetch-panel > .weather-summary-updated {
   width: 100%;
   box-sizing: border-box;
 }
@@ -464,13 +463,6 @@
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
-}
-
-#tripDialog .weather-card-provider {
-  margin-top: auto;
-  padding-top: 10px;
-  color: var(--muted);
-  font-size: 11px;
 }
 
 #tripDialog .people-editor > #addPersonButton {
@@ -1538,10 +1530,6 @@
   grid-row: 2;
 }
 
-.gear-used-row .gear-trolling-title {
-  grid-row: 4;
-}
-
 .gear-used-row .gear-trolling-field {
   grid-column: 1 / 3;
   grid-row: 5;
@@ -1590,10 +1578,6 @@
   grid-column: 1 / 3;
   grid-row: 6;
   align-self: start;
-}
-
-.gear-used-row .gear-title {
-  grid-row: 7;
 }
 
 .gear-used-row .gear-side-field {
@@ -1658,10 +1642,6 @@
 
 /* Non-trolling rods do not render the trolling sections, so pack the remaining
    combo and lure controls into the rows immediately below Timing. */
-#tripDialog:not(.is-trolling) .gear-used-row .gear-title {
-  grid-row: 3;
-}
-
 #tripDialog:not(.is-trolling) .gear-used-row .gear-combo-field {
   grid-column: 1 / -1;
   grid-row: 4;
@@ -2069,13 +2049,6 @@
   gap: 12px;
   padding: 10px 14px;
   border-top: 1px solid var(--line);
-}
-
-.probe-temperature-editor-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 .probe-temperature-editor-footer .compact-action {

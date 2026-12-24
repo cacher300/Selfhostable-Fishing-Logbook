@@ -130,9 +130,3 @@ export function setExperimentVariant(assignments, experimentId, variantId) {
   if (!previous) return [...assignments, { experimentId, variantId }];
   return assignments.map(item => item === previous ? { ...item, variantId } : item);
 }
-
-export function withoutExperimentAssignments(line) {
-  const copy = { ...line };
-  delete copy.experimentAssignments;
-  return copy;
-}

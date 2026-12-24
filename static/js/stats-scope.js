@@ -1,5 +1,5 @@
 import { activeStatsFilters, state, ui } from "./app-state.js";
-import { fishCount, tripHours } from "./dashboard.js";
+import { fishCount } from "./dashboard.js";
 import { tripRatingLabel, tripRatingValue } from "./trip-editor.js";
 import { flasherName } from "./gear-core.js";
 import { resolveTripLineRecord } from "./trolling-spread.js";
@@ -122,16 +122,4 @@ export function filteredCatchRecordsForTrip(trip) {
 
 export function scopedTripFish(trip) {
   return filteredCatchRecordsForTrip(trip).reduce((sum, catchItem) => sum + fishCount(catchItem), 0);
-}
-
-export function scopedCatchRate(trip) {
-  const hours = tripHours(trip);
-  return hours > 0 ? scopedTripFish(trip) / hours : 0;
-}
-
-export function filterGearRecordsByStats(records) {
-  return records.filter((record) => {
-    if (activeStatsFilters.species !== "All species" && record.source !== "catch") return false;
-    return recordMatchesStatsFilters(record);
-  });
 }

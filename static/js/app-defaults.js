@@ -3,7 +3,6 @@
 import { constants, defaultLogbook } from "./generated/logbook-schema-rules.js";
 import { state } from "./app-state.js";
 
-export const defaultTimeValue = "12:00";
 export const defaultChopRanges = defaultLogbook.settings.chopRanges;
 export const defaultSpeciesMapColors = constants.defaultSpeciesMapColors;
 export const fallbackSpeciesMapColors = constants.fallbackSpeciesMapColors;

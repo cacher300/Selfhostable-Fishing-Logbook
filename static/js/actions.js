@@ -31,11 +31,6 @@ export function saveRecord(collection, record) {
   });
 }
 
-export function deleteRecord(collection, id) {
-  return commit((draft) => {
-    draft[collection] = ensureArray(draft, collection).filter((item) => item.id !== id);
-  });
-}
 
 export function updateSettings(mutator) {
   return commit((draft) => {

@@ -1,36 +1,9 @@
-export const logbookFieldScopes = { trip: "Trip", setup: "Fishing setup", fish: "Catch / lost fish" };
 
-export const optionalLogbookFields = {
-  trip: {
-    waterTemp: "Water temperature",
-    waterClarity: "Water clarity",
-    thermoclineDepth: "Thermocline depth",
-    structure: "Structure",
-    waveHeight: "Wave height",
-    notes: "Trip notes"
-  },
-  setup: {
-    rigging: "Rigging",
-    leaderStrengthLb: "Leader strength",
-    changeNote: "Setup notes"
-  },
-  fish: {
-    length: "Length",
-    weight: "Weight",
-    structureType: "Structure type",
-    rigging: "Rigging",
-    retrieve: "Retrieve",
-    notes: "Fish notes"
-  }
-};
 
 export function logbookFieldVisible(settings, scope, field) {
   return !settings.hiddenLogbookFields?.[scope + "." + field];
 }
 
-export function customFieldsFor(settings, scope) {
-  return Object.entries(settings.customFields || {}).filter(([, field]) => field.scope === scope && !field.archived);
-}
 
 export function customFieldRows(settings, record) {
   return Object.entries(record.customFieldValues || {}).flatMap(([id, entry]) => (

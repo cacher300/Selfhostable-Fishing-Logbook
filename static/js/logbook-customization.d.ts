@@ -5,10 +5,7 @@ export type CustomField = { scope: LogbookFieldScope; label: string; kind: "text
 export type CustomFieldValues = Record<string, { label: string; value: string }>;
 export type CustomFieldRecord = { customFieldValues?: CustomFieldValues };
 export type RiggingOption = { label?: string; hidden?: boolean; detailFields?: Record<string, { label?: string; placeholder?: string }> };
-export const logbookFieldScopes: Record<LogbookFieldScope, string>;
-export const optionalLogbookFields: Record<LogbookFieldScope, Record<string, string>>;
 export function logbookFieldVisible(settings: Settings, scope: LogbookFieldScope, field: string): boolean;
-export function customFieldsFor(settings: Settings, scope: LogbookFieldScope): [string, CustomField][];
 export function customFieldRows(settings: Settings, record: CustomFieldRecord): [string, string][];
 export function editCustomFieldValue(record: CustomFieldRecord, id: string, label: string, value: string): CustomFieldValues;
 export function customFieldChoices(field: CustomField, value?: string): string[];

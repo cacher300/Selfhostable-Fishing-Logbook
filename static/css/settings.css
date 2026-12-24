@@ -569,27 +569,6 @@ details.saved-setup-row {
   max-width: none;
 }
 
-.settings-section.trolling-spread-settings-section > .spread-display-disclosure {
-  grid-column: 1 / -1;
-  min-width: 0;
-  border-block: 1px solid var(--line);
-}
-
-.spread-display-disclosure > summary {
-  cursor: pointer;
-  padding-block: 14px;
-  font-weight: 800;
-}
-
-.spread-display-disclosure small {
-  color: var(--muted);
-  margin-inline-start: 8px;
-}
-
-.spread-display-disclosure .spread-display {
-  padding-bottom: 16px;
-}
-
 .spread-display {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1124,19 +1103,10 @@ div.saved-setup-row {
   background: transparent;
 }
 
-.predefined-field-actions,
 .predefined-option-row {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.predefined-field-actions--top {
-  justify-content: flex-end;
-}
-
-.predefined-field-actions--bottom {
-  justify-content: space-between;
 }
 
 .predefined-delete-actions {
@@ -1546,11 +1516,6 @@ div.saved-setup-row {
   .settings-section.settings-section--categories {
     gap: 18px;
     padding: 24px 16px;
-  }
-
-  .predefined-field-actions--bottom {
-    align-items: flex-start;
-    flex-wrap: wrap;
   }
 
   .predefined-delete-actions {
@@ -2679,8 +2644,7 @@ div.saved-setup-row {
   overflow-wrap: anywhere;
 }
 
-.account-profile-actions,
-.account-storage-actions {
+.account-profile-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2690,29 +2654,14 @@ div.saved-setup-row {
   border-top: 1px solid var(--line);
 }
 
-.account-profile-actions .button,
-.account-storage-actions .button {
+.account-profile-actions .button {
   min-height: 36px;
   padding-inline: 11px;
   font-size: 12px;
 }
 
-.account-profile-actions .button[hidden],
-.account-storage-actions .button[hidden] {
+.account-profile-actions .button[hidden] {
   display: none;
-}
-
-.account-storage-actions {
-  align-items: stretch;
-  flex-direction: column;
-  margin-top: 15px;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.account-storage-actions .button {
-  justify-content: center;
-  width: 100%;
 }
 
 .account-friends[hidden],
@@ -3339,19 +3288,6 @@ div.saved-setup-row {
 .trip-transfer-receipt:first-child {
   padding-top: 0;
   border-top: 0;
-}
-
-.trip-transfer-delivery-list {
-  display: flex !important;
-  flex-wrap: wrap;
-  gap: 4px 12px !important;
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.trip-transfer-delivery-list > span {
-  overflow-wrap: anywhere;
 }
 
 @media (max-width: 820px) {

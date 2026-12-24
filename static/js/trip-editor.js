@@ -1249,9 +1249,6 @@ export function tripIntent(trip) {
   return trip?.intent === "experimental" ? "experimental" : "serious";
 }
 
-export function intentLabel(value) {
-  return value === "experimental" ? "Experimental" : "Serious";
-}
 
 export function addPersonRow(person = {}, { focusSelect = false } = {}) {
   const template = document.querySelector("#personRowTemplate");

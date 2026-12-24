@@ -26,13 +26,6 @@ import {
 const TIME_OF_DAY_ORDER = ["Morning", "Midday", "Afternoon", "Evening", "Night"];
 const MONTH_ORDER = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export const COMPARISON_METRICS = [
-  { id: "fishPerHour", label: "Fish / hr" },
-  { id: "strikesPerHour", label: "Strikes / hr" },
-  { id: "fish", label: "Landed" },
-  { id: "fishPerTrip", label: "Fish / trip" },
-  { id: "landingPercentage", label: "Landing %" }
-];
 
 function cleanText(value) {
   return String(value ?? "").trim().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/");
@@ -289,13 +282,6 @@ export function sampleLabel(item) {
   return "Thin";
 }
 
-export const COMPARISON_PERFORMANCE_HEADERS = ["Landed", "Lost", "Strikes", "Hours", "Fish / hr", "Strikes / hr", "Landing %", "Trips", "Fish / trip", "Time %", "Fish %", "Efficiency", "Delta", "Sample"];
-
-export function comparisonHeaders(dimensionId) {
-  const dimension = comparisonDimension(dimensionId);
-  return [dimension?.header || "Name", ...COMPARISON_PERFORMANCE_HEADERS];
-}
-
 export function comparisonRows(items, labelHeader = "Name") {
   return filterPerformanceItems(sortPerformanceItems(items)).map((item) => [...performanceRow(item, labelHeader), sampleLabel(item)]);
 }
@@ -400,20 +386,4 @@ export function comparisonHighlights(sources, dimensionIds) {
       sampleLabel(best)
     ];
   }).filter(Boolean);
-}
-
-export function comparisonNote(compareId, splitId = "") {
-  const compare = comparisonDimension(compareId);
-  const split = splitId ? comparisonDimension(splitId) : null;
-  if (!compare) return "";
-  const notes = [];
-  if (compare.catchOnly || split?.catchOnly) {
-    const name = (compare.catchOnly ? compare : split).label.toLowerCase();
-    notes.push(`${name[0].toUpperCase()}${name.slice(1)} is recorded per catch, so there is no time to compare. Use landed, lost, and landing % instead.`);
-  } else {
-    notes.push("Hours are rod hours from timed setup lines. Fish and lost fish come from catches tied to those lines.");
-  }
-  if (compare.multi || split?.multi) notes.push("A lure that mixes colors counts toward every color family it matches, so shares can add up past 100%.");
-  if (compare.id === "timeOfDay" || split?.id === "timeOfDay") notes.push("Line time is split across morning, midday, afternoon, evening, and night using each line's start and end times.");
-  return notes.join(" ");
 }

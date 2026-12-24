@@ -543,10 +543,6 @@ button {
   display: none;
 }
 
-#logbookSyncNowButton.is-loading::before {
-  display: none;
-}
-
 #exportDatabaseButton.is-loading {
   background: #8a9199;
   border-color: #8a9199;

@@ -128,12 +128,6 @@ function stateLikePredefinedFields() {
   return Object.fromEntries(predefinedFieldGroups.map((group) => [group.key, predefinedFieldItems(group)]));
 }
 
-export function updatePredefinedFieldCount(group) {
-  if (!group) return;
-  const count = group.querySelectorAll(".predefined-option-row").length;
-  const label = group.querySelector(".predefined-field-count");
-  if (label) label.textContent = `${count} ${translate(count === 1 ? "item" : "items")}`;
-}
 
 export function syncPredefinedFieldSummary(group) {
   if (!group) return;
@@ -219,9 +213,6 @@ export function addPredefinedOption(groupKey) {
   renderPredefinedFieldSettingsFromDraft();
 }
 
-export function removePredefinedOption(groupKey, index) {
-  removePredefinedOptions(groupKey, [index]);
-}
 
 export function removePredefinedOptions(groupKey, indices) {
   if (!settingsUi.predefinedFieldsDraft) settingsUi.predefinedFieldsDraft = predefinedFieldsDraftFromState(predefinedFieldGroups, stateLikePredefinedFields());

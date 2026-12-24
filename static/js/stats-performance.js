@@ -1,22 +1,16 @@
-import { state, ui } from "./app-state.js";
+import { ui } from "./app-state.js";
 import { convertUnitValue, explicitMeasurementUnit, formatUnitValue, unitPreference, unitSymbol } from "./app-units.js";
-import { moonWindowForTime, windDirectionLabel } from "./location-weather.js";
 import { fishCount, number, tripHours } from "./dashboard.js";
-import { lureName } from "./gear-core.js";
 import { StatsAnalytics } from "./stats-analytics.js";
 import { scopedTripFish } from "./stats-scope.js";
-import { calculateMinutes, formatPercent, parseFirstNumber, timeBucket } from "./stats.js";
+import { calculateMinutes, formatPercent, parseFirstNumber } from "./stats.js";
 import { trimNumber } from "./form-utils.js";
-import { contextFor, thermoclinePosition } from "./stats-dimensions.js";
 import { readingNumber, weatherReading } from "./weather-snapshot.js";
 
 
 export function weatherNumber(record, key, source = "tripWindow") {
   const read = data => source === "tripWindow" ? weatherReading(data, key) : readingNumber(data?.[source]?.[key]);
   return read(record.weatherData) ?? read(record.trip?.weatherData);
-}
-export function weatherText(record, key) {
-  return record.weatherData?.[key] || record.trip?.weatherData?.[key] || "";
 }
 
 export function weatherBucket(value, buckets) {
@@ -51,34 +45,8 @@ const windSpeedBuckets = unitBuckets("windSpeed", () => {
   ];
 });
 
-const pressureBuckets = unitBuckets("pressure", () => {
-  const unit = unitSymbol("pressure");
-  const labelValue = (hpa) => trimNumber(Math.round(convertUnitValue(hpa, "hPa", unitPreference("pressure")) * 10) / 10);
-  return [
-    { max: 1000, label: `Low <${labelValue(1000)} ${unit}` },
-    { max: 1015, label: `Stable ${labelValue(1000)}-${labelValue(1015)} ${unit}` },
-    { max: 1025, label: `High ${labelValue(1015)}-${labelValue(1025)} ${unit}` },
-    { max: Infinity, label: `Very High ${labelValue(1025)}+ ${unit}` }
-  ];
-});
-
-const airTempBuckets = unitBuckets("airTemperature", () => {
-  const unit = unitSymbol("airTemperature");
-  const labelValue = (c) => trimNumber(Math.round(convertUnitValue(c, "C", unitPreference("airTemperature"))));
-  return [
-    { max: 5, label: `Cold <${labelValue(5)} ${unit}` },
-    { max: 13, label: `Cool ${labelValue(5)}-${labelValue(13)} ${unit}` },
-    { max: 21, label: `Mild ${labelValue(13)}-${labelValue(21)} ${unit}` },
-    { max: 29, label: `Warm ${labelValue(21)}-${labelValue(29)} ${unit}` },
-    { max: Infinity, label: `Hot ${labelValue(29)}+ ${unit}` }
-  ];
-});
-
 export function windSpeedBucket(value) {
   return weatherBucket(value, windSpeedBuckets());
-}
-export function pressureBucket(value) {
-  return weatherBucket(value, pressureBuckets());
 }
 
 export function cloudCoverBucket(value) {
@@ -90,79 +58,10 @@ export function cloudCoverBucket(value) {
   ]);
 }
 
-export function airTempBucket(value) {
-  return weatherBucket(value, airTempBuckets());
-}
 
-export function sunshineBucket(value) {
-  if (value === null || value === undefined) return "";
-  return weatherBucket(value / 3600, [
-    { max: 2, label: "Low sun <2 hr" },
-    { max: 6, label: "Mixed sun 2-6 hr" },
-    { max: Infinity, label: "Bright 6+ hr" }
-  ]);
-}
 
-export function summarizeWeatherBuckets(records, keyFn) {
-  const map = new Map();
-  records.forEach((record) => {
-    const key = keyFn(record);
-    if (!key) return;
-    const current = map.get(key) || { name: key, fish: 0, trips: new Set() };
-    current.fish += fishCount(record);
-    current.trips.add(record.trip.id);
-    map.set(key, current);
-  });
-  return [...map.values()]
-    .sort((a, b) => b.fish - a.fish || b.trips.size - a.trips.size)
-    .map((item) => [item.name, item.fish, item.trips.size, trimNumber(item.fish / item.trips.size)]);
-}
 
-export function summarizeBiteWindows(records) {
-  const map = new Map();
-  records.forEach((record) => {
-    const window = [
-      timeBucket(record.time),
-      windDirectionLabel(weatherNumber(record, "windDirectionDegrees")),
-      pressureBucket(weatherNumber(record, "pressureHpa")),
-      cloudCoverBucket(weatherNumber(record, "cloudCoverPercent")),
-      moonWindowForTime(record.time, record.trip?.weatherData?.sunMoon)
-    ].filter(Boolean).join(" / ");
-    if (!window) return;
-    const current = map.get(window) || { name: window, fish: 0, trips: new Set() };
-    current.fish += fishCount(record);
-    current.trips.add(record.trip.id);
-    map.set(window, current);
-  });
-  return [...map.values()]
-    .sort((a, b) => b.fish - a.fish || b.trips.size - a.trips.size)
-    .slice(0, 12)
-    .map((item) => [item.name, item.fish, item.trips.size, trimNumber(item.fish / item.trips.size)]);
-}
 
-export function summarizeBy(records, keyFn, minutesFn = () => 0) {
-  const map = new Map();
-  records.forEach((record) => {
-    const key = keyFn(record);
-    if (!key) return;
-    const current = map.get(key) || {
-      name: key,
-      fish: 0,
-      uses: 0,
-      minutes: 0,
-      trips: new Set(),
-      bestFish: 0
-    };
-    const fish = fishCount(record);
-    current.fish += fish;
-    current.uses += 1;
-    current.minutes += Math.max(0, number(minutesFn(record)));
-    current.trips.add(record.trip.id);
-    current.bestFish = Math.max(current.bestFish, fish);
-    map.set(key, current);
-  });
-  return [...map.values()].sort((a, b) => b.fish - a.fish || b.minutes - a.minutes);
-}
 
 export function sortPerformanceItems(items) {
   const sortKey = ui.activeStatsSort || "fishPerHour";
@@ -197,9 +96,6 @@ export function filterPerformanceItems(items) {
   });
 }
 
-export function performanceRows(items, labelHeader = "Name") {
-  return filterPerformanceItems(sortPerformanceItems(items)).map((item) => performanceRow(item, labelHeader));
-}
 
 export function performanceRow(item, labelHeader = "Name") {
   return [
@@ -254,74 +150,7 @@ export function makePerformanceItems(items, totalHours, totalFish) {
   });
 }
 
-export function summarizeEffortPerformance(records, keyFn, minutesFn, totalHours, totalFish) {
-  const map = new Map();
-  records.forEach((record) => {
-    const key = keyFn(record);
-    if (!key) return;
-    const current = map.get(key) || { name: key, fish: 0, minutes: 0, trips: new Set(), uses: 0, lost: 0 };
-    current.fish += fishCount(record);
-    current.minutes += Math.max(0, number(minutesFn(record)));
-    current.trips.add(record.trip.id);
-    current.uses += 1;
-    map.set(key, current);
-  });
-  return makePerformanceItems([...map.values()], totalHours, totalFish);
-}
 
-export function summarizeEffortWithCatches(effortRecords, catchRecords, keyFn, minutesFn, totalHours, totalFish, lostRecords = []) {
-  const map = new Map();
-  const effortByLine = new Map();
-  const ensure = (key) => {
-    const current = map.get(key) || { name: key, fish: 0, minutes: 0, trips: new Set(), uses: 0, lost: 0 };
-    map.set(key, current);
-    return current;
-  };
-
-  effortRecords.forEach((record) => {
-    const key = keyFn(record);
-    if (record.id) effortByLine.set(record.id, { record, key, minutes: Math.max(0, number(minutesFn(record))) });
-    if (!key) return;
-    const current = ensure(key);
-    current.minutes += Math.max(0, number(minutesFn(record)));
-    current.trips.add(record.trip.id);
-    current.uses += 1;
-  });
-
-  catchRecords.forEach((record) => {
-    const key = keyFn(record);
-    if (!key) return;
-    const line = record.setupLineId ? effortByLine.get(record.setupLineId) : null;
-    if (line && !line.key && line.minutes > 0) {
-      const current = ensure(key);
-      current.minutes += line.minutes;
-      current.trips.add(record.trip.id);
-      current.uses += 1;
-      line.key = key;
-    }
-    const current = ensure(key);
-    current.fish += fishCount(record);
-    current.trips.add(record.trip.id);
-  });
-
-  lostRecords.forEach((record) => {
-    const key = keyFn(record);
-    if (!key) return;
-    const line = record.setupLineId ? effortByLine.get(record.setupLineId) : null;
-    if (line && !line.key && line.minutes > 0) {
-      const current = ensure(key);
-      current.minutes += line.minutes;
-      current.trips.add(record.trip.id);
-      current.uses += 1;
-      line.key = key;
-    }
-    const current = ensure(key);
-    current.lost += 1;
-    current.trips.add(record.trip.id);
-  });
-
-  return makePerformanceItems([...map.values()], totalHours, totalFish);
-}
 
 export function setupLineMinutes(record) {
   const durationOnlyMinutes = !record.startTime && !record.endTime ? number(record.durationHours) * 60 : 0;
@@ -363,89 +192,10 @@ export function summarizeDownriggerCatchPositions(catchRecords = [], lostRecords
   return makePerformanceItems([...map.values()], 0, totalFish);
 }
 
-export function lureRecord(id) {
-  return state.lures.find((lure) => lure.id === id) || null;
-}
 
-export function lureTypeLabel(id) {
-  return lureRecord(id)?.type || "Unknown type";
-}
 
-export function lureColorLabel(id) {
-  return lureRecord(id)?.color || "Unknown color";
-}
 
-export function summarizeLureSpreadContext(trips, catches, gearRecords) {
-  const map = new Map();
-  const ensure = (id) => {
-    const lure = lureRecord(id);
-    const current = map.get(id) || {
-      id,
-      name: lure?.name || lureName(id),
-      fish: 0,
-      minutes: 0,
-      trips: new Set(),
-      productiveTrips: 0,
-      quietSpreadTrips: 0,
-      soloProducerTrips: 0
-    };
-    map.set(id, current);
-    return current;
-  };
 
-  gearRecords.filter((record) => record.lureId).forEach((record) => {
-    const current = ensure(record.lureId);
-    current.minutes += Math.max(0, number(record.lureMinutes));
-  });
-
-  trips.forEach((trip) => {
-    const tripGear = gearRecords.filter((record) => record.trip.id === trip.id && record.lureId);
-    const usedLureIds = [...new Set(tripGear.map((record) => record.lureId).filter(Boolean))];
-    if (!usedLureIds.length) return;
-    const tripCatches = catches.filter((record) => record.trip.id === trip.id && record.lureId);
-    const fishByLure = new Map();
-    tripCatches.forEach((record) => {
-      fishByLure.set(record.lureId, (fishByLure.get(record.lureId) || 0) + fishCount(record));
-    });
-    const totalTripFish = [...fishByLure.values()].reduce((sum, count) => sum + count, 0);
-    usedLureIds.forEach((id) => {
-      const current = ensure(id);
-      const lureFish = fishByLure.get(id) || 0;
-      current.fish += lureFish;
-      current.trips.add(trip.id);
-      if (lureFish > 0) current.productiveTrips += 1;
-      if (totalTripFish > 0 && lureFish === 0) current.quietSpreadTrips += 1;
-      if (lureFish > 0 && totalTripFish === lureFish) current.soloProducerTrips += 1;
-    });
-  });
-
-  return [...map.values()].map((item) => {
-    const hours = item.minutes / 60;
-    const tripsUsed = item.trips.size;
-    const quietRate = tripsUsed ? item.quietSpreadTrips / tripsUsed : 0;
-    return {
-      ...item,
-      hours,
-      trips: tripsUsed,
-      fishPerHour: hours ? item.fish / hours : 0,
-      quietRate
-    };
-  }).sort((a, b) => b.quietSpreadTrips - a.quietSpreadTrips || b.soloProducerTrips - a.soloProducerTrips || b.fishPerHour - a.fishPerHour);
-}
-
-export function lureSpreadRows(items) {
-  return filterPerformanceItems(items).map((item) => [
-    item.name,
-    item.fish,
-    trimNumber(item.hours),
-    item.hours ? trimNumber(item.fishPerHour) : "n/a",
-    item.trips,
-    item.productiveTrips,
-    item.quietSpreadTrips,
-    `${trimNumber(item.quietRate * 100)}%`,
-    item.soloProducerTrips
-  ]);
-}
 
 export function summarizeTripPerformance(trips, keyFn, totalHours, totalFish) {
   const map = new Map();
@@ -466,49 +216,8 @@ export function summarizeTripPerformance(trips, keyFn, totalHours, totalFish) {
   }));
 }
 
-export function tripPerformanceRows(items) {
-  return filterPerformanceItems(sortPerformanceItems(items)).map((item) => {
-    const row = [
-      item.name,
-      item.trips,
-      item.hasUsableTime ? trimNumber(item.hours) : "Missing time data",
-      item.fish,
-      item.hasUsableTime ? trimNumber(item.fishPerHour) : "n/a",
-      trimNumber(item.fishPerTrip),
-      `${trimNumber((item.skunkRate || 0) * 100)}%`
-    ];
-    return row;
-  });
-}
 
-export function catchComparisonRows(items, labelHeader = "Name") {
-  return items
-    .filter((item) => !ui.activeStatsMinTrips || item.trips >= ui.activeStatsMinTrips)
-    .sort((left, right) => (
-      ((ui.activeStatsIncludeLost ? right.strikes : right.fish) - (ui.activeStatsIncludeLost ? left.strikes : left.fish))
-      || right.fish - left.fish
-      || String(left.name).localeCompare(String(right.name))
-    ))
-    .map((item) => [
-      item.name || labelHeader,
-      item.fish,
-      item.lost || 0,
-      item.strikes || item.fish + (item.lost || 0),
-      item.landingPercentage === null ? "n/a" : `${trimNumber(item.landingPercentage * 100)}%`,
-      item.trips,
-      trimNumber(item.fishPerTrip),
-      `${trimNumber(item.catchShare)}%`
-    ]);
-}
 
-export function fishShareRows(items) {
-  return filterPerformanceItems(sortPerformanceItems(items)).map((item) => [
-    item.name,
-    item.fish,
-    item.trips,
-    `${trimNumber(item.catchShare)}%`
-  ]);
-}
 
 export function saneStatsNumber(value, { min = -Infinity, max = Infinity } = {}) {
   if (value === null || value === undefined || String(value).trim() === "") return null;
@@ -621,26 +330,6 @@ export function summarizeShakers(records) {
   ];
 }
 
-export function summarizeDistanceBehind(gearRecords, catches) {
-  const map = new Map();
-  gearRecords.filter((record) => record.source === "trip").forEach((record) => {
-    const distance = saneStatsNumber(record.distanceBehind, { min: 0, max: 1000 });
-    if (distance === null) return;
-    const label = numericRangeLabel(distance, 25, ` ${unitSymbol("depth")}`);
-    const current = map.get(label) || { fish: 0, minutes: 0, trips: new Set(), values: [] };
-    current.minutes += setupLineMinutes(record);
-    current.trips.add(record.trip.id);
-    current.values.push(distance);
-    current.fish += catches
-      .filter((catchItem) => catchItem.trip.id === record.trip.id && catchItem.setupLineId === record.id)
-      .reduce((sum, catchItem) => sum + fishCount(catchItem), 0);
-    map.set(label, current);
-  });
-  return [...map.entries()].map(([label, item]) => {
-    const hours = item.minutes / 60;
-    return [label, item.fish, trimNumber(hours), hours ? trimNumber(item.fish / hours) : "n/a", item.trips.size];
-  });
-}
 
 export function probeProfileEntries(trip) {
   return (trip.probeTemperatureProfile || []).map((entry) => ({
@@ -663,44 +352,3 @@ export function tripThermoclineDepth(trip) {
   }
   return best && best.coolingRate > 0 ? best.depth : null;
 }
-
-export function summarizeProbeProfiles(trips) {
-  const map = new Map();
-  trips.forEach((trip) => {
-    probeProfileEntries(trip).forEach((entry) => {
-      const current = map.get(entry.depth) || { temperatures: [], trips: new Set() };
-      current.temperatures.push(entry.temperature);
-      current.trips.add(trip.id);
-      map.set(entry.depth, current);
-    });
-  });
-  return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([depth, item]) => [
-    `${trimNumber(depth)} ${unitSymbol("depth")}`,
-    `${trimNumber(item.temperatures.reduce((sum, value) => sum + value, 0) / item.temperatures.length)}°`,
-    `${trimNumber(Math.min(...item.temperatures))}°`,
-    `${trimNumber(Math.max(...item.temperatures))}°`,
-    item.trips.size
-  ]);
-}
-
-export function summarizeThermoclinePosition(records) {
-  const context = contextFor(state);
-  const labels = { Above: "Above thermocline", Within: "At thermocline", Below: "Below thermocline", None: "None" };
-  const groups = new Map([
-    ["Above thermocline", { fish: 0, trips: new Set() }],
-    ["At thermocline", { fish: 0, trips: new Set() }],
-    ["Below thermocline", { fish: 0, trips: new Set() }],
-    ["None", { fish: 0, trips: new Set() }]
-  ]);
-  records.forEach((record) => {
-    const current = groups.get(labels[thermoclinePosition(record.trip, record, context)]);
-    if (!current) return;
-    current.fish += fishCount(record);
-    current.trips.add(record.trip.id);
-  });
-  const total = [...groups.values()].reduce((sum, item) => sum + item.fish, 0);
-  return [...groups.entries()].filter(([, item]) => item.fish).map(([label, item]) => [
-    label, item.fish, item.trips.size, formatPercent(item.fish, total)
-  ]);
-}
-

@@ -27,4 +27,3 @@ export function experimentResults(book: Logbook, experiment: Experiment): {
   percentLanded: number | null;
 }[];
 export function setExperimentVariant(assignments: ExperimentAssignment[], experimentId: string, variantId: string): ExperimentAssignment[];
-export function withoutExperimentAssignments<T extends SetupLine>(line: T): T;

@@ -10,7 +10,6 @@
 }
 
 .table-card,
-.analytics-card,
 .metric-card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -629,12 +628,6 @@
   border-color: #f1b4b4;
   color: #8e2727;
   background: #fff0f0;
-}
-
-.rating-pill.not-rated {
-  border-color: #d9dee6;
-  color: var(--muted);
-  background: #f7f8fa;
 }
 
 .rating-pill.good {

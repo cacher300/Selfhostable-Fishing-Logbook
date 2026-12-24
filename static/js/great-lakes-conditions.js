@@ -340,11 +340,6 @@ export function historyCalendarHtml(hours, { month, day, selected } = {}) {
     ${hourList}`;
 }
 
-export function setGreatLakesHistoryTime(value) {
-  const milliseconds = typeof value === "number" ? value : Date.parse(value);
-  greatLakesHistoryMs = Number.isFinite(milliseconds) ? Math.round(milliseconds / HOUR_MS) * HOUR_MS : null;
-  syncHistoryInput();
-}
 
 // The calendar's month and opened day while it is showing.
 const historyCalendar = { open: false, month: null, day: null };
@@ -609,13 +604,6 @@ export function waterTemperatureLabel(temperatureC) {
   return typeof formatUnitValue === "function" ? formatUnitValue(temperatureC, "waterTemperature", "C", { decimals: 1 }) : `${temperatureC.toFixed(1)} °C`;
 }
 
-export function thermoclineGradientLabel(gradientCPerMeter) {
-  const temperatureUnit = typeof unitPreference === "function" ? unitPreference("waterTemperature") : "C";
-  const depthUnit = typeof unitPreference === "function" ? unitPreference("depth") : "m";
-  const temperatureFactor = temperatureUnit === "F" ? 1.8 : 1;
-  const depthFactor = depthUnit === "ft" ? 3.28084 : depthUnit === "fm" ? 1 / 1.8288 : 1;
-  return `${(gradientCPerMeter * temperatureFactor / depthFactor).toFixed(2)} °${temperatureUnit}/${depthUnit}`;
-}
 
 export function currentSpeedLabel(metersPerSecond) {
   if (!Number.isFinite(Number(metersPerSecond))) return "—";
@@ -627,14 +615,7 @@ export function currentSpeedLabel(metersPerSecond) {
   return `${value.toFixed(decimals)} ${unit}`;
 }
 
-export function greatLakesDepthAxisUnit() {
-  return greatLakesDepthLabel(1).match(/(fm|ft|m)$/i)?.[1] || "m";
-}
 
-export function greatLakesDepthAxisTick(depth) {
-  if (depth <= 0.25) return "Surface";
-  return greatLakesDepthLabel(depth).replace(/\s*(?:fm|ft|m)$/i, "");
-}
 
 export function ensureGreatLakesConditions(map) {
   if (greatLakesConditionsControl) return;

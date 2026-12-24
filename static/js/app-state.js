@@ -31,8 +31,6 @@ ui.activeStatsCompareBy = "";
 ui.activeStatsLureSubtypeType = "";
 ui.activeStatsCompareSplit = "";
 ui.activeStatsCompareMetric = "";
-export const activeStatsTableSort = {};
-export const activeStatsChartMetric = {};
 export const defaultStatsFilters = {
   targetSpecies: "",
   species: "All species",
